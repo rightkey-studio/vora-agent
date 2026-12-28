@@ -17,6 +17,12 @@ export function grown(now, size, area) {
   return { x: place(now.x, now.width, width, area.x, area.width), y: place(now.y, now.height, height, area.y, area.height), width, height }
 }
 
+/**
+ * Whether the answers leave the computer. Off until Vora's privacy policy names this collection; the questions are asked
+ * and recommend a mode all the same, and nothing is kept (docs/onboarding/README.md).
+ */
+export const SURVEY_OPEN = false
+
 const SYSTEMS = { darwin: 'macos', win32: 'windows', linux: 'linux' }
 const TIMEOUT_MS = 15_000
 const isId = value => typeof value === 'string' && /^[A-Za-z]{1,32}$/u.test(value)

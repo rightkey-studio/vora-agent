@@ -26,7 +26,7 @@ import { cleanStagedBundles, macAppBundle, macInstallBlocker, markLaunchHealthy,
 import { pageScheme } from './local-page.mjs'
 import { installMenu, messages } from './menu.mjs'
 import { createRemote } from './remote/index.mjs'
-import { FIRST_SIZES, createSurvey, grown } from './first-run.mjs'
+import { FIRST_SIZES, SURVEY_OPEN, createSurvey, grown } from './first-run.mjs'
 import { createLoginItem, findBattery } from './remote/power.mjs'
 import { bounds, entry, failure, isOpenLink, resource, updateMedia } from './security.mjs'
 import { installPermissions } from './permissions.mjs'
@@ -473,7 +473,7 @@ async function start() {
   remote.start()
   // An app started on a folder of its own is a development one, unless it was given a server to talk to.
   const survey = createSurvey({ file: join(userData, 'survey.json'), origin: voraOrigin(), version: shellVersion,
-    enabled: !testMode && (!independentHomeOverride || Boolean(process.env.DSH_VORA_ORIGIN)) })
+    enabled: SURVEY_OPEN && !testMode && (!independentHomeOverride || Boolean(process.env.DSH_VORA_ORIGIN)) })
   void survey.flush()
   const test = testMode ? await import('./self-test.mjs') : undefined
   bridge = createBridge({ window, workspace, supervisor, canvas, sites, runtime, show, updates, relaunch, remote, companion, keychain, resize, survey,
