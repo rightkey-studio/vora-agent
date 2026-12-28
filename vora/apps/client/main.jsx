@@ -22,7 +22,7 @@ import { Button, ContextMenu, Dialog, Input, Menu, ScrollArea, Tooltip, UIProvid
 import { attachMenuHighlight } from '../../packages/ui/menu-highlight.mjs'
 import { Icon } from '../../packages/icons/index.jsx'
 import { PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/avatars.js'
-import { plainText } from '../../packages/partners/ui/timeline.js'
+import { plain } from './groups/state.mjs'
 import { Splitter } from './workspace/Splitter.jsx'
 import { RailDivider } from './RailDivider.jsx'
 import { Workspace } from './workspace/Workspace.jsx'
@@ -139,7 +139,7 @@ function Group({ id, t, prefs, save, children, action, strip }) {
 function PartnerLabel({ item, t }) {
   const { preview, updatedAt } = item
   const time = item.status === 'paused' ? t.paused : timeAgo(t, updatedAt)
-  const text = preview ? plainText(preview.text) || (preview.images ? t.image : '') : item.description
+  const text = preview ? plain(preview.text) || (preview.images ? t.image : '') : item.description
   return <span className="partner-label">
     <span><span>{item.name}</span>{item.running ? <WorkingLamp label={t.working} /> : <small>{time}</small>}</span>
     {text && <small>{preview?.role === 'user' && t.sent}{text}</small>}
