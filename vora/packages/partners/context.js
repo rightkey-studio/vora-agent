@@ -14,10 +14,10 @@ const revision = value => createHash('sha256').update(JSON.stringify(value)).dig
 // The clock every partner step carries is runtime context, not a rule: DSH's
 // time-context plugin writes it from the current time and the turn's zone
 // (partner-engine.js), so it is shown read-only and never declared in rules.json.
-const TIME_CONTEXT = Object.freeze({ id: 'timeContext', type: 'runtime', slot: 'partner.time', owner: 'assistant', target: 'DSH 伙伴引擎 · 每个模型步骤（所有伙伴）', field: 'messages', editable: false })
+const TIME_CONTEXT = Object.freeze({ id: 'timeContext', type: 'runtime', slot: 'partner.time', owner: 'assistant', target: 'DeepSeek Harness 伙伴引擎 · 每个模型步骤（所有伙伴）', field: 'messages', editable: false })
 export function timeContextPreview(hostTimeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone) {
   return { ...TIME_CONTEXT, category: '当前时间', source: '@deepseek-ai/dsh-time-context（伙伴引擎挂载，refreshIntervalMs: 0）',
-    text: `每个模型步骤之前，DSH 的 dsh-time-context 追加一条时间快照：精确到秒的当前时间、这一轮用户输入所带的浏览器时区和距上一条消息的时长，并要求模型按这个时区理解没写时区的日期与时间。这一轮没有浏览器时区（其他插件直接交给引擎的输入、插件通知）时，按 Host 时区 ${hostTimeZone} 显示，并要求模型向用户确认日期。` }
+    text: `每个模型步骤之前，DeepSeek Harness 的 dsh-time-context 追加一条时间快照：精确到秒的当前时间、这一轮用户输入所带的浏览器时区和距上一条消息的时长，并要求模型按这个时区理解没写时区的日期与时间。这一轮没有浏览器时区（其他插件直接交给引擎的输入、插件通知）时，按 Host 时区 ${hostTimeZone} 显示，并要求模型向用户确认日期。` }
 }
 const isTimeSnapshot = event => event.type === 'user/message' && (event.data.source?.plugin === 'time-context' || event.data.source?.kind === 'time-context')
 function loadAssistantRules() {
@@ -62,9 +62,9 @@ export function assistantContext(settings, session) {
   const system = head?.data.message.content.filter(part => part.type === 'text').map(part => part.text).join('\n') ?? ''
   const clock = events.findLast(isTimeSnapshot)?.data.content.filter(part => part.type === 'text').map(part => part.text).join('\n') ?? null
   return { preview: { blocks, revision: revision(blocks) }, sent: header ? { blocks: [
-    { id: 'system', type: 'runtime', slot: 'main.systemSnapshot', category: '最近实际请求的系统规则', owner: 'DSH', target: 'DeepSeek', field: 'system', editable: false, source: 'DSH system/message before request/header', text: system },
-    { id: 'tools', type: 'tools', slot: 'main.tools', category: '实际工具声明', owner: 'DSH / 已启用插件', target: 'DeepSeek', field: 'tools', editable: false, source: 'DSH request/header', text: JSON.stringify(header.tools ?? []) },
-    ...(clock === null ? [] : [{ ...TIME_CONTEXT, owner: 'DSH time-context', category: '最近一步的时间快照', source: 'DSH user/message（time-context snapshot）', text: clock }]),
+    { id: 'system', type: 'runtime', slot: 'main.systemSnapshot', category: '最近实际请求的系统规则', owner: 'DeepSeek Harness', target: 'DeepSeek', field: 'system', editable: false, source: 'DeepSeek Harness system/message before request/header', text: system },
+    { id: 'tools', type: 'tools', slot: 'main.tools', category: '实际工具声明', owner: 'DeepSeek Harness / 已启用插件', target: 'DeepSeek', field: 'tools', editable: false, source: 'DeepSeek Harness request/header', text: JSON.stringify(header.tools ?? []) },
+    ...(clock === null ? [] : [{ ...TIME_CONTEXT, owner: 'DeepSeek Harness time-context', category: '最近一步的时间快照', source: 'DeepSeek Harness user/message（time-context snapshot）', text: clock }]),
   ], revision: revision({ header, system, clock }), status: '最近请求记录，不代表后续请求已使用新配置' } : null, applied: null }
 }
 export function mainUsage(session, filters = {}) {
@@ -81,5 +81,5 @@ export function mainUsage(session, filters = {}) {
     rows.push({ id: event.seq, date, model, inputUncached: input, inputCached: cache, inputTotal: input !== null && cache !== null ? input + cache : null, output })
   }
   const totals = Object.fromEntries(['inputUncached', 'inputCached', 'inputTotal', 'output'].map(key => [key, rows.length && rows.every(r => r[key] !== null) ? rows.reduce((sum, r) => sum + r[key], 0) : null]))
-  return { source: 'DSH assistant/message.usage', timezone: 'UTC', requests: rows.length, totals, rows: rows.slice(-200), truncated: rows.length > 200 }
+  return { source: 'DeepSeek Harness assistant/message.usage', timezone: 'UTC', requests: rows.length, totals, rows: rows.slice(-200), truncated: rows.length > 200 }
 }

@@ -31,7 +31,7 @@ async function bundledDialogs(directory) {
   return import(pathToFileURL(outfile))
 }
 
-// Creating a partner and its settings as the user meets them, and the Codex row of Settings · Models that apps/client
+// Creating a partner and its settings as the user meets them, and the Codex row of Settings · Model engines that apps/client
 // mounts, in jsdom over the partner RPC on a scripted engine. A small page stands in for the conversation page
 // (apps/client/conversation/Actions.jsx): it opens the dialogs and takes the same callbacks.
 export async function checkSettingsClient() {
@@ -236,7 +236,7 @@ export async function checkSettingsClient() {
     await until(() => $('.partner-name'), 'the settings')
     assert.deepEqual($$('.partner-settings nav button').map(element => element.textContent), PAGES)
 
-    // The local Codex is a row of Settings · Models (apps/client/account), mounted here in a stand-in for that list's row shell.
+    // The local Codex is a row of Settings · Model engines (apps/client/account), mounted here in a stand-in for that list's row shell.
     const { createElement } = require('react')
     const shell = {
       SourceRow: ({ name, sub, status, action, children }) => createElement('section', { className: 'src', 'aria-label': name, 'data-tone': status[1] },

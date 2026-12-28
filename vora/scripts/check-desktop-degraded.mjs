@@ -44,7 +44,7 @@ try {
   assert.equal(list.ok, true)
   const row = list.value.partners.find(item => item.id === partner.id)
   assert.equal(row.engine.available, false)
-  assert.match(row.engine.message, new RegExp(`^DSH 引擎不可用：当前 DSH 缺少伙伴需要的接口（${withheld}）`))
+  assert.match(row.engine.message, new RegExp(`^DeepSeek Harness 不可用：当前 DeepSeek Harness 缺少伙伴需要的接口（${withheld}）`))
   assert.ok(list.value.partners.some(item => item.name === 'Vora' && item.engine.available === false), 'Vora is listed, her engine off too')
   const chat = await call('dsh-assistant', 'partners/chat', { chatId: partner.id })
   assert.equal(chat.ok, true)

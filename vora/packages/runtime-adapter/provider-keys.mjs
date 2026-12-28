@@ -7,7 +7,7 @@ export const OFFICIAL_KEY = 'DEEPSEEK_API_KEY'
 const OFFICIAL_ORIGIN = 'https://api.deepseek.com'
 const PROTOCOLS = new Set(['openai-completions', 'openai-responses', 'anthropic-messages'])
 
-/** Where the key of a provider added in Settings → Models is kept. */
+/** Where the key of a provider added in Settings → Model engines is kept. */
 export const providerKey = name => 'VORA_MODEL_' + Buffer.from(name).toString('hex').toUpperCase()
 
 const isOfficial = url => !url || (URL.canParse(url) && new URL(url).origin === OFFICIAL_ORIGIN)

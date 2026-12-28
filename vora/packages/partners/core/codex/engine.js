@@ -98,7 +98,7 @@ export const CODEX_THREAD_FEATURES = Object.freeze({ 'features.image_generation'
 export const CODEX_TIMEOUTS = Object.freeze({ thread: 60_000, turn: 30_000, control: 10_000, catalog: 20_000 })
 
 // What a partner thread leaves out of the user's own Codex setup unless the
-// user keeps it (the Settings · Models switch, KB-251): hooks and plugins run the
+// user keeps it (the Settings · Model engines switch, KB-251): hooks and plugins run the
 // user's code, connectors and Codex's memories carry the user's other work,
 // and each of the user's MCP servers is switched off by name (Cindy's guest
 // thread config, device-hosted-guest.ts; Codex 0.169 takes every key). The

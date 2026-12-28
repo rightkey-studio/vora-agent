@@ -113,18 +113,11 @@ export const STYLES = `
 .vora-hero-foot-action{display:inline-flex;align-items:center;height:24px;min-height:24px;padding:0 8px;border:0;border-radius:var(--vora-radius-full,9999px);background:transparent;color:var(--vora-faint,var(--dsw-alias-label-tertiary));font:inherit;font-size:12px;cursor:pointer}
 .vora-hero-foot-action:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));color:var(--vora-muted,var(--dsw-alias-label-secondary))}
 .vora-hero-start :focus,.vora-hero-start :focus-visible{outline:none}
-/* Settings → Models: the marks and details of the sources that need no API key (model-sources.js). */
+/* Settings → Model engines: marks and quota meters (model-sources.js). */
 .vora-source-glyph{font-size:14px;font-weight:700}
 /* An account picture is the whole mark: a round photo (U-139), not a picture inside the square tile. */
 .setting-item-mark:has(>.vora-account-avatar){background:none}
 .setting-item-mark>.vora-account-avatar{width:100%;height:100%}
-.vora-source-fact{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
-.vora-source-fact-label{color:var(--vora-muted,var(--dsw-alias-label-secondary))}
-.vora-source-fact-dots{height:0;border-bottom:1px dotted var(--vora-line,var(--dsw-alias-border-l1))}
-.vora-source-fact-value{font-variant-numeric:tabular-nums}
-.vora-source-links{display:flex;gap:4px;margin-left:-8px}
-.vora-source-link{height:26px;min-height:26px;padding:0 8px;border:0;border-radius:var(--vora-radius-input,10px);background:transparent;color:var(--vora-ink,var(--dsw-alias-link));text-decoration:underline;text-decoration-color:var(--vora-line-strong);font:inherit;font-size:12px;cursor:pointer}
-.vora-source-link:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}
 .vora-source-meter{display:flex;flex-direction:column;gap:5px}
 .vora-source-meter-head{display:flex;justify-content:space-between;gap:12px;color:var(--vora-muted,var(--dsw-alias-label-secondary));font-variant-numeric:tabular-nums}
 .vora-source-meter-track{height:6px;border-radius:var(--vora-radius-full,9999px);background:color-mix(in srgb,var(--vora-ink) 10%,transparent);overflow:hidden}

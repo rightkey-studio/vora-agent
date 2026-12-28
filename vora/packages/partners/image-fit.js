@@ -26,7 +26,7 @@ async function reencode(attachments, { mediaType, data }, target) {
 
 /** An avatar picture over the stored limit, made to fit; refused when the host cannot. */
 export async function fitAvatar(attachments, image) {
-  if (!canReencode(attachments)) throw new PartnerError('avatar-too-large', `这台电脑的 DSH 不能缩小图片，头像图片不能超过 ${AVATAR_MAX_BYTES / 1024 / 1024} MB`)
+  if (!canReencode(attachments)) throw new PartnerError('avatar-too-large', `这台电脑的 DeepSeek Harness 不能缩小图片，头像图片不能超过 ${AVATAR_MAX_BYTES / 1024 / 1024} MB`)
   try {
     return await reencode(attachments, image, AVATAR_FIT)
   } catch (error) {

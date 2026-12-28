@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { CodexMark } from './avatars.js'
 
-// The local Codex as a row of Settings → Models (dsh-vora's `vora.models.sources` list; the row shell comes down as
+// The local Codex as a row of Settings → Model engines (dsh-vora's `vora.models.sources` list; the row shell comes down as
 // owner props, so this plugin imports nothing of dsh-vora). Codex is the user's own program and sign-in: the row says
 // who is signed in and how much of the plan's usage is gone, disconnects and restores it, and decides whether Codex
 // threads take the user's own Codex setup (KB-251). It never reads Codex's credentials.

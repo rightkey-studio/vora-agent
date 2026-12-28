@@ -44,16 +44,7 @@ function modelSources() {
   const account = source('deepseek-account')
   const wallet = account.indexOf('export function formatWallet')
   if (wallet < 0) throw Error('DeepSeek wallet formatter changed')
-  return [
-    between(model, 'import { createElement', null)
-      .replace("import { formatWallet } from './deepseek-account.js'", '')
-      .replace('account: { name: profile?.name', 'account: { id: profile?.id || profile?.contact || profile?.avatarUrl, name: profile?.name')
-      .replace("const open = url => window.open(url, '_blank', 'noopener')", 'const open = account.open')
-      .replace('open(state.links.usageUrl)', "open('usage')")
-      .replace('open(state.links.topUpUrl)', "open('top-up')"),
-    account.slice(wallet),
-    'export { DeepSeekRow, VoraRow }',
-  ].join('\n')
+  return [between(model, 'import { createElement', null), account.slice(wallet)].join('\n')
 }
 
 function codexSource() {

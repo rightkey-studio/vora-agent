@@ -1,6 +1,6 @@
 // Finds the official Pi (`pi`) the user installed, and the environment every
 // Vora process of it runs in. Pi has no plan of its own: it runs on the API
-// keys the user gave it in Settings → Models, never on what its own `/login`
+// keys the user gave it in Settings → Model engines, never on what its own `/login`
 // keeps, so its folder here is Vora's and the user's own Pi stays as it is.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'

@@ -38,12 +38,13 @@ export function createPreferences({ ctx, runtime, partners }) {
     return { attemptId: attempt?.id, revision, entries, configured, source, status, chosen: partners?.settings.defaultChoice.read() ?? null,
       phase: attempt?.phase, waiting }
   }
-  // What the default model can be and is: the model lists of every engine, the user's choice and the one new tasks take.
+  // What the default model can be and is: the model lists of every engine, the user's choice and the one new tasks take,
+  // and the starred models, which the model menu of a conversation shares.
   async function defaultModel() {
     const { chosen, current } = await partners.settings.defaultModel()
     const { sources } = await partners.settings.catalog()
-    return { chosen, current, sources: sources.filter(source => source.models.length)
-      .map(({ engine, id, name, models }) => ({ engine, id, name, models: models.map(model => ({ id: model.id, name: model.name })) })) }
+    return { chosen, current, favorites: partners.settings.picks.read().favorites, sources: sources.filter(source => source.models.length)
+      .map(({ engine, id, name, models }) => ({ engine, id, name, models: models.map(({ id, name, description }) => ({ id, name, ...(description ? { description } : {}) })) })) }
   }
   const isDefault = name => {
     const chosen = partners.settings.defaultChoice.read()

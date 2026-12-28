@@ -73,9 +73,9 @@ function ensureOwnedPrivateDirectory(path) {
 export function readDshPluginsConfig() {
   try {
     const stat = lstatSync(CONFIG_FILE)
-    if (stat.isSymbolicLink() || !stat.isFile()) throw new Error('DSH 插件配置必须是普通文件')
+    if (stat.isSymbolicLink() || !stat.isFile()) throw new Error('插件配置必须是普通文件')
     const parsed = JSON.parse(readFileSync(CONFIG_FILE, 'utf8'))
-    if (!isRecord(parsed)) throw new Error('DSH 插件配置根节点必须是对象')
+    if (!isRecord(parsed)) throw new Error('插件配置根节点必须是对象')
     return parsed
   } catch (error) {
     if (error?.code === 'ENOENT') return {}
@@ -84,7 +84,7 @@ export function readDshPluginsConfig() {
 }
 
 export function resolveAssistantSettings(config) {
-  if (!isRecord(config)) throw new Error('DSH 插件配置根节点必须是对象')
+  if (!isRecord(config)) throw new Error('插件配置根节点必须是对象')
 
   const assistant = optionalRecord(config, 'assistant')
   const values = Object.fromEntries(readAssistantRules().map(row => {

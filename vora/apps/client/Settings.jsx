@@ -8,18 +8,15 @@ import { AccountSettings } from './account/index.jsx'
 import { Appearance } from './appearance/index.jsx'
 import { Connectors } from './connectors/index.jsx'
 import { Conversation, General } from './general/index.jsx'
-import { ExecutionSettings } from './execution/index.jsx'
 import { Models } from './models/index.jsx'
 import { Personalization, Changes } from './preferences/index.jsx'
-import { Plugins } from './plugins/index.jsx'
-import { WorkModes } from './plugins/WorkModes.jsx'
 import { ArchivedSettings } from './projects/ArchivedSettings.jsx'
 import { Remote } from './remote/index.jsx'
 
 // The app itself, what the agents work with, the ways in from outside, and what is only looked up.
 const sections = [
   ['groupApp', { general: 'settings', appearance: 'paint', conversation: 'chat', companion: 'smile' }],
-  ['groupAgent', { personal: 'account', providers: 'model', connectors: 'link', plugins: 'sliders' }],
+  ['groupAgent', { personal: 'account', providers: 'model', connectors: 'link' }],
   ['groupDevice', { remote: 'phone', voice: 'mic' }],
   [null, { changes: 'history', archived: 'archive' }],
 ]
@@ -48,12 +45,8 @@ export function Settings({ t, open, setOpen, tab, setTab, preferences, update, n
         {tab === 'conversation' && <Conversation {...{ lang, preferences, update }} />}
         {tab === 'companion' && <Companion {...{ lang, notify }} />}
         {tab === 'personal' && <Personalization {...{ lang, notify }} />}
-        {tab === 'providers' && <Models {...{ lang, notify }} />}
+        {tab === 'providers' && <Models {...{ lang, notify }} onPluginsChange={refreshPlugins} />}
         {tab === 'connectors' && <Connectors {...{ lang, notify }} close={() => setOpen(false)} />}
-        {tab === 'plugins' && <Plugins {...{ lang, notify }} onChange={refreshPlugins}>
-          <WorkModes {...{ lang, notify }} />
-          <ExecutionSettings {...{ lang, notify }} />
-        </Plugins>}
         {tab === 'remote' && <Remote {...{ lang, notify }} close={() => setOpen(false)} />}
         {tab === 'voice' && <SettingRow label={t.voice} hint={t.voiceHint}>
           <Switch label={t.voice} checked={false} disabled reason={t.soon} />

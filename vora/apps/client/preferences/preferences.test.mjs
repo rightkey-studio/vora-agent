@@ -19,10 +19,10 @@ test('Personal settings and rules save as they change, a way of working is chose
       import { createRoot } from 'react-dom/client'
       import { UIProvider } from '../../../packages/ui/index.jsx'
       import { Personalization, Changes } from './index.jsx'
-      import { WorkModes } from '../plugins/WorkModes.jsx'
+      import { WorkMode } from '../plugins/WorkMode.jsx'
       const root = createRoot(document.getElementById('root'))
       window.closePage = () => root.unmount()
-      window.modes = () => root.render(<UIProvider><WorkModes lang="zh" notify={message => window.messages.push(message)} /></UIProvider>)
+      window.modes = () => root.render(<UIProvider><WorkMode lang="zh" notify={message => window.messages.push(message)} /></UIProvider>)
       window.changes = () => root.render(<UIProvider><Changes lang="zh" /></UIProvider>)
       root.render(<UIProvider><Personalization lang="zh" notify={message => window.messages.push(message)} /></UIProvider>)
     `, resolveDir: import.meta.dirname, loader: 'jsx' },
@@ -57,7 +57,6 @@ test('Personal settings and rules save as they change, a way of working is chose
       case 'partners/user/learned/remove': return learn({ items: user.learned.items.filter(item => item.id !== payload.id) })
       case 'preferences/presets': return roster('standard')
       case 'preferences/preset/default': return roster(payload.id)
-      case 'preferences/preset/read': return { content: 'plugin: example' }
       case 'desktop/update/status': return { phase: 'ready', current: version, version: '999.0.0', required: false, blocking: false,
         progress: 0, manualReason: null, deferred: true, error: null }
       case 'desktop/update/install': return null
@@ -123,13 +122,17 @@ test('Personal settings and rules save as they change, a way of working is chose
   assert.deepEqual(saves.map(row => row.config), [{ agentRules: '先列计划' }, { agentRules: '' }])
   assert.notEqual(saves[0].revision, saves[1].revision)
   window.modes()
-  await until('[data-preset=ptc]')
-  find('[data-preset=ptc] .setting-item-action button').click()
-  await until('[data-preset=ptc][data-active=true]')
-  assert.ok(!find('[data-preset=ptc] .setting-item-action'))
-  find('[data-preset=ptc] .setting-item-head').click()
-  ;(await until('[data-preset=ptc] .setting-item-details button')).click()
-  assert.equal((await until('.work-mode-source')).textContent, 'plugin: example')
+  await until('#work-mode:not(:disabled)')
+  assert.equal(find('#work-mode').textContent, '标准模式')
+  window.Element.prototype.scrollIntoView = () => {}
+  find('#work-mode').dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'ArrowDown' }))
+  await until('[role=option]')
+  const ptc = [...document.querySelectorAll('[role=option]')].find(option => option.textContent === 'PTC 模式')
+  ptc.focus()
+  ptc.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }))
+  await delay(30)
+  assert.equal(find('#work-mode').textContent, 'PTC 模式')
+  assert.match(find('.setting-text small').textContent, /批量处理/)
   window.changes()
   await until('.dshp-log-entry')
   assert.equal(find('.dshp-update strong').textContent, version)

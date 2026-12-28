@@ -4,7 +4,7 @@ const isRecord = value => value !== null && typeof value === 'object' && !Array.
 
 /**
  * Which engine runs the models of each API key, by the key's provider: one engine at a time, the built-in one unless
- * the user chose another in Settings → Models. One small file beside the partner database, without any key. A file that
+ * the user chose another in Settings → Model engines. One small file beside the partner database, without any key. A file that
  * cannot be understood leaves every key to the built-in engine.
  */
 export class KeyEngines {

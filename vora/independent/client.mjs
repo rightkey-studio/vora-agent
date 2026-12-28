@@ -1,6 +1,5 @@
 import { appearanceClientPlugin } from '../apps/client/appearance/build.mjs'
 import { preferencesClientPlugin } from '../apps/client/preferences/build.mjs'
-import { pluginsClientPlugin } from '../apps/client/plugins/build.mjs'
 /** Compile a standalone renderer. No host package may supply React, page slots or styles. */
 import { contentClientPlugin } from '../apps/client/content/build.mjs'
 import { accountClientPlugin } from '../apps/client/account/build.mjs'
@@ -30,7 +29,7 @@ export function checkSource(file, source) {
 /** @param {string} directory Installation directory or in-memory check when omitted. */
 export async function buildClient(directory) {
   const result = await build({
-    plugins: [appearanceClientPlugin, preferencesClientPlugin, pluginsClientPlugin, contentClientPlugin, accountClientPlugin, winAigcClientPlugin, skillMapClientPlugin].map(plugin => plugin(checkSource)),
+    plugins: [appearanceClientPlugin, preferencesClientPlugin, contentClientPlugin, accountClientPlugin, winAigcClientPlugin, skillMapClientPlugin].map(plugin => plugin(checkSource)),
     absWorkingDir: root, entryPoints: { app: 'apps/client/main.jsx', companion: 'apps/client/companion/page/main.jsx', 'companion-menu': 'apps/client/companion/menu/main.jsx' }, outdir: directory ?? 'output/client',
     outExtension: { '.js': '.mjs' }, format: 'esm', bundle: true, platform: 'browser',
     jsx: 'automatic', target: 'chrome140', minify: true, metafile: true, write: false,

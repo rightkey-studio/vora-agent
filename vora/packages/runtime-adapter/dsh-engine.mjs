@@ -51,8 +51,8 @@ export function missingDshInterfaces(get) {
 }
 
 export function dshUnavailableMessage(missing) {
-  if (!missing.length) return 'DSH 引擎没有启动，伙伴暂时不能对话。聊天记录、记忆和设置都还在。'
-  return `DSH 引擎不可用：当前 DSH 缺少伙伴需要的接口（${missing.join('、')}），伙伴暂时不能对话。聊天记录、记忆和设置都还在；换回兼容的 DSH 版本或更新插件后重新打开即可。`
+  if (!missing.length) return 'DeepSeek Harness 没有启动，伙伴暂时不能对话。聊天记录、记忆和设置都还在。'
+  return `DeepSeek Harness 不可用：当前 DeepSeek Harness 缺少伙伴需要的接口（${missing.join('、')}），伙伴暂时不能对话。聊天记录、记忆和设置都还在；换回兼容的 DeepSeek Harness 版本或更新插件后重新打开即可。`
 }
 
 // The work mode every partner shares unless it picks another one (partners-plan §4.2).
@@ -250,7 +250,7 @@ class DshEngineHandle {
       const answer = await this.ask({ kind: 'question', questions: request.questions.map(toPartnerQuestion) }, request.signal)
       return { answers: answer.answers }
     }, { prepend: true })
-    if (agent.id !== this.id) throw new EngineError('engine-mismatch', 'DSH 返回了不同的会话 ID')
+    if (agent.id !== this.id) throw new EngineError('engine-mismatch', 'DeepSeek Harness 返回了不同的会话 ID')
   }
 
   // What makes the session a partner's: its identity, memory and rules, its
@@ -459,7 +459,7 @@ class DshEngineHandle {
   // the signal, when there is one, only ends them sooner. The request settles
   // before anyone hears of it, so a failing subscriber cannot leave it pending.
   ask(interaction, signal) {
-    if (this.closed) return Promise.reject(new EngineError('interaction-cancelled', 'DSH 会话已关闭'))
+    if (this.closed) return Promise.reject(new EngineError('interaction-cancelled', 'DeepSeek Harness 会话已关闭'))
     if (signal?.aborted) return Promise.reject(signal.reason)
     const id = randomUUID()
     return new Promise((resolve, reject) => {
@@ -615,7 +615,7 @@ class DshEngineHandle {
   }
 
   send(input) {
-    if (this.running) throw new EngineError('engine-busy', 'DSH 会话正在运行')
+    if (this.running) throw new EngineError('engine-busy', 'DeepSeek Harness 会话正在运行')
     const { plan } = this.spec.currentRoute()
     this.planning = Boolean(plan)
     if (plan === undefined || plan === this.planActive) {
@@ -708,7 +708,7 @@ class DshEngineHandle {
     }
     this.interrupting = this.running
     this.agent.cancel({ kind: 'user' })
-    raiseFailures(this.cancelInteractions(), 'DSH 会话停止时取消待答项出错')
+    raiseFailures(this.cancelInteractions(), 'DeepSeek Harness 会话停止时取消待答项出错')
   }
 
   respond(interactionId, answer) {
@@ -737,7 +737,7 @@ class DshEngineHandle {
       try { dispose() } catch (error) { failures.push(error) }
     }
     try { await this.agentHandle?.dispose() } catch (error) { failures.push(error) }
-    raiseFailures(failures, 'DSH 会话关闭时出错')
+    raiseFailures(failures, 'DeepSeek Harness 会话关闭时出错')
   }
 }
 
@@ -778,7 +778,7 @@ export class DshEngine {
   clock() {
     this.clockPlugin ??= (async () => this.ctx.loader.unwrapExports(await this.ctx.loader.import(TIME_CONTEXT_PLUGIN)))().catch(error => {
       this.clockPlugin = null
-      throw new EngineError('clock-unavailable', `DSH 的时间上下文插件不可用，伙伴会话无法组装：${error?.message ?? error}`, { cause: error })
+      throw new EngineError('clock-unavailable', `DeepSeek Harness 的时间上下文插件不可用，伙伴会话无法组装：${error?.message ?? error}`, { cause: error })
     })
     return this.clockPlugin
   }
@@ -965,7 +965,7 @@ export class DshEngine {
   }
 
   async resume(spec, nativeId) {
-    if (this.ctx.agents.get(nativeId)) throw new EngineError('native-in-use', 'DSH 会话已被其他入口打开，伙伴无法接管')
+    if (this.ctx.agents.get(nativeId)) throw new EngineError('native-in-use', 'DeepSeek Harness 会话已被其他入口打开，伙伴无法接管')
     const handle = new DshEngineHandle(this, spec, nativeId)
     this.bind(handle)
     try {
@@ -976,7 +976,7 @@ export class DshEngine {
       })
     } catch (error) {
       await handle.close()
-      if (isMissingSession(error)) throw new EngineError('native-missing', 'DSH 会话已不存在', { cause: error })
+      if (isMissingSession(error)) throw new EngineError('native-missing', 'DeepSeek Harness 会话已不存在', { cause: error })
       throw error
     }
     return handle

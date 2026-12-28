@@ -61,9 +61,13 @@ button.setting-item-head::after { content: ""; position: absolute; inset: 0 -8px
 .setting-item[data-open] .setting-item-chevron { transform: rotate(180deg); }
 .setting-item-action { display: flex; flex: none; justify-content: flex-end; gap: 8px; }
 .setting-item-action .vora-button { min-height: 32px; min-width: 84px; }
+.setting-item-action > .vora-select { margin-right: -12px; }
 .setting-item-details { display: flex; flex-direction: column; gap: 8px; padding: 0 0 16px; font-size: var(--vora-caption); }
 .setting-item-details[data-marked] { padding-left: 44px; }
-.setting-item-details .setting-row { min-height: 48px; padding: 8px 0; border-bottom: 0; }
+.setting-item-details .setting-row { border-bottom: 0; }
+/* Details made of rows keep the rhythm of the rows outside: the same height and hairline, from the text column on. */
+.setting-item-details:has(> .setting-row) { gap: 0; padding-bottom: 4px; }
+.setting-item-details:has(> .setting-row) > * + * { border-top: 1px solid var(--vora-edge-inner); }
 
 .setting-alert { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 8px 8px 8px 12px; border-radius: var(--vora-radius-input); background: var(--vora-error-soft); color: var(--vora-error); font-size: var(--vora-caption); line-height: 1.5; }
 .setting-alert > span { flex: 1; min-width: 0; padding: 4px 0; overflow-wrap: anywhere; }

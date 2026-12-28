@@ -82,7 +82,7 @@ export function createPartnersHost({ ctx, root = ASSISTANT_ROOT, connectors, mcp
   }
 
   const piEngine = () => partners.conductor.engines.get(PI_ENGINE_ID)
-  // Which engine runs the models of each API key (Settings → Models).
+  // Which engine runs the models of each API key (Settings → Model engines).
   const keys = {
     engineOf: provider => keyEngines.of(provider),
     /** The providers whose key an engine other than DSH can run on. */

@@ -70,7 +70,7 @@ else {
     // The Host's shutdown stopped Codex with it.
     for (const pid of stubLog(join(isolation.root, 'stub.log'), { keep: true }).spawned()) await until(() => !alive(pid), `stub ${pid} to exit`)
   } finally { isolation.remove() }
-  console.log('partner codex switch passed: /compact as Codex\'s own thread compaction in place (done, failed, stopped, not started, nothing to compact on a new thread) with the next turn unaffected, files written byte for byte into the workspace and named in the turn as Cindy\'s referenced paths, a planted link refused, a signed-out Codex listed with how to sign in to the program found; on a Web Host Codex missing listed with the reason and refused, found once installed, a model of the other engine registered without cost and cancelled by choosing the running engine again with the work mode kept, switched by the next message from DSH to Codex and back with an expandable agent_switch row naming the answering model and the handoff in front of that message only, settings going by the waiting switch\'s engine, a failed switch keeping the message queued until resumed, Vora on DSH and her product contracts refusing another engine, the Settings · Models row naming the program, the account and the partners on Codex, a disconnect that stops Codex, takes its models away and refuses its partners until restored, and no process left; a project task started on Codex with no partner identity or tools, offered every engine\'s models, a title from the first line, its files beside it and none in the project, switched to DSH (project instructions, no partner identity) and back with a handoff each way, deleted with its timeline, and a dialogue task on DSH in a directory of its own that goes with it')
+  console.log('partner codex switch passed: /compact as Codex\'s own thread compaction in place (done, failed, stopped, not started, nothing to compact on a new thread) with the next turn unaffected, files written byte for byte into the workspace and named in the turn as Cindy\'s referenced paths, a planted link refused, a signed-out Codex listed with how to sign in to the program found; on a Web Host Codex missing listed with the reason and refused, found once installed, a model of the other engine registered without cost and cancelled by choosing the running engine again with the work mode kept, switched by the next message from DSH to Codex and back with an expandable agent_switch row naming the answering model and the handoff in front of that message only, settings going by the waiting switch\'s engine, a failed switch keeping the message queued until resumed, Vora on DSH and her product contracts refusing another engine, the Settings · Model engines row naming the program, the account and the partners on Codex, a disconnect that stops Codex, takes its models away and refuses its partners until restored, and no process left; a project task started on Codex with no partner identity or tools, offered every engine\'s models, a title from the first line, its files beside it and none in the project, switched to DSH (project instructions, no partner identity) and back with a handoff each way, deleted with its timeline, and a dialogue task on DSH in a directory of its own that goes with it')
 }
 
 async function engineAlone() {
@@ -170,7 +170,7 @@ async function engineAlone() {
     // the one a desktop app ships is not on the terminal's PATH.
     const signedOut = new CodexEngine({ binaryPath: program, env: { ...env, CODEX_STUB_MODE: 'signed-out' } })
     assert.deepEqual(await signedOut.catalog(), { sources: [], fallback: null, failures: [{ id: 'codex', name: 'ChatGPT', code: 'signed-out', message: `ChatGPT 还没有登录。在终端运行 ${program} login 后再试`, action: `在终端运行 ${program} login 后再打开` }] })
-    assert.deepEqual(await signedOut.account(), { account: null, requiresOpenaiAuth: true }, 'the Settings · Models row reads nobody signed in')
+    assert.deepEqual(await signedOut.account(), { account: null, requiresOpenaiAuth: true }, 'the Settings · Model engines row reads nobody signed in')
     assert.deepEqual(codexApp('/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex'), { name: 'ChatGPT', bundle: '/Applications/ChatGPT.app' })
     assert.equal(codexApp('/usr/local/bin/codex'), null)
     assert.equal(codexLoginCommand("/Users/hx a/codex"), "'/Users/hx a/codex' login")
@@ -216,7 +216,7 @@ async function host(root) {
 
     // Codex missing: listed with the reason, its models cannot be chosen, DSH works as before.
     const missingStatus = await rpc('partners/engines', {})
-    assert.deepEqual(missingStatus.codex, { state: 'missing', program: null, account: null, ownConfig: false, partners: [] }, 'the Settings · Models row: Codex not found')
+    assert.deepEqual(missingStatus.codex, { state: 'missing', program: null, account: null, ownConfig: false, partners: [] }, 'the Settings · Model engines row: Codex not found')
     assert.equal(missingStatus.dsh.state, 'connected')
     await assert.rejects(rpc('partners/engines', { partnerId: partner.id }), { code: 'bad-request' })
     let model = await rpc('partners/model', { chatId: partner.id })
@@ -341,7 +341,7 @@ async function host(root) {
     assert.deepEqual([evaEngine, evaModel], ['codex', 'gpt-5.5-mini'])
     assert.ok(log.spawned().length > 0, 'Codex ran')
 
-    // The Settings · Models row: where Codex comes from and who is signed in; disconnecting keeps Codex's own sign-in,
+    // The Settings · Model engines row: where Codex comes from and who is signed in; disconnecting keeps Codex's own sign-in,
     // takes its models away, survives finding Codex again, and restoring brings them back.
     const connectionFile = join(registry.root, 'codex-connection.json')
     let status = await rpc('partners/engines', {})
@@ -366,7 +366,7 @@ async function host(root) {
     for (const pid of codexProcesses) await until(() => !alive(pid), `Codex ${pid} to stop on disconnect`)
     model = await rpc('partners/model', { chatId: partner.id })
     assert.equal(model.catalog.sources.some(source => source.engine === 'codex'), false, 'no Codex model while disconnected')
-    assert.deepEqual(codexFailures(model), [{ engine: 'codex', id: 'codex', name: 'ChatGPT', code: 'disconnected', message: CODEX_DISCONNECTED_MESSAGE, action: '在设置的「模型」里恢复' }])
+    assert.deepEqual(codexFailures(model), [{ engine: 'codex', id: 'codex', name: 'ChatGPT', code: 'disconnected', message: CODEX_DISCONNECTED_MESSAGE, action: '在设置的「模型引擎」里恢复' }])
     await assert.rejects(rpc('partners/model/set', { chatId: eva.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-codex' }), error => error.code === 'engine-unavailable' && error.message === CODEX_DISCONNECTED_MESSAGE)
     await assert.rejects(rpc('partners/send', { chatId: partner.id, clientId: 'hx-disconnected', text: 'hx 断开后的一句' }), error => error.code === 'engine-unavailable' && error.message === CODEX_DISCONNECTED_MESSAGE, 'the partner on Codex says why it cannot answer')
     assert.equal(log.spawned().length, codexProcesses.length, 'nothing of Codex started while disconnected')

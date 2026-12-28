@@ -1,6 +1,6 @@
 // The Pi engine: one partner session is one session of the user's own `pi`,
 // driven over its RPC mode. Pi has no plan and no account: it runs on the API
-// keys the user gave to it in Settings → Models, handed to each process as it
+// keys the user gave to it in Settings → Model engines, handed to each process as it
 // starts and written nowhere (cli.js, bridge.js).
 //
 // What Pi does that shapes this engine, read in the docs and source of 1.10 and
@@ -550,7 +550,7 @@ export class PiEngine extends ProgramEngine {
   async runningRoute(route) {
     const chosen = route.model ? route : (await this.catalog()).fallback
     const model = chosen && await this.modelOf(chosen)
-    if (!model) throw new EngineError('model-unavailable', '这个模型的密钥现在不由 Pi 运行。在设置的「模型」里改回来，或换一个模型')
+    if (!model) throw new EngineError('model-unavailable', '这个模型的密钥现在不由 Pi 运行。在设置的「模型引擎」里改回来，或换一个模型')
     return { native: { provider: model.native, modelId: model.id }, model: `${model.provider}/${model.id}`, effort: model.efforts.includes(route.reasoningEffort) ? route.reasoningEffort : defaultEffort(model.efforts) ?? null }
   }
 

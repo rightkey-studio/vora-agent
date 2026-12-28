@@ -2,7 +2,7 @@ import * as React from 'react'
 import { AntigravityMark, OpencodeMark, PiMark } from './avatars.js'
 import { resetText } from './codex-source.js'
 
-// The official programs the user installs, as rows of Settings → Models beside the local Codex (the row shell comes
+// The official programs the user installs, as rows of Settings → Model engines beside the local Codex (the row shell comes
 // down as owner props): installed and updated with the publisher's own script on the user's click, or by a command to
 // copy where Vora cannot run it (Windows), signed in by the program itself, with the plan's quota, disconnected and
 // restored, and with or without the user's own setup of it; Pi, which runs on the user's API keys, is only installed and
@@ -124,10 +124,10 @@ const OPENCODE = Object.freeze({
 const PI = Object.freeze({
   id: 'pi', name: 'Pi', mark: h(PiMark), installHint: '从 Pi 官方下载安装，需要 Node.js',
   ready: ['已安装', 'ok'],
-  connected: () => '没有自带额度，在上面的 API 密钥里选它来运行',
-  missing: () => '没有自带额度，安装后可用你的 API 密钥运行',
+  missing: () => '没有自带额度，安装后可运行你的密钥',
 })
 
 export const AntigravitySource = props => h(ProgramSource, { ...props, program: ANTIGRAVITY })
 export const OpencodeSource = props => h(ProgramSource, { ...props, program: OPENCODE })
-export const PiSource = props => h(ProgramSource, { ...props, program: PI })
+// `keys` is how many of the user's API keys run on Pi.
+export const PiSource = ({ keys = 0, ...props }) => h(ProgramSource, { ...props, program: { ...PI, connected: () => (keys ? `运行 ${keys} 个密钥` : '在下方选择由它运行的密钥') } })

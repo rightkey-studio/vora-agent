@@ -64,6 +64,9 @@ async function host(root) {
     assert.equal((await status()).state, 'connected')
     await conductor.engine('dsh').setDefaultModel({ provider: 'mine', model: 'm2' })
     assert.equal((await preferences('preferences/default-model', {})).chosen, null)
+    // The settings page and the model menu of a conversation share one set of starred models.
+    await rpc('partners/model/favorite', { engine: 'dsh', provider: 'mine', model: 'm1', favorite: true })
+    assert.deepEqual((await preferences('preferences/default-model', {})).favorites, [{ engine: 'dsh', provider: 'mine', model: 'm1' }])
     for (const engine of ['pi', 'dsh']) {
       await move(engine)
       assert.deepEqual((await preferences('preferences/default-model', {})).current, { engine, provider: 'mine', model: 'm2' })

@@ -30,7 +30,6 @@ function install({ theme, lang, wide }) {
     'appearance/state': { plugin: { id: 'theme', enabled: true, revision: 'test', config: {} }, uploads: [] },
     'plugins/list': { plugins: ['news', 'content'].map(id => ({ moduleName: '@dsh-plugins/dsh-' + id, enabled: true, fiberPhase: 'active' })) },
     'plugins/catalog': { plugins: [], extensions: [], builtins: [] },
-    'execution/get': { sections: {} },
     'content/social/status': { ok: true, value: [
       { platform: 'douyin', state: 'disconnected', hasSavedSession: false },
       { platform: 'xiaohongshu', state: 'closed', hasSavedSession: false },
@@ -129,8 +128,8 @@ async function verify(width, height, theme, lang) {
     await $('[role=listbox]').waitFor({ state: 'detached' })
     assert(await $('[role=dialog]').isVisible())
     assert(await $('#language:focus').count())
-    await click('#plugins-tab')
-    for (let n = 0; n < 4; n++) await click('#content-toggle')
+    await click('#providers-tab')
+    await $('[data-engine=dsh]').waitFor()
     assert.equal(await page.evaluate(() => window.listenerCount()), count)
     if (motion && theme === 'light') {
       await click('#appearance-tab')

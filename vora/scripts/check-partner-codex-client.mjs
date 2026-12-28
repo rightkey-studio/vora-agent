@@ -255,7 +255,7 @@ try {
   await assert.rejects(listCodexModels(async () => ({ data: [], nextCursor: 'again' })), /cursor/)
   await assert.rejects(listCodexModels(async () => ({ nextCursor: null })), /Invalid Codex model list/)
 
-  // The Settings · Models row names each usage window by its length and says when it comes back.
+  // The Settings · Model engines row names each usage window by its length and says when it comes back.
   const { windowLabel, resetText } = await import('../packages/partners/ui/codex-source.js')
   assert.deepEqual([300, 10080, 43200, 1440, 7, null].map(windowLabel), ['5 小时额度', '本周额度', '30 天额度', '今日额度', '用量额度', '用量额度'])
   const now = Date.UTC(2026, 11, 9, 4)
