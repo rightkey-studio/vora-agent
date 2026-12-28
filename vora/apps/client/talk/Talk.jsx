@@ -21,6 +21,7 @@ import { Answered, Handed } from '../groups/Handed.jsx'
 import { jobLine } from '../partners/job.mjs'
 import { feedbackCopy, rateAnswer } from '../tools/Feedback.jsx'
 import { Failed, Fired, useRetry, useTasksOf } from '../schedules/Told.jsx'
+import { Noted } from './first.jsx'
 import { useTalkMotion } from './motion.mjs'
 import { isPicture, momentText, talkKeys, talkRows } from './rows.mjs'
 
@@ -105,8 +106,10 @@ function Said({ row, latest, last, name, parts, act, lang }) {
  * @param {{ view: object, dock: object, sent: object }} props.refs What scrolls, what lies over its end, and the key of the message just sent.
  * @param {object} props.on What the page does: everything in ACTIONS.
  * @param {{ key: string, node: object }[]} props.cards What else waits for the user, after everything said.
+ * @param {boolean} props.writing Whether the partner writes of its own accord (first.jsx).
+ * @param {string[] | null} props.greeting What it says in an empty chat while nothing can be answered.
  */
-export function Talk({ canvas, chat: given, chatId, partners, store, sending, live: busy, visible, ready, loadingOlder, refs, on, cards, own, t, lang }) {
+export function Talk({ canvas, chat: given, chatId, partners, store, sending, live: busy, visible, ready, loadingOlder, refs, on, cards, writing, greeting, own, t, lang }) {
   const notify = useToast()
   const { openPage } = useGeneral()
   const { partner, queue } = given
@@ -133,7 +136,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
   }, [unread, taken])
   // Older parts of the chat are being summed up while the user waits: that is not writing.
   const recalls = Boolean(chat.compacting)
-  const typing = recalls || replies && (!unread || taken === unread)
+  const typing = recalls || writing || replies && (!unread || taken === unread)
   const [keys] = useState(talkKeys)
   const icon = use?.icon, doing = use?.label
   const rows = useMemo(() => keys.name(said, typing ? { work, use: recalls ? null : use, recalls } : null), [said, typing, recalls, icon, doing])
@@ -186,6 +189,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
       case 'ask': return row.interaction === approval ? <Approval interaction={approval} name={name} own={own} disabled={!ready} onAnswer={does.answer} t={t} />
         : <QuestionCard interaction={row.interaction} onAnswer={answer => does.respond(row.interaction, answer)} />
       case 'other': return other(row)
+      case 'noted': return given.noted && <Noted {...{ chatId, notify, lang }} noted={given.noted} />
       case 'fired': return <Fired message={row.message} lang={lang} />
       case 'failed': return <Failed task={row.task} silent={row.silent} lang={lang} />
       default: return <Said {...{ row, name, parts, act, lang }} latest={index === rows.length - 1} last={index === mine} />
@@ -197,11 +201,12 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
     return <div key={row.name} id={row.id && 'pc-message-' + row.id} className={'pt-row pc-row' + (['time', 'fired'].includes(row.kind) ? ' pt-time' : '')} data-key={row.name} data-kind={row.kind} data-seq={row.message?.seq}
       data-role={{ me: 'user', partner: 'assistant' }[row.side]} data-typing={row.kind === 'typing' ? '' : undefined}
       data-joined={row.side && before?.side === row.side && before.state !== 'failed' ? '' : undefined}>{body(row, index)}</div>
-  }), [rows, parts, act, ready, busy, partners])
+  }), [rows, parts, act, ready, busy, partners, given.noted])
 
   return <ReplyContext.Provider value={reply}><Gallery>
-    {!moving.length && <div className="pt-empty"><PartnerAvatar partner={partner} /><b>{name}</b><small>{jobLine(partner)}</small></div>}
-    <div ref={list} className="pt-talk" data-empty={!moving.length || undefined}>
+    {!moving.length && !greeting && <div className="pt-empty"><PartnerAvatar partner={partner} /><b>{name}</b><small>{jobLine(partner)}</small></div>}
+    <div ref={list} className="pt-talk" data-empty={!moving.length && !greeting || undefined}>
+      {!moving.length && greeting?.map((line, index) => <div key={line} className="pt-row pc-row" data-kind="said" data-joined={index ? '' : undefined}><div className="pt-said" data-by="partner"><article className="gc-bubble"><p>{line}</p></article></div></div>)}
       {chat.hasMore && <Button variant="ghost" className="pc-older" disabled={loadingOlder} onClick={does.older}>{t.older}</Button>}
       {drawn}
       {cards.map(({ key, node }) => <div key={key} className="pt-row pc-row" data-key={key} data-kind="ask">{node}</div>)}

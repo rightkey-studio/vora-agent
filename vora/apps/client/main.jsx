@@ -9,6 +9,7 @@ import { AccountButton } from './account/AccountButton.jsx'
 import { CallCard } from './call/CallCard.jsx'
 import { CallDetails } from './call/CallDetails.jsx'
 import { Setup, beginSetup } from './setup/index.jsx'
+import { Tours } from './tour/index.jsx'
 import { VoiceKey } from './voice/KeyDialog.jsx'
 import { VoiceModel } from './voice/ModelDialog.jsx'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -122,7 +123,7 @@ function Group({ id, t, prefs, save, children, action, strip }) {
     moving.current?.cancel()
     moving.current = views.current.animate([{ height: start + 'px' }, { height: to.offsetHeight + 'px' }], { duration: 240, easing: 'cubic-bezier(.4, 0, .2, 1)' })
   }, [folded, prefs])
-  return <section className="side-group">
+  return <section id={'rail-' + id} className="side-group">
     <Button className="side-group-toggle" variant="ghost" aria-expanded={!folded} disabled={!prefs}
       onClick={() => save({ ...prefs, collapsed: { ...prefs.collapsed, [id]: !folded } })}>
       {t[id]}<Icon name="chevronDown" size={12} absoluteStrokeWidth={false} />
@@ -588,6 +589,13 @@ function Shell() {
     enterGroup(null)
     targetChat(chatId, true)
   }
+  /** What a tour points at is in sight: the sidebar with its partners, and what the mode begins with. */
+  function prepareTour(mode) {
+    if (preferences.collapsed) update({ collapsed: false })
+    if (prefs?.collapsed.partners) void save({ ...prefs, collapsed: { ...prefs.collapsed, partners: false } })
+    if (mode === 'canvas') desk.go({ kind: 'home' })
+    else void enterVora()
+  }
   /** The conversation takes the page, with the board beside it where there is room. */
   function leaveBoard() {
     if (!canSplit) return expand()
@@ -830,6 +838,7 @@ function Shell() {
       openProviders={() => { setSettingsTab('providers'); setSettings(true) }} visible={visible} notify={notify} onVisit={visit} onOpenGroup={openGroup}
       onOpen={destination => typeof destination === 'string' ? enterChat(destination) : close()}
       preview={{ chatId, place, close, enter: enterChat, dock: canDock ? page => openBeside(chatId, page) : null, float: () => setFloating({ chatId }) }} /></Recover>} />
+    <Tours mode={desk.mode} lang={preferences.lang} preferences={preferences} covered={settings} prepare={prepareTour} done={mode => { if (mode === 'work') focus('draft') }} />
     <Setup start={setupStart} lang={preferences.lang} desk={desk} preferences={preferences} />
     <Settings {...{ t, preferences, update, notify, refreshPlugins }} open={settings} setOpen={setSettings}
       tab={settingsTab} setTab={setSettingsTab} />

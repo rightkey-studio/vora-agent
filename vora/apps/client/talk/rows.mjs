@@ -152,7 +152,8 @@ export function talkRows({ items, inputs, paused, sending, live, interactions, s
         break
       default:
         if (item.kind === 'error' || message.content.kind === 'interrupted') leave()
-        if (fired) rows.push({ kind: 'fired', key, id: message.id, message })
+        if (message.content.kind === 'first-talk-noted') rows.push({ kind: 'noted', key })
+        else if (fired) rows.push({ kind: 'fired', key, id: message.id, message })
         else rows.push({ kind: 'other', key, item, next: items[index + 1], newest: index === items.length - 1, scheduled: failed.get(key) })
     }
     // An error offers to try again itself.

@@ -394,9 +394,11 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
   }
   /**
    * Says something to a partner. It shows at once and the composer is free for the next; what becomes of it shows on the message itself.
+   * @param {string} [words] Sent instead of what stands in the composer, which stays as it is.
    * @returns {string | null} The key under which it stands in the talk.
    */
-  function say(steer = false) {
+  function say(steer = false, words) {
+    if (words) return view.ready && !view.unknown ? outbox.add({ text: words, files: [], images: [], quote: null, steer: false, queues: false, begins: null }) : null
     const { files, images, quote, edit } = store.draft(chatId)
     const { text, chat: { queue, quick, replying, partner } } = view
     if (!view.ready || view.unknown || edit || !text.trim() && !images.length && !files.length) return null

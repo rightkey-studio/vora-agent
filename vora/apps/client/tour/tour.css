@@ -1,0 +1,38 @@
+/* The tour of a new installation (docs/onboarding). Her words and the steps look as on the first-run pages (setup/setup.css). */
+.tour { position:fixed; inset:0; z-index:var(--vora-z-scrim); color:var(--vora-ink); font-size:var(--vora-text); line-height:1.5; pointer-events:none; visibility:hidden; transition:opacity 240ms ease-out }
+.tour[data-ready] { visibility:visible }
+.tour-block { position:absolute; inset:0; pointer-events:auto }
+/* One light that goes from part to part. Without a part it is as large as the window. */
+.tour-light { --dark:rgb(0 0 0/56%); position:absolute; left:-40px; top:-40px; width:calc(100% + 80px); height:calc(100% + 80px); border-radius:40px; box-shadow:0 0 0 200vmax var(--dark),0 0 0 1px color-mix(in srgb,var(--vora-glow) 60%,transparent),0 0 32px color-mix(in srgb,var(--vora-glow) 26%,transparent); transition:left,top,width,height,border-radius; transition-duration:520ms; transition-timing-function:var(--vora-ease-enter); animation:tour-open 620ms var(--vora-ease-enter) backwards }
+:root[data-theme=light] .tour-light { --dark:rgb(14 18 28/52%) }
+
+.tour-card { position:absolute; left:0; top:0; box-sizing:border-box; width:264px; padding:14px 14px 12px 16px; border:1px solid var(--vora-edge-rail); border-radius:var(--vora-radius-card); background:var(--vora-elevate); box-shadow:var(--vora-shadow); pointer-events:auto; transition:transform 520ms var(--vora-ease-enter); animation:setup-appear 280ms ease-out 260ms backwards }
+.tour-words { animation:setup-appear 220ms ease-out 140ms backwards }
+.setup-ghost.tour-words { animation:setup-fade 110ms ease-out forwards }
+.tour-words > strong { display:block; padding-right:48px; font-size:var(--vora-title); font-weight:600; line-height:24px }
+.tour-words > p { margin:6px 0 0; color:var(--vora-muted); line-height:21px; word-break:keep-all; overflow-wrap:anywhere; text-wrap:balance; white-space:pre-line }
+/* The words that matter look as they do in the questions before. */
+.tour-words em { font-style:normal; font-weight:600; color:var(--vora-brand) }
+:root[data-theme=dark] .tour-words em { color:color-mix(in srgb,var(--vora-brand) 76%,var(--vora-ink)) }
+.tour-card > .tour-skip { position:absolute; top:12px; right:8px; color:var(--vora-faint) }
+.tour-card > footer { display:flex; align-items:center; gap:4px; margin-top:12px }
+.tour-card .setup-steps { margin-right:auto }
+.tour-card .setup-steps i { width:14px }
+.tour-arrow { position:absolute; width:20px; height:10px; overflow:visible; transition:left 520ms var(--vora-ease-enter),top 520ms var(--vora-ease-enter) }
+.tour-arrow path { fill:var(--vora-elevate) }
+.tour-arrow path + path { fill:none; stroke:var(--vora-edge-rail) }
+.tour-arrow[data-side=top] { left:calc(var(--along) - 10px); top:-10px }
+.tour-arrow[data-side=bottom] { left:calc(var(--along) - 10px); bottom:-10px; rotate:180deg }
+.tour-arrow[data-side=left] { left:-15px; top:calc(var(--along) - 5px); rotate:-90deg }
+.tour-arrow[data-side=right] { right:-15px; top:calc(var(--along) - 5px); rotate:90deg }
+
+/* She comes along a moment after the card. */
+.tour-her { position:absolute; left:0; top:0; width:160px; height:260px; transition:transform 560ms var(--vora-ease-enter) 40ms; animation:setup-appear 280ms ease-out 360ms backwards }
+.tour-her > .setup-vora { position:static; display:block; width:100%; height:100%; translate:none; filter:drop-shadow(0 6px 14px rgb(0 0 0/38%)) }
+
+.tour[data-leaving] { pointer-events:none }
+.tour[data-leaving] :is(.tour-card,.tour-her) { opacity:0; transition:opacity 160ms ease-out }
+.tour[data-leaving] .tour-block { display:none }
+@keyframes tour-open { from { left:-40px; top:-40px; width:calc(100% + 80px); height:calc(100% + 80px); border-radius:40px } }
+:root[data-motion=reduced] .tour,:root[data-motion=reduced] .tour * { animation:none !important; transition:none !important }
+@media (prefers-reduced-motion:reduce) { .tour,.tour * { animation:none !important; transition:none !important } }

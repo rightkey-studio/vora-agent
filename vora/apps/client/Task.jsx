@@ -44,6 +44,7 @@ import { Greeting } from './greeting.mjs'
 import { TasksButton } from './schedules/Told.jsx'
 import { Quoted } from './talk/Quoted.jsx'
 import { Talk } from './talk/Talk.jsx'
+import { Picks, useFirstTalk } from './talk/first.jsx'
 import './task.css'
 import './talk/talk.css'
 
@@ -62,7 +63,7 @@ const labels = {
     confirmChange: '确认更改', cancel: '取消', expand: '放大输入框', shrink: '缩小输入框',
     fullWarning: '完全访问可修改任意文件并联网执行命令，后续操作将无需审批。', switchEngine: '切换引擎会新开一段底层会话，仅带入最近的对话及摘要。',
     connecting: '正在连接', ready: '已连接', offline: '连接中断，正在恢复', untitled: '新对话', create: '新建对话',
-    placeholder: name => name ? '给 ' + name + ' 发消息' : '发消息', meanwhile: '继续聊天，不影响后台任务', toPlan: '说说要做什么，先出计划', toRevise: '说说计划哪里要改', noPlan: name => name + ' 没有计划模式', planGone: name => name + ' 没有计划模式，已关闭', empty: name => '和 ' + name + ' 说点什么吧',
+    placeholder: name => !name ? '发消息' : /^[\x21-\x7e]/u.test(name) ? '给 ' + name + ' 发消息' : '给' + name + '发消息', meanwhile: '继续聊天，不影响后台任务', toPlan: '说说要做什么，先出计划', toRevise: '说说计划哪里要改', noPlan: name => name + ' 没有计划模式', planGone: name => name + ' 没有计划模式，已关闭', empty: name => '和 ' + name + ' 说点什么吧',
     send: '发送', stop: '停止', reject: '拒绝', allow: '批准', confirm: '需要批准',
     messages: '对话消息',
     unknown: '正在确认消息是否送达', undelivered: '消息未送达，请重新发送', queued: '消息已排队',
@@ -152,7 +153,8 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const { preferences, openPage } = useGeneral()
   const [view, render] = useState(initial)
   const [modelsVersion, reloadModels] = React.useReducer(value => value + 1, 0)
-  const [modelMissing, setModelMissing] = useState(false)
+  // null until the models were read.
+  const [modelReady, setModelReady] = useState(null), modelMissing = modelReady === false
   const [pickRequest, requestModelPick] = React.useReducer(value => value + 1, 0)
   const refreshModels = useRef(() => {
     const session = commands.current
@@ -211,7 +213,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
     if (target?.managePartner) setDialog({ action: 'manage', partnerId: target.managePartner, page: target.page })
   }, [target])
   const { chat, ready, sending, unknown, store, id } = view
-  useEffect(() => { setModelMissing(false) }, [id])
+  useEffect(() => { setModelReady(null) }, [id])
   const { files = [], images = [], quote, edit } = view.draft ?? {}
   const text = edit ? view.draft.text : view.text
   const interaction = chat?.interactions.find(row => row.kind === 'approval')
@@ -245,7 +247,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const plan = chat ? openPlan(chat.messages, chat.queue.starting?.planId) : null
   // What the user may say next, once the last round is answered and nothing is in the composer.
   const answered = chat?.messages.at(-1)?.seq
-  const suggestible = Boolean(preferences.suggestions && visible && answered && empty && !quote && !edit && !live && !tasks.length && !asks.length && !planning && !locked && !paused && !engineOff)
+  const suggestible = Boolean(preferences.suggestions && visible && answered && empty && !quote && !edit && !live && !tasks.length && !asks.length && !chat.first && !planning && !locked && !paused && !engineOff)
   const suggestion = suggestible && view.suggestion?.revision === answered ? view.suggestion.text : null
   useEffect(() => {
     if (suggestible) void commands.current.suggest().catch(() => { /* No suggestion then. */ })
@@ -269,6 +271,8 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
     if (ready) onContext?.({ chatId: id, project: workspace && { ...workspace, projectId: chat.task.project.id }, projectId: chat?.task?.project?.id, partner: Boolean(chat?.partner), title, face })
   }, [onContext, ready, id, workspace, chat?.task?.project?.id, Boolean(chat?.partner), title, face?.id, face?.avatar])
   const uncovered = useGateClear()
+  const first = useFirstTalk({ chat, here: visible && uncovered && ready && !preview && !settingsOpen, ready: modelReady, lang, report: error => commands.current.report(error) })
+  const picks = first.open && empty && !live && !asks.length && !edit && !quote && !view.outbox?.length && !modelMissing
   const stage = useRef(null)
   const outfit = useOutfit(preferences)
   useEffect(() => starting && uncovered ? mountSeason(stage.current, '.task-entry, .task-desk[data-outfit]') : undefined, [starting, uncovered])
@@ -406,7 +410,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const modelControls = chat && <ModelControls key={[id, view.opened, modelsVersion].join(':')} call={window.vora.request}
     unavailable={phase => !talk ? setUp(phase) : phase !== 'loading' && <div className="pc-composer-chip"><span>{t.noModel[phase]}</span>{setUp(phase)}</div>} picker={!talk} onPermissions={talk ? setPermissions : undefined} chatId={id} permission={Boolean(chat.partner || chat.task?.project)} onNotice={notify}
     onOpenEngines={openProviders} onSetup={openProviders}
-    onModelReady={ready => setModelMissing(!ready)} pickRequest={pickRequest}
+    onModelReady={(ready, read) => setModelReady(ready ? read || null : false)} pickRequest={pickRequest}
     conversed={chat.messages.some(row => row.role === 'user')}
     engineSwitch={chat.messages.findLast(row => row.role === 'agent_switch')?.id}
     modelChange={[worker?.id, chat.messages.findLast(row => row.content?.kind === 'model-change')?.id].join(':')}
@@ -445,7 +449,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
             const node = event.currentTarget
             pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80
           }}>
-          {talk ? <Talk key={id} {...{ canvas, chat, store, live, visible, ready, own, t, lang }} chatId={id} partners={roster.partners} sending={view.outbox} loadingOlder={view.loadingOlder}
+          {talk ? <Talk key={id} {...{ canvas, store, live, visible, ready, own, t, lang }} chat={first.chat} writing={first.writing} greeting={first.greeting} chatId={id} partners={roster.partners} sending={view.outbox} loadingOlder={view.loadingOlder}
             refs={{ view: scroll, dock, sent }} on={talkDoes} cards={cards} /> : <div className="task-column">
             {chat?.hasMore && <Button variant="ghost" className="pc-older" disabled={view.loadingOlder} onClick={() => {
               before.current = scroll.current.scrollHeight - scroll.current.scrollTop
@@ -490,6 +494,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
             commands.current.save(prompt)
             input.current?.focus()
           }} />}
+          {picks && <Picks first={chat.first} disabled={locked || paused || engineOff} lang={lang} pick={text => { wrote.current = true; sent.current = commands.current.say(false, text); input.current?.focus() }} />}
           <div className="task-entry" data-tray={starting}>
           {starting && <div className="task-tray">
             <TaskMenu label={draftProject?.name ?? t.noProject} icon="folder" disabled={disabled} items={[

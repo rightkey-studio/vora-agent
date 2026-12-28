@@ -11,6 +11,8 @@ import { useSeason } from '../appearance/index.jsx'
 import { SETUP_ATTRIBUTE, useAdmitted } from '../gate.mjs'
 import { Bubble, Leaf, useWriting } from './Bubble.jsx'
 import { useEngines } from './Engines.jsx'
+import { keepWant } from '../talk/first.jsx'
+import { tour } from '../tour/state.mjs'
 import { labels } from './labels.mjs'
 import { beginSetup, keepStep } from './progress.mjs'
 import { Modes, Question } from './Questions.jsx'
@@ -105,12 +107,15 @@ export function Setup({ start, lang, desk, preferences }) {
   if (!open && !closing) return null
   function begin(mode, answers) {
     window.vora.request('desktop/survey/submit', { version: VERSION, answers, lang }).catch(error => console.error('[setup] answers:', error))
+    const want = QUESTIONS.find(({ id }) => id === 'want')
+    keepWant(want.options.filter(({ id }) => answers.want?.includes(id)).map(({ label }) => label[lang]).join(lang === 'zh' ? '，' : ', '))
     enter(mode)
     if (mode === 'canvas' && session.getSnapshot().session?.status !== 'signed-in') { session.requestFor('canvas'); go('login') }
     else { void session.skip(); go('engines') }
   }
   function leave() {
     setClosing(true)
+    tour.arm()
     go('done')
     // Its page was not there to be opened when the mode was chosen.
     if (desk.mode === 'canvas') change('canvas')

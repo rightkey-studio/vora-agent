@@ -25,7 +25,7 @@ const result = await build({
 const script = result.outputFiles.find(file => file.path.endsWith('.js')).text
 
 async function until(check) {
-  for (let tries = 0; tries < 200; tries++) {
+  for (let tries = 0; tries < 400; tries++) {
     if (check()) return
     await delay(10)
   }
@@ -33,18 +33,19 @@ async function until(check) {
 }
 
 /** A page with one partner, whose Host does with a message what `send` says. */
-async function page(t, { messages = [], running = false, send, clear, status = 'unknown', kept, begins }) {
+async function page(t, { messages = [], running = false, send, clear, status = 'unknown', kept, begins, first = null, noted = null, model = 'm', armed, moves }) {
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://fixture.invalid/', pretendToBeVisual: true, runScripts: 'outside-only' })
   const { document } = window
   t.after(() => { window.dispose?.(); window.close() })
-  window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
+  window.matchMedia = query => ({ matches: !(moves && query.includes('reduced-motion')), addEventListener() {}, removeEventListener() {} })
   window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
   window.Element.prototype.animate = () => ({ finished: Promise.resolve() })
   if (kept) window.localStorage.setItem('outbox:clara', JSON.stringify(kept))
   if (begins) window.localStorage.setItem('begins:clara', JSON.stringify(begins))
+  if (armed) window.localStorage.setItem('vora.tour.v1', JSON.stringify(armed))
   const told = new Set(), tell = event => { for (const fn of told) fn(event) }
   const host = { calls: [], chat: { partner: { id: 'clara', name: '知夏', jobTitle: '内容策划', running, status: 'active' }, messages, hasMore: false, interactions: [], work: [],
-    cleared: 0, queue: { inputs: [], paused: false }, streaming: { text: '', reasoning: '' }, cursor: { epoch: 'e', seq: 0 } } }
+    first, noted, cleared: 0, queue: { inputs: [], paused: false }, streaming: { text: '', reasoning: '' }, cursor: { epoch: 'e', seq: 0 } } }
   window.vora = { subscribe: fn => { told.add(fn); return () => told.delete(fn) }, async request(method, payload) {
     host.calls.push([method, payload])
     switch (method) {
@@ -57,11 +58,11 @@ async function page(t, { messages = [], running = false, send, clear, status = '
       case 'partners/status': return { status }
       case 'partners/send': return send(payload)
       case 'partners/clear': return clear()
-      case 'partners/respond': return {}
+      case 'partners/respond': case 'partners/first-talk/begin': case 'partners/first-talk/set': case 'desktop/companion/set': return {}
       case 'workspaces/list': return { workspaces: [] }
       case 'projects/list': return { projects: [] }
       case 'partners/list': return { partners: [] }
-      case 'partners/model': return { catalog: { sources: [{ engine: 'dsh', id: 'p', models: [{ id: 'm', name: 'M' }] }] }, picks: { favorites: [], recent: [] }, route: { engine: 'dsh', provider: 'p', model: 'm' },
+      case 'partners/model': return { catalog: { sources: [{ engine: 'dsh', id: 'p', models: [{ id: 'm', name: 'M' }] }] }, picks: { favorites: [], recent: [] }, route: { engine: 'dsh', provider: 'p', model },
         permissionModes: { current: 'ask', options: [{ id: 'ask', name: '请求批准' }, { id: 'full', name: '完全访问' }] } }
       case 'partners/model/describe': return {}
       default: throw Error(method)
@@ -119,7 +120,7 @@ test('a message that did not go out stays, with the way to send the same one aga
   lost = false
   document.querySelector('.pt-under button').click()
   await until(() => host.calls.filter(([method]) => method === 'partners/send').length === 3)
-  const [first, , again] = host.calls.filter(([method]) => method === 'partners/send').map(([, payload]) => payload)
+  const [first, , again] = host.calls.filter(([method]) => method === 'partners/send').map(([, payload]) => ({ ...payload }))
   assert.deepEqual([again.clientId, again.text], [first.clientId, '第一句'])
 })
 
@@ -201,4 +202,54 @@ test('a wish to open a group, its answer and a plan stand in the talk after what
   await until(() => document.querySelector('.tb-plan'))
   assert.deepEqual(kinds(), ['time', 'said', 'other', 'ask'])
   assert.equal(document.querySelector('[data-kind="other"] .gc-from').textContent, '周报')
+})
+
+const WAITING = { step: 'waiting', choices: [], offers: [] }
+const HELLO = { id: 'h', seq: 1, clientId: 'first-talk:hello', role: 'assistant', content: { text: '你好，我是 Vora。', quick: 1 }, createdAt: 1 }
+const WHO = { ...HELLO, id: 'w', seq: 2, clientId: 'first-talk:who', content: { text: '先认识一下，我该怎么称呼你？', quick: 1 } }
+const said = document => [...document.querySelectorAll('.gc-bubble')].filter(node => !node.querySelector('.gc-typing')).map(node => node.textContent)
+const asked = (host, name) => host.calls.filter(([method]) => method === name).map(([, payload]) => ({ ...payload }))
+
+test('a new user is spoken to first: one line after the other, then answers to pick, which are sent as they are', async t => {
+  const { document, host, change, field, mine } = await page(t, { first: WAITING, moves: true, send: () => new Promise(() => {}) })
+  await until(() => asked(host, 'partners/first-talk/begin').length)
+  assert.deepEqual(asked(host, 'partners/first-talk/begin'), [{ chatId: 'clara', lang: 'zh', want: '' }])
+  assert.deepEqual(asked(host, 'desktop/companion/set'), [{ enabled: true }], 'she comes out on the desktop')
+  change({ messages: [HELLO, WHO], first: { step: 'call', choices: [{ text: '叫我 Castle' }, { text: '先跳过', quiet: true }], offers: [] } })
+  await until(() => document.querySelector('.gc-typing'))
+  assert.ok(!document.querySelector('.pt-choices'))
+  await until(() => said(document).length === 1 && document.querySelector('.gc-typing'))
+  await until(() => said(document).length === 2)
+  await until(() => document.querySelector('.pt-choices'))
+  assert.deepEqual(said(document), [HELLO.content.text, WHO.content.text])
+  ;[...document.querySelectorAll('.pt-choices button')][0].click()
+  await until(() => asked(host, 'partners/send').length)
+  assert.equal(asked(host, 'partners/send')[0].text, '叫我 Castle')
+  assert.deepEqual([mine(), field().value], [['叫我 Castle'], ''])
+  await until(() => !document.querySelector('.pt-choices'))
+  assert.equal(asked(host, 'partners/first-talk/begin').length, 1)
+})
+
+test('she waits for the tour, and without a model says only what is missing', async t => {
+  const touring = await page(t, { first: WAITING, armed: { seen: [] } })
+  await delay(150)
+  assert.deepEqual([asked(touring.host, 'partners/first-talk/begin'), asked(touring.host, 'desktop/companion/set')], [[], []])
+  const bare = await page(t, { first: WAITING, model: '', armed: { seen: ['work'] } })
+  await until(() => said(bare.document).length === 2)
+  assert.deepEqual(said(bare.document), ['你好，我是 Vora。', '先接一个模型，我们就能开始了。'])
+  assert.deepEqual(asked(bare.host, 'partners/first-talk/begin'), [])
+})
+
+test('the card of what she noted changes it where it stands', async t => {
+  const { document, host } = await page(t, { messages: [{ id: 'n', seq: 1, role: 'notice', content: { kind: 'first-talk-noted' }, createdAt: 1 }], noted: { call: '老康', style: '', name: '小满' },
+    first: { step: 'offers', choices: [], offers: ['陪我演一场戏'] } })
+  await until(() => document.querySelector('.pt-noted') && document.querySelector('.vora-hero-task'))
+  assert.deepEqual([...document.querySelectorAll('.pt-noted dd')].map(node => node.textContent), ['老康', '默认', '小满'])
+  document.querySelector('[aria-label="修改称呼你"]').click()
+  await until(() => document.querySelector('.pt-noted input'))
+  const input = document.querySelector('.pt-noted input')
+  input.value = ' 阿堡 '
+  input.dispatchEvent(new input.ownerDocument.defaultView.KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' }))
+  await until(() => asked(host, 'partners/first-talk/set').length)
+  assert.deepEqual(asked(host, 'partners/first-talk/set'), [{ chatId: 'clara', call: '阿堡' }])
 })

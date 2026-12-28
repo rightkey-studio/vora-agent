@@ -7,14 +7,15 @@ import { calls, onLine, useCall } from '../call/store.mjs'
 import { useCompanion } from '../companion/settings.mjs'
 import { shortcutLabel, useGeneral } from '../general/index.jsx'
 import { nativeMenuShortcut } from '../general/preferences.mjs'
+import { tour } from '../tour/state.mjs'
 import { session } from './index.jsx'
 import './account.css'
 
 const labels = {
   zh: { account: (name, credits) => `账户：${name}${credits ? `，画布积分 ${credits}` : ''}`, guest: '未登录', credits: '画布积分', unread: '暂时读不到',
-    theme: '外观', themes: { light: '浅色', dark: '深色', system: '跟随系统' }, language: '语言', companion: '桌面伙伴', call: '实时通话', hangUp: '挂断通话', signIn: '登录', settings: '设置', signOut: '退出登录' },
+    theme: '外观', themes: { light: '浅色', dark: '深色', system: '跟随系统' }, language: '语言', companion: '桌面伙伴', call: '实时通话', hangUp: '挂断通话', tour: '新手引导', signIn: '登录', settings: '设置', signOut: '退出登录' },
   en: { account: (name, credits) => `Account: ${name}${credits ? `, canvas credits ${credits}` : ''}`, guest: 'Not signed in', credits: 'Canvas credits', unread: 'Unavailable',
-    theme: 'Theme', themes: { light: 'Light', dark: 'Dark', system: 'System' }, language: 'Language', companion: 'Companion', call: 'Live call', hangUp: 'Hang up', signIn: 'Sign in', settings: 'Settings', signOut: 'Sign out' },
+    theme: 'Theme', themes: { light: 'Light', dark: 'Dark', system: 'System' }, language: 'Language', companion: 'Companion', call: 'Live call', hangUp: 'Hang up', tour: 'Tour', signIn: 'Sign in', settings: 'Settings', signOut: 'Sign out' },
 }
 const LANGUAGES = [{ value: 'zh', label: '中文' }, { value: 'en', label: 'English' }]
 
@@ -51,6 +52,7 @@ export function AccountButton({ showSettings, update, vora }) {
     { icon: 'smile', label: t.companion, badge: <Beta of="companion" />, on: Boolean(companion?.enabled), disabled: !companion, onSelect: value => setCompanion('enabled', value) },
     { separator: true },
     calling ? { icon: 'callEnd', label: t.hangUp, onSelect: calls.hangUp } : { icon: 'call', label: t.call, badge: <Beta of="call" />, disabled: !vora, onSelect: () => calls.start(vora) },
+    { icon: 'help', label: t.tour, onSelect: tour.replay },
     { icon: 'settings', label: t.settings, keys: keys ? keys.split(' ') : undefined, onSelect: () => showSettings() },
     ...(account ? [{ icon: 'signOut', label: t.signOut, disabled: state.busy === 'sign-out', onSelect: session.signOut }] : []),
   ]
