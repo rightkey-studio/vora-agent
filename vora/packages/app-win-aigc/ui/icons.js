@@ -27,8 +27,6 @@ import {
   FolderOpenIcon,
   Image02Icon,
   Loading03Icon,
-  PauseIcon,
-  PlayIcon,
   RefreshIcon,
   RotateClockwiseIcon,
   Search01Icon,
@@ -39,6 +37,7 @@ import {
   VolumeHighIcon,
   VolumeMute02Icon,
 } from '@hugeicons/core-free-icons'
+import { PauseSolid, PlaySolid } from '../../icons/solid.mjs'
 
 const h = React.createElement
 
@@ -69,8 +68,8 @@ export const RetryIcon = icon(RotateClockwiseIcon, 16)
 export const FolderIcon = icon(FolderOpenIcon, 16)
 export const UploadIcon = icon(Upload02Icon, 16)
 export const CopyIcon = icon(Copy01Icon, 14)
-export const PlayGlyph = icon(PlayIcon, 16)
-export const PauseGlyph = icon(PauseIcon, 16)
+export const PlayGlyph = icon(PlaySolid, 16)
+export const PauseGlyph = icon(PauseSolid, 16)
 export const VolumeOnGlyph = icon(VolumeHighIcon, 16)
 export const VolumeOffGlyph = icon(VolumeMute02Icon, 16)
 

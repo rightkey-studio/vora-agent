@@ -1,7 +1,8 @@
 import * as React from 'react'
 import { Dialog, DropdownMenu, RadioGroup, Tabs, Tooltip } from 'radix-ui'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Album02Icon, ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon, ArrowUp01Icon, Cancel01Icon, FavouriteIcon, LinkSquare01Icon, PlayIcon, RefreshIcon, Search01Icon, Settings01Icon, SquareLock02Icon, StarIcon, Tick02Icon } from '@hugeicons/core-free-icons'
+import { Album02Icon, ArrowDown01Icon, ArrowLeft01Icon, ArrowRight01Icon, ArrowUp01Icon, Cancel01Icon, FavouriteIcon, LinkSquare01Icon, RefreshIcon, Search01Icon, Settings01Icon, SquareLock02Icon, StarIcon, Tick02Icon } from '@hugeicons/core-free-icons'
+import { PlaySolid } from '../../icons/solid.mjs'
 import { SocialBrowserState } from '../social-state.mjs'
 import { PLATFORM_CATALOG, closedMessage, isPlatformOpen } from '../social-catalog.mjs'
 import { PARSE_PLATFORM_NAMES, ParseStore, isKept, isWorking } from '../parse-state.mjs'
@@ -58,7 +59,7 @@ function WorkCard({ work, selected, onOpen, downloads }) {
     h('button', { type: 'button', className: 'org-social-card-open', onClick: event => onOpen(work, event), 'aria-label': '预览 ' + nameOf(work), 'aria-current': selected ? 'true' : undefined },
       h('span', { className: 'org-social-cover' },
         work.cover && !broken ? h('img', { src: work.cover, alt: '', loading: 'lazy', onError: () => setBroken(true) }) : h('span', { className: 'org-social-cover-missing' }, '封面不可用'),
-        h('span', { className: 'org-social-kind', 'aria-label': work.type === 'video' ? '视频' : images ? '图文，' + images + ' 张' : '图文' }, icon(work.type === 'video' ? PlayIcon : Album02Icon, 12), images ? images : null),
+        h('span', { className: 'org-social-kind', 'aria-label': work.type === 'video' ? '视频' : images ? '图文，' + images + ' 张' : '图文' }, icon(work.type === 'video' ? PlaySolid : Album02Icon, 12), images ? images : null),
         work.author && !taken ? h('span', { className: 'org-social-hover-author', 'aria-hidden': true },
           work.authorAvatar ? h('img', { src: work.authorAvatar, alt: '' }) : h('span', { className: 'org-social-avatar' }, work.author.slice(0, 1)), h('span', null, work.author)) : null,
         isKept(record) && !taken ? h('span', { className: 'org-social-parsed' }, record.only ? '已下载 ' + record.only.length + ' 张' : '已下载') : null),

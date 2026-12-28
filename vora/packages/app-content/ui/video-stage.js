@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { PauseIcon, PlayIcon, VolumeHighIcon, VolumeMute02Icon } from '@hugeicons/core-free-icons'
+import { VolumeHighIcon, VolumeMute02Icon } from '@hugeicons/core-free-icons'
+import { PauseSolid, PlaySolid } from '../../icons/solid.mjs'
 
 const h = React.createElement
 const { useEffect, useRef, useState } = React
@@ -35,9 +36,9 @@ export const VideoStage = React.forwardRef(function VideoStage({ src, poster, ti
       onTimeUpdate: event => setTime(event.currentTarget.currentTime),
       onLoadedMetadata: event => { const node = event.currentTarget; setDuration(node.duration); if (node.videoWidth && node.videoHeight) onRatio?.(node.videoWidth / node.videoHeight) },
       onError }),
-    playing ? null : h('button', { type: 'button', className: 'org-video-big', 'aria-label': '播放', onClick: toggle }, icon(PlayIcon, 22)),
+    playing ? null : h('button', { type: 'button', className: 'org-video-big', 'aria-label': '播放', onClick: toggle }, icon(PlaySolid, 22)),
     h('div', { className: 'org-video-bar' },
-      h('button', { type: 'button', className: 'org-video-button', 'aria-label': playing ? '暂停' : '播放', onClick: toggle }, icon(playing ? PauseIcon : PlayIcon)),
+      h('button', { type: 'button', className: 'org-video-button', 'aria-label': playing ? '暂停' : '播放', onClick: toggle }, icon(playing ? PauseSolid : PlaySolid)),
       h('span', { className: 'org-video-time' }, clock(time) + ' / ' + clock(duration)),
       h('div', { ref: track, className: 'org-video-track', role: 'slider', 'aria-label': '播放进度', 'aria-valuemin': 0, 'aria-valuemax': Math.round(duration), 'aria-valuenow': Math.round(time), 'aria-valuetext': clock(time),
         onPointerDown: event => { event.currentTarget.setPointerCapture?.(event.pointerId); seek(event) },
