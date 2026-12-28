@@ -52,7 +52,6 @@ export const WIN_AIGC_CSS = `
   --wa-pop-out:var(--vora-pop-out,130ms cubic-bezier(.4,0,1,1));
   --wa-ease-enter:var(--vora-ease-enter,cubic-bezier(.16,1,.3,1));
   --wa-motion-caret:var(--vora-motion-caret,240ms cubic-bezier(.4,0,.2,1));
-  --wa-motion-press:var(--vora-motion-press,160ms cubic-bezier(.23,1,.32,1));
   container:winaigc/inline-size;
   position:relative;display:block;box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;overflow:clip;
   background:transparent;color:var(--wa-t1);
@@ -106,10 +105,9 @@ export const WIN_AIGC_CSS = `
   border:1px solid var(--wa-edge-float);border-radius:var(--wa-radius-full);
   background:color-mix(in srgb,var(--wa-t1) 5%,transparent);
   color:var(--wa-t1);font-size:12px;font-weight:500;white-space:nowrap;
-  transition:background-color var(--wa-fast),border-color var(--wa-fast),transform var(--wa-motion-press);
+  transition:background-color var(--wa-fast),border-color var(--wa-fast);
 }
 .wa-env-capsule:hover,.wa-env-capsule[data-state="open"]{background:var(--wa-hover);border-color:var(--wa-line2)}
-.wa-env-capsule:active{transform:scale(.97)}
 .wa-env-vram{color:var(--wa-t2);font-family:var(--wa-mono);font-size:11px;font-variant-numeric:tabular-nums}
 .wa-vram-ring{display:block;flex:none}
 .wa-vram-ring-track{fill:none;stroke:var(--wa-line);stroke-width:2}
@@ -146,7 +144,7 @@ export const WIN_AIGC_CSS = `
   border-radius:var(--wa-radius-card);
   border:1px solid var(--wa-edge-inner);
   background:var(--wa-surface);
-  transition:border-color var(--wa-fast),transform var(--wa-motion-press);
+  transition:border-color var(--wa-fast);
 }
 .wa-card-asset{cursor:pointer}
 .wa-card-asset:hover{border-color:var(--wa-line2)}
@@ -200,10 +198,9 @@ export const WIN_AIGC_CSS = `
   border:0;border-radius:var(--wa-radius-full);
   background:rgb(17 17 17 / 74%);color:var(--wa-on-media);
   font-size:12px;font-weight:500;white-space:nowrap;
-  transition:background-color var(--wa-fast),transform var(--wa-motion-press);
+  transition:background-color var(--wa-fast);
 }
 .wa-card-pill-btn:hover{background:rgb(17 17 17 / 90%)}
-.wa-card-pill-btn:active{transform:scale(.96)}
 
 /* U-110 Video card hover mini controls at bottom-right */
 .wa-card-video-controls{
@@ -362,7 +359,7 @@ export const WIN_AIGC_CSS = `
   position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;
   height:32px;padding:0 16px;border:1px solid transparent;border-radius:var(--wa-radius-button);
   background:transparent;color:var(--wa-t1);font-size:13px;font-weight:500;line-height:1;white-space:nowrap;
-  transition:background-color var(--wa-fast),color var(--wa-fast),border-color var(--wa-fast),transform var(--wa-motion-press);
+  transition:background-color var(--wa-fast),color var(--wa-fast),border-color var(--wa-fast);
 }
 .wa-button-label{display:inline-flex;align-items:center;gap:6px}
 .wa-button[data-size="sm"]{height:28px;padding:0 12px;font-size:12px}
@@ -380,7 +377,6 @@ export const WIN_AIGC_CSS = `
 .wa-button[data-variant="quiet"]:hover:not(:disabled,[aria-busy="true"]){background:var(--wa-hover);color:var(--wa-t1)}
 .wa-button[data-variant="danger"]{border-color:var(--wa-line2);color:var(--wa-error)}
 .wa-button[data-variant="danger"]:hover:not(:disabled,[aria-busy="true"]){background:var(--wa-error-soft);border-color:var(--wa-error)}
-.wa-button:active:not(:disabled,[aria-busy="true"]){transform:scale(.97)}
 .wa-button:disabled{opacity:.4;cursor:default}
 .wa-button[aria-busy="true"]{opacity:1;cursor:progress}
 .wa-button[aria-busy="true"] .wa-button-label{opacity:0}
@@ -392,13 +388,12 @@ export const WIN_AIGC_CSS = `
   display:inline-flex;flex:none;align-items:center;justify-content:center;
   width:32px;height:32px;padding:0;border:0;border-radius:var(--wa-radius-button);
   background:transparent;color:var(--wa-t2);
-  transition:background-color var(--wa-fast),color var(--wa-fast),transform var(--wa-motion-press);
+  transition:background-color var(--wa-fast),color var(--wa-fast);
 }
 .wa-icon-button[data-size="sm"]{width:28px;height:28px}
 .wa-icon-button[data-size="xs"]{width:24px;height:24px;border-radius:50%}
 .wa-icon-button:hover:not(:disabled){background:var(--wa-hover);color:var(--wa-t1)}
 .wa-icon-button[aria-pressed="true"]{background:var(--wa-selected);color:var(--wa-t1)}
-.wa-icon-button:active:not(:disabled){transform:scale(.96)}
 .wa-icon-button:disabled{opacity:.4;cursor:default}
 
 /* Select & Popover panels (DESIGN.md §5.1, §6.3: edgeless thick glass, 16px radius, 6px padding) */
@@ -408,10 +403,9 @@ export const WIN_AIGC_CSS = `
   border:0;border-radius:var(--wa-radius-button);
   background:color-mix(in srgb,var(--wa-t1) 5%,transparent);
   color:var(--wa-t1);font-size:12px;font-weight:500;white-space:nowrap;
-  transition:background-color var(--wa-fast),transform var(--wa-motion-press);
+  transition:background-color var(--wa-fast);
 }
-.wa-select-trigger:hover:not(:disabled),.wa-select-trigger[data-state="open"]{background:var(--wa-hover)}
-.wa-select-trigger:active:not(:disabled){transform:scale(.97)}
+.wa-select-trigger:hover:not(:disabled),.wa-select-trigger:is([data-state="open"],[data-held]){background:var(--wa-hover)}
 .wa-select-trigger:disabled{opacity:.45;cursor:default}
 .wa-select-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wa-chevron{flex:none;color:var(--wa-t3);transition:transform var(--wa-motion-caret)}

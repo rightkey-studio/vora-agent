@@ -10,6 +10,10 @@
 // - Each time the pointer enters, the layer fades in on the target row and
 //   then glides; leaving fades it out. Keyboard input follows the primitive's
 //   `data-highlighted` row.
+// - A row whose menu is open keeps the layer while the pointer is elsewhere, so the
+//   row needs no ground of its own. A modal menu takes the pointer from the panel
+//   without it having moved: until the panel gets it back it is followed on the
+//   document, and the row under it still has the layer when the menu closes.
 // - Only transform and opacity animate; size snaps. Reduced motion drops the slide.
 // - Rows marked `data-menu-row` take part; `data-disabled` rows never get it.
 //   The row under the layer carries `data-menu-active`, so its weight follows it.
@@ -31,10 +35,12 @@ export function attachMenuHighlight(panel, layer, { keyboardSource } = {}) {
   const view = panel.ownerDocument.defaultView
   let pointer = null
   let input = 'keyboard'
+  let away = null
   let active = null
   const reduced = () => panel.ownerDocument.documentElement.dataset.motion === 'reduced' || typeof view.matchMedia === 'function' && view.matchMedia('(prefers-reduced-motion: reduce)').matches
   let rowCache = null
   const rows = () => (rowCache ??= [...panel.querySelectorAll(`[${MENU_ROW}]`)])
+  const isOpen = row => row.dataset.state === 'open'
   const eligible = row => Boolean(row?.isConnected && !row.hasAttribute('data-disabled'))
 
   // Client rects include an open animation's scale; the layer lives in layout pixels.
@@ -89,7 +95,8 @@ export function attachMenuHighlight(panel, layer, { keyboardSource } = {}) {
   }
 
   const update = () => {
-    const target = input === 'pointer' && pointer ? nearest(pointer.x, pointer.y) : rows().find(row => row.hasAttribute('data-highlighted')) ?? null
+    const target = input === 'pointer' && pointer ? nearest(pointer.x, pointer.y)
+      : rows().find(row => row.hasAttribute('data-highlighted')) ?? rows().find(isOpen) ?? (away && nearest(away.x, away.y))
     show(eligible(target) ? target : null)
   }
 
@@ -106,18 +113,26 @@ export function attachMenuHighlight(panel, layer, { keyboardSource } = {}) {
   }
   const schedule = () => { if (!frame) frame = view.requestAnimationFrame(flush) }
   const onScroll = () => { replace = true; schedule() }
-  const onMove = event => { input = 'pointer'; pointer = { x: event.clientX, y: event.clientY }; schedule() }
-  const onLeave = () => { pointer = null; input = 'keyboard'; update() }
+  const at = event => ({ x: event.clientX, y: event.clientY })
+  const onMove = event => { input = 'pointer'; pointer = at(event); away = null; schedule() }
+  const onLeave = event => { pointer = null; input = 'keyboard'; away = rows().some(isOpen) ? at(event) : null; update() }
+  // While a modal menu is up the pointer reaches only the root and the menu itself.
+  const onAway = event => {
+    if (!away || panel.contains(event.target)) return
+    away = event.target === panel.ownerDocument.documentElement || rows().some(isOpen) ? at(event) : null
+    schedule()
+  }
   const onKey = () => { input = 'keyboard'; schedule() }
   const observer = new view.MutationObserver(records => {
     if (records.some(record => record.type === 'childList')) rowCache = null
     if (input === 'keyboard' || !pointer || (active && !active.isConnected)) update()
   })
-  observer.observe(panel, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-highlighted', 'data-disabled'] })
+  observer.observe(panel, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-highlighted', 'data-disabled', 'data-state'] })
   panel.addEventListener('pointermove', onMove)
   panel.addEventListener('pointerleave', onLeave)
   panel.addEventListener('keydown', onKey, true)
   keyboardSource?.addEventListener('keydown', onKey, true)
+  panel.ownerDocument.addEventListener('pointermove', onAway, true)
   panel.addEventListener('scroll', onScroll, true)
   schedule()
   return () => {
@@ -128,6 +143,7 @@ export function attachMenuHighlight(panel, layer, { keyboardSource } = {}) {
     panel.removeEventListener('pointerleave', onLeave)
     panel.removeEventListener('keydown', onKey, true)
     keyboardSource?.removeEventListener('keydown', onKey, true)
+    panel.ownerDocument.removeEventListener('pointermove', onAway, true)
     panel.removeEventListener('scroll', onScroll, true)
   }
 }

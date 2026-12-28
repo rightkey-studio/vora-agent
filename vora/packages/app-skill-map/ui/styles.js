@@ -9,7 +9,6 @@ export const SKILL_MAP_CSS = `
   --skm-line:var(--vora-line,light-dark(#e0e5ec,#35404e));
   --skm-line2:var(--vora-line-strong,light-dark(#b8c1cd,#56616f));
   --skm-hover:var(--vora-overlay,light-dark(rgb(23 28 38 / 5%),rgb(241 244 249 / 6%)));
-  --skm-press:var(--vora-selected,light-dark(rgb(23 28 38 / 9%),rgb(241 244 249 / 10%)));
   --skm-selected:var(--vora-selected,rgba(127,127,127,.16));
   --skm-surface:var(--vora-surface,light-dark(#fff,#151c25));
   --skm-link:var(--vora-accent-text,light-dark(#245bdb,#8eafff));
@@ -81,7 +80,6 @@ export const SKILL_MAP_CSS = `
 .skm-button[data-variant="quiet"]{color:var(--skm-t2)}
 .skm-button[data-variant="danger"]{border-color:var(--skm-line2);color:var(--skm-error)}
 .skm-button:is([data-variant="secondary"],[data-variant="quiet"],[data-variant="danger"]):hover:not(:disabled,[aria-busy="true"]){background:var(--skm-hover)}
-.skm-button:active:not(:disabled,[aria-busy="true"]){background-clip:padding-box}
 .skm-button:disabled{opacity:.4}
 .skm-button[aria-busy="true"]{cursor:progress}
 .skm-button[aria-busy="true"] .skm-button-label{opacity:0}
@@ -92,7 +90,6 @@ export const SKILL_MAP_CSS = `
 .skm-icon-button[data-size="sm"]{width:32px;height:32px}
 .skm-icon-button[data-size="xs"]{width:24px;height:24px}
 .skm-icon-button:hover:not(:disabled){background:var(--skm-hover);color:var(--skm-t1)}
-.skm-icon-button:active:not(:disabled){background:var(--skm-press)}
 .skm-icon-button:disabled{opacity:.4}
 .skm-icon-button[aria-busy="true"]{cursor:progress}
 .skm-tooltip{z-index:var(--skm-layer-float);display:flex;align-items:center;max-width:320px;padding:4px 8px;border-radius:var(--skm-radius-sm);background:var(--vora-ink,#171c26);color:var(--vora-canvas,#fff);font-size:12px;font-weight:500;line-height:1.5;animation:skm-fade-in var(--skm-fast) var(--skm-ease-out)}

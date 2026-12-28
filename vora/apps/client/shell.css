@@ -56,7 +56,6 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
   color:var(--vora-ink);
 }
 #new.task-new:enabled:hover { background:color-mix(in srgb,var(--vora-raised),var(--vora-ink) 3%) }
-#new.task-new:enabled:active { scale:1; translate:0 .5px; box-shadow:inset 0 1px 2px var(--vora-edge-rail) }
 .task-new kbd { margin-left:auto; background:color-mix(in srgb,var(--vora-ink) 5%,transparent) }
 .rail-scroll { flex:1 }
 .rail-scroll .vora-scroll-view > div { padding-right:8px }
@@ -70,7 +69,7 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .side-rail .nav-row > svg { flex:none; color:var(--vora-muted) }
 .nav-rows .vora-highlight { border-radius:var(--vora-radius-sm) }
 .nav-rows .nav-row > svg { color:inherit }
-.nav-rows .nav-row[data-menu-row]:not([aria-current]):hover { background:transparent }
+.nav-rows .nav-row[data-menu-row]:not([aria-current]):is(:hover,[data-state=open]) { background:transparent }
 .nav-rows:has([aria-current][data-menu-active]) .vora-highlight { visibility:hidden }
 .side-group .nav-row:not([aria-current],:hover) { color:var(--vora-muted) }
 .side-rail :is(.nav-row,.partner-row)[aria-current] { font-weight:500 }

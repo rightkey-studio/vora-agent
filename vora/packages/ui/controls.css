@@ -15,14 +15,14 @@
   font-weight: 500;
   line-height: 1.5;
   white-space: nowrap;
-  transition: background-color var(--vora-duration-feedback), color var(--vora-duration-feedback), scale var(--vora-motion-press);
+  transition: background-color var(--vora-duration-feedback), color var(--vora-duration-feedback);
 }
 .vora-button[data-size="sm"] { min-height: 28px; padding: 0 8px; border-radius: var(--vora-radius-sm); }
 .vora-button[data-size="icon"] { min-height: 28px; width: 28px; height: 28px; padding: 0; border-radius: 8px; }
 .vora-button[data-variant="secondary"] { background: var(--vora-glass-thin); border-color: var(--vora-edge-float); }
 .vora-button[data-variant="ghost"] { color: var(--vora-muted); }
 .vora-button:is(:hover,[data-state="open"]):not(:disabled,[aria-disabled="true"]),
-.vora-select:is(:hover,[data-state="open"]):not(:disabled) { background: var(--vora-hover); color: var(--vora-ink); }
+.vora-select:is(:hover,[data-state="open"],[data-held]):not(:disabled) { background: var(--vora-hover); color: var(--vora-ink); }
 .vora-button[data-variant="primary"] { background: var(--vora-primary); color: var(--vora-on-primary); }
 .vora-button[data-variant="primary"]:hover:not(:disabled,[aria-disabled="true"]) {
   background: var(--vora-primary-hover);
@@ -35,7 +35,6 @@
 .vora-spinner { position: absolute; inset: 0; width: 14px; height: 14px; margin: auto; border: 1.5px solid var(--vora-muted); border-top-color: transparent; border-radius: 50%; animation: vora-spin .7s linear infinite; }
 .vora-button[data-variant="primary"] > .vora-spinner { border-color: var(--vora-on-primary); border-top-color: transparent; }
 .vora-button[data-variant="secondary"] { -webkit-backdrop-filter: var(--vora-glass-thin-filter); backdrop-filter: var(--vora-glass-thin-filter); }
-.vora-button:active:not(:disabled,[aria-disabled="true"]), .vora-select:active:not(:disabled) { scale: .97; }
 .vora-input {
   width: 100%;
   min-width: 0;
@@ -112,7 +111,6 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
 :is(.vora-tooltip, .pc-tooltip) .vora-badge { margin-left: 6px; background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; }
 /* Beside a note the label keeps its line and gives way last. */
 .vora-item:has(> small) > span:last-of-type { flex: 0 1 auto; min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vora-item[data-state=open]:not([data-highlighted]) { background: var(--vora-hover); }
 .vora-help.vora-button { flex: none; width: 20px; height: 20px; min-height: 20px; border-radius: 50%; color: var(--vora-muted); }
 .vora-separator { height: 1px; margin: 4px; background: var(--vora-edge-inner); }
 .vora-menu-label { padding: 4px 8px; color: var(--vora-muted); font-size: var(--vora-caption); }

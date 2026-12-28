@@ -94,13 +94,16 @@ export function WinAigcSelect({
 }) {
   const container = usePortalContainer()
   const current = options.find((opt) => opt.value === value)
+  // Held until the list has left: Radix blocks the pointer, and so :hover, that long.
+  const [list, setList] = useState(null)
   return h(Select.Root, { value: value ?? '', onValueChange, disabled },
-    h(Select.Trigger, { className: `wa-select-trigger ${className}`.trim(), 'aria-label': label },
+    h(Select.Trigger, { className: `wa-select-trigger ${className}`.trim(), 'data-held': list ? '' : undefined, 'aria-label': label },
       h('span', { className: 'wa-select-value' },
         h(Select.Value, { placeholder }, current?.label ?? placeholder)),
       h(Select.Icon, { asChild: true }, h(ChevronDownIcon, { className: 'wa-chevron' }))),
     h(Select.Portal, { container },
       h(Select.Content, {
+        ref: setList,
         className: 'wa-menu wa-select-content',
         position: 'popper',
         side,

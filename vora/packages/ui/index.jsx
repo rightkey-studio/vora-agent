@@ -127,13 +127,15 @@ export function Select({ options, value, onValueChange, placeholder, disabled, c
     <Choice.ItemText>{item.label}</Choice.ItemText>
     <Choice.ItemIndicator><Icon name="check" size={14} /></Choice.ItemIndicator>
   </Choice.Item>
+  // Radix blocks the pointer until the list has left, so the trigger holds its open ground that long instead of losing :hover for a moment.
+  const [list, setList] = useState(null)
   return <Choice.Root value={value} onValueChange={onValueChange} disabled={disabled}>
-    <Choice.Trigger className={classes('vora-select', className)} {...props}>
+    <Choice.Trigger className={classes('vora-select', className)} data-held={list ? '' : undefined} {...props}>
       <span><Choice.Value placeholder={placeholder} /></span>
       <Choice.Icon asChild><Icon name="chevronDown" size={14} className="vora-chevron" /></Choice.Icon>
     </Choice.Trigger>
     <Choice.Portal>
-      <Choice.Content className="vora-pop vora-menu vora-options" position="popper" side={side} align={align} sideOffset={6} collisionPadding={12}>
+      <Choice.Content ref={setList} className="vora-pop vora-menu vora-options" position="popper" side={side} align={align} sideOffset={6} collisionPadding={12}>
         <Choice.Viewport className="vora-options-list">
           <Highlight />
           {options.map((item, index) => item.options ? <Choice.Group key={'group-' + index}>

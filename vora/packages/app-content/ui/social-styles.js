@@ -96,11 +96,9 @@ export const SOCIAL_CSS = `
 .org-social-whole .org-social-button{margin-top:4px}
 .org-social-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--org-button-height);padding:0 24px;border:1px solid var(--org-border-control);border-radius:var(--org-radius-pill);background:transparent;font-size:13px;font-weight:500;white-space:nowrap;transition:background-color var(--org-instant)}
 .org-social-button:hover:not([aria-disabled=true]){background:var(--org-hover)}
-.org-social-button:active:not([aria-disabled=true]){background:var(--org-active)}
 .org-social-button[aria-disabled=true]{opacity:.4;cursor:default}
 .org-social-primary{border-color:transparent;background:var(--org-primary-fill);color:var(--org-on-primary)!important}
 .org-social-primary:hover:not([aria-disabled=true]){background:var(--org-primary-hover)}
-.org-social-primary:active:not([aria-disabled=true]){background:var(--org-primary-pressed)}
 .org-social-danger{color:var(--org-danger)!important}
 .org-social-quiet{height:28px;padding:0 10px;border:0;border-radius:var(--org-radius-pill);background:transparent;color:var(--org-text-secondary)!important;font-size:13px;font-weight:500;white-space:nowrap}
 .org-social-quiet:hover:not([aria-disabled=true]){background:var(--org-hover);color:var(--org-text)!important}

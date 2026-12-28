@@ -10,7 +10,6 @@ export const CSS = `
  --org-panel-soft:var(--vora-control,var(--dsw-alias-bg-layer-2,light-dark(#fff,#2e2c2a)));
  --org-skeleton:var(--dsw-alias-bg-skeleton,light-dark(rgb(0 0 0 / 4%),rgb(255 255 255 / 8%)));
  --org-hover:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover,light-dark(rgb(43 33 24 / 6%),rgb(255 255 255 / 8%))));
- --org-active:var(--dsw-alias-interactive-bg-active,light-dark(rgb(43 33 24 / 10%),rgb(255 255 255 / 14%)));
  --org-accent:var(--vora-primary,var(--dsw-alias-state-business-primary,light-dark(#e76312,#fd8449)));
  --org-on-accent:var(--vora-on-primary,#fff);
  --org-selected:var(--vora-selected,var(--dsw-alias-interactive-bg-active,rgba(127,127,127,.16)));
@@ -19,7 +18,7 @@ export const CSS = `
  --org-tooltip:var(--vora-ink,var(--dsw-alias-tooltip-bg,light-dark(#2e2c2a,#474442)));--org-on-tooltip:var(--vora-canvas,#fff);
  --org-media-bg:var(--vora-frame,#0b0a09);--org-media-text:var(--vora-on-media,#f5f3f1);--org-media-overlay:rgb(0 0 0 / 45%);
  --org-radius-pill:var(--vora-radius-button,var(--dsw-radius-sm,8px));--org-radius-control:var(--vora-radius-input,8px);--org-radius-sm:var(--vora-radius-sm,8px);--org-radius-surface:var(--vora-radius-card,12px);--org-button-height:32px;
- --org-primary-fill:var(--vora-primary,var(--dsw-alias-button-primary-fill,light-dark(#13100f,#fdf9f6)));--org-on-primary:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted,light-dark(#fff,#383533)));--org-primary-hover:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,light-dark(#474442,#f1edea)));--org-primary-pressed:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,light-dark(#474442,#f1edea)));
+ --org-primary-fill:var(--vora-primary,var(--dsw-alias-button-primary-fill,light-dark(#13100f,#fdf9f6)));--org-on-primary:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted,light-dark(#fff,#383533)));--org-primary-hover:var(--vora-primary-hover,var(--dsw-alias-button-primary-hover,light-dark(#474442,#f1edea)));
  --org-segment-track:color-mix(in srgb,var(--org-text) 6%,transparent);
  --org-float-surface:var(--vora-glass-panel,var(--dsw-specific-menu,var(--org-panel)));--org-float-filter:var(--vora-glass-panel-filter,var(--dsw-menu-backdrop-filter,none));--org-shadow-menu:var(--vora-glass-shadow,var(--dsw-elevation-panel,0 12px 32px rgb(0 0 0 / 18%)));
  --org-scrim:var(--vora-scrim,var(--dsw-alias-bg-mask-1,rgb(0 0 0 / 40%)));--org-scrim-filter:var(--vora-scrim-filter,var(--dsw-mask-blur,none));

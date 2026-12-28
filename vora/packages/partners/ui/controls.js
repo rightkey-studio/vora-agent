@@ -65,6 +65,8 @@ export function TooltipProvider({ children }) {
 export function PartnerSelect({ label, value, groups, onValueChange, busy = false, placeholder = '请选择', id, display = option => option.label, variant, tone }) {
   const container = React.useContext(PortalContainer)
   const [open, setOpen] = React.useState(false)
+  // Held until the list has left: Radix blocks the pointer, and so :hover, that long.
+  const [list, setList] = React.useState(null)
   const current = groups.flatMap(group => group.options).find(option => option.value === value)
   const detach = React.useRef(null)
   const viewport = React.useCallback(node => {
@@ -75,12 +77,12 @@ export function PartnerSelect({ label, value, groups, onValueChange, busy = fals
   const name = bar && current ? `${label}：${display(current)}` : label
   const named = trigger => bar ? h(Shortened, { label: name }, trigger) : trigger
   return h(Select.Root, { value, onValueChange, open, onOpenChange: next => setOpen(next && !busy) },
-    named(h(Select.Trigger, { id, className: 'pc-select-trigger', 'data-variant': variant, 'data-tone': tone, 'aria-label': name, 'aria-busy': busy ? 'true' : undefined, 'aria-disabled': busy ? 'true' : undefined },
+    named(h(Select.Trigger, { id, className: 'pc-select-trigger', 'data-held': list ? '' : undefined, 'data-variant': variant, 'data-tone': tone, 'aria-label': name, 'aria-busy': busy ? 'true' : undefined, 'aria-disabled': busy ? 'true' : undefined },
       current?.icon ? h(current.icon) : null,
       h('span', { className: 'pc-select-value' }, h(Select.Value, { placeholder }, current ? display(current) : null)),
       h(Select.Icon, { asChild: true }, h(ChevronIcon, { className: 'pc-chevron' })))),
     h(Select.Portal, { container },
-      h(Select.Content, { className: 'pc-menu pc-select-content', position: 'popper', side: bar ? 'top' : 'bottom', align: 'end', sideOffset: bar ? 8 : 6, collisionPadding: 12 },
+      h(Select.Content, { ref: setList, className: 'pc-menu pc-select-content', position: 'popper', side: bar ? 'top' : 'bottom', align: 'end', sideOffset: bar ? 8 : 6, collisionPadding: 12 },
         h(Select.Viewport, { ref: viewport }, h('span', { className: 'pc-glide', 'aria-hidden': 'true' }), groups.map((group, index) => h(Select.Group, { key: group.label ?? index },
           index > 0 ? h(Select.Separator, { className: 'pc-menu-separator' }) : null,
           group.label ? h(Select.Label, { className: 'pc-menu-label' }, group.label) : null,

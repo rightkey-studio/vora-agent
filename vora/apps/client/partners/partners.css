@@ -35,7 +35,7 @@ body > .vora-dialog ~ .vora-scrim { z-index: var(--vora-z-modal); }
 :is(.link-chip, .vora-item, .partner-stack) > .dshp-assistant-avatar svg { width: 12px; height: 12px; }
 /* Clear of the next face, which lies over this one's edge. */
 .partner-stack > .dshp-assistant-avatar svg { width: 10px; height: 10px; }
-.partner-portrait > i { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--vora-radius-full); background: var(--vora-primary); color: var(--vora-on-primary); transition: scale var(--vora-motion-press); }
+.partner-portrait > i { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--vora-radius-full); background: var(--vora-primary); color: var(--vora-on-primary); transition: scale var(--vora-duration-feedback); }
 .partner-portrait:hover > i { scale: 1.08; }
 .partner-who { position: relative; flex: 1; min-width: 0; }
 /* Below the name without moving it. */

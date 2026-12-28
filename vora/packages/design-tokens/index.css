@@ -121,7 +121,6 @@
   --vora-panel-in: 240ms cubic-bezier(.25, 1, .5, 1);
   --vora-panel-out: 180ms cubic-bezier(.4, 0, 1, 1);
   --vora-motion-highlight: 180ms var(--vora-ease-enter);
-  --vora-motion-press: 160ms cubic-bezier(.23, 1, .32, 1);
   --vora-motion-caret: 240ms cubic-bezier(.4, 0, .2, 1);
 }
 :root[data-theme="dark"] {
