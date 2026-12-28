@@ -1,7 +1,7 @@
-import { Checkbox, DropdownMenu } from 'radix-ui'
+import { Checkbox } from 'radix-ui'
 import { Fragment, createElement as h, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { Cancel01Icon, ComputerIcon, Globe02Icon, Login03Icon, Logout03Icon, Settings02Icon, Tick02Icon } from '@hugeicons/core-free-icons'
+import { Cancel01Icon, ComputerIcon, Globe02Icon, Tick02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Button, Tooltip as ShellTooltip } from '../ui/index.jsx'
 import { CreditIris } from './credit-iris.js'
@@ -326,48 +326,6 @@ function useGlide(layer) {
     detach.current?.()
     detach.current = node ? attachMenuHighlight(node, node.querySelector(':scope > .' + layer)) : null
   }, [])
-}
-
-// The sidebar's account seat (settings.launcher, DESIGN.md §7.1): one line in a 36px glass pill, the avatar and
-// the name, and at the far end the credit iris, whose tooltip says what is left. The pill names the account in text, so it has no tooltip (U-029). All of it opens the account
-// menu (设置 and 退出登录, 登录 for a guest). It replaces DeepSeek's account menu, whose DeepSeek sign-in stays where the
-// model needs it, under Settings → Models; its 意见反馈 goes with it.
-// The iris lies inside the menu trigger: hovering it shows the balance, pressing it opens the menu like the rest of the
-// pill. A balance Vora did not answer with reads as unavailable rather than 0.
-function AccountLauncher({ store, settings, openSettings, settingsShortcut }) {
-  const state = useSession(store)
-  useEffect(() => settings.bind(openSettings), [settings, openSettings])
-  const glide = useGlide('vora-account-glide')
-  const [open, setOpen] = useState(false)
-  const account = signedIn(state) ? state.session.account : null
-  const name = account?.name ?? '未登录'
-  const credits = account && (Number.isFinite(state.session.credits) ? `剩余积分 ${state.session.credits.toLocaleString('en-US')}` : '积分暂时读不到')
-  const items = [
-    account
-      ? null
-      : { id: 'sign-in', label: '登录', glyph: Login03Icon, run: store.requestSignIn },
-    { id: 'settings', label: '设置', glyph: Settings02Icon, run: () => openSettings(), shortcut: settingsShortcut?.keys },
-    account ? { id: 'sign-out', label: '退出登录', glyph: Logout03Icon, run: store.signOut } : null,
-  ].filter(Boolean)
-  const trigger = h('button', { type: 'button', className: 'vora-account-trigger', 'aria-label': `账户：${name}${credits ? `，${credits}` : ''}` },
-    credits && h(ShellTooltip, { label: credits }, h('span', { className: 'vora-account-credits' }, h(CreditIris, { size: 16 }))))
-  const menu = h(DropdownMenu.Root, { modal: false, open, onOpenChange: setOpen },
-    h(DropdownMenu.Trigger, { asChild: true }, trigger),
-    h(DropdownMenu.Portal, null,
-      h(DropdownMenu.Content, { ref: glide, className: 'vora-account-menu', side: 'top', align: 'start', sideOffset: 8, collisionPadding: 8, loop: true },
-        h('span', { className: 'vora-account-glide', 'aria-hidden': true }),
-        items.map(item => h(DropdownMenu.Item, { key: item.id, className: 'vora-account-item', [MENU_ROW]: '', 'data-item': item.id, disabled: item.id === 'sign-out' && state.busy === 'sign-out', onSelect: item.run },
-          icon(item.glyph, 16),
-          h('span', { className: 'vora-account-item-label' }, item.label),
-          item.shortcut?.length > 0 && h(ShortcutKeys, { keys: item.shortcut }))))))
-  return h('div', { className: 'vora-account-seat' },
-    // dsh-hub puts its update card here, above the seat, so the seat keeps its full width (U-056). It sits outside the
-    // pill: the pill's backdrop filter would otherwise limit the card's glass to the pill's own area.
-    h('div', { className: 'vora-account-above', 'data-vora-account-above': '' }),
-    h('div', { className: 'vora-account', 'data-open': open ? '' : undefined },
-      menu,
-      h(Avatar, { account }),
-      h('span', { className: 'vora-account-name' }, name)))
 }
 
 // Settings › 通用 opens with the Vora account, in the host's preference-row shape: who is signed in and what the

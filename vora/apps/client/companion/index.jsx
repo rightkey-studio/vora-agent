@@ -1,36 +1,22 @@
 /** 桌面伙伴: the switch, what she wears and how big she is (docs/desktop-companion). */
 import { ToggleGroup } from 'radix-ui'
-import React, { useEffect, useRef, useState } from 'react'
+import React from 'react'
 import catalog from '../../../packages/companion/catalog.json' with { type: 'json' }
-import { ApiError } from '../../../packages/client-api/index.mjs'
 import { seasonAt } from '../../../packages/theme/season/calendar.mjs'
 import { SettingGroup, SettingRow, Slider, Switch } from '../../../packages/ui/settings.jsx'
+import { useCompanion } from './settings.mjs'
 import './companion.css'
 
 const labels = {
   zh: { enabled: '显示桌面伙伴', enabledHint: '让 Vora 站在桌面上，她在想、在回复时头顶有气泡', outfit: '衣服', size: '大小', follow: '眼神跟随鼠标', followHint: '她会转头看向鼠标，关掉就一直看向前方', followOnly: '只有短袖画了转头的动作', loading: '读取中' },
   en: { enabled: 'Show desktop companion', enabledHint: 'Vora stands on your desktop, with a bubble over her head while she thinks and replies', outfit: 'Clothes', size: 'Size', follow: 'Eyes follow the pointer', followHint: 'She turns her head towards the pointer; when off, she looks ahead', followOnly: 'Only the short sleeves have pictures of her turning', loading: 'Loading' },
 }
-const request = (operation, payload = {}) => window.vora.request('desktop/companion/' + operation, payload).catch(error => { throw new ApiError(error.code) })
 
 export function Companion({ lang, notify }) {
   const t = labels[lang]
-  const [view, setView] = useState(null)
-  const sending = useRef(Promise.resolve())
-  useEffect(() => {
-    request('get').then(setView, error => notify(error.message))
-    // Her own menu and the menu bar change the same settings.
-    return window.vora.subscribe(event => { if (event.type === 'desktop.companion') setView(event.view) })
-  }, [])
+  const [view, set] = useCompanion(notify)
   if (!view) return <p className="setting-empty" role="status">{t.loading}</p>
 
-  function set(key, value) {
-    setView(old => ({ ...old, [key]: value }))
-    sending.current = sending.current.then(() => request('set', { [key]: value })).catch(error => {
-      notify(error.message)
-      return request('get').then(setView, () => {})
-    })
-  }
   const outfit = catalog.outfits.find(row => row.id === view.outfit)
   const accessory = catalog.accessories.find(row => row.season === seasonAt(new Date())?.id)
   return <>

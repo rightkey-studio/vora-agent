@@ -1,0 +1,7 @@
+/* The account menu (DESIGN.md §7.1). */
+.account-menu.vora-menu { width:280px }
+.account-credits { display:flex; align-items:center; gap:8px; min-height:24px; color:var(--vora-ink); font-size:var(--vora-text) }
+.account-credits > b { margin-left:auto; font-weight:500; font-variant-numeric:tabular-nums }
+.account-menu .vora-segmented { height:28px; padding:2px }
+.account-menu .vora-segmented-thumb { top:2px; height:24px }
+.account-menu .vora-segmented > button { height:24px; padding:0 8px }

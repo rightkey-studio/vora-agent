@@ -16,11 +16,20 @@ test('Provider writes, browser attempt, account balances and local engine remain
       import { createRoot } from 'react-dom/client'
       import { UIProvider } from '../../../packages/ui/index.jsx'
       import { Models } from './index.jsx'
-      import { AccountButton, session } from '../account/index.jsx'
+      import { session } from '../account/index.jsx'
+      import { AccountButton } from '../account/AccountButton.jsx'
+      import { GeneralProvider } from '../general/index.jsx'
+      import { generalSettings } from '../general/preferences.mjs'
       const root = createRoot(document.getElementById('root'))
       window.unmount = () => root.unmount()
       window.session = session
-      window.providers = open => root.render(<UIProvider><AccountButton showSettings={() => {}} />{open && <Models lang="zh" notify={value => window.messages.push(value)} />}</UIProvider>)
+      function Account() {
+        const [preferences, set] = React.useState({ ...generalSettings(), lang: 'zh', theme: 'dark' })
+        window.preferences = preferences
+        const update = patch => set(old => ({ ...old, ...patch }))
+        return <GeneralProvider {...{ preferences, update }}><AccountButton showSettings={() => {}} update={update} /></GeneralProvider>
+      }
+      window.providers = open => root.render(<UIProvider><Account />{open && <Models lang="zh" notify={value => window.messages.push(value)} />}</UIProvider>)
       window.providers(true)
     `, resolveDir: import.meta.dirname, loader: 'jsx' },
     plugins: [accountClientPlugin(checkSource)], write: false, bundle: true, outdir: 'out',
@@ -46,6 +55,7 @@ test('Provider writes, browser attempt, account balances and local engine remain
   let phase
   let revision = 1
   let serial = 0
+  let companion = { enabled: false }
   let codex = { state: 'disconnected' }
   let opencode = { state: 'connected', version: '2.6.7', account: false, names: [], usage: null, ownConfig: false, failure: null }
   let pi = { state: 'missing', installable: true, failure: null }
@@ -66,12 +76,14 @@ test('Provider writes, browser attempt, account balances and local engine remain
     chosen: structuredClone(chosen),
     attemptId: String(serial), phase, waiting: phase === 'waiting-browser',
   })
-  window.vora = { async request(operation, payload) {
+  window.vora = { subscribe: () => () => {}, async request(operation, payload) {
     requests.push([operation, JSON.parse(JSON.stringify(payload))])
     switch (operation) {
       case 'account/session/get': return { ok: true, value: { status: 'signed-in', account: { id: '1', name: 'Fixture', email: 'fixture@vora.test', avatar: 'vora' }, credits: 1234 } }
       case 'account/session/sign-out': return { ok: true, value: { status: 'signed-out' } }
       case 'account/avatar': return source
+      case 'desktop/companion/get': return companion
+      case 'desktop/companion/set': companion = { ...companion, ...payload }; return companion
       case 'preferences/models': return snapshot()
       case 'preferences/key': entries[0].configured = !!payload.key; entries[0].engine = payload.key ? 'dsh' : undefined; return snapshot()
       case 'preferences/provider/engine': entries.find(entry => entry.name === payload.name).engine = payload.engine; return snapshot()
@@ -118,7 +130,26 @@ test('Provider writes, browser attempt, account balances and local engine remain
   await window.session.refresh()
   await until(() => find('.vora-account .vora-account-picture')?.src === source)
   assert.equal(find('.vora-account').textContent, 'Fixture')
-  assert.equal(find('.vora-account-trigger').getAttribute('aria-label'), '账户：Fixture，剩余积分 1,234')
+  assert.equal(find('.vora-account-trigger').getAttribute('aria-label'), '账户：Fixture，画布积分 1,234')
+  // The account menu: the balance, and the settings changed most without leaving it.
+  const opens = () => find('.vora-account-trigger').dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }))
+  opens()
+  const menu = await until(() => find('.account-menu'))
+  assert.equal(menu.querySelector('.account-credits').textContent, '画布积分1,234')
+  menu.querySelector('[data-value=light]').click()
+  await until(() => window.preferences.theme === 'light' && menu.querySelector('[data-value=light]').getAttribute('aria-checked') === 'true')
+  const themeRow = menu.querySelector('[data-value=light]').closest('[role=menuitem]')
+  themeRow.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'ArrowLeft' }))
+  await until(() => window.preferences.theme === 'system')
+  menu.querySelector('[role=menuitemcheckbox]').click()
+  await until(() => companion.enabled && menu.querySelector('[role=menuitemcheckbox]').getAttribute('aria-checked') === 'true')
+  assert.deepEqual(sent('desktop/companion/set').map(([, payload]) => payload), [{ enabled: true }])
+  menu.querySelector('[data-value=en]').click()
+  await until(() => menu.textContent.includes('Canvas credits') && menu.textContent.includes('Sign out'))
+  menu.querySelector('[data-value=zh]').click()
+  await until(() => window.preferences.lang === 'zh' && find('.account-menu'))
+  menu.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }))
+  await until(() => !find('.account-menu'))
   await until(() => find('[data-sources=accounts] .vora-account-picture')?.src === source)
   assert.deepEqual([...document.querySelectorAll('[data-sources]')].map(group => group.dataset.sources), ['accounts', 'keys', 'engines'])
   // Nothing chosen and nothing usable: no model is shown, so none looks like a broken choice.

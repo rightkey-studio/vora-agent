@@ -4,7 +4,8 @@ import { GeneralProvider, generalSettings } from './general/index.jsx'
 import { Board } from './board/Board.jsx'
 import { WinAigc } from './win-aigc/index.jsx'
 import { SkillMap } from './skill-map/index.jsx'
-import { AccountButton, Login } from './account/index.jsx'
+import { Login } from './account/index.jsx'
+import { AccountButton } from './account/AccountButton.jsx'
 import { CallCard } from './call/CallCard.jsx'
 import { CallDetails } from './call/CallDetails.jsx'
 import { VoiceKey } from './voice/KeyDialog.jsx'
@@ -144,7 +145,7 @@ function PartnerLabel({ item, t }) {
 
 // `openProject` is the project of the open chat, which `rows` does not know while that chat is still an empty draft; `renew` puts a new
 // chat in its place.
-function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidden, visit, target, groupId, openGroup, openProject, renew, manage, showSettings, setPortal, edit, setEdit, desk }) {
+function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidden, visit, target, groupId, openGroup, openProject, renew, manage, showSettings, update, setPortal, edit, setEdit, desk }) {
   const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   const [rows, setRows] = useState({ partners: [], hidden: [], projects: [], dialogues: [] })
   const [failed, setFailed] = useState(false)
@@ -393,7 +394,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
     </Dialog>}
     <div className="rail-bottom">
       <UpdateRow lang={lang} />
-      <AccountButton showSettings={showSettings} />
+      <AccountButton {...{ showSettings, update }} vora={rows.partners.find(row => row.kind === 'default')} />
     </div>
   </aside></CrewProvider>
 }
@@ -775,7 +776,7 @@ function Shell() {
     <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
     <Login />
     <div className="rail-top"><Tool id="collapse" icon="panelLeft" label={collapsed ? t.expand : t.collapse} action={() => update({ collapsed: !collapsed })} /></div>
-    <Sidebar {...{ t, search, setSearch, pages, prefs, save, visit, manage, showSettings, setPortal, edit, setEdit, groupId, openGroup }} active={active !== 'partners' && !(workspaceOpen && split) ? active : groupId ? 'group' : 'partners'}
+    <Sidebar {...{ t, search, setSearch, pages, prefs, save, visit, manage, showSettings, update, setPortal, edit, setEdit, groupId, openGroup }} active={active !== 'partners' && !(workspaceOpen && split) ? active : groupId ? 'group' : 'partners'}
       desk={{ ...desk, place: active === 'canvas' ? desk.place : null }}
       lang={preferences.lang} target={targetChat} openProject={context.projectId} renew={renew} hidden={collapsed} />
     {!collapsed && <RailDivider lang={preferences.lang} />}
