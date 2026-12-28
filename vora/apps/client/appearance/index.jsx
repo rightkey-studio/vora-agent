@@ -55,7 +55,7 @@ function useMode(theme) {
 /** @returns {object} Shell-only preferences. Wallpaper content and settings belong to the theme plugin. */
 export function readAppearance(data) {
   return {
-    theme: modes.includes(data?.theme) ? data.theme : 'dark',
+    theme: modes.includes(data?.theme) ? data.theme : 'system',
     reduced: data?.reduced === true,
     seasonal: data?.seasonal !== false,
     textSize: validSize(data?.textSize) ? data.textSize : 13,

@@ -37,7 +37,7 @@ test('The gallery keeps six backdrops, a custom one, nine built-in images, selec
       import { UIProvider } from '../../../packages/ui/index.jsx'
       import { Appearance, useAppearance, readAppearance } from './index.jsx'
       function Shell() {
-        const [preferences, set] = useState(readAppearance({ theme: 'system', fontSize: 17, textSize: 500 }))
+        const [preferences, set] = useState(readAppearance({ fontSize: 17, textSize: 500 }))
         useAppearance(preferences)
         return <Appearance lang="zh" preferences={preferences} notify={error => { throw Error(error) }} update={next => set(prev => ({ ...prev, ...next }))} />
       }
