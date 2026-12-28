@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { CODEX_APP_LOCATIONS, codexApp, codexLoginCommand, findCodex } from './core/codex/discovery.js'
 import { CODEX_ENGINE_ID, CODEX_SOURCE, CodexEngine } from './core/codex/engine.js'
+import { withQuickModel } from './core/engine/capabilities.js'
 import { PartnerConductor } from './core/engine/conductor.js'
 import { EngineConnection } from './core/engine/connection.js'
 import { DefaultModelChoice } from './core/engine/default-model.js'
@@ -66,7 +67,8 @@ export function ensureDefaultPartner(registry) {
   const existing = registry.getDefault()
   if (existing) return renameRetiredDefault(registry, existing)
   try {
-    const partner = registry.create({ name: DEFAULT_PARTNER_NAME, kind: 'default', soul: DEFAULT_PARTNER_SOUL })
+    // She answers at once from her first words on; other partners start without quick replies.
+    const partner = registry.create({ name: DEFAULT_PARTNER_NAME, kind: 'default', soul: DEFAULT_PARTNER_SOUL, capabilities: withQuickModel({}, { enabled: true }) })
     // Only an installation that never had her is new to its user.
     armFirstTalk(registry.root)
     return partner

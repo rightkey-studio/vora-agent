@@ -29,8 +29,8 @@ const SILENCE_MS = 90_000
 // How long the primary model answers everything after the quick one failed.
 const OFF_MS = 10 * 60_000
 const DIRECTORY = 'quick'
-// What it may use of the partner's own tools: reading and keeping its memory, its history, its own profile.
-const OWN_TOOLS = /^(memory_|history_|conversation_read$|self_profile$)/
+// What it may use of the partner's own tools: reading and keeping its memory, its history, its own profile, what the user answers in the first talk.
+const OWN_TOOLS = /^(memory_|history_|conversation_read$|self_profile$|first_talk_answer$)/
 const TEXT_MAX = 200
 const RESULT_MAX = 3000
 const RECENT_STEPS = 4
@@ -237,6 +237,7 @@ export class QuickLane {
     turn.ended.catch(() => {})
     this.turn = turn
     this.alive()
+    let outcome = 'completed'
     try {
       await Promise.race([this.open(batch).then(input => this.handle.send(input)), turn.ended])
       const end = await turn.ended
@@ -250,14 +251,32 @@ export class QuickLane {
       this.conductor.quickAnswered(this.partnerId)
     } catch (error) {
       // What was begun goes on; only the words about it are missing.
-      if (!turn.handed) throw error
+      if (!turn.handed) {
+        outcome = 'error'
+        throw error
+      }
       this.conductor.report(error, '快速模型没有把话说完')
       this.drop()
     } finally {
       clearTimeout(this.silence)
       this.turn = null
       slot?.release()
+      conductor.firstTalk?.ended({ chatId: partnerId, sessionId: conductor.sessionIdOf(partnerId) }, { outcome }, { quick: true })
     }
+  }
+
+  /** Opens the session ahead of the user's first message, which need not wait for it then. A failure is left to that message. */
+  warm() {
+    if (this.handle || this.busy || this.closed) return
+    this.resolved ??= this.conductor.quickRoute(this.partnerId)
+    this.resolved.then(async ({ route, available }) => {
+      if (!available || this.handle || this.busy || this.closed) return
+      this.route = route
+      await this.start(this.conductor.engine(route.engine), this.conductor.sessionIdOf(this.partnerId), [])
+    }).catch(error => {
+      this.resolved = null
+      if (error.code !== 'quick-closed') this.conductor.report(error, '提前打开快速模型的会话失败')
+    })
   }
 
   /** Any sign of life puts off the moment the primary model takes over. */
@@ -292,7 +311,8 @@ export class QuickLane {
     const seen = pictures.length > 0 && engine.capabilities.imageInput
     const attachments = seen ? conductor.chat(partnerId).attachments() : null
     const images = seen ? await this.handle.stageImages(pictures.map(image => ({ mediaType: image.mediaType, data: attachments.read(image), ...(image.name ? { name: image.name } : {}) }))) : []
-    const lead = [this.status(sessionId), attachmentsText({ images: seen ? [] : pictures, files: contents.flatMap(content => content.files ?? []).filter(file => !file.conversation) }) && '（用户带来的图片或文件你在这里打不开，要看内容就用 start_work）'].filter(Boolean).join('\n\n')
+    const asked = conductor.firstTalk?.lead(partnerId, { content: { text: contents.map(content => content.text).filter(Boolean).join('\n') } }, { quick: true }).trim()
+    const lead = [this.status(sessionId), asked, attachmentsText({ images: seen ? [] : pictures, files: contents.flatMap(content => content.files ?? []).filter(file => !file.conversation) }) && '（用户带来的图片或文件你在这里打不开，要看内容就用 start_work）'].filter(Boolean).join('\n\n')
     const words = contents.map(content => [attachmentsText(content), conductor.words(content)].filter(Boolean).join('\n')).join('\n\n')
     const text = [lead, words].filter(Boolean).join('\n\n')
     const { timeZone } = batch.at(-1)
@@ -370,6 +390,7 @@ export class QuickLane {
       tool('start_work', '开始做用户这条消息里要做的事。用户的原话和附件会原样带过去，不用复述。同时只做一件，其余排队。做完后结果会自动发给用户。', {}, [], once(batch => conductor.startWork(partnerId, batch))),
       tool('add_to_work', '把用户这条消息补充给正在做的那件事，做事时会马上看到。用户的原话和附件会原样带过去。', {}, [], once(batch => conductor.addToWork(partnerId, batch))),
       tool('stop_work', '停下正在做的事，或取消一件排着的事。只在用户要求停下或取消时用。', { task: { type: 'integer', description: '停哪一件：0 是正在做的（默认），1 起是「排着的事」里的序号' } }, [], ({ task = 0 }) => conductor.stopWorkAt(partnerId, task)),
+      ...(conductor.firstTalk?.tools({ chatId: partnerId }) ?? []),
       ...own,
     ]
   }

@@ -5,6 +5,7 @@ import { PartnerError } from '../partners/errors.js'
 import { accountOf } from './accounts.js'
 import { clearTool } from './chat-clear.js'
 import { disabledApps, disabledConnectors, disabledSkills, primaryRoute, quickModel, storedRoute } from './capabilities.js'
+import { QUICK_PRESETS } from './quick-presets.js'
 import { PERMISSION_ASK, PERMISSION_FULL, PERMISSION_MODES, permissionOf } from './permissions.js'
 import { buildHandoff } from './handoff.js'
 import { assertEngine } from './interface.js'
@@ -727,13 +728,17 @@ export class PartnerConductor {
   // under way or waiting (a voice task, one from before the switch) comes first.
   quickActive(chatId) {
     if (this.closed || this.registry.isTask(chatId) || !quickModel(this.registry.capabilities(chatId)).enabled) return false
-    // Its questions are the primary model's to ask.
-    if (this.firstTalk?.of(chatId)) return false
+    if (this.firstTalk && !this.firstTalk.light(chatId)) return false
     const { status, sessionId } = this.chat(chatId)
     if (!SENDABLE_STATUSES.has(status) || !sessionId || this.lanes.get(chatId)?.off) return false
     if (!this.engines.has(this.nextRoute(this.registry.session(sessionId)).engine)) return false
     const { inputs } = this.registry.queue(sessionId)
     return inputs.every(input => input.content.handed) && (!this.turnUnderWay(this.liveOf(chatId)) || this.onWork(chatId))
+  }
+
+  // Opens the quick model's session before the user writes, where it is the one to answer.
+  warmQuick(chatId) {
+    if (this.quickActive(chatId)) this.lane(chatId).warm()
   }
 
   turnUnderWay(state) {
@@ -1401,10 +1406,10 @@ export class PartnerConductor {
     }
   }
 
-  // The chat's quick model: the partner's own choice, else what the engine of
-  // the chat's next input has for short text when it comes from the provider the
-  // chat runs on (another one may lack a key), else the chat's own model,
-  // whichever that engine lists now. `available` is false when there
+  // The chat's quick model: the partner's own choice, else the one preset for the
+  // engine of the chat's next input, else what that engine has for short text, both
+  // from the provider the chat runs on (another one may lack a key), else the chat's
+  // own model, whichever that engine lists now. `available` is false when there
   // is none to use; `chosen` when the user picked it.
   async quickRoute(chatId) {
     const { partnerId } = this.chat(chatId)
@@ -1417,7 +1422,8 @@ export class PartnerConductor {
     if (chosen) return { route: chosen, name: listed(chosen)?.name ?? chosen.model, available: Boolean(listed(chosen)), chosen: true }
     const own = next.provider && next.model ? next : catalog?.fallback
     const small = catalog?.small ?? engine?.auxiliaryDefault
-    const offers = [!own || small?.provider === own.provider ? small : null, own].filter(offer => offer?.provider && offer.model).map(({ provider, model }) => ({ engine: engine.id, provider, model }))
+    const preset = own && QUICK_PRESETS[engine.id] && { provider: own.provider, model: QUICK_PRESETS[engine.id] }
+    const offers = [preset, !own || small?.provider === own.provider ? small : null, own].filter(offer => offer?.provider && offer.model).map(({ provider, model }) => ({ engine: engine.id, provider, model }))
     // The model the chat runs on works whether or not its provider lists it.
     const found = offers.find(listed) ?? (engine && own === next ? offers.at(-1) : null)
     if (!found) return { route: null, name: null, available: false, chosen: false }

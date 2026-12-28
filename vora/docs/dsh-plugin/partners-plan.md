@@ -303,7 +303,7 @@ flowchart TB
 
 **模型**
 
-- 用各引擎自己的快速模型和最低思考强度：DeepSeek Flash、Gemini Helium、GPT Terra。没有手动选时用引擎给的默认：Codex 是 `gpt-6.2-sol`，Antigravity 是 `gemini-4-hydrogen`，群聊实测用的就是这两个。换之前要先对比私聊的表现。
+- 用各引擎自己的快速模型和最低思考强度：DeepSeek Flash、Gemini Helium、GPT Terra。没有手动选时与私聊相同，用各引擎预设的型号（`core/engine/quick-presets.js`，2026-12-28 用户定）。群聊的判断是用上一版默认（`gpt-6.2-sol`、`gemini-4-hydrogen`）实测的，换成现在的预设后还没有重测。
 
 **谁说的话算数**
 

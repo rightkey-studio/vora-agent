@@ -19,27 +19,28 @@ import { styleOf, withStyle } from './style.js'
 const route = { engine: 'hx-scripted', provider: 'hx-source', model: 'hx-model-b' }
 
 function open(t, { root = temporary(t) } = {}) {
-  const engine = scriptedEngine({ steer: true })
+  const engine = scriptedEngine({ steer: true }), reports = []
   engine.reply = () => new Promise(() => {})
   const registry = new PartnerRegistry(root)
   registry.user.accountName = () => 'Castle'
   const vora = ensureDefaultPartner(registry).id
-  const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: route, rules: () => ({ partnerPersona: 'P', partnerMemory: 'M', mainRules: 'R' }), report: error => { throw error } })
+  const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: route, rules: () => ({ partnerPersona: 'P', partnerMemory: 'M', mainRules: 'R' }), report: error => { reports.push(error.code ?? error.message) } })
   const settings = new PartnerSettings({ registry, conductor })
   const groups = createGroups({ registry, conductor, report: error => { throw error } })
   const firstTalk = new FirstTalk({ conductor })
   const rpc = createPartnerRpc({ registry, conductor, feed: new PartnerFeed(conductor), settings, groups, suggestions: new PartnerSuggestions({ conductor }) })
   let closed = false
   const close = async () => { if (closed) return; closed = true; firstTalk.close(); await groups.close(); await conductor.close(); registry.close() }
-  t.after(close)
-  const handle = () => engine.handles.at(-1)
-  let count = 0, said = ''
+  t.after(async () => { await close(); assert.deepEqual(reports.filter(code => code !== 'quick-failed'), []) })
+  // Whoever has the user's words: the quick model or the primary one.
+  let count = 0, said = '', handle = () => engine.handles.at(-1)
   return {
-    root, registry, conductor, vora, firstTalk, rpc, close, handle,
+    root, registry, conductor, engine, vora, firstTalk, rpc, reports, close, handle: () => handle(),
     guess(answer) { conductor.completeText = async (_chat, spec) => { this.guessed = spec; return answer } },
     chat: () => rpc('partners/chat', { chatId: vora }),
     begin: extra => rpc('partners/first-talk/begin', { chatId: vora, lang: 'zh', ...extra }),
-    async say(text) { said = text; await rpc('partners/send', { chatId: vora, clientId: `u${++count}`, text }); await settled(); return handle().sent.at(-1).text },
+    async say(text) { said = text; await rpc('partners/send', { chatId: vora, clientId: `u${++count}`, text }); await settled(); const now = engine.handles.findLast(row => row.running); handle = () => now; return now.sent.at(-1).text.replace(/^<work-status>[\s\S]*?<\/work-status>\n\n/u, '') },
+    quick: () => Boolean(handle().spec.chatOnly),
     use: (name, args) => handle().spec.tools().find(tool => tool.name === name).execute(args, { callId: 'c', turn: () => ({ id: 't', inputs: [{ text: said, grants: { userTask: true, todo: true } }] }) }),
     async done(text = '好') { handle().emit({ type: 'message', clientId: `a${++count}`, role: 'assistant', content: { text } }); handle().finish(); await settled() },
   }
@@ -57,8 +58,10 @@ test('she speaks first, asks three things, keeps the answers and then shows what
   assert.deepEqual(await suggested(room), ['叫我 Castle'])
 
   // The model hears what the product said in its place, and which question stands.
+  assert.deepEqual(room.engine.handles.map(row => [row.spec.chatOnly, row.sent.length]), [[true, 0]], 'the quick model is ready before the user answers')
   const heard = await room.say('叫我老康吧')
-  assert.match(heard, /先认识一下，我该怎么称呼你？/u)
+  assert.equal(room.quick(), true)
+  assert.match(room.handle().primed.join(''), /先认识一下，我该怎么称呼你？/u)
   assert.match(heard, /first_talk_answer[\s\S]*叫我老康吧$/u)
   await assert.rejects(async () => room.use('first_talk_answer', { answer: '康总' }), { code: 'user-only' })
   await room.use('first_talk_answer', { answer: '老康' })
@@ -107,7 +110,8 @@ test('she speaks first, asks three things, keeps the answers and then shows what
   await room.done()
   room.guess('深夜小酒馆\n被困空间站')
   assert.deepEqual(await suggested(room), ['深夜小酒馆', '被困空间站'])
-  for (const words of ['深夜小酒馆', '来杯热的', '外面还在下雨']) { assert.equal(await room.say(words), words); await room.done() }
+  assert.equal(room.quick(), false, 'what she shows takes the tools of the primary model')
+  for (const words of ['深夜小酒馆', '来杯热的', '外面还在下雨']) { assert.match(await room.say(words), new RegExp(`接着演[\\s\\S]*${words}$`, 'u')); assert.equal(room.quick(), true); await room.done() }
   assert.match(await room.say('停。'), /出戏/u)
   await room.done()
   assert.deepEqual(await suggested(room), [OFFERS[1], OFFERS[3]])
@@ -142,6 +146,23 @@ test('whoever speaks first is not asked, and somebody with other things to do is
   await room.say('再查明天的')
   await room.done()
   assert.equal((await room.chat()).first, null)
+})
+
+test('what the quick model leaves unanswered the primary one answers, from the same question', async t => {
+  const room = open(t), { registry, vora } = room
+  room.reports.length = 0
+  await room.begin()
+  await room.say('叫我老康')
+  await room.use('first_talk_answer', { answer: '老康' })
+  assert.equal((await room.chat()).first.step, 'style')
+  room.handle().finish('error')
+  await settled()
+  const main = room.engine.handles.findLast(row => row.running)
+  assert.equal(Boolean(main.spec.chatOnly), false)
+  assert.match(main.sent.at(-1).text, /该怎么称呼 TA[\s\S]*叫我老康$/u)
+  assert.equal((await room.chat()).first.step, 'call')
+  assert.equal(registry.get(vora).kind, 'default')
+  assert.match(room.reports.join(), /quick-failed/u)
 })
 
 test('it goes on after a restart, and an older or a cleared installation never begins one', async t => {

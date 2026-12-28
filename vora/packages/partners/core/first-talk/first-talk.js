@@ -42,7 +42,8 @@ export class FirstTalk {
     this.conductor = conductor
     this.registry = conductor.registry
     this.path = join(this.registry.root, FILE)
-    // The turn under way was told which question stands (`asked`), and answered it (`moved`).
+    // The turn under way was told which question stands (`asked`), and answered it (`moved`). `quick` is whether the quick
+    // model takes it; `before` is how far the talk was then.
     this.turn = null
     conductor.attachFirstTalk(this)
     // A chat that begins anew asks nothing again.
@@ -89,6 +90,13 @@ export class FirstTalk {
       this.conductor.emit(chatId, { type: 'message', message })
     }
     this.move(chatId, state, { step: 'call', lang, want: line(want).slice(0, WANT_MAX) })
+    this.conductor.warmQuick(chatId)
+  }
+
+  /** Whether the quick model can go on with it: for what else she shows it has no tools. */
+  light(chatId) {
+    const state = this.of(chatId)
+    return state?.step !== 'offers' || state.trying === 'play'
   }
 
   /** How far it is, for the clients: null once it is over. */
@@ -146,17 +154,17 @@ export class FirstTalk {
     return style
   }
 
-  /** What the model must know with this input of the user's. */
-  lead(chatId, { content }) {
+  /** What the model must know with this input of the user's; `quick` when it is the quick model that answers it. */
+  lead(chatId, { content }, { quick = false } = {}) {
     const state = this.of(chatId)
     // A partner may ask for another only after the user spoke (core/system/requests.js), so the second of a team is theirs to call for.
     if (content.answered?.ability === 'partners' && content.answered.made && state && this.halfTeam(state)) {
       return '（团队还差一位：说完第一位到了，接着问用户要不要把你说的第二位也请来，然后结束这一轮）\n\n'
     }
-    // Only what the user says themself.
-    if (!state || state.step === 'waiting' || ['handed', 'relay', 'approved', 'group', 'answered', 'opened', 'scheduled'].some(key => content[key])) return ''
+    // Only what the user says themself; what the quick model left unanswered is that too.
+    if (!state || state.step === 'waiting' || ['handed', 'approved', 'group', 'answered', 'opened', 'scheduled'].some(key => content[key])) return ''
+    this.turn = { asked: state.step !== 'offers', moved: false, quick, before: state }
     if (state.step !== 'offers') {
-      this.turn = { asked: true, moved: false }
       return `（这是你和用户第一次说话，你刚问了${ASKED[state.step]}。TA 这句是回答或跳过，就直接调用 first_talk_answer，调用前一个字都不要说，之后只照返回的 next 说一遍；TA 是在交代事情，就直接去办，不要再问刚才的问题）\n\n`
     }
     const said = bare(content.text ?? ''), t = WORDS[state.lang]
@@ -168,7 +176,7 @@ export class FirstTalk {
     if (state.trying === 'play') {
       if (!STOP.test(said)) {
         if (!state.own) this.move(chatId, state, { own: 1 })
-        return ''
+        return quick ? '（你正在和用户演 TA 选的那场戏：接着演，动作写在括号里，每次只推进一小步，把话留给用户。这不算要做的事，不要用 start_work）\n\n' : ''
       }
       this.move(chatId, state, { trying: null, own: 0 })
       return '（用户喊停了：出戏，用你平常的语气说一句回来了）\n\n'
@@ -233,10 +241,16 @@ export class FirstTalk {
   }
 
   /** A turn of the chat is over. */
-  ended({ chatId, sessionId }, { outcome }) {
+  ended({ chatId, sessionId }, { outcome }, { quick = false } = {}) {
     const { turn } = this
-    if (!turn || chatId !== this.registry.getDefault()?.id) return
+    if (!turn || turn.quick !== quick || chatId !== this.registry.getDefault()?.id) return
     this.turn = null
+    // The primary model answers the same words next, from where the talk stood.
+    if (quick && outcome === 'error') {
+      if (!this.over) this.move(chatId, turn.before, {})
+      return
+    }
+    if (!turn.asked) return
     // The card stands after her words.
     if (turn.noted) {
       const message = this.registry.appendMessage(sessionId, { clientId: NOTED, role: 'notice', source: 'host', content: { kind: NOTED } })

@@ -321,3 +321,19 @@ test('while the default engine has no model, a chat nobody chose one for runs on
   const other = registry.create({ name: '许雾' }).id
   assert.deepEqual(Object.values((({ route, name, available }) => ({ route, name, available }))(await rpc('partners/quick-model', { partnerId: other }))), [null, null, false], 'with none anywhere nothing is named')
 })
+
+test('until the user chooses, the model preset for the engine answers where the chat\'s provider lists it', async t => {
+  const { registry, conductor, engine, id } = await setup(t)
+  const list = models => { engine.catalog = async () => ({ sources: [{ id: 'codex', name: 'ChatGPT', models: models.map(model => ({ id: model, name: model })) }], small: { provider: 'codex', model: 'gpt-6.2-sol' }, fallback: { provider: 'codex', model: 'gpt-6.3-astra' }, failures: [] }) }
+  engine.id = 'codex'
+  engine.describeModel = async () => ({ efforts: [{ id: 'low', name: 'low' }] })
+  conductor.engines.set('codex', engine)
+  registry.update(id, { capabilities: capabilities => ({ ...capabilities, models: [{ engine: 'codex', provider: 'codex', model: 'gpt-6.3-astra' }] }) })
+  const picked = async () => { const { route, chosen } = await conductor.quickRoute(id); return [route.model, route.reasoningEffort, chosen] }
+  list(['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.1-terra'])
+  assert.deepEqual(await picked(), ['gpt-6.1-terra', 'low', false])
+  list(['gpt-6.3-astra', 'gpt-6.2-sol'])
+  assert.deepEqual(await picked(), ['gpt-6.2-sol', 'low', false], 'else the one the engine picks')
+  registry.update(id, { capabilities: capabilities => withQuickModel(capabilities, { enabled: true, route: { engine: 'codex', provider: 'codex', model: 'gpt-6.3-astra' } }) })
+  assert.deepEqual(await picked(), ['gpt-6.3-astra', undefined, true])
+})
