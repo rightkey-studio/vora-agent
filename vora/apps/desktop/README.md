@@ -39,6 +39,7 @@ Vora 在本机回环地址显示授权结果。DeepSeek 使用浏览器完成页
 | `desktop/update/install` | `{}` | 没有任务在运行时交给替换脚本并退出；有任务时返回 `deferred: true` 的视图 |
 | `desktop/update/installer` | `{}` | 用系统浏览器打开该版本的发布页 |
 | `desktop/remote/get`、`set`、`retry`、`android`、`devices`、`remove`、`login-settings` | `set` 传要改的开关，`remove` 传 `{id}`，其余 `{}` | 见[Vora 移动端](remote/README.md) |
+| `desktop/keychain/get`、`allow` | `{}` | 系统钥匙串的授权状态 `{state}`；`allow` 才让 macOS 弹窗，见 [keychain.mjs](keychain.mjs)。用途说明由[界面](../client/keychain/store.mjs)决定何时显示 |
 | `desktop/companion/get`、`set` | `set` 传要改的几项：`enabled`、`outfit`、`accessory`、`scale`（50～200）、`follow` | 桌面伙伴现在的设置，见[桌面伙伴](../../docs/desktop-companion/README.md) |
 | `desktop/cancel` | `{id}` | 是否找到待处理请求 |
 | `files/*` | [客户端 API](../../packages/client-api/index.mjs)规定的参数 | [窗口授权](../../packages/runtime-adapter/index.mjs)限定的结果 |

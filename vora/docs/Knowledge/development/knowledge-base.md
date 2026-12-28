@@ -3427,9 +3427,11 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：应用重新打包后，macOS 再次询问钥匙串授权。用户取消后日志出现 `userCanceledErr`（-128），画布一侧显示「重新登录」，其实令牌文件还在。
 - 根因：密钥只向钥匙串要一次，成功或失败都记住，之后 `isEncryptionAvailable()` 一直返回 false。应用内再试多少次都不会弹窗，只有重新启动进程才会再问。
 - 规则：有密文而 `isEncryptionAvailable()` 为 false 时报 `locked`，保留文件，界面给「重新打开」；密钥拿到了却解不开，才算需要重新登录。应用内的「重试」对这种情况无效，不要提供。
-- 现状：beta 期的正式包也是临时签名，每个版本的签名都不同，用户每次更新后都可能遇到这个弹窗。2026-12-25 用户决定画布模式随下个 beta 开放并接受这一点，界面在 `locked` 时说明原因并给「重新打开」。换成固定的开发者签名后不再出现。
+- 规则：系统弹窗会要电脑密码，出现之前必须先由应用说明用途。`apps/desktop/keychain.mjs` 包住 `safeStorage`，用户在说明里点「继续」之前不调用 `isEncryptionAvailable()`；说明只在用户进到手机连接或画布时出现（`apps/client/keychain`），应用启动时不弹，点过「稍后」只能从「授权」按钮再打开；凡是要加密的地方都用它，不直接用 `safeStorage`。会不会弹这样判断：`security find-generic-password -s '<应用名> Safe Storage'`（不带 `-w`、`-g`，不弹窗，条目不存在时退出码 44）查条目在不在，再比对 `codesign -dvvv` 的团队编号或 CDHash 与上次获准时记下的值。
+- 局限：用户在系统弹窗里只点「允许」时，应用分辨不出来，同一版本下次启动会直接弹窗，没有事先说明。
+- 现状：beta 期的正式包也是临时签名，每个版本的签名都不同，用户每次更新后都可能遇到这个弹窗。换成固定的开发者签名后不再出现。
 - 未验证：Windows 用 DPAPI，不经过钥匙串，没有在实机上确认。
-- 回归验证：`node --test vora/apps/desktop/canvas/token.test.mjs vora/apps/client/canvas/store.test.mjs`。
+- 回归验证：`node --test vora/apps/desktop/keychain.test.mjs vora/apps/desktop/canvas/token.test.mjs vora/apps/client/canvas/store.test.mjs vora/apps/client/remote/remote.test.mjs`。
 
 ## KB-354：伙伴晚到时输入框会被换掉，焦点跟着丢
 

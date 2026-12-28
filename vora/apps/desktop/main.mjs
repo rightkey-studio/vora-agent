@@ -19,6 +19,7 @@ import { createCanvas } from './canvas/index.mjs'
 import { createSites } from './sites.mjs'
 import { createCompanion } from './companion/index.mjs'
 import { createInterfaceToken } from './canvas/token.mjs'
+import { createKeychain, inspectKeychain } from './keychain.mjs'
 import { voraOrigin } from '../../packages/account/config.js'
 import { createVoraProvider } from '../../packages/account/vora-provider.js'
 import { cleanStagedBundles, macAppBundle, macInstallBlocker, markLaunchHealthy, prepareMacInstall, readSwapResult, startMacSwap } from './mac-install.mjs'
@@ -423,9 +424,15 @@ async function start() {
   mkdirSync(pluginsHome, { recursive: true, mode: 0o700 })
   const loginItem = createLoginItem(app)
   const background = !testMode && loginItem.startedByIt()
+  const keychain = createKeychain({
+    cipher: safeStorage, file: join(userData, 'keychain.json'), emit: send,
+    seen: process.platform === 'darwin' && !app.commandLine.hasSwitch('use-mock-keychain')
+      ? await inspectKeychain({ service: app.getName() + ' Safe Storage', executable: process.execPath }) : null,
+    onOpen() { token.keep(); remote?.unlocked() },
+  })
   // The interface token can spend and delete: it stays in this process, and only 画布 and the phone connection use it.
   const token = createInterfaceToken({
-    file: join(userData, 'interface-token.json'), cipher: safeStorage, refresh: createVoraProvider({ origin: voraOrigin() }).refreshInterface,
+    file: join(userData, 'interface-token.json'), cipher: keychain, refresh: createVoraProvider({ origin: voraOrigin() }).refreshInterface,
   })
   canvas = createCanvas({ account: token })
   supervisor = createSupervisor({ runtime, home, pluginsHome, testMode,
@@ -452,7 +459,7 @@ async function start() {
   tray = installMenu({ icon, show, send, companion })
   remote = createRemote({
     files: { settings: join(userData, 'remote.json'), key: join(userData, 'remote-device.json') },
-    account: token, cipher: safeStorage, host: supervisor, loginItem, version: shellVersion, emit: send,
+    account: token, cipher: keychain, host: supervisor, loginItem, version: shellVersion, emit: send,
     power: { monitor: powerMonitor, blocker: powerSaveBlocker, findBattery }, openExternal: url => shell.openExternal(url),
   })
   remote.start()
@@ -461,7 +468,7 @@ async function start() {
     enabled: !testMode && (!independentHomeOverride || Boolean(process.env.DSH_VORA_ORIGIN)) })
   void survey.flush()
   const test = testMode ? await import('./self-test.mjs') : undefined
-  bridge = createBridge({ window, workspace, supervisor, canvas, sites, runtime, show, updates, relaunch, remote, companion, resize, survey,
+  bridge = createBridge({ window, workspace, supervisor, canvas, sites, runtime, show, updates, relaunch, remote, companion, keychain, resize, survey,
     openSettings: signal => openSettingsDocument(home, signal),
     choose: test ? test.picker(root) : dialog.showOpenDialog,
     saveAs: test ? async (_window, { defaultPath }) => ({ canceled: false, filePath: join(root, 'saved-' + defaultPath) }) : dialog.showSaveDialog })

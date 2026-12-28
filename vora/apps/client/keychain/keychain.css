@@ -1,0 +1,4 @@
+.keychain { width:min(400px, calc(100vw - 32px)) }
+.keychain ul { display:grid; gap:12px; margin:0; padding:0; list-style:none }
+.keychain li { display:flex; gap:8px; line-height:1.6 }
+.keychain li > svg { flex:none; margin-top:3px; color:var(--vora-muted) }

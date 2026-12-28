@@ -37,7 +37,7 @@ function Download({ t, visible, notify, retry }) {
 /** @param {object} props The page of the navigation; `openSettings` shows the page of the same name in the settings. */
 export function RemotePage({ lang, visible, notify, openSettings }) {
   const t = words[lang], shell = strings[lang]
-  const { email, enabled } = useRemote(lang, notify, { prefix: 'mobile-' })
+  const { email, enabled } = useRemote(lang, notify, { prefix: 'mobile-', visible })
   return <>
     <header className="content-band mobile-band"><h1>{shell.remote}</h1><Beta of="remote" />
       <Tooltip label={shell.settings} side="bottom"><Button size="icon" variant="ghost" aria-label={shell.settings} onClick={openSettings}><Icon name="settings" size={16} /></Button></Tooltip></header>

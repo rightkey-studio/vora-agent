@@ -5,6 +5,7 @@ import { attachMenuHighlight } from '../../../packages/ui/menu-highlight.mjs'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { session } from '../account/index.jsx'
 import { AvatarCache, createAvatarCache } from '../../../packages/partners/ui/avatars.js'
+import { askKeychain, needKeychain, useKeychain } from '../keychain/store.mjs'
 import { shortcutLabel, useGeneral } from '../general/index.jsx'
 import { nativeMenuShortcut } from '../general/preferences.mjs'
 import { AllProjects } from './AllProjects.jsx'
@@ -34,7 +35,9 @@ const accountOf = ({ session: value }) => value === null ? undefined : value.sta
 /** The projects, kept current while the mode is on screen: the same account also works on the website. */
 function useProjects(visible) {
   const account = accountOf(useSyncExternalStore(session.subscribe, session.getSnapshot))
+  const { state: keys } = useKeychain()
   useEffect(() => { if (account !== undefined) projects.setAccount(account) }, [account])
+  useEffect(() => { if (keys === 'ready' && projects.getSnapshot().phase === 'locked') void projects.retry() }, [keys])
   useEffect(() => {
     if (!visible) return
     const refresh = () => { if (document.visibilityState === 'visible') void projects.refresh() }
@@ -50,6 +53,7 @@ function useProjects(visible) {
 function useActions(lang) {
   const t = text[lang]
   const notify = useToast()
+  const { state: keys } = useKeychain()
   const [dialog, setDialog] = useState(null)
   const [busy, setBusy] = useState(null)
   const attempt = async work => { try { return await work() } catch { notify(t.error) } }
@@ -76,7 +80,7 @@ function useActions(lang) {
     t, busy, open, canvasOf,
     openProject: project => canvasOf(project) ? open(project.id, canvasOf(project)) : actions.createCanvas(project),
     stop(page) {
-      const found = stopOf(t, projects.getSnapshot().phase, page)
+      const found = stopOf(t, projects.getSnapshot().phase, page, keys)
       return found && { ...found, act: () => Promise.resolve(found.act()).catch(error => notify(error?.code === 'busy' ? t.working : t.error)) }
     },
     // Made for a partner to work on, so these stay in the application.
@@ -193,11 +197,11 @@ const Failed = ({ text, retry, t }) => <p className="no-chats canvas-failed" rol
  * What stands in for the projects, or for a page that needs the account, with the one thing to do about it.
  * Only 全部项目 and 新建画布 depend on the project list.
  */
-const stopOf = (t, phase, page) => ({
+const stopOf = (t, phase, page, keys) => ({
   guest: t.guest[page] && { say: t.guest[page], does: t.signIn, act: session.requestSignIn },
   // Signing out opens the sign-in stage again.
   expired: t.expired[page] && { say: t.expired[page], does: t.signAgain, act: session.signOut },
-  locked: t.locked[page] && { say: t.locked[page], page: page === 'all' ? t.locked.home : t.locked[page], does: t.reopen, act: () => window.vora.request('desktop/relaunch', {}) },
+  locked: keys === 'ask' ? { say: page === 'all' ? t.askKeys.all : t.askKeys.page, page: t.askKeys.page, does: t.allow, act: () => askKeychain('canvas') } : t.locked[page] && { say: t.locked[page], page: page === 'all' ? t.locked.home : t.locked[page], does: t.reopen, act: () => window.vora.request('desktop/relaunch', {}) },
   failed: ['all', 'home'].includes(page) && { say: page === 'all' ? t.failed : t.failedPage, page: t.failedPage, does: t.retry, act: projects.retry },
 })[phase]
 const Waiting = ({ rows }) => Array.from({ length: rows }, (_, index) => <span key={index} className="canvas-waiting" aria-hidden="true" />)
@@ -289,12 +293,15 @@ function useDesk({ active, chat, show }) {
     setMode(next)
     if (next === 'canvas') setOpened(true)
   }
+  // Only for what the user goes to: an app that starts in this mode asks nothing by itself.
+  const read = () => { if (accountOf(session.getSnapshot())) needKeychain('canvas') }
   return {
-    mode, place, opened, enter, assets, showAssets,
-    go(next) { setPlace(next); enter('canvas'); show('canvas') },
+    mode, place, opened, enter, assets,
+    showAssets(next) { showAssets(next); if (next) read() },
+    go(next) { setPlace(next); enter('canvas'); show('canvas'); read() },
     change(next) {
       enter(next)
-      if (next === 'canvas') show('canvas')
+      if (next === 'canvas') { show('canvas'); read() }
       else show(work.current?.active ?? 'partners', work.current?.chatId)
     },
   }

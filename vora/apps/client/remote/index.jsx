@@ -5,6 +5,7 @@ import { Icon } from '../../../packages/icons/index.jsx'
 import { Button } from '../../../packages/ui/index.jsx'
 import { SettingAlert, SettingGroup, SettingItem, SettingRow, Switch } from '../../../packages/ui/settings.jsx'
 import { session } from '../account/index.jsx'
+import { askKeychain, needKeychain, useKeychain } from '../keychain/store.mjs'
 import { strings } from '../locale.mjs'
 import { labels, lastSeen, problemOf } from './labels.mjs'
 
@@ -48,13 +49,14 @@ function Phones({ t, lang, signedIn, view, email, notify }) {
  * The connection as the desktop process sees it, the same wherever it is shown.
  * @param {string} lang Interface language.
  * @param {(message: string) => void} notify Shows a passing message.
- * @param {object} [options] `leave` clears the way for the sign-in stage; `prefix` begins the IDs of the switches.
+ * @param {object} [options] `leave` clears the way for the sign-in stage; `prefix` begins the IDs of the switches; `visible` is whether the user is on it.
  * @returns {{ view: object | null, email?: string, run: Function, toggle: Function, enabled: (hint?: string) => React.ReactNode }} `enabled` draws
  *   the main switch with what is wrong and the one thing to do about it; `hint` stands there while nothing is.
  */
-export function useRemote(lang, notify, { leave = () => {}, prefix = 'remote-' } = {}) {
+export function useRemote(lang, notify, { leave = () => {}, prefix = 'remote-', visible = true } = {}) {
   const t = labels[lang]
   const account = useSyncExternalStore(session.subscribe, accountOf)
+  const { state: keys } = useKeychain()
   const [view, setView] = useState(null)
   const [saving, setSaving] = useState('')
   useEffect(() => {
@@ -65,10 +67,16 @@ export function useRemote(lang, notify, { leave = () => {}, prefix = 'remote-' }
     const off = window.vora.subscribe(event => { if (event.type === 'desktop.remote') setView(event.view) })
     return () => { window.removeEventListener('focus', read); off() }
   }, [])
+  const withheld = Boolean(view?.enabled) && view.state === 'locked' && keys === 'ask'
+  useEffect(() => { if (visible && withheld) needKeychain('phone') }, [visible, withheld])
   const run = (operation, payload) => request(operation, payload).catch(error => notify(error.message))
   async function set(key, value) {
     setSaving(key)
-    try { setView(await request('set', { [key]: value })) }
+    try {
+      const next = await request('set', { [key]: value })
+      setView(next)
+      if (key === 'enabled' && next.state === 'locked') askKeychain('phone')
+    }
     catch (error) { notify(key === 'openAtLogin' ? t.loginFailed : error.message); await request('get').then(setView, () => {}) }
     setSaving('')
   }
@@ -78,10 +86,11 @@ export function useRemote(lang, notify, { leave = () => {}, prefix = 'remote-' }
     // Vora hands out what phones need only while signing in.
     async signInAgain() { await session.signOut(); leave() },
     relaunch: () => window.vora.request('desktop/relaunch').catch(error => notify(error.code === 'busy' ? t.busy : t.relaunchFailed)),
+    allow: () => askKeychain('phone'),
     reconnect: () => run('retry').then(next => next && setView(next)),
   }
   function enabled(hint = t.enabledHint) {
-    const problem = view && problemOf(view, account?.status === 'signed-in')
+    const problem = view && problemOf(view, account?.status === 'signed-in', keys)
     const [message, label, action] = problem ? t.problems[problem] : []
     return <SettingRow label={t.enabled} hint={message && !view.enabled ? message : view?.state === 'offline' ? t.unreachable : hint} error={view?.enabled && message}>
       {action && <Button onClick={actions[action]}>{label}</Button>}

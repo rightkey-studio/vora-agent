@@ -30,7 +30,7 @@ function readSettings(file) {
  * @param {{ settings: string, key: string }} options.files Where the settings and the encrypted device key are kept.
  * @param {ReturnType<import('../canvas/token.mjs').createInterfaceToken>} options.account Who is signed in and their interface token. The Host's own token is
  *   never used: agents on this computer can read it.
- * @param {object} options.cipher Electron `safeStorage`.
+ * @param {object} options.cipher System encryption (keychain.mjs).
  * @param {object} options.host Host supervisor.
  * @param {{ monitor: Electron.PowerMonitor, blocker: Electron.PowerSaveBlocker, findBattery: () => Promise<boolean> }} options.power
  * @param {ReturnType<import('./power.mjs').createLoginItem>} options.loginItem
@@ -177,6 +177,8 @@ export function createRemote({ files, account, cipher, host, power, loginItem, o
     /** Who is signed in changed, or was told again by a Host that started anew. */
     accountChanged: ({ credentials } = {}) => sync({ again: Boolean(credentials) }),
     start: () => sync(),
+    /** The key store, out of reach before, can be read now. */
+    unlocked: () => sync({ again: true }),
     close() {
       if (closed) return
       closed = true

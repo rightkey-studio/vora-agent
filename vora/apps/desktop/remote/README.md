@@ -8,7 +8,7 @@
 ```
 
 1. 连接在桌面主进程，不在 Host。它用界面令牌连接，不用 MCP 令牌：本机 Agent 能读到 Host 保存的 MCP 令牌。令牌的保存和刷新见[画布的云端数据](../canvas/README.md)。界面令牌只在登录时签发，之前已登录的电脑要重新登录一次。
-2. 设备私钥由 [device-key.mjs](device-key.mjs) 用系统钥匙串（Electron `safeStorage`）加密保存。加密、断线重连和续接在 [remote-link](../../../packages/remote-link/README.md)，远程服务看不到内容。
+2. 设备私钥由 [device-key.mjs](device-key.mjs) 用系统钥匙串加密保存，macOS 弹窗之前先由 [keychain.mjs](../keychain.mjs) 说明用途。加密、断线重连和续接在 [remote-link](../../../packages/remote-link/README.md)，远程服务看不到内容。
 3. 手机能做的事全部写在 [offer.mjs](offer.mjs)：伙伴列表，以及伙伴主对话的收发、排队、停止、审批、切换模型和审批方式。引擎安装、插件、连接器、模型密钥、终端、项目文件、账号和设置都不在其中。新增操作要在这里写出名字，对话编号必须属于某位伙伴。
 4. [slim.mjs](slim.mjs) 给手机精简对话：工具参数和结果超过 2048 个字符的部分截断并标上 `cut: true`，手机用 `partners/message` 读完整内容。首次给最近 30 条，往前翻每页最多 50 条。流式文字按 60 毫秒合并一次。
 5. 手机断线后带着游标续接，漏掉的事件补发；游标太旧或 Host 换了一轮时重发快照。
@@ -24,7 +24,7 @@
 | `off`、`connecting`、`online`、`waiting` | 关闭、连接中、在线、等待重试 |
 | `offline` | 连续两次连不上，仍在自动重试 |
 | `sign-in` | 没有登录、没有界面令牌，或这台电脑已被移除 |
-| `locked` | 系统没有给出钥匙串里的密钥，重新打开应用后会再问 |
+| `locked` | 没有拿到钥匙串里的密钥：用户还没同意时给「授权」，在系统弹窗里拒绝过则要重新打开应用 |
 | `replaced`、`outdated`、`failed` | 同一设备在别处连接、版本太旧、协议错误，都不会自动重试 |
 
 ## 验证

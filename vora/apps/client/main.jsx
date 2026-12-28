@@ -8,6 +8,7 @@ import { Login, session } from './account/index.jsx'
 import { AccountButton } from './account/AccountButton.jsx'
 import { CallCard } from './call/CallCard.jsx'
 import { CallDetails } from './call/CallDetails.jsx'
+import { Keychain } from './keychain/index.jsx'
 import { Setup, beginSetup } from './setup/index.jsx'
 import { Tours } from './tour/index.jsx'
 import { VoiceKey } from './voice/KeyDialog.jsx'
@@ -845,6 +846,7 @@ function Shell() {
     <RequiredPage lang={preferences.lang} notify={notify} />
     <CallCard lang={preferences.lang} />
     <CallDetails lang={preferences.lang} />
+    <Keychain lang={preferences.lang} />
     <VoiceKey lang={preferences.lang} />
     <VoiceModel lang={preferences.lang} />
     <UpdateCard lang={preferences.lang} notify={notify} />

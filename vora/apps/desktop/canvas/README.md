@@ -8,7 +8,7 @@
 登录 -> Host 换到两对令牌 -> 界面令牌经 IPC 交给 token.mjs，Host 只留 MCP 令牌
 ```
 
-1. 这里运行在桌面主进程，不在 Host：本机 Agent 在 Host 下面运行，能拿到 Host 保存的 MCP 令牌，界面令牌却能花积分和删除。[token.mjs](token.mjs) 用系统钥匙串（Electron `safeStorage`）加密保存并负责刷新；系统加密不可用时只留在内存，退出后需要重新登录。登录时 Host 会短暂经手，不保存也不使用。
+1. 这里运行在桌面主进程，不在 Host：本机 Agent 在 Host 下面运行，能拿到 Host 保存的 MCP 令牌，界面令牌却能花积分和删除。[token.mjs](token.mjs) 用系统钥匙串加密保存并负责刷新，macOS 弹窗之前先由 [keychain.mjs](../keychain.mjs) 说明用途；系统加密不可用时只留在内存，退出后需要重新登录。登录时 Host 会短暂经手，不保存也不使用。
 2. [vora.mjs](vora.mjs) 是唯一带令牌请求 Vora 的地方。令牌只发给 Vora，不发给存储，不进入结果、错误或日志。界面令牌只在登录那一刻签发，之前已登录的电脑要重新登录一次。
 3. 页面拿到的是文件身份 `{ kind, id, file }`，用 `pictureSource` 换成固定的同源地址，CSP 保持 `img-src 'self'`。签名地址只留在 [pictures.mjs](pictures.mjs)，剩余有效期不足一分钟时重新签发。换账号或退出后，之前签的地址全部作废。
 4. 页面不能指定网址。主进程只读取 Vora 为当前账号签发的地址，拒绝跳转，只接受图片、视频和音频。
@@ -19,7 +19,7 @@
 9. 首页选作参考的文件不上传、不复制，只把名称和伙伴用 Vora 工具能认出的标识写进消息，写法见 [handover.mjs](../../client/canvas/handover.mjs)。
 10. 精选的作品按页读取，一次带回全部文件和中英提示词，缺一种语言时用另一种。它们的文件（`kind` 为 `case`）由 `/case-files/access-urls` 签发，与用户自己的文件分开请求。没有文件的作品不返回；标为 18+ 的不请求，后端默认不给。点赞和收藏是这里对精选仅有的写操作。
 
-错误码：`signed-out` 需要重新登录，`locked` 是系统没有给出钥匙串里的密钥（令牌还在，重新打开应用后会再问，见 [KB-353](../../../docs/Knowledge/development/knowledge-base.md)），`offline` 连不上网络，`vora-unavailable` 是 Vora 没有正常响应。
+错误码：`signed-out` 需要重新登录，`locked` 是系统没有给出钥匙串里的密钥（令牌还在。用户还没同意时给「授权」，在系统弹窗里拒绝过则要重新打开应用，见 [KB-353](../../../docs/Knowledge/development/knowledge-base.md)），`offline` 连不上网络，`vora-unavailable` 是 Vora 没有正常响应。
 
 令牌有花积分、删除和对外公开的权限，这里没有做这些操作。
 

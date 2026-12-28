@@ -16,6 +16,7 @@ const bundle = await build({
     import { createRoot } from 'react-dom/client'
     import { UIProvider } from '../../../packages/ui/index.jsx'
     import { session } from '../account/index.jsx'
+    import { Keychain } from '../keychain/index.jsx'
     import { Remote } from './index.jsx'
     import { RemotePage } from './Intro.jsx'
     session.requestSignIn = () => window.log.push('sign-in')
@@ -23,7 +24,7 @@ const bundle = await build({
     const root = createRoot(document.getElementById('root'))
     window.unmount = () => root.unmount()
     const notify = value => window.log.push(value), leave = to => () => window.log.push(to)
-    window.draw = props => root.render(<UIProvider>{window.intro ? <RemotePage lang="zh" visible {...{ notify }} openSettings={leave('settings')} {...props} /> : <Remote lang="zh" {...{ notify }} close={leave('close')} />}</UIProvider>)
+    window.draw = props => root.render(<UIProvider><Keychain lang="zh" />{window.intro ? <RemotePage lang="zh" visible {...{ notify }} openSettings={leave('settings')} {...props} /> : <Remote lang="zh" {...{ notify }} close={leave('close')} />}</UIProvider>)
     window.draw()
   `, resolveDir: import.meta.dirname, loader: 'jsx' },
   plugins: [accountClientPlugin(checkSource)], write: false, bundle: true, outdir: 'out', platform: 'browser', format: 'iife', minify: true, loader: { '.ttf': 'file', '.woff2': 'file', '.webp': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl', '.mp4': 'dataurl' },
@@ -35,6 +36,7 @@ async function open(t, start = {}, phones = [], refuse = {}, intro) {
   t.after(() => { window.unmount?.(); window.close() })
   const listeners = new Set(), sent = []
   let view = { enabled: false, awakeOnPower: true, awakeOnBattery: false, state: 'off', signedIn: true, hasBattery: true, openAtLogin: false, loginBlocked: false, ...start }
+  let keys = { state: 'ready' }
   window.log = []
   window.intro = Boolean(intro)
   window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
@@ -43,8 +45,10 @@ async function open(t, start = {}, phones = [], refuse = {}, intro) {
     subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener) },
     async request(operation, payload) {
       if (operation === 'account/session/get') return { ok: true, value: { status: 'signed-out' } }
+      if (operation === 'desktop/keychain/get') return keys
       sent.push([operation, JSON.parse(JSON.stringify(payload ?? {}))])
       if (refuse[operation]) throw Object.assign(new Error(refuse[operation]), { code: refuse[operation] })
+      if (operation.startsWith('desktop/keychain/')) return keys = { state: 'ready' }
       if (operation === 'desktop/remote/set') view = { ...view, ...payload, state: { ...view, ...payload }.enabled ? 'online' : 'off' }
       if (operation === 'desktop/remote/remove') phones = phones.filter(phone => phone.id !== payload.id)
       if (operation === 'desktop/remote/android') return structuredClone(intro.app)
@@ -61,6 +65,7 @@ async function open(t, start = {}, phones = [], refuse = {}, intro) {
   return {
     window, document, sent, until, toggle, text: () => document.body.textContent,
     button: text => [...document.querySelectorAll('button')].find(element => element.textContent.trim() === text),
+    keychain(next) { keys = next; for (const listener of listeners) listener({ type: 'desktop.keychain', view: next }) },
     tell(next) { view = { ...view, ...next }; for (const listener of listeners) listener({ type: 'desktop.remote', view: structuredClone(view) }) },
   }
 }
@@ -112,6 +117,31 @@ test('What needs the user names one thing to do, where it is wrong', async t => 
   await page.until(() => page.button('打开系统设置'))
   page.button('打开系统设置').click()
   await page.until(() => page.sent.some(([operation]) => operation === 'desktop/remote/login-settings'))
+})
+
+test('Why the keychain is needed is said on the page that needs it, before macOS asks', async t => {
+  const page = await open(t, { enabled: true, state: 'locked' }, [], {}, { app: null })
+  const dialog = () => page.document.querySelector('.keychain[data-state=open]')
+  const allowed = () => page.sent.some(([operation]) => operation === 'desktop/keychain/allow')
+  page.window.draw({ visible: false })
+  page.keychain({ state: 'ask' })
+  await page.until(() => page.document.querySelector('[role=alert]')?.textContent === labels.zh.problems.ask[0])
+  assert(!dialog(), 'a page nobody is on asks nothing')
+  page.window.draw({ visible: true })
+  await page.until(() => /授权后即可连接手机.*Vora Agent 看不到.*始终允许/.test(dialog()?.textContent))
+  page.button('稍后').click()
+  await page.until(() => !dialog())
+  // Put off, coming back does not bring it up; the button and the switch do.
+  page.window.draw({ visible: false })
+  page.window.draw({ visible: true })
+  await delay(30)
+  assert(!dialog())
+  page.button('授权').click()
+  await page.until(dialog)
+  assert(!allowed())
+  page.button('继续').click()
+  await page.until(() => !dialog())
+  assert(allowed())
 })
 
 test('A setting the system refuses goes back, with the reason', async t => {
