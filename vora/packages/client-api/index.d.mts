@@ -179,6 +179,8 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/status': [Chat & { clientId: string }, Chat & { clientId: string; status: 'accepted' | 'queued' | 'unknown' }]
   'partners/send': [Chat & Message & { clientId: string; timeZone?: string; taskId?: string }, Detail]
   'partners/request/answer': [{ requestId: string; decision: 'once' | 'always' | 'refuse'; folders?: string[] }, { state: 'granted' | 'refused' | 'void'; made: { kind: 'group' | 'conversation' | 'project' | 'partner' | 'schedule'; id: string } | null }]
+  'partners/first-talk/begin': [Chat & { lang: 'zh' | 'en'; want?: string }, Empty]
+  'partners/first-talk/set': [Chat & { call?: string; style?: string; name?: string }, { noted: { call: string; style: string; name: string } | null }]
   'partners/respond': [Chat & { interactionId: string; answer: Answer; by?: string }, Empty]
   'partners/events': [Chat & { cursor: Cursor }, { reset: true } | { cursor: Cursor; events: Detail[] }]
   'partners/file': [Chat & { id: string }, { data: string }],

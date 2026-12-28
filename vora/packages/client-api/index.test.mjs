@@ -58,6 +58,8 @@ const examples = {
   'partners/status': { ...chat, clientId: 'a' }, 'partners/send': { ...chat, clientId: 'a', text: '你好', taskId: 't' },
   'partners/respond': { ...chat, interactionId: 'approval', answer: { decision: 'reject' } },
   'partners/request/answer': { requestId: 'r', decision: 'once' },
+  'partners/first-talk/begin': { chatId: 'c', lang: 'zh' },
+  'partners/first-talk/set': { chatId: 'c', call: '小堡' },
   'partners/events': { ...chat, cursor: { seq: 0, epoch: 'e' } },
   'partners/file': { ...chat, id: 'a'.repeat(64) },
   'partners/attachment': { ...chat, id: 'a', mediaType: 'image/png' },

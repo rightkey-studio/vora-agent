@@ -8,7 +8,7 @@ const FIELDS = Object.keys(USER_PROFILE_LIMITS)
 
 /**
  * What the user says of themself in the settings: one file for every partner and every task. A partner's own memory
- * holds what it learned of the user, and what Vora learned for everyone is in learned-profile.js; nothing writes here but the user. A file that cannot be understood counts as empty.
+ * holds what it learned of the user, and what Vora learned for everyone is in learned-profile.js; nothing writes here but the user, and `name` a partner the user told how to call them (user-name.js). A file that cannot be understood counts as empty.
  */
 export class UserProfile {
   /** @param {string} path @param {import('./learned-profile.js').LearnedProfile} learned - goes to the models with it. */

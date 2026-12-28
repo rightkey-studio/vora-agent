@@ -223,6 +223,7 @@ function ModelPicker({ model, provider, name, current, catalog, picks, pending, 
 // composer can say so for a moment; while it waits, the model name stays accented.
 // `picker: false` leaves the model out (a partner's own chat, whose models belong to the partner and are chosen in
 // its settings); only when it has none does `unavailable('choose')` stand in, since nothing can be sent then.
+// `onModelReady` hears whether a message can be sent, and whether the models were read by then.
 // `onPermissions` hears `{ current, options, busy, choose }` whenever it changes and shows the choice in a place of its
 // own, so it is not drawn here; asking about full access stays here.
 export function ModelControls({ picker = true, onPermissions, unavailable, call, chatId, permission = true, onNotice, engineSwitch, modelChange, conversed, onSwitchRegistered, onOpenEngines, onModelReady, pickRequest, onSetup }) {
@@ -272,7 +273,7 @@ export function ModelControls({ picker = true, onPermissions, unavailable, call,
     return () => { live = false }
   }, [chatId, picker, current, tries])
   useEffect(() => {
-    onModelReady?.(!(state.phase === 'ready' && !modelId))
+    onModelReady?.(!(state.phase === 'ready' && !modelId), state.phase === 'ready')
   }, [state.phase, modelId])
   useEffect(() => {
     if (pickRequest === lastPick.current) return

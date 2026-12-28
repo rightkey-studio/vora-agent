@@ -1,0 +1,184 @@
+// The first talk of an installation: who begins it and when, what is asked, where the answers are kept, and when it stops.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { scriptedEngine } from '../../../../scripts/partner-scripted-engine.mjs'
+import { ensureDefaultPartner } from '../../runtime.mjs'
+import { createPartnerRpc } from '../../partner-rpc.js'
+import { PartnerConductor } from '../engine/conductor.js'
+import { PartnerFeed } from '../engine/feed.js'
+import { PartnerSettings } from '../engine/settings.js'
+import { createGroups } from '../groups/index.js'
+import { settled, temporary } from '../groups/test-kit.mjs'
+import { PartnerRegistry } from '../partners/registry.js'
+import { FirstTalk } from './first-talk.js'
+import { styleOf, withStyle } from './style.js'
+
+const route = { engine: 'hx-scripted', provider: 'hx-source', model: 'hx-model-b' }
+
+function open(t, { root = temporary(t) } = {}) {
+  const engine = scriptedEngine({ steer: true })
+  engine.reply = () => new Promise(() => {})
+  const registry = new PartnerRegistry(root)
+  registry.user.accountName = () => 'Castle'
+  const vora = ensureDefaultPartner(registry).id
+  const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: route, rules: () => ({ partnerPersona: 'P', partnerMemory: 'M', mainRules: 'R' }), report: error => { throw error } })
+  const settings = new PartnerSettings({ registry, conductor })
+  const groups = createGroups({ registry, conductor, report: error => { throw error } })
+  const firstTalk = new FirstTalk({ conductor })
+  const rpc = createPartnerRpc({ registry, conductor, feed: new PartnerFeed(conductor), settings, groups })
+  let closed = false
+  const close = async () => { if (closed) return; closed = true; firstTalk.close(); await groups.close(); await conductor.close(); registry.close() }
+  t.after(close)
+  const handle = () => engine.handles.at(-1)
+  let count = 0, said = ''
+  return {
+    root, registry, conductor, vora, firstTalk, rpc, close, handle,
+    chat: () => rpc('partners/chat', { chatId: vora }),
+    begin: extra => rpc('partners/first-talk/begin', { chatId: vora, lang: 'zh', ...extra }),
+    async say(text) { said = text; await rpc('partners/send', { chatId: vora, clientId: `u${++count}`, text }); await settled(); return handle().sent.at(-1).text },
+    use: (name, args) => handle().spec.tools().find(tool => tool.name === name).execute(args, { callId: 'c', turn: () => ({ id: 't', inputs: [{ text: said, grants: { userTask: true, todo: true } }] }) }),
+    async done(text = '好') { handle().emit({ type: 'message', clientId: `a${++count}`, role: 'assistant', content: { text } }); handle().finish(); await settled() },
+  }
+}
+const texts = view => view.choices.map(row => row.text)
+
+test('she speaks first, asks three things, keeps the answers and then shows what she can do', async t => {
+  const room = open(t), { registry, vora } = room
+  assert.equal((await room.chat()).first.step, 'waiting')
+  await room.begin({ want: '做图、做视频' })
+  await room.begin()
+  let chat = await room.chat()
+  assert.deepEqual(chat.messages.map(row => [row.role, row.content.text]), [['assistant', '你好，我是 Vora。'], ['assistant', '先认识一下，我该怎么称呼你？']])
+  assert.deepEqual(texts(chat.first), ['叫我 Castle', '先跳过'])
+
+  // The model hears what the product said in its place, and which question stands.
+  const heard = await room.say('叫我老康吧')
+  assert.match(heard, /先认识一下，我该怎么称呼你？/u)
+  assert.match(heard, /first_talk_answer[\s\S]*叫我老康吧$/u)
+  await assert.rejects(async () => room.use('first_talk_answer', { answer: '康总' }), { code: 'user-only' })
+  await room.use('first_talk_answer', { answer: '老康' })
+  assert.equal(registry.user.read().name, '老康')
+  await room.done()
+  assert.deepEqual(texts((await room.chat()).first), ['干脆利落', '温柔耐心', '爱开玩笑', '先跳过'])
+
+  assert.doesNotMatch(await room.say('温柔耐心'), /先认识一下/u)
+  assert.match((await room.use('first_talk_answer', { answer: '温柔耐心' })).next, /从这一句起/u)
+  await room.done()
+  assert.equal(styleOf(registry.home(vora).readSoul()), '温柔耐心')
+  assert.deepEqual(texts((await room.chat()).first), ['就叫 Vora', '帮我想几个'])
+
+  await room.say('帮我想几个')
+  await room.use('first_talk_answer', { answer: '', ideas: ['阿沃', '薇拉', '小满', '多余'] })
+  await room.done()
+  assert.deepEqual(texts((await room.chat()).first), ['阿沃', '薇拉', '小满', '就叫 Vora'])
+  await room.say('小满')
+  await room.use('first_talk_answer', { answer: '小满' })
+  await room.done('都记下了')
+  chat = await room.chat()
+  assert.equal(chat.partner.name, '小满')
+  assert.match(registry.home(vora).readSoul(), /^你叫 小满，女性，是用户的/u)
+  assert.deepEqual(chat.messages.slice(-2).map(row => row.content.text ?? row.content.kind), ['都记下了', 'first-talk-noted'])
+  assert.deepEqual(chat.noted, { call: '老康', style: '温柔耐心', name: '小满' })
+  assert.deepEqual(chat.first.offers, ['帮我组一支团队', '陪我演一场戏', '每天早上给我讲一件事'], 'no group without anybody to be in it')
+  await assert.rejects(async () => room.use('first_talk_answer', { answer: 'x' }), { code: 'nothing-asked' })
+
+  assert.match(await room.say('帮我组一支团队'), /做图、做视频[\s\S]*partner_create/u)
+  await room.done()
+  registry.create({ name: '林舟' })
+  const allowed = { content: { text: '', answered: { ability: 'partners', made: { kind: 'partner', id: 'x' } } } }
+  assert.match(room.firstTalk.lead(vora, allowed), /再请一位/u, 'with the first there, the user is asked about the second')
+  assert.deepEqual(texts((await room.chat()).first), ['再请一位'])
+  assert.match(await room.say('再请一位'), /第二位/u)
+  await room.done()
+  assert.equal(room.firstTalk.lead(vora, { content: { text: '', answered: { ability: 'partners', made: null } } }), '', 'not after a no')
+  registry.create({ name: '周远' })
+  assert.deepEqual(texts((await room.chat()).first), [], 'the team is complete')
+  assert.deepEqual((await room.chat()).first.offers, ['拉个群聊一件事', '陪我演一场戏', '每天早上给我讲一件事'])
+
+  // A scene goes on in the user's own words until they stop it.
+  await room.say('陪我演一场戏')
+  await room.done()
+  assert.deepEqual(texts((await room.chat()).first), ['深夜小酒馆', '被困空间站', '你来定'])
+  assert.deepEqual((await room.chat()).first.offers, [])
+  for (const words of ['深夜小酒馆', '来杯热的', '外面还在下雨']) { assert.equal(await room.say(words), words); await room.done() }
+  assert.deepEqual(texts((await room.chat()).first), ['停'])
+  assert.match(await room.say('停'), /出戏/u)
+  await room.done()
+  assert.deepEqual((await room.chat()).first.offers, ['拉个群聊一件事', '每天早上给我讲一件事'])
+
+  // Something of the user's own ends it for good.
+  await room.say('帮我整理桌面')
+  await room.done()
+  assert.equal((await room.chat()).first, null)
+  assert.ok(!room.handle().spec.tools().some(tool => tool.name === 'first_talk_answer'))
+})
+
+test('skipping keeps everything as it is', async t => {
+  const room = open(t), { registry, vora } = room, soul = registry.home(vora).readSoul()
+  await room.begin()
+  for (const words of ['先跳过', '先跳过', '就叫 Vora']) { await room.say(words); await room.use('first_talk_answer', { answer: '' }); await room.done() }
+  const { noted, first } = await room.chat()
+  assert.deepEqual([noted, first.step, registry.user.read().name], [{ call: 'Castle', style: '', name: 'Vora' }, 'offers', ''])
+  assert.equal(registry.home(vora).readSoul(), soul)
+})
+
+test('whoever speaks first is not asked, and somebody with other things to do is left alone', async t => {
+  const first = open(t)
+  assert.equal(await first.say('帮我查天气'), '帮我查天气')
+  await first.begin()
+  assert.equal((await first.chat()).first, null)
+
+  const room = open(t)
+  await room.begin()
+  await room.say('先帮我查天气')
+  await room.done()
+  assert.deepEqual((await room.chat()).first, { step: 'call', choices: [], offers: [] }, 'the answers to pick go, the question may still be answered')
+  await room.say('再查明天的')
+  await room.done()
+  assert.equal((await room.chat()).first, null)
+})
+
+test('it goes on after a restart, and an older or a cleared installation never begins one', async t => {
+  const room = open(t)
+  await room.begin()
+  await room.say('叫我老康')
+  await room.use('first_talk_answer', { answer: '老康' })
+  await room.done()
+  await room.close()
+  const again = open(t, { root: room.root })
+  await again.begin()
+  const chat = await again.chat()
+  assert.equal(chat.first.step, 'style')
+  assert.equal(chat.messages.filter(row => row.role === 'assistant').length, 3)
+  await again.rpc('partners/clear', { chatId: again.vora })
+  assert.equal((await again.chat()).first, null)
+
+  const root = temporary(t), registry = new PartnerRegistry(root)
+  registry.create({ name: 'Vora', kind: 'default', soul: '用户自己写的' })
+  registry.close()
+  const old = open(t, { root })
+  await old.begin()
+  assert.deepEqual([(await old.chat()).first, (await old.chat()).messages, existsSync(join(root, 'first-talk.json'))], [null, [], false])
+})
+
+test('the card changes what was noted where it is kept', async t => {
+  const room = open(t), { registry, vora } = room
+  const { noted } = await room.rpc('partners/first-talk/set', { chatId: vora, call: '阿堡', style: '像朋友一样聊', name: '阿沃' })
+  assert.deepEqual(noted, { call: '阿堡', style: '像朋友一样聊', name: '阿沃' })
+  assert.equal(registry.get(vora).name, '阿沃')
+  await room.rpc('partners/first-talk/set', { chatId: vora, style: '' })
+  assert.equal(styleOf(registry.home(vora).readSoul()), '')
+})
+
+test('the way of talking is one section of the SOUL, whatever stands around it', () => {
+  const soul = '你叫 Vora。\n\n## 规矩\n\n先问。\n'
+  const once = withStyle(soul, '干脆利落', '先说结论')
+  assert.equal(once, `${soul.trimEnd()}\n\n## 跟用户说话的方式\n\n干脆利落：先说结论\n`)
+  assert.equal(withStyle(once, '', ''), soul)
+  const between = withStyle(`${once}\n## 后来加的\n\n别的。\n`, '爱开玩笑')
+  assert.equal(styleOf(between), '爱开玩笑')
+  assert.match(between, /后来加的\n\n别的。/u)
+  assert.equal(between.match(/跟用户说话的方式/gu).length, 1)
+})

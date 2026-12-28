@@ -5,6 +5,7 @@ import { AVATAR_MEDIA_TYPES, AVATAR_SOURCE_MAX_BYTES, avatarMediaType } from '..
 import { PartnerError } from '../partners/errors.js'
 import { ABILITIES, LEAVE_NAMES } from '../partners/abilities.js'
 import { memoryEnabled, quickModel } from './capabilities.js'
+import { nameInWords } from '../partners/user-name.js'
 import { tool } from './tool.js'
 
 // What a partner knows and can change of itself, as the user sees and changes
@@ -193,5 +194,8 @@ export function selfTools(settings, partnerId) {
       disable_skills: { ...NAMES, description: '要停用的技能名' },
       delete_skills: { ...NAMES, description: '要删除的你自己的技能名；共享技能只能停用' },
     }, ['version'], update),
+    tool('user_name_set', '用户说了希望怎么被称呼时，记到用户资料里，所有伙伴都会这样称呼 TA。只认用户这次说的原话，不要猜，也不要从别处推断。', {
+      name: { ...STRING, description: '称呼本身，用用户的原话，不带「叫我」' },
+    }, ['name'], ({ name }, call) => ({ name: registry.user.update({ name: nameInWords(name, call) }).name })),
   ]
 }

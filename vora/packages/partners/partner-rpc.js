@@ -17,7 +17,7 @@ import { fields, flag, page, text, texts } from './rpc-fields.js'
 // rename and delete tasks; `conversations/*` find and hand on conversations of any
 // kind; `groups/*` are in group-rpc.js, `board/*` in board-rpc.js.
 const PAGE_SIZE = 200
-const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/clear', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/request/answer', 'partners/attachment', 'partners/suggestion', 'partners/context', 'partners/compact', 'partners/continue', 'partners/plan/set', 'partners/plan/start']
+const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/clear', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/request/answer', 'partners/first-talk/begin', 'partners/first-talk/set', 'partners/attachment', 'partners/suggestion', 'partners/context', 'partners/compact', 'partners/continue', 'partners/plan/set', 'partners/plan/start']
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/assign', 'tasks/rename', 'tasks/archive', 'tasks/delete']
 const CONVERSATION_ENDPOINTS = ['conversations/search', 'conversations/get', 'conversations/markdown']
 const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update', 'projects/delete']
@@ -182,7 +182,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       return {
         ...subject, ...shown(registry.messagePage(sessionId, { limit, exceptWork: conductor.runningWork(chatId)?.id })), cleared, queue: conductor.queue(chatId),
         quick: conductor.quickActive(chatId), replying: conductor.replying(chatId), compacting: conductor.compacting(chatId), work: conductor.work(chatId),
-        interactions: conductor.pendingInteractions(chatId), requests: groups?.requests.requestsOf(chatId) ?? [], boardTask: groups?.board.ofChat(chatId) ?? null, taskPlan: groups?.board.plans.ofChat(chatId) ?? null, ...(subject.task && { plan: settings.plan(chatId) }), ...live,
+        interactions: conductor.pendingInteractions(chatId), requests: groups?.requests.requestsOf(chatId) ?? [], boardTask: groups?.board.ofChat(chatId) ?? null, taskPlan: groups?.board.plans.ofChat(chatId) ?? null, ...(subject.task ? { plan: settings.plan(chatId) } : { first: conductor.firstTalk?.view(chatId) ?? null, noted: conductor.firstTalk?.noted(chatId) ?? null }), ...live,
       }
     },
     'partners/events': (payload, signal) => {
@@ -242,6 +242,18 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       if (folders !== undefined) assertFoldersRegistered(folders)
       if (!groups) throw new PartnerError('not-found', '没有这条请求')
       return groups.requests.answer(text(requestId, 'requestId '), text(decision, 'decision '), folders === undefined ? {} : { folders })
+    },
+    // The default partner speaks to a new user first; what it noted of them is put right on its card.
+    'partners/first-talk/begin': payload => {
+      const { chatId, lang, want } = chatOf('partners/first-talk/begin', payload, ['lang'], ['want'])
+      if (!['zh', 'en'].includes(lang)) throw new PartnerError('bad-request', 'lang 无效')
+      conductor.firstTalk?.begin(chatId, { lang, want: optionalText(want, 'want ') })
+      return {}
+    },
+    'partners/first-talk/set': payload => {
+      const { chatId, ...changes } = chatOf('partners/first-talk/set', payload, [], ['call', 'style', 'name'])
+      for (const [key, value] of Object.entries(changes)) optionalText(value, `${key} `)
+      return { noted: conductor.firstTalk?.set(chatId, changes) ?? null }
     },
     'partners/attachment': payload => {
       const { chatId, id, mediaType } = chatOf('partners/attachment', payload, ['id', 'mediaType'])

@@ -20,6 +20,7 @@ import { VoicePort } from './core/engine/voice-port.js'
 import { PartnerError } from './core/partners/errors.js'
 import { PartnerRegistry } from './core/partners/registry.js'
 import { ASSISTANT_ROOT, cachedAssistantSettings } from './config.js'
+import { FirstTalk, armFirstTalk } from './core/first-talk/first-talk.js'
 import { assistantSlot, readAssistantRules } from './context.js'
 import { RESTORE_ACTION, programAccess, programLink } from './program-access.js'
 import { antigravityKind, opencodeKind, piKind } from './program-kinds.js'
@@ -65,7 +66,10 @@ export function ensureDefaultPartner(registry) {
   const existing = registry.getDefault()
   if (existing) return renameRetiredDefault(registry, existing)
   try {
-    return registry.create({ name: DEFAULT_PARTNER_NAME, kind: 'default', soul: DEFAULT_PARTNER_SOUL })
+    const partner = registry.create({ name: DEFAULT_PARTNER_NAME, kind: 'default', soul: DEFAULT_PARTNER_SOUL })
+    // Only an installation that never had her is new to its user.
+    armFirstTalk(registry.root)
+    return partner
   } catch (error) {
     if (error.code === 'duplicate-name' || error.code === 'default-exists') return registry.getDefault()
     throw error
@@ -256,6 +260,7 @@ export function createPartnersRuntime({
   const study = new ProfileStudy({ registry, conductor })
   const voice = new VoicePort({ registry, conductor })
   const groups = createGroups({ registry, conductor, report: (error, context) => logger.warn?.(context, error) })
+  const firstTalk = new FirstTalk({ conductor })
   codex.find()
   for (const link of links.values()) link.find()
 
@@ -266,6 +271,7 @@ export function createPartnersRuntime({
     titles.close()
     study.close()
     voice.close()
+    firstTalk.close()
     // What the groups' sessions do ends as the user's own does: with the engines.
     await groups.close()
     await Promise.all([...Object.values(programs).map(program => program.close()), codex.close()])

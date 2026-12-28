@@ -116,6 +116,8 @@ export class PartnerConductor {
     this.board = null
     // The tasks that begin turns at their time (schedules/schedules.js), attached once it exists.
     this.schedules = null
+    // The first talk with a new user (first-talk/first-talk.js), attached once it exists.
+    this.firstTalk = null
     // Counts the requests of an account together with the groups' own (attachLimits).
     this.limits = null
     // What the Apps give the partners; a change reaches their live sessions before the next request.
@@ -161,6 +163,9 @@ export class PartnerConductor {
 
   /** @param {import('../schedules/schedules.js').Schedules} schedules - told how the turns it began go. */
   attachSchedules(schedules) { this.schedules = schedules }
+
+  /** @param {import('../first-talk/first-talk.js').FirstTalk} firstTalk - what the default partner asks a new user; it says what a turn must know of it. */
+  attachFirstTalk(firstTalk) { this.firstTalk = firstTalk }
 
   /**
    * @param {{ active(): boolean, acquire(request: object): Promise<import('../groups/limiter.js').Slot> }} limits - while `active`, a turn takes its
@@ -436,7 +441,7 @@ export class PartnerConductor {
     if (!state.partnerId) return null
     const composed = [...partnerTools(this.registry, state.partnerId, () => this.refresh(state.partnerId), this.settings, this.conversations), ...(state.task ? [] : [clearTool(this, state)])]
     return () => {
-      const own = this.groups ? [...composed.map(tool => this.groups.guarded(state, tool)), ...this.groups.tools(state), ...this.board?.tools(state) ?? [], ...this.schedules?.tools(state) ?? []] : composed
+      const own = this.groups ? [...composed.map(tool => this.groups.guarded(state, tool)), ...this.groups.tools(state), ...this.board?.tools(state) ?? [], ...this.schedules?.tools(state) ?? [], ...this.firstTalk?.tools(state) ?? []] : composed
       const names = new Set(own.map(tool => tool.name))
       const products = this.products.tools(this.disabledApps(state.partnerId)).filter(({ tool }) => !names.has(tool.name))
       const taken = new Set([...names, ...products.map(({ tool }) => tool.name)])
@@ -722,6 +727,8 @@ export class PartnerConductor {
   // under way or waiting (a voice task, one from before the switch) comes first.
   quickActive(chatId) {
     if (this.closed || this.registry.isTask(chatId) || !quickModel(this.registry.capabilities(chatId)).enabled) return false
+    // Its questions are the primary model's to ask.
+    if (this.firstTalk?.of(chatId)) return false
     const { status, sessionId } = this.chat(chatId)
     if (!SENDABLE_STATUSES.has(status) || !sessionId || this.lanes.get(chatId)?.off) return false
     if (!this.engines.has(this.nextRoute(this.registry.session(sessionId)).engine)) return false
@@ -1644,7 +1651,7 @@ export class PartnerConductor {
       return
     }
     const route = this.routeOf(state)
-    const lead = this.lead(state.sessionId, input, { opens: true })
+    const lead = this.lead(state.sessionId, input, { opens: true }) + (this.firstTalk?.lead(state.chatId, input) ?? '')
     const handoff = this.registry.pendingHandoff(state.sessionId)?.content.handoff
     let attempted = null
     const deliver = ({ input: taken }) => {
@@ -1892,6 +1899,7 @@ export class PartnerConductor {
     this.groups?.ended(state, event)
     this.board?.ended(state, event)
     this.schedules?.ended(state, event)
+    this.firstTalk?.ended(state, event)
     state.completedSeq = event.outcome === 'completed' && !event.fault ? this.latestSeq(state.sessionId) : null
     if (state.completedSeq) this.tidyLater(state)
     this.emit(state.chatId, work ? { type: 'work' } : event)

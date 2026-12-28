@@ -201,6 +201,8 @@ const validators = {
   'partners/send': message({ ...chat, clientId: id }, { timeZone: id, taskId: id }),
   'partners/respond': shape({ ...chat, interactionId: id, answer: value => approval(value) || questions(value) }, { by: value => id(value) && value.length <= 80 }),
   'partners/request/answer': shape({ requestId: id, decision: value => ['once', 'always', 'refuse'].includes(value) }, { folders: FOLDERS }),
+  'partners/first-talk/begin': shape({ ...chat, lang: value => ['zh', 'en'].includes(value) }, { want: text }),
+  'partners/first-talk/set': shape(chat, { call: text, style: text, name: text }),
   'partners/events': shape({ ...chat, cursor: shape({ epoch: id, seq: count }) }),
   'partners/file': shape({ ...chat, id: attachmentId }),
   'partners/attachment': shape({ ...chat, id, mediaType }),

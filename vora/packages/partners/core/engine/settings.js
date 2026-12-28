@@ -100,6 +100,12 @@ export class PartnerSettings {
     const edits = {}
     for (const key of ['name', 'jobTitle', 'description', 'avatar', 'soul']) if (changes[key] !== undefined) edits[key] = changes[key]
     if (edits.avatar !== undefined && edits.avatar.startsWith('upload:')) throw new PartnerError('invalid-avatar', '上传的头像要经头像上传保存')
+    const called = `你叫 ${this.registry.get(partnerId).name}`
+    if (edits.name !== undefined && edits.soul === undefined) {
+      // A SOUL that opens with the name goes along with it: two names would both be told to the model.
+      const soul = this.registry.home(partnerId).readSoul()
+      if (soul.startsWith(called)) edits.soul = `你叫 ${edits.name.trim()}${soul.slice(called.length)}`
+    }
     this.registry.update(partnerId, edits, { expectedVersion })
     if (edits.avatar !== undefined) this.registry.home(partnerId).avatars.prune(edits.avatar)
     return this.changed(partnerId)

@@ -31,7 +31,7 @@ const FILES_MAX = 20
 const STEPS_MAX = 1000
 const CUT_OFF = '应用关闭时这件工作还没做完'
 // What the partner keeps of itself: it outlives the work, so only the user's own words change it.
-const KEPT = new Set(['memory_write', 'memory_delete', 'skill_save', 'self_profile_update'])
+const KEPT = new Set(['memory_write', 'memory_delete', 'skill_save', 'self_profile_update', 'user_name_set'])
 // The events after which a chat may ask the user for something else.
 const TELLING = new Set(['interaction', 'interaction-settled', 'queue', 'message', 'turn-end', 'work', 'plan', 'assigned', 'requests'])
 
