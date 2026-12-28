@@ -15,6 +15,7 @@
 - [语音](voice/README.md)：实时语音、语音转文字和声纹怎么拆、从哪里触发，待确认。
 - [发行](distribution.md)：仓库结构、换品牌边界、版本、更新日志与更新发布。
 - [发布](release.md)：定版本、由 GitHub Actions 打包发布、本机验收的执行手册。
+- [Mac 签名与公证](mac-signing.md)：申请证书、配置发布流程、第一次签名版怎么验收。
 - [更新与更新日志](dsh-plugin/updates.md)：版本号、最低可用版本与更新日志。
 - [跟进上游](upstream-sync.md)：合并 DeepSeek Harness 新版本、真机验收与发布。
 

@@ -22,6 +22,7 @@ import {
   PRODUCT_UPDATE_FEED_URL,
   SUPPORTED_INSTALLER_TARGETS,
 } from './brand.mjs'
+import { notarizeDiskImage } from './notarize.mjs'
 
 const VORA_ROOT = resolve(import.meta.dirname, '..')
 const REPO_ROOT = resolve(VORA_ROOT, '..')
@@ -297,6 +298,10 @@ export function createBuilderConfig(options) {
       url: feedUrl,
       channel: PRODUCT_UPDATE_CHANNEL,
     }],
+    // Runs before electron-builder hashes the file for the update channel.
+    ...(parsed.os === 'darwin' && signed && !skipNotarization
+      ? { artifactBuildCompleted: ({ file }) => file.endsWith('.dmg') ? notarizeDiskImage(file, env) : undefined }
+      : {}),
     afterPack: async context => {
       const resourcesDir = context.packager.getResourcesDir(context.appOutDir)
       cpSync(resolve(runtimeDir), join(resourcesDir, 'runtime'), { recursive: true, verbatimSymlinks: true })

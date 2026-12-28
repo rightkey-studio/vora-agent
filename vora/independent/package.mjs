@@ -32,6 +32,7 @@ import {
 } from './brand.mjs'
 import { createBuilderConfig, MACOS_ENTITLEMENTS, parseTarget, resolveMacIdentity, resolveUpdateFeedUrl, writeAppUpdateYml, writeChecksumManifest } from './builder-config.mjs'
 import { buildClient } from './client.mjs'
+import { notaryCredentials } from './notarize.mjs'
 import { signRuntime } from './sign-runtime.mjs'
 import { verify } from './verify.mjs'
 import { parseRelease } from '../scripts/release-rules.mjs'
@@ -426,6 +427,11 @@ export async function packageTarget(options) {
   const rel = validateRelease()
 
   const parsed = parseTarget(target)
+  const skipNotarization = env.VORA_MACOS_SKIP_NOTARIZATION === '1'
+  const macIdentity = parsed.os === 'darwin' ? resolveMacIdentity({ signed, env }) : '-'
+  if (!macIdentity) throw new Error('package: signed macOS build requires VORA_MACOS_SIGNING_IDENTITY or CSC_NAME')
+  const requireNotarized = parsed.os === 'darwin' && signed && !skipNotarization
+  if (requireNotarized) notaryCredentials(env)
   const workDir = join(BUILD_ROOT, 'independent', target)
   const appDir = join(workDir, 'app')
   const builderOut = join(workDir, signed ? 'signed-out' : 'unsigned-out')
@@ -434,10 +440,7 @@ export async function packageTarget(options) {
 
   const builtRuntime = providedRuntime ? resolve(providedRuntime) : assembleRuntime(target, workDir)
   let runtimeDir = builtRuntime
-  let macIdentity = '-'
   if (parsed.os === 'darwin') {
-    macIdentity = resolveMacIdentity({ signed, env })
-    if (!macIdentity) throw new Error('package: signed macOS build requires VORA_MACOS_SIGNING_IDENTITY or CSC_NAME')
     const signedRuntime = signRuntime({
       sourceDir: builtRuntime,
       outputDir: join(workDir, 'runtime-signed'),
@@ -477,7 +480,7 @@ export async function packageTarget(options) {
     electronDist,
     electronVersion: resolveElectronVersion(electronDist, join(workDir, 'engine')),
     signed,
-    skipNotarization: env.VORA_MACOS_SKIP_NOTARIZATION === '1',
+    skipNotarization,
     commit: git.commit,
     dirty: git.dirty,
     env,
@@ -508,7 +511,7 @@ export async function packageTarget(options) {
     }
     if (!skipVerify) {
       const { verifyInstaller } = await import('./verify-installer.mjs')
-      verifyInstaller(unpackedDir)
+      verifyInstaller(unpackedDir, { requireSigned: signed, requireNotarized })
     }
     return { target, version: rel.version, outputDir: unpackedDir, dir: true, artifacts: [] }
   }
@@ -530,7 +533,7 @@ export async function packageTarget(options) {
 
   if (!skipVerify) {
     const { verifyInstaller } = await import('./verify-installer.mjs')
-    verifyInstaller(finalOut)
+    verifyInstaller(finalOut, { requireSigned: signed, requireNotarized })
   }
 
   return {
