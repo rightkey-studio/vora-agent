@@ -5,6 +5,10 @@ import { Board } from './board/Board.jsx'
 import { WinAigc } from './win-aigc/index.jsx'
 import { SkillMap } from './skill-map/index.jsx'
 import { AccountButton, Login } from './account/index.jsx'
+import { CallCard } from './call/CallCard.jsx'
+import { CallDetails } from './call/CallDetails.jsx'
+import { VoiceKey } from './voice/KeyDialog.jsx'
+import { VoiceModel } from './voice/ModelDialog.jsx'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -827,6 +831,10 @@ function Shell() {
     <Settings {...{ t, preferences, update, notify, refreshPlugins }} open={settings} setOpen={setSettings}
       tab={settingsTab} setTab={setSettingsTab} />
     <RequiredPage lang={preferences.lang} notify={notify} />
+    <CallCard lang={preferences.lang} />
+    <CallDetails lang={preferences.lang} />
+    <VoiceKey lang={preferences.lang} />
+    <VoiceModel lang={preferences.lang} />
     <UpdateCard lang={preferences.lang} notify={notify} />
     <WhatsNew lang={preferences.lang} />
     </div>

@@ -35,9 +35,7 @@ node vora/apps/client/conversation/host-smoke.mjs <runtime>
 
 ## 语音按钮
 
-普通任务和伙伴共用[原版输入框](../../../packages/dsh-assistant/dsh/ui/chat.js)的语音入口。麦克风按钮提示“语音输入还在接入中”。伙伴聊天标题栏的通话按钮提示“语音通话还在接入中”。两个动作均保留草稿并恢复焦点。桌面维持麦克风权限关闭。输入框不会请求麦克风、录音、提交消息或调用外部服务。
-
-[assistantVoice](../../../packages/dsh-assistant/core/engine/voice-port.js) 负责伙伴语音任务委派和通话记录。输入框的两个提示均由 [VoiceButton](VoiceButton.jsx) 在本地显示。
+麦克风按钮 [VoiceButton](VoiceButton.jsx) 开始听时，声波占满工具栏的一行，按钮变成停止，识别中的字由 [Composer](../../../packages/ui/README.md) 灰色显示在光标处，不进草稿；结束后定稿插到光标处，不发送。录音和两种识别方式（本机、MOSS）在 [dictation.mjs](dictation.mjs)。按钮的 `key` 是草稿所属的对话，切换对话会放弃没写完的一段，不会写进另一个对话。没下载模型或没有 MOSS 密钥时，当场弹出对应的窗口。规则见[语音](../../../docs/voice/README.md)。
 
 ## H11 工具详情与敏感值
 

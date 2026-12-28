@@ -292,6 +292,10 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   overflow-y: auto;
   outline: none;
 }
+/* The words of voice input while they may still change. They set the height; the field lies unseen beneath. */
+.pc-composer-field > .pc-composer-heard { box-sizing: border-box; white-space: pre-wrap; overflow-wrap: break-word; cursor: default; }
+.pc-composer-heard > span { color: var(--vora-faint); }
+.pc-composer-field:has(> .pc-composer-heard) > textarea { position: absolute; inset: var(--field-top) 0 auto; height: 1lh; opacity: 0; pointer-events: none; }
 /* One height for the whole row (DESIGN §6): circles and named controls alike. */
 .pc-composer-tools { display: flex; height: 44px; align-items: center; gap: 6px; padding: 0 8px; }
 .pc-composer-add { margin-right: auto; }

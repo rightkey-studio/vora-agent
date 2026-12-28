@@ -8,7 +8,7 @@ DSH Call 属于[系统架构](../Knowledge/architecture/system-architecture.md)�
 
 角色与系统窗口的模式、安装、迁移及恢复见 [角色与窗口](dsh-call-visual.md)。
 
-> **当前状态（2026-11-22）**：本文正文仍是重构前（豆包云端线路、需求基线 `5f15940`）的设计，尚未按新实现重写。`packages/dsh-call` 已改为 MOSS-Live 单一云端线路，豆包相关的代码、设置与检查已删除，本地线路冻结，按键线路与手机端暂不可用；语音经 [Assistant「语音委托」](assistant.md#语音委托assistantvoice)通过 Vora 工作。当前状态以 [MOSS 交接文档](dsh-call-moss-handoff.md)为准。
+> **当前状态（2026-11-22）**：本文正文仍是重构前（豆包云端线路、需求基线 `5f15940`）的设计，尚未按新实现重写。`packages/dsh-call` 已改为 MOSS-Live 单一云端线路，豆包相关的代码、设置与检查已删除，本地线路冻结，按键线路与手机端暂不可用；语音经 [Assistant「语音委托」](assistant.md#语音委托)通过 Vora 工作。当前状态以 [MOSS 交接文档](dsh-call-moss-handoff.md)为准。
 
 ## 使用与配置
 
@@ -37,7 +37,7 @@ DSH Call 属于[系统架构](../Knowledge/architecture/system-architecture.md)�
 
 沉浸界面是和 Vora 面对面：人物居中，其余控件让位。人物脚下是一块台座光，它的样子就是当前的语音阶段（`dsh/voice-phase.js` 的 `voicePhase`：关闭、待机、正在听、正在想、正在说）：待机是一片安静的光，听的时候一圈光随麦克风音量起伏，想的时候缓慢明暗，说的时候水波一圈圈向外扩散。台座跟着立绘舞台上报的脚下位置走（`footX`、`footY`、`figureWidth`），拖动和缩放人物时一起移动。字幕在台座下方，最多两行，保留最新内容；用户说的话前面有一个淡色的「我」。底部是控制坞（`CallDock`，由 Call 侧经 `dshCallVisual.Dock` 提供，接口版本 3）：麦克风（图标里的填充随输入音量升降）、播报（说话时四根音柱跳动）、状态（按下在待机与连续对话之间切换，异常时显示原因）、聊天、更多。更多菜单在共用的输入设备、人物形象、人物大小之外加上复位人物、深色场景和关闭语音，并朝远离人物的一侧展开。聊天面板从右侧滑入，人物、台座、字幕和控制坞一起向左让位。左上角回主会话，右上角退出。
 
-沉浸界面是一个模态对话框，会把焦点从浮在它外面的东西上收回去，所以它的菜单和提示都浮在场景元素内部，并带上场景自己的配色（`dsh/tooltip.js` 的 `FloatSurface`，由场景交给控制坞）。聊天面板里是 Assistant 提供的 Vora 伙伴聊天（`assistantEvaChat`，见 [Assistant「语音委托」](assistant.md#语音委托assistantvoice)），面板自己不画标题、输入框或关闭按钮，由控制坞上的聊天按钮开合；Assistant 没启用时面板只说明缺什么。Call 不再读取会话历史，`visual/history` 接口和自绘的消息渲染、发送逻辑已删除。聊天跟随 DSH 的主题，不跟随场景的深浅色。
+沉浸界面是一个模态对话框，会把焦点从浮在它外面的东西上收回去，所以它的菜单和提示都浮在场景元素内部，并带上场景自己的配色（`dsh/tooltip.js` 的 `FloatSurface`，由场景交给控制坞）。聊天面板里是 Assistant 提供的 Vora 伙伴聊天（`assistantEvaChat`，见 [Assistant「语音委托」](assistant.md#语音委托)），面板自己不画标题、输入框或关闭按钮，由控制坞上的聊天按钮开合；Assistant 没启用时面板只说明缺什么。Call 不再读取会话历史，`visual/history` 接口和自绘的消息渲染、发送逻辑已删除。聊天跟随 DSH 的主题，不跟随场景的深浅色。
 
 人物形象是皮肤：`assets/sprites/<id>/` 下的一个目录加一份 `manifest.json`（版本 2）。清单分两层，身份层所有皮肤都有：`id`（等于目录名）、`name`、`shortName`、`description`、`credit`、`palette`（沉浸场景取色）和 `preview`（方形预览图，菜单里用）；绘制层由 `type` 决定，目前只有 `sprite`（立绘、4×4 动作与朝向图集、`smoothing` 决定放大时是否平滑）。代码里不再出现任何皮肤的名字或风格枚举：`visual/skins.js` 直接读入各目录的清单生成注册表，菜单、沉浸界面和偏好归一化都从它取；存下的选择指向不存在的皮肤时回落到第一个。新增皮肤是加一个目录、在 `skins.js` 加一行引入，并把文件登记进 `asset-manifest.json`；新增一种绘制方式（循环视频、单张立绘）是在 `model-manifest.js` 的 `RENDERERS` 加一项校验并在渲染器里加对应的舞台。运行时取到的清单会核对 `id` 与所选皮肤一致。
 

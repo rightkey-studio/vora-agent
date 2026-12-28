@@ -51,12 +51,16 @@ export async function buildClient(directory) {
   copyFileSync(join(root, 'NOTICE'), join(directory, 'NOTICE'))
   cpSync(join(root, 'packages/theme/live2d/packs'), join(directory, 'live2d'), { recursive: true })
   cpSync(join(root, 'packages/companion/art'), join(directory, 'companion'), { recursive: true })
+  copyFileSync(join(root, 'apps/client/call/ringback.mp3'), join(directory, 'ringback.mp3'))
+  // An audio worklet is loaded by address.
+  copyFileSync(join(root, 'apps/client/conversation/dictation-worklet.mjs'), join(directory, 'dictation-worklet.mjs'))
   copyFileSync(join(root, 'packages/theme/live2d/LICENSE'), join(directory, 'live2d-studio-LICENSE.txt'))
   for (const name of ['xterm', 'addon-fit']) {
     copyFileSync(join(root, 'node_modules/@xterm', name, 'LICENSE'), join(directory, name + '-LICENSE.txt'))
   }
   copyFileSync(join(root, 'node_modules/@dnd-kit/core/LICENSE'), join(directory, 'dnd-kit-LICENSE.txt'))
   copyFileSync(join(root, 'packages/icons/Hugeicons-LICENSE.md'), join(directory, 'Hugeicons-LICENSE.md'))
+  copyFileSync(join(root, 'packages/moss-live/LICENSE'), join(directory, 'moss-live-LICENSE.txt'))
   copyFileSync(join(root, 'independent/Apache-2.0.txt'), join(directory, 'Apache-2.0.txt'))
   for (const name of ['GoogleSansFlex-OFL.txt', 'IBMPlexMono-OFL.txt']) {
     copyFileSync(join(root, 'packages/design-tokens/fonts', name), join(directory, 'assets', name))

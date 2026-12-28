@@ -29,6 +29,7 @@ import {
   verifyChecksumFiles,
   verifyInstaller,
   verifyModuleImports,
+  verifySpeechEngine,
   verifyNoOfficialUi,
 } from './verify-installer.mjs'
 
@@ -40,6 +41,7 @@ function writeFile(filePath, content) {
 }
 
 /** Build a valid Electron ASAR buffer from a map of relative paths to Buffer/string contents. */
+const UNPACKED = /sherpa-onnx|packages\/speech/u
 function buildAsarBuffer(entries) {
   const tree = { files: {} }
   const chunks = []
@@ -52,6 +54,7 @@ function buildAsarBuffer(entries) {
       node[parts[i]] ??= { files: {} }
       node = node[parts[i]].files
     }
+    if (UNPACKED.test(rel)) { node[parts.at(-1)] = { size: buf.length, unpacked: true }; continue }
     node[parts.at(-1)] = { size: buf.length, offset: String(offset) }
     chunks.push(buf)
     offset += buf.length
@@ -153,6 +156,8 @@ function createSyntheticApp(t, { target = 'mac-arm64', useAsar = false, extraApp
   const runtimeDir = join(resourcesDir, 'runtime')
   const { sha256 } = createSyntheticRuntime(runtimeDir, target)
 
+  const speech = Object.fromEntries(['packages/speech/worker.mjs', 'node_modules/sherpa-onnx-node/package.json',
+    `node_modules/sherpa-onnx-${{ 'mac-arm64': 'darwin-arm64', 'mac-x64': 'darwin-x64', 'win-x64': 'win-x64' }[target]}/sherpa-onnx.node`].map(file => [file, '{}\n']))
   const appFiles = {
     'package.json': JSON.stringify({
       name: 'vora-agent',
@@ -168,6 +173,7 @@ function createSyntheticApp(t, { target = 'mac-arm64', useAsar = false, extraApp
     'packages/app-skill-map/package.json': '{ "type": "module" }\n',
     'packages/app-skill-map/scan-worker.js': 'export const ok = true\n',
     'packages/migration/index.mjs': 'export const ok = true\n',
+    ...speech,
     'apps/host/protocol.json': JSON.stringify({
       version: 1,
       engine: release.upstream.commit,
@@ -186,6 +192,7 @@ function createSyntheticApp(t, { target = 'mac-arm64', useAsar = false, extraApp
 
   if (useAsar) {
     writeFile(join(resourcesDir, 'app.asar'), buildAsarBuffer(appFiles))
+    for (const [rel, content] of Object.entries(appFiles)) if (UNPACKED.test(rel)) writeFile(join(resourcesDir, 'app.asar.unpacked', rel), content)
   } else {
     for (const [rel, content] of Object.entries(appFiles)) {
       writeFile(join(resourcesDir, 'app', rel), content)
@@ -446,6 +453,14 @@ test('verifyInstaller validates artifacts directory with the update manifest, ni
   assert.throws(() => verifyChannelMetadata(ymlPath), /SHA-512 mismatch/)
 })
 
+test('the speech recognizer is packed for its platform, outside the archive', () => {
+  const files = (native, unpacked = true) => new Map(['packages/speech/worker.mjs', 'node_modules/sherpa-onnx-node/package.json', ...native.flatMap(name => [`node_modules/${name}/package.json`, `node_modules/${name}/sherpa-onnx.node`])].map(name => [name, { unpacked }]))
+  verifySpeechEngine(files(['sherpa-onnx-win-x64']), 'asar', 'win-x64')
+  assert.throws(() => verifySpeechEngine(files(['sherpa-onnx-win-x64'], false), 'asar', 'win-x64'), /cannot be loaded/)
+  assert.throws(() => verifySpeechEngine(files(['sherpa-onnx-darwin-arm64']), 'dir', 'mac-x64'), /Missing speech recognizer file: node_modules\/sherpa-onnx-darwin-x64/)
+  assert.throws(() => verifySpeechEngine(files(['sherpa-onnx-darwin-arm64', 'sherpa-onnx-darwin-x64']), 'dir', 'mac-arm64'), /foreign package/)
+})
+
 test('stageAppDirectory and builder-config include migration modules and brand.mjs without test files', async t => {
   const { stageAppDirectory } = await import('./package.mjs')
   const { pathToFileURL } = await import('node:url')
@@ -512,7 +527,7 @@ test('stageAppDirectory and builder-config include migration modules and brand.m
     writeFile(join(fx.runtimeDir, 'node_modules', name, 'package.json'), { name })
   }
   assert.ok(verifyModuleImports(files, fx.runtimeDir) > 50)
-  assert.deepEqual(readdirSync(join(stagedApp, 'node_modules')).sort(), ['@noble', 'argparse', 'js-yaml'],
+  assert.deepEqual(readdirSync(join(stagedApp, 'node_modules')).sort(), ['@noble', 'argparse', 'js-yaml', 'sherpa-onnx-darwin-arm64', 'sherpa-onnx-node'],
     'only packages the Desktop and Host processes load are staged')
 
   for (const rel of files.keys()) if (rel.startsWith('node_modules/')) files.delete(rel)

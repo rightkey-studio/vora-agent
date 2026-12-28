@@ -1,7 +1,7 @@
 /** Shell-owned preferences: a grouped category rail beside the pages of setting rows (DESIGN.md §6.7). */
 import React from 'react'
 import { Button, Dialog, ScrollArea, Select } from '../../packages/ui/index.jsx'
-import { SettingRow, Switch } from '../../packages/ui/settings.jsx'
+import { SettingRow } from '../../packages/ui/settings.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
 import { Beta } from './beta.jsx'
 import { Companion } from './companion/index.jsx'
@@ -16,6 +16,7 @@ import { Plugins } from './plugins/index.jsx'
 import { WorkModes } from './plugins/WorkModes.jsx'
 import { ArchivedSettings } from './projects/ArchivedSettings.jsx'
 import { Remote } from './remote/index.jsx'
+import { Voice } from './voice/index.jsx'
 
 // The app itself, what the agents work with, the ways in from outside, and what is only looked up.
 const sections = [
@@ -56,9 +57,7 @@ export function Settings({ t, open, setOpen, tab, setTab, preferences, update, n
           <ExecutionSettings {...{ lang, notify }} />
         </Plugins>}
         {tab === 'remote' && <Remote {...{ lang, notify }} close={() => setOpen(false)} />}
-        {tab === 'voice' && <SettingRow label={t.voice} hint={t.voiceHint}>
-          <Switch label={t.voice} checked={false} disabled reason={t.soon} />
-        </SettingRow>}
+        {tab === 'voice' && <Voice lang={lang} />}
         {tab === 'changes' && <Changes {...{ lang, notify }} />}
         {tab === 'archived' && <ArchivedSettings {...{ lang, notify }} />}
       </ScrollArea>

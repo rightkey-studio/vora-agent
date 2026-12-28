@@ -6,6 +6,7 @@ import { contentExamples } from './content.mjs'
 import { winAigcExamples } from './win-aigc.mjs'
 import { skillMapExamples } from './skill-map.mjs'
 import { canvasExamples } from './canvas.mjs'
+import { voiceExamples } from './voice.mjs'
 import { examples as workspace } from './workspace.mjs'
 import { examples as automation } from './automation.mjs'
 import assert from 'node:assert/strict'
@@ -22,7 +23,7 @@ const partner = { partnerId: 'p' }
 const group = { groupId: 'g' }
 const memoryEntry = { ...partner, filename: 'entry.md', expectedUpdatedAt: '2026-12-17T00:00:00Z' }
 const examples = {
-  ...workspace, ...automation, ...contentExamples, ...winAigcExamples, ...skillMapExamples, ...canvasExamples, ...pluginExamples, ...appearanceExamples, ...executionExamples,
+  ...workspace, ...automation, ...contentExamples, ...winAigcExamples, ...skillMapExamples, ...canvasExamples, ...voiceExamples, ...pluginExamples, ...appearanceExamples, ...executionExamples,
   'preferences/plugins': {},
   'preferences/changes': {},
   'preferences/presets': {},

@@ -1,0 +1,15 @@
+{
+  "name": "@vora/speech",
+  "version": "0.1.0",
+  "description": "Speech to text on this computer: words while the user still speaks, from a recognizer in a process of its own.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    ".": "./index.mjs",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "sherpa-onnx-node": "1.13.8"
+  }
+}

@@ -256,13 +256,36 @@ export function Segmented({ options, value, onValueChange, label, disabled, clas
   </div>
 }
 
+const Hearing = createContext(() => {})
+/**
+ * For voice input within a `Composer`: a function that takes the words heard so far, `{ text, start, end }` with the part of the draft
+ * they are going to replace, or null once it is over. Until then the draft can be neither changed nor sent.
+ */
+export const useHearing = () => useContext(Hearing)
+
+/** The draft with what is being heard in it. The field stays under it, holding the draft and the focus. */
+function Heard({ value, heard: { text, start, end } }) {
+  const frame = useRef(null), last = useRef(null)
+  useLayoutEffect(() => {
+    // Only the frame scrolls: `scrollIntoView` would move the conversation too.
+    const { current: box } = frame, bottom = last.current.offsetTop + last.current.offsetHeight
+    if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight
+  }, [text])
+  return <div ref={frame} className="pc-input pc-composer-heard" aria-hidden="true" onMouseDown={event => event.preventDefault()}
+    onScroll={event => event.currentTarget.parentElement.style.setProperty('--scrolled', `${-event.currentTarget.scrollTop}px`)}>
+    {value.slice(0, start)}<span>{text}</span><i ref={last} />{value.slice(end)}
+  </div>
+}
+
 export const Composer = forwardRef(function Composer({
   id, value, onChange, onSend, InputComponent, chatId, lang, onNotice, onMention, sendId, sendLabel = '发送', sendDisabled, placeholder, disabled,
   leading, attachments, children, mainAction, className, suggestion, onTakeSuggestion, token, onRemoveToken, expandLabel = '展开输入框', shrinkLabel = '收起输入框', ...props
 }, ref) {
   const [large, setLarge] = useState(false)
+  const [heard, setHeard] = useState(null)
   const frame = useRef(null)
   const stop = sendId === 'stop'
+  if (heard) suggestion = ''
   // The first line starts after the token, however wide its words are; the token scrolls with that line.
   useLayoutEffect(() => {
     if (!token) return
@@ -273,7 +296,7 @@ export const Composer = forwardRef(function Composer({
     return () => watch.disconnect()
   }, [Boolean(token)])
   const field = {
-    ...props, id, className: 'pc-input', rows: 1, disabled, placeholder: suggestion ? '' : placeholder, 'aria-label': placeholder, value,
+    ...props, ...(heard && { readOnly: true, onPaste: event => event.preventDefault() }), id, className: 'pc-input', rows: 1, disabled, placeholder: suggestion ? '' : placeholder, 'aria-label': placeholder, value,
     'aria-description': suggestion ? `${suggestion} (Tab)` : undefined,
     onScroll: event => frame.current.style.setProperty('--scrolled', `${-event.currentTarget.scrollTop}px`),
     onKeyDown(event) {
@@ -303,17 +326,18 @@ export const Composer = forwardRef(function Composer({
       {token && <div className="pc-composer-token">{token}</div>}
       {InputComponent && chatId
         ? <InputComponent {...field} inputRef={ref} call={window.vora.request} chatId={chatId}
-            onText={onChange} onMention={onMention} readOnly={disabled} />
+            onText={onChange} onMention={onMention} readOnly={disabled || Boolean(heard)} />
         : <textarea ref={ref} {...field} onInput={event => onChange(event.currentTarget.value)} onChange={() => {}} />}
+      {heard?.text && <Heard {...{ value, heard }} />}
       {/* The keyboard takes it with Tab and a screen reader hears it with the field; the keycap is for the pointer. */}
       {suggestion && <div className="pc-composer-suggestion" aria-hidden="true"><span>{suggestion}</span><kbd onMouseDown={event => event.preventDefault()} onClick={onTakeSuggestion}>Tab</kbd></div>}
     </div>
     <div className="pc-composer-tools">
       {leading && <div className="pc-composer-add">{leading}</div>}
-      {children}
+      <Hearing.Provider value={setHeard}>{children}</Hearing.Provider>
       {mainAction ?? <Tooltip label={sendLabel}>
         <Button id={sendId} className="pc-composer-main" size="icon" variant="primary"
-          aria-label={sendLabel} disabled={disabled || sendDisabled} onClick={() => onSend()}>
+          aria-label={sendLabel} disabled={disabled || sendDisabled || Boolean(heard) && !stop} onClick={() => onSend()}>
           {/* The arrow is drawn smaller within its frame than the other icons of the row. */}
           <Icon name={stop ? 'stop' : 'arrowUp'} size={stop ? 16 : 18} />
         </Button>

@@ -7,6 +7,7 @@ import { connectorOperations } from './connectors.mjs'
 import { winAigcOperations } from './win-aigc.mjs'
 import { skillMapOperations } from './skill-map.mjs'
 import { canvasOperations } from './canvas.mjs'
+import { voiceOperations } from './voice.mjs'
 import { operations as workspace } from './workspace.mjs'
 import { operations as automation } from './automation.mjs'
 import { operations as replyFiles } from './reply-files.mjs'
@@ -53,6 +54,15 @@ const messages = {
   'transfer-failed': '文件传输失败',
   'terminal-failed': '终端操作失败',
   'terminal-busy': '终端仍在执行上一条命令',
+  'voice-key-missing': '还没有填写 MOSS 密钥',
+  'voice-key-refused': 'MOSS 密钥不可用，请检查后重新填写',
+  'voice-balance': 'MOSS 账户余额不足，请充值后再试',
+  'voice-busy': 'MOSS 请求太频繁，请稍后再试',
+  'voice-offline': '连不上 MOSS，请检查网络后重试',
+  'voice-refused': 'MOSS 没有完成这次请求，请稍后再试',
+  'voice-model-missing': '还没有下载语音识别模型',
+  'voice-engine': '这台电脑上识别不了语音，可以在「设置 · 语音」里改用 MOSS',
+  'voice-prompt-long': '伙伴的性格写得太长，通话里带不下，请精简后再打',
   'request-failed': '请求失败，请查询操作状态',
   'signed-out': '登录已失效，请重新登录',
   offline: '连不上 Vora，请检查网络后重试',
@@ -146,7 +156,7 @@ function providerURL(value) {
 // How far a partner may go with each system ability; the Host knows which there are.
 const leaves = value => record(value) && Object.values(value).every(leave => ['off', 'ask', 'always'].includes(leave))
 const validators = {
-  ...workspace, ...replyFiles, ...automation, ...contentOperations, ...winAigcOperations, ...skillMapOperations, ...canvasOperations, ...pluginOperations, ...appearanceOperations, ...executionOperations, ...connectorOperations,
+  ...workspace, ...replyFiles, ...automation, ...contentOperations, ...winAigcOperations, ...skillMapOperations, ...canvasOperations, ...voiceOperations, ...pluginOperations, ...appearanceOperations, ...executionOperations, ...connectorOperations,
   'preferences/plugins': empty,
   'preferences/changes': empty,
   'preferences/presets': empty,

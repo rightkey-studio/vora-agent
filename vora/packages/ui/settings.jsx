@@ -138,6 +138,11 @@ export function SettingItem({ mark, name, sub, status, action, children, open: c
   </div>
 }
 
+/** What to know before changing anything on the page. The first thing on it, it stays in view while the rest scrolls. */
+export function SettingNotice({ children }) {
+  return <div role="note" className="setting-notice"><p>{children}</p></div>
+}
+
 /** A failure of the whole panel with one way out. */
 export function SettingAlert({ children, action }) {
   return <div role="alert" className="setting-alert"><span>{children}</span>{action}</div>

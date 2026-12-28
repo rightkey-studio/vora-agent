@@ -296,7 +296,7 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
               attachments={<>{quote && <Quoted text={quote.text || t.image} label={t.remove} onRemove={() => session.current.modify({ quote: null })} />}<Attachments {...{ t, files, images }} onChange={patch => session.current.modify(patch)} /></>}
               leading={<AddPicker call={window.vora.request} except={groupId} busy={locked} onClose={() => input.current?.focus()}
                 onRefer={refer} onAttach={() => chooser.current.click()} />}>
-              <VoiceButton {...{ lang, notify, input }} /></Composer>
+              <VoiceButton key={groupId} {...{ lang, notify, input }} /></Composer>
           </div>
         </div>
       </div>

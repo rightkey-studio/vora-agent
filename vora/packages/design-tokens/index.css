@@ -42,6 +42,9 @@
   --vora-on-primary: #fff;
   --vora-frame: #111;
   --vora-on-media: #fff;
+  --vora-call: #fff;
+  --vora-call-ink: #111;
+  --vora-call-end: #ce2c31;
   --vora-accent: var(--vora-primary);
   --vora-accent-text: var(--vora-ink);
   --vora-error: #ce2c31;
@@ -122,6 +125,8 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --vora-brand: #4468e8;
+  --vora-call: #1e2026;
+  --vora-call-ink: #fff;
   --vora-season-snow: #fff;
   --vora-season-drift: #e6ecf5;
   --vora-canvas: #0a0a0a;

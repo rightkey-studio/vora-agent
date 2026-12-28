@@ -3,9 +3,10 @@ import { Button, Dialog, Input, Menu, ScrollArea, Select, useToast } from '../..
 import { SettingAlert, SettingGroup, SettingItem, SettingRow, Switch } from '../../../packages/ui/settings.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { engineName } from '../../../packages/partners/ui/composer-tools.js'
+import { VoicePicker } from '../voice/VoicePicker.jsx'
 import { DUTIES, DUTIES_HINT, DUTIES_MAX, JOB, JOB_HINT, JOB_MAX, SOUL_HINT, Capabilities, EffortSelect, EngineSelect, Identity, ModelSelect, SavedText, newProject, reason, useConnectorList, useEfforts, useProjects, useRead, useSavedText } from './parts.jsx'
 
-const PAGES = [['profile', '资料', 'user'], ['environment', '环境', 'folder'], ['capabilities', '能力', 'puzzle'], ['model', '模型', 'model'],
+const PAGES = [['profile', '资料', 'user'], ['environment', '环境', 'folder'], ['capabilities', '能力', 'puzzle'], ['model', '模型', 'model'], ['voice', '音色', 'mic'],
   ['memory', '记忆', 'memory'], ['history', '历史检索', 'history'], ['advanced', '高级', 'sliders']]
 const MEMORY_TYPES = { user: '关于你', feedback: '你的要求', project: '项目', reference: '参考', digest: '归档' }
 
@@ -284,6 +285,7 @@ export function PartnerSettings({ partnerId, initialPage, call, activity, onClos
           {page === 'environment' && <Environment {...shared} />}
           {page === 'capabilities' && <CapabilityPage {...shared} profile={profile} onManage={kind => { onClose(); onVisit(kind === 'skill' ? 'dsh-skill-map' : 'connectors') }} />}
           {page === 'model' && <ModelPage {...shared} activity={activity} />}
+          {page === 'voice' && <VoicePicker {...shared} />}
           {page === 'memory' && <MemoryPage {...shared} name={profile.name} run={run} />}
           {page === 'history' && <HistoryPage {...shared} />}
           {page === 'advanced' && <Advanced profile={profile} call={call} act={act} onDeleted={onDeleted} />}
