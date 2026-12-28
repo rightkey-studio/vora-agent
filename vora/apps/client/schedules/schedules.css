@@ -20,7 +20,8 @@
 .sc-scroll { flex:1; min-height:0; height:100% }
 .sc-scroll .vora-scroll-view > div { display:block !important; min-width:0 !important }
 .sc-list { display:grid; gap:20px; width:min(720px,100%); margin:0 auto; padding:0 12px 24px }
-.sc-page .sc-list { padding:24px 20px 40px }
+/* The 「对话」 pill lies over the foot of the page; the last switch scrolls clear of it. */
+.sc-page .sc-list { padding:24px 20px 64px }
 .sc-list h2 { margin:0 0 4px; padding:0 12px; color:var(--vora-muted); font-size:var(--vora-caption); font-weight:500 }
 .sc-list ul { display:grid; gap:4px; margin:0; padding:0; list-style:none }
 .sc-item { border-radius:12px; transition:background var(--vora-duration-feedback) }

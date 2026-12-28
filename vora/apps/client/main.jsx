@@ -23,6 +23,7 @@ import { plainText } from '../../packages/partners/ui/timeline.js'
 import { Splitter } from './workspace/Splitter.jsx'
 import { RailDivider } from './RailDivider.jsx'
 import { Workspace } from './workspace/Workspace.jsx'
+import { RemotePage } from './remote/Intro.jsx'
 import { Beside, Page as SchedulesPage } from './schedules/List.jsx'
 import { schedules, useSchedules, writeWords } from './schedules/store.mjs'
 import { clockOf, copy as scheduleCopy, daysTo, nextOf, whenText } from './schedules/words.mjs'
@@ -57,7 +58,9 @@ registry.register({ id: 'settings', icon: 'settings', Page: Settings })
 // The id is kept from the board before this one: users' saved navigation refers to it.
 const BOARD = 'dsh-workbench'
 registry.register({ id: BOARD, icon: 'tasks', Page: Board, companion: true })
-registry.register({ id: 'schedules', placement: 'more', icon: 'schedule', Page: SchedulesPage })
+// `alone`: no conversation beside it.
+registry.register({ id: 'remote', icon: 'phone', Page: RemotePage, companion: true, alone: true })
+registry.register({ id: 'schedules', placement: 'more', icon: 'schedule', Page: SchedulesPage, companion: true })
 const content = { companion: true, id: 'dsh-content', placement: 'more', icon: 'link', Page: Content }
 const winAigc = { companion: true, id: 'win-aigc', placement: 'more', icon: 'sparkles', Page: WinAigc }
 const skillMap = { companion: true, id: 'dsh-skill-map', placement: 'more', icon: 'maps', Page: SkillMap }
@@ -423,7 +426,7 @@ function Shell() {
   const notify = useToast()
   const collapsed = !edit && (preferences.collapsed || small)
   const [mounted, setMounted] = useState([])
-  const inContent = pages.some(page => page.companion && page.id === active)
+  const inContent = pages.some(page => page.companion && !page.alone && page.id === active)
   const boardLeads = active === BOARD
   const [canSplit, setCanSplit] = useState(innerWidth >= 1120)
   // Where the conversation stands when the board leads: a tab of the workspace, or the small window over the board, which is
@@ -478,7 +481,6 @@ function Shell() {
   const split = workspaceOpen && !full && canSplit
   const taskVisible = active === 'partners' || compact && (!beside || chatInFront) || split
   Object.assign(stage.current, { groupId, seen: taskVisible })
-  const other = pages.find(item => item.id === active && item.id === 'schedules')
   function visit(id) {
     if (id === 'connectors') {
       setSettingsTab(id)
@@ -777,18 +779,15 @@ function Shell() {
       desk={{ ...desk, place: active === 'canvas' ? desk.place : null }}
       lang={preferences.lang} target={targetChat} openProject={context.projectId} renew={renew} hidden={collapsed} />
     {!collapsed && <RailDivider lang={preferences.lang} />}
-    <canvas.Area {...{ desk, active, workspaceOpen }} lang={preferences.lang}><main className="app-stage" data-panel={compact && !boardLeads} data-split={split || beside} data-lead={beside ? 'board' : undefined} data-full={(workspaceOpen && !split) || undefined} data-banded={Boolean(other) || workspaceOpen || boardLeads || active === 'canvas' || undefined}>
+    <canvas.Area {...{ desk, active, workspaceOpen }} lang={preferences.lang}><main className="app-stage" data-panel={compact && !boardLeads} data-split={split || beside} data-lead={beside ? 'board' : undefined} data-full={(workspaceOpen && !split) || undefined} data-banded={active === 'schedules' || active === 'remote' || workspaceOpen || boardLeads || active === 'canvas' || undefined}>
       {desk.opened && <section className="content-page canvas-page" hidden={active !== 'canvas'}>
         <Recover t={t}><canvas.Page lang={preferences.lang} place={desk.place} labels={t} visible={active === 'canvas'} go={desk.go} showAssets={desk.showAssets} openChat={targetChat} manage={manage} settingsOpen={settings}
           openProviders={() => { setSettingsTab('providers'); setSettings(true) }} /></Recover>
       </section>}
-      {other && <section className="content-page" data-compact-side={compact || undefined}>
-        <Recover key={active} t={t}><other.Page {...scheduleProps} /></Recover>
-      </section>}
       {pages.filter(page => page.companion && mounted.includes(page.id)).map(product =>
         <section key={product.id} className="content-page" hidden={active !== product.id}>
-          <Recover t={t}><product.Page lang={preferences.lang} visible={active === product.id} notify={notify} onOpenChat={targetChat} {...product.id === BOARD && boardProps} /></Recover>
-          {active === product.id && !compact && <Button id="panel-toggle" className="chat-pill" onClick={() => boardLeads ? openVora() : small ? expand() : setPanel(true)}>
+          <Recover t={t}><product.Page lang={preferences.lang} visible={active === product.id} notify={notify} onOpenChat={targetChat} {...product.id === BOARD ? boardProps : product.id === 'schedules' ? scheduleProps : product.id === 'remote' && { openSettings: () => { setSettingsTab('remote'); setSettings(true) } }} /></Recover>
+          {active === product.id && !compact && !product.alone && <Button id="panel-toggle" className="chat-pill" onClick={() => boardLeads ? openVora() : small ? expand() : setPanel(true)}>
             <Icon name="message" size={16} />{t.chat}
           </Button>}
         </section>)}

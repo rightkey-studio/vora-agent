@@ -132,9 +132,9 @@ function BesideOf({ chat, visible, ...rest }) {
 /** Everyone's, on a page of their own. */
 export const Page = props => <CrewProvider><PageOf {...props} /></CrewProvider>
 function PageOf(props) {
-  const { lang, compose } = props, t = copy[lang], state = useList(true)
+  const { lang, compose, visible } = props, t = copy[lang], state = useList(visible)
   const [query, setQuery] = useState('')
   const begin = () => compose(null, t.begin)
   return <><header className="content-band"><h1>{t.name}</h1><div className="sc-tools">{state.tasks.length > 0 && <Input type="search" value={query} onChange={event => setQuery(event.target.value)} aria-label={t.search} placeholder={t.search} />}<Small icon="plus" label={t.fresh} onClick={begin} /></div></header>
-    <div className="share-stage sc-page"><List {...{ ...props, query, state, begin }} tasks={state.tasks} everyone visible /></div></>
+    <div className="share-stage sc-page"><List {...{ ...props, query, state, begin }} tasks={state.tasks} everyone /></div></>
 }
