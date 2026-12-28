@@ -60,6 +60,7 @@ export async function buildClient(directory) {
   }
   copyFileSync(join(root, 'node_modules/@dnd-kit/core/LICENSE'), join(directory, 'dnd-kit-LICENSE.txt'))
   copyFileSync(join(root, 'packages/icons/Hugeicons-LICENSE.md'), join(directory, 'Hugeicons-LICENSE.md'))
+  copyFileSync(join(root, 'packages/ui/ReactBits-LICENSE.md'), join(directory, 'ReactBits-LICENSE.md'))
   copyFileSync(join(root, 'packages/moss-live/LICENSE'), join(directory, 'moss-live-LICENSE.txt'))
   copyFileSync(join(root, 'independent/Apache-2.0.txt'), join(directory, 'Apache-2.0.txt'))
   for (const name of ['GoogleSansFlex-OFL.txt', 'IBMPlexMono-OFL.txt']) {

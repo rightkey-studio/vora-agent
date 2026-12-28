@@ -234,32 +234,44 @@ button:is(.pc-work-head,.pc-step-head):hover{color:var(--pc-t1)}
 .pc-model-view[aria-pressed="true"]{background:var(--pc-selected);color:var(--pc-t1);font-weight:400}
 .pc-model-list{position:relative;flex:1;min-width:0;padding:4px 0 0 4px;overflow-x:hidden;overflow-y:auto;scrollbar-width:none}
 .pc-model-warning{margin:0 0 6px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--pc-t1) 6%,transparent);color:var(--pc-t1);font-size:var(--vora-caption);line-height:1.5}
-.pc-model-row{position:relative;display:grid;grid-template-columns:16px minmax(0,1fr) 20px 14px 14px;column-gap:8px;align-items:center;align-content:center;min-height:32px;padding:0 8px;border-radius:var(--pc-radius-action);color:var(--pc-t1);font-size:var(--vora-text);line-height:1.5;outline:none;cursor:pointer;user-select:none}
+.pc-model-row{position:relative;display:grid;grid-template-columns:16px minmax(0,1fr) 20px 14px;column-gap:8px;align-items:center;align-content:center;min-height:32px;padding:0 8px;border-radius:var(--pc-radius-action);color:var(--pc-t1);font-size:var(--vora-text);line-height:1.5;outline:none;cursor:pointer;user-select:none}
 .pc-model-row+.pc-model-row{margin-top:2px}
-/* One row is open at a time: the one under the highlight, or the effort menu's row once the pointer has left the list. */
-.pc-model-row[data-menu-active]:has(.pc-model-note),.pc-model-list:not(:hover) .pc-model-row[data-beside]:has(.pc-model-note){min-height:48px}
+.pc-model-row[data-menu-active]:has(.pc-model-note){min-height:48px}
 .pc-model-row[data-disabled]{cursor:default}
 .pc-model-row[data-kind="absent"] .pc-model-title{color:var(--pc-t2)}
-.pc-model-name{grid-column:2;display:flex;align-items:baseline;gap:6px;min-width:0}
 .pc-model-row:not(:has(.pc-model-logo)) :is(.pc-model-name,.pc-model-note){grid-column:1/3}
 .pc-model-logo{grid-column:1;grid-row:1/span 2;flex:none}
+.pc-model-name{grid-column:2;display:flex;min-width:0}
 .pc-model-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pc-model-row[data-menu-active] .pc-model-title,.pc-model-row[data-selected] .pc-model-title{font-weight:500}
 .pc-model-check{grid-column:4;grid-row:1/span 2;display:inline-flex;color:var(--pc-t1)}
-.pc-model-more{grid-column:5;grid-row:1/span 2;display:inline-flex;color:var(--pc-meta)}
-.pc-model-effort{flex:none;color:var(--pc-meta);font-weight:400}
 .pc-model-trigger[data-variant="bar"]{max-width:280px;color:var(--pc-t1)}
-/* The row whose efforts are open keeps the hover ground once the pointer is in that menu; in the list the glide is the ground. */
-.pc-model-row[data-beside]{background:var(--pc-glide)}
-.pc-model-list:hover .pc-model-row[data-beside]{background:transparent}
-.pc-menu.pc-model-efforts{position:absolute;min-width:8em;max-height:none;overflow:visible}
-.pc-model-efforts[data-side="right"]{left:calc(100% + 6px);transform-origin:0 24px}
-.pc-model-efforts[data-side="left"]{right:calc(100% + 6px);transform-origin:100% 24px}
-.pc-model-efforts .pc-menu-item{width:100%;border:0;background:transparent;color:var(--pc-t1);font:inherit;font-size:var(--vora-text);text-align:left}
-.pc-model-efforts .pc-menu-item+.pc-menu-item{margin-top:2px}
-.pc-model-efforts .pc-menu-item:focus-visible{background:var(--pc-hover)}
 .pc-model-note{display:none;grid-column:2;grid-row:2;min-width:0;overflow:hidden;color:var(--pc-meta);font-size:var(--vora-caption);line-height:1.5;text-overflow:ellipsis;white-space:nowrap}
-.pc-model-row[data-menu-active] .pc-model-note,.pc-model-list:not(:hover) .pc-model-row[data-beside] .pc-model-note{display:block}
+.pc-model-row[data-menu-active] .pc-model-note{display:block}
+/* How hard the model thinks (packages/partners/ui/effort.js): a slider, and at the highest effort its own colour and a light in the composer. */
+.pc-effort-trigger[data-variant="bar"]{flex:0 1 auto;transition:color 340ms,background-color var(--pc-fast) var(--pc-ease-out)}
+.pc-select-trigger.pc-effort-trigger[data-variant="bar"][data-most][data-most]{color:color-mix(in srgb,var(--vora-effort-most) 80%,var(--pc-t1))}
+.pc-menu.pc-effort{width:268px;max-width:calc(100vw - 24px);padding:12px 12px 4px;overflow:hidden}
+.pc-effort-level{display:flex;align-items:baseline;justify-content:center;gap:6px;margin:0;color:var(--pc-meta);font-size:var(--vora-caption);line-height:1.5}
+.pc-effort-level>b{color:color-mix(in srgb,var(--vora-effort) 80%,var(--pc-t1));font-size:var(--vora-body);font-weight:500;transition:color 340ms;animation:pc-effort-name 150ms var(--pc-ease-out)}
+.pc-effort[data-most] .pc-effort-level>b{color:color-mix(in srgb,var(--vora-effort-most) 80%,var(--pc-t1))}
+@keyframes pc-effort-name{from{opacity:0;transform:translateY(4px)}}
+.pc-effort-control{display:flex;align-items:center;height:44px;padding:0 14px;cursor:pointer;touch-action:none;user-select:none}
+.pc-effort-track{position:relative;flex:1;height:28px}
+.pc-effort-track::before,.pc-effort-fill{position:absolute;inset:0 -14px;border-radius:14px}
+.pc-effort-track::before{content:"";background:color-mix(in srgb,var(--pc-t1) 9%,transparent)}
+.pc-effort-fill{overflow:hidden;isolation:isolate;background:var(--vora-effort);clip-path:inset(0 calc((1 - var(--at))*(100% - 28px)) 0 0 round 14px);transition:clip-path 200ms var(--pc-ease-out)}
+.pc-effort-fill::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,color-mix(in srgb,var(--vora-effort-most) 45%,var(--vora-effort)),var(--vora-effort-most) 45%,color-mix(in srgb,var(--vora-effort-most) 78%,#fff) 68%,var(--vora-effort-most));opacity:0;transition:opacity 340ms}
+.pc-effort[data-most] .pc-effort-fill::after{opacity:1}
+/* Specks drifting along the fill: one tile of them, moved by its own width. */
+.pc-effort-fill::before{content:"";position:absolute;z-index:1;inset:0 0 0 -134px;background:radial-gradient(circle at 12px 19px,rgb(255 255 255 / 85%) 1px,transparent 1.6px),radial-gradient(circle at 37px 7px,rgb(255 255 255 / 55%) .8px,transparent 1.4px),radial-gradient(circle at 61px 16px,rgb(255 255 255 / 45%) 1.2px,transparent 1.8px),radial-gradient(circle at 84px 22px,rgb(255 255 255 / 75%) .8px,transparent 1.4px),radial-gradient(circle at 103px 9px,rgb(255 255 255 / 90%) 1px,transparent 1.6px),radial-gradient(circle at 123px 18px,rgb(255 255 255 / 40%) .8px,transparent 1.4px);background-size:134px 28px;animation:pc-effort-drift 14s linear infinite}
+@keyframes pc-effort-drift{to{transform:translateX(134px)}}
+.pc-effort-track>i{position:absolute;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:color-mix(in srgb,var(--pc-t1) 30%,transparent)}
+.pc-effort-track>i[data-on]{opacity:0}
+.pc-effort-thumb{width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgb(0 0 0 / 14%),0 3px 8px rgb(0 0 0 / 12%);transition:inset-inline-start 200ms var(--pc-ease-out)}
+.pc-effort-thumb:has(:focus-visible){outline:2px solid color-mix(in srgb,var(--pc-t1) 40%,transparent);outline-offset:2px}
+:root[data-motion="reduced"] :is(.pc-effort-fill,.pc-effort-fill::before,.pc-effort-thumb,.pc-effort-level>b){animation:none;transition:none}
+@media (prefers-reduced-motion:reduce){:is(.pc-effort-fill,.pc-effort-thumb,.pc-effort-level>b){animation:none;transition:none}.pc-effort-fill::before{animation:none}}
 .pc-model-star{grid-column:3;grid-row:1/span 2;display:inline-grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:var(--vora-radius-sm,8px);background:transparent;color:var(--pc-meta);opacity:0;cursor:pointer;transition:opacity var(--pc-fast) var(--pc-ease-out),color var(--pc-fast) var(--pc-ease-out)}
 .pc-model-row:is(:hover,[data-menu-active]) .pc-model-star,.pc-model-star[aria-pressed="true"]{opacity:1}
 .pc-model-star:hover{color:var(--pc-t1)}
@@ -329,7 +341,7 @@ button:is(.pc-work-head,.pc-step-head):hover{color:var(--pc-t1)}
 .pc-menu-item{position:relative;display:flex;align-items:center;gap:8px;min-height:32px;padding:0 8px;border-radius:var(--pc-radius-action);font-size:var(--vora-text);line-height:1.5;outline:none;cursor:pointer;user-select:none}
 .pc-menu-item[data-highlighted]{background:var(--pc-hover)}
 /* Menus with a gliding highlight (menu-highlight.mjs) leave the row's own ground clear. */
-:is(.pc-select-content,.pc-model-efforts) .pc-menu-item{background:transparent}
+.pc-select-content .pc-menu-item{background:transparent}
 .pc-select-content .pc-menu-item+.pc-menu-item{margin-top:2px}
 .pc-menu-item[data-disabled]{opacity:.45;cursor:default}
 .pc-menu-item[data-kind="hint"]{opacity:1;padding-block:6px}

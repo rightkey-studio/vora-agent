@@ -130,18 +130,18 @@
 
 /* The row is one line at any width. What the other buttons leave decides how much these say: first the approval becomes its icon, then the model. */
 .task-page .pc-model-controls { container: composer-choices / inline-size; display: flex; flex: 1; align-items: center; justify-content: flex-end; min-width: 0; gap: inherit; }
-.task-page .pc-model-controls > :is(.pc-model-trigger, .task-choice) { margin-right: auto; }
-@container composer-choices (width < 330px) {
-  :is(.pc-model-trigger, .task-choice) ~ .pc-select-trigger { flex: none; justify-content: center; width: 28px; padding: 0; border-radius: 50%; }
-  :is(.pc-model-trigger, .task-choice) ~ .pc-select-trigger > :not(svg:first-child) { display: none; }
+.task-page .pc-model-controls > :is(.pc-model-trigger:not(:has(~ .pc-effort-trigger)), .pc-effort-trigger, .task-choice) { margin-right: auto; }
+@container composer-choices (width < 380px) {
+  :is(.pc-model-trigger, .task-choice) ~ .pc-select-trigger:not(.pc-effort-trigger) { flex: none; justify-content: center; width: 28px; padding: 0; border-radius: 50%; }
+  :is(.pc-model-trigger, .task-choice) ~ .pc-select-trigger:not(.pc-effort-trigger) > :not(svg:first-child) { display: none; }
 }
-@container composer-choices (width < 180px) {
+@container composer-choices (width < 200px) {
   .pc-model-trigger:has(> .pc-model-logo) { flex: none; justify-content: center; width: 28px; padding: 0; border-radius: 50%; }
   .pc-model-trigger:has(> .pc-model-logo) > :not(.pc-model-logo) { display: none; }
 }
 @container composer-choices (width < 110px) {
-  .pc-select-trigger:not(.pc-model-trigger) { flex: none; justify-content: center; width: 28px; padding: 0; border-radius: 50%; }
-  .pc-select-trigger:not(.pc-model-trigger) > :not(svg:first-child) { display: none; }
+  .pc-select-trigger:not(.pc-model-trigger, .pc-effort-trigger) { flex: none; justify-content: center; width: 28px; padding: 0; border-radius: 50%; }
+  .pc-select-trigger:not(.pc-model-trigger, .pc-effort-trigger) > :not(svg:first-child) { display: none; }
 }
 .task-page .pc-composer-tools .pc-composer-main { flex: none; }
 .task-page .pc-user-text, :is(.task-page, .workspace-markdown) .pc-assistant { overflow-wrap: anywhere; }

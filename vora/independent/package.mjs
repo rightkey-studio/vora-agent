@@ -284,6 +284,7 @@ export async function stageAppDirectory({ appDir, runtimeDir, version, signed = 
       'Apache-2.0.txt',
       'apps/client/Hugeicons-LICENSE.md',
       'apps/client/live2d-studio-LICENSE.txt',
+      'apps/client/ReactBits-LICENSE.md',
       'packages/speech/onnxruntime-LICENSE.txt',
       'apps/client/assets/GoogleSansFlex-OFL.txt',
       'apps/client/assets/IBMPlexMono-OFL.txt',
