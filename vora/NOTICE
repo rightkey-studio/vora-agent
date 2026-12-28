@@ -46,6 +46,7 @@ Voice input is recognized with sherpa-onnx, which contains ONNX Runtime:
 
   sherpa-onnx (npm sherpa-onnx-node)
   Licensed under the Apache License, Version 2.0
+  Built from its source without speech synthesis (independent/speech-library.mjs)
 
   ONNX Runtime
   Copyright (c) Microsoft Corporation

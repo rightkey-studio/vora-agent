@@ -19,6 +19,7 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import release from '../release.json' with { type: 'json' }
+import { stageSpeechLibrary } from './speech-library.mjs'
 import { stageSpeechProgram } from './speech-program.mjs'
 import { buildParseBinaries } from '../packages/app-content/native/build-parse.mjs'
 import { verifyParseBundle } from '../packages/app-content/parse-service.mjs'
@@ -479,6 +480,7 @@ export async function packageTarget(options) {
     commit: git.commit,
     dirty: git.dirty,
   })
+  stageSpeechLibrary(appDir, target)
   await stageSpeechProgram(appDir, target)
 
   rmSync(builderOut, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 })

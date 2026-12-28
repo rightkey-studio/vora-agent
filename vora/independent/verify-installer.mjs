@@ -351,8 +351,9 @@ export function verifyModuleImports(files, runtimeDir) {
 }
 
 /**
- * Require the recognizer process, its library, the native files and the speech program of `target`, all outside the archive.
- * @param {Map<string, { unpacked?: boolean }>} files App payload keyed by POSIX path.
+ * Require the recognizer process, its library, the native files and the speech program of `target`, all outside the archive,
+ * and none of them with espeak-ng inside: its GPL-3.0 would extend to the app (speech-library.mjs).
+ * @param {Map<string, { unpacked?: boolean, read: () => Buffer }>} files App payload keyed by POSIX path.
  * @param {'asar' | 'dir'} mode How the payload is packed.
  * @param {string} target Target identifier.
  */
@@ -362,6 +363,10 @@ export function verifySpeechEngine(files, mode, target) {
     const entry = files.get(rel)
     assert.ok(entry, `Missing speech file: ${rel}`)
     assert.ok(mode === 'dir' || entry.unpacked, `Speech file inside app.asar cannot be loaded: ${rel}`)
+  }
+  for (const [rel, entry] of files) {
+    if (!rel.startsWith(`node_modules/${native[target]}/`) && !rel.startsWith('packages/speech/bin/')) continue
+    assert.ok(!entry.read().includes('espeak-ng'), `GPL-3.0 code (espeak-ng) in ${rel}; build it without speech synthesis, see independent/speech-library.mjs`)
   }
   for (const name of Object.values(native)) {
     assert.ok(name === native[target] || !files.has(`node_modules/${name}/package.json`), `Platform pruning violation: foreign package "${name}" in ${target}`)

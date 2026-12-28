@@ -455,13 +455,16 @@ test('verifyInstaller validates artifacts directory with the update manifest, ni
 })
 
 test('the speech recognizer and the speech program are packed for their platform, outside the archive', () => {
-  const files = (native, unpacked = true, program = 'speech.exe') => new Map(['packages/speech/worker.mjs', `packages/speech/bin/${program}`, 'node_modules/sherpa-onnx-node/package.json', ...native.flatMap(name => [`node_modules/${name}/package.json`, `node_modules/${name}/sherpa-onnx.node`])].map(name => [name, { unpacked }]))
+  const files = (native, unpacked = true, program = 'speech.exe') => new Map(['packages/speech/worker.mjs', `packages/speech/bin/${program}`, 'node_modules/sherpa-onnx-node/package.json', ...native.flatMap(name => [`node_modules/${name}/package.json`, `node_modules/${name}/sherpa-onnx.node`])].map(name => [name, { unpacked, read: () => Buffer.from('native') }]))
   verifySpeechEngine(files(['sherpa-onnx-win-x64']), 'asar', 'win-x64')
   assert.throws(() => verifySpeechEngine(files(['sherpa-onnx-win-x64'], false), 'asar', 'win-x64'), /cannot be loaded/)
   assert.throws(() => verifySpeechEngine(files(['sherpa-onnx-darwin-arm64']), 'dir', 'mac-x64'), /Missing speech file: node_modules\/sherpa-onnx-darwin-x64/)
   assert.throws(() => verifySpeechEngine(files(['sherpa-onnx-darwin-arm64', 'sherpa-onnx-darwin-x64'], true, 'speech'), 'dir', 'mac-arm64'), /foreign package/)
   assert.throws(() => verifySpeechEngine(files(['sherpa-onnx-darwin-arm64']), 'dir', 'mac-arm64'), /Missing speech file: packages\/speech\/bin\/speech/)
   verifySpeechEngine(files(['sherpa-onnx-darwin-x64']), 'dir', 'mac-x64')
+  const gpl = files(['sherpa-onnx-darwin-x64'])
+  gpl.set('node_modules/sherpa-onnx-darwin-x64/libsherpa-onnx-c-api.dylib', { unpacked: true, read: () => Buffer.from('/usr/share/espeak-ng-data') })
+  assert.throws(() => verifySpeechEngine(gpl, 'dir', 'mac-x64'), /GPL-3\.0 code \(espeak-ng\) in node_modules\/sherpa-onnx-darwin-x64\/libsherpa-onnx-c-api\.dylib/)
 })
 
 test('stageAppDirectory and builder-config include migration modules and brand.mjs without test files', async t => {
