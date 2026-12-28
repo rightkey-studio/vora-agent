@@ -1,10 +1,9 @@
 /**
  * The first talk of a new installation (docs/onboarding): Vora speaks as soon as the user looks at her chat and a model can answer. The Host
- * keeps how far it is and what can be picked (packages/partners/core/first-talk); here it is begun and shown.
+ * keeps how far it is (packages/partners/core/first-talk); here it is begun, and shown what was noted. Answers are suggested in the composer.
  */
-import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Button, Input, Tooltip } from '../../../packages/ui/index.jsx'
-import { attachMenuHighlight } from '../../../packages/ui/menu-highlight.mjs'
 import { still } from '../../../packages/ui/motion.mjs'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { WORDS } from '../../../packages/partners/core/first-talk/words.js'
@@ -12,8 +11,8 @@ import { tour } from '../tour/state.mjs'
 import './first.css'
 
 const copy = {
-  zh: { choices: '可以这样回答', offers: '可以试试', noted: '记下的', edit: label => '修改' + label, rows: { call: '称呼你', style: '说话方式', name: '我的名字' }, none: { call: '还没说', style: '默认' }, failed: '没有保存，请重试' },
-  en: { choices: 'Possible answers', offers: 'Things to try', noted: 'What I noted', edit: label => 'Change ' + label.toLowerCase(), rows: { call: 'I call you', style: 'I talk', name: 'My name' }, none: { call: 'Not said', style: 'As usual' }, failed: 'Not saved. Please try again.' },
+  zh: { noted: '记下的', edit: label => '修改' + label, rows: { call: '称呼你', style: '说话方式', name: '我的名字' }, none: { call: '还没说', style: '默认' }, failed: '没有保存，请重试' },
+  en: { noted: 'What I noted', edit: label => 'Change ' + label.toLowerCase(), rows: { call: 'I call you', style: 'I talk', name: 'My name' }, none: { call: 'Not said', style: 'As usual' }, failed: 'Not saved. Please try again.' },
 }
 // Lengths as the Host takes them.
 const MOST = { call: 40, style: 60, name: 40 }
@@ -38,8 +37,8 @@ function comeOut() {
  * @param {boolean} props.here Whether the user looks at the chat, with nothing over it.
  * @param {boolean | null} props.ready Whether a model can answer; null until that is known.
  * @param {(error: Error) => void} props.report
- * @returns {{ chat: object, writing: boolean, greeting: string[] | null, open: boolean }} The chat with the lines she has not come to left out;
- *   `greeting` is what she says while there is no model, `open` whether something can be picked now.
+ * @returns {{ chat: object, writing: boolean, greeting: string[] | null }} The chat with the lines she has not come to left out;
+ *   `greeting` is what she says while there is no model.
  */
 export function useFirstTalk({ chat, here, ready, lang, report }) {
   const touring = useSyncExternalStore(tour.subscribe, () => { const { shown, fresh } = tour.getSnapshot(); return shown || fresh })
@@ -71,25 +70,8 @@ export function useFirstTalk({ chat, here, ready, lang, report }) {
   const writing = said !== null && !cut
   return {
     chat: writing ? { ...chat, messages: chat.messages.filter(row => OPENING.indexOf(row.clientId) < said) } : chat,
-    writing, greeting, open: Boolean(chat?.first) && !writing,
+    writing, greeting,
   }
-}
-
-/** Answers to pick from, and what she can show. A pick is sent as it is and never goes through the field. */
-export function Picks({ first, pick, disabled, lang }) {
-  const t = copy[lang]
-  return <>
-    {first.choices.length > 0 && <div key={first.choices.map(row => row.text).join()} className="pt-choices" role="group" aria-label={t.choices}>
-      {first.choices.map(({ text, quiet }) => <Button key={text} variant={quiet ? 'ghost' : 'secondary'} disabled={disabled} onClick={() => pick(text)}>{text}</Button>)}</div>}
-    {first.offers.length > 0 && <Offers {...{ pick, disabled }} offers={first.offers} label={t.offers} />}
-  </>
-}
-
-function Offers({ offers, label, pick, disabled }) {
-  const layer = useRef(null)
-  useLayoutEffect(() => attachMenuHighlight(layer.current.parentElement, layer.current), [])
-  return <div className="vora-hero-start"><div className="vora-hero-tasks" role="group" aria-label={label}><span ref={layer} className="vora-highlight" aria-hidden="true" />
-    {offers.map(text => <button key={text} type="button" data-menu-row="" className="vora-hero-task" disabled={disabled} onClick={() => pick(text)}><span className="vora-hero-task-label">{text}</span></button>)}</div></div>
 }
 
 /** What she noted of the first talk, each to be put right where it stands. */

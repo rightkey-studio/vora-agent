@@ -51,7 +51,10 @@ export function suggestionContext(messages) {
   return context.length > CONTEXT_MAX ? context.slice(-CONTEXT_MAX) : context
 }
 
-export function suggestionPrompt(context, workingDir) {
+/** How many a first talk asks for: what it asks is answered in several ways, and a new user is shown what they are. */
+const SEVERAL = 3
+
+export function suggestionPrompt(context, workingDir, several = false) {
   const prompt = [
     'Predict the next message the user is likely to type.',
     workingDir ? `Current working directory: ${quoteReference(workingDir)}` : null,
@@ -60,14 +63,15 @@ export function suggestionPrompt(context, workingDir) {
     quoteReference(context),
     '</recent_conversation>',
     '',
-    'Return exactly one concise user message: the next step that follows from the last reply, or an answer to what it asks.',
+    several ? `Return ${SEVERAL} clearly different concise user messages, each on a line of its own: answers to what the last reply asks. Take the options it names first.`
+      : 'Return exactly one concise user message: the next step that follows from the last reply, or an answer to what it asks.',
     "Match the user's tone, brevity, phrasing, and terminology based on their recent messages.",
     'Do not copy prior messages verbatim.',
-    `Keep it under ${SUGGESTION_MAX_CHARS} characters.`,
-    'No quotes, markdown, commentary, explanations, or multiple options.',
+    `Keep ${several ? 'each of them' : 'it'} under ${SUGGESTION_MAX_CHARS} characters.`,
+    several ? 'No quotes, numbers, markdown, commentary, or explanations.' : 'No quotes, markdown, commentary, explanations, or multiple options.',
   ].filter(line => line !== null).join('\n')
   // The newest lines carry the reply just given and the instructions; a cut takes the oldest.
-  return { system: SYSTEM_PROMPT, prompt: prompt.slice(-PROMPT_MAX) }
+  return { system: several ? SYSTEM_PROMPT.replace('predicted next user message — no quotes, markdown, commentary, or multiple options', 'predicted next user messages, one per line — no quotes, markdown, or commentary') : SYSTEM_PROMPT, prompt: prompt.slice(-PROMPT_MAX) }
 }
 
 const QUOTES = [['"', '"'], ["'", "'"], ['“', '”'], ['‘', '’'], ['「', '」'], ['『', '』'], ['`', '`']]
@@ -92,6 +96,9 @@ export function normalizeSuggestion(raw) {
   return text && [...text].slice(0, SUGGESTION_MAX_CHARS).join('')
 }
 
+/** @returns {string[]} The lines of an answer that was asked for several, each once. */
+const normalizeSuggestions = raw => typeof raw !== 'string' ? [] : [...new Set(raw.split('\n').map(line => normalizeSuggestion(line.replace(/^\s*(?:[-*•]|\d+[.)、．])\s*/u, ''))).filter(Boolean))].slice(0, SEVERAL)
+
 // Failures worth one more try: the request timed out, did not get through,
 // came back empty, or the provider was busy. A missing model, refused
 // credentials or an unusable answer are not tried again. `failure` is the
@@ -106,6 +113,7 @@ export function isTransientFailure(error) {
 }
 
 const NONE = Object.freeze({ revision: null, text: null })
+const given = (revision, [text, ...more]) => text ? { revision, text, ...(more.length && { more }) } : NONE
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 /**
@@ -133,7 +141,13 @@ export class PartnerSuggestions {
     return this.conductor.completedRevision(chatId) === revision
   }
 
+  /** @returns {Promise<{ revision: number | null, text: string | null, more?: string[] }>} `more` are shown after `text`, in turn. */
   async suggest(chatId) {
+    const proposed = this.conductor.firstTalk?.proposes(chatId)
+    if (proposed) {
+      const revision = this.conductor.idleRevision(chatId)
+      return revision === null ? NONE : given(revision, proposed)
+    }
     const revision = this.conductor.completedRevision(chatId)
     if (revision === null) {
       this.entries.delete(chatId)
@@ -144,20 +158,20 @@ export class PartnerSuggestions {
       entry = { revision, pending: this.generate(chatId, revision).catch(() => null) }
       this.entries.set(chatId, entry)
     }
-    const text = await entry.pending
-    return text && this.current(chatId, revision) ? { revision, text } : NONE
+    const texts = await entry.pending
+    return texts && this.current(chatId, revision) ? given(revision, texts) : NONE
   }
 
   async generate(chatId, revision) {
     const { messages, workingDir } = this.conductor.suggestionMaterial(chatId, RECENT_PAIRS * 2)
     const context = suggestionContext(messages)
     if (!context) return null
-    const { system, prompt } = suggestionPrompt(context, workingDir)
+    const several = Boolean(this.conductor.firstTalk?.of(chatId))
+    const { system, prompt } = suggestionPrompt(context, workingDir, several)
     const attempt = async () => {
       if (!this.current(chatId, revision)) return null
-      return normalizeSuggestion(await this.conductor.completeText(chatId, {
-        system, prompt, maxTokens: SUGGESTION_MAX_TOKENS, signal: AbortSignal.timeout(SUGGESTION_TIMEOUT_MS),
-      }))
+      const raw = await this.conductor.completeText(chatId, { system, prompt, maxTokens: SUGGESTION_MAX_TOKENS, signal: AbortSignal.timeout(SUGGESTION_TIMEOUT_MS) })
+      return several ? normalizeSuggestions(raw) : [normalizeSuggestion(raw)]
     }
     try {
       return await attempt()

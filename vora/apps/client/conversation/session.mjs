@@ -171,15 +171,15 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     }) ?? (() => {})
     settle(chat)
   }
-  /** One line the user may send next, asked for once per answer. No answer, or one that comes too late, is no suggestion. */
+  /** What the user may send next, asked for once per answer. No answer, or one that comes too late, is no suggestion. */
   async function suggest() {
     const revision = view.chat?.messages.at(-1)?.seq
     const key = chatId + ':' + revision
     if (!revision || asked === key) return
     asked = key
     const turn = generation
-    const { text, revision: answered } = await request('partners/suggestion', { chatId })
-    if (current(turn) && text && answered === revision) update({ suggestion: { text, revision } })
+    const { text, more = [], revision: answered } = await request('partners/suggestion', { chatId })
+    if (current(turn) && text && answered === revision) update({ suggestion: { texts: [text, ...more], revision } })
   }
   function scheduleRefresh() {
     if (queuedRefresh) return
@@ -394,11 +394,9 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
   }
   /**
    * Says something to a partner. It shows at once and the composer is free for the next; what becomes of it shows on the message itself.
-   * @param {string} [words] Sent instead of what stands in the composer, which stays as it is.
    * @returns {string | null} The key under which it stands in the talk.
    */
-  function say(steer = false, words) {
-    if (words) return view.ready && !view.unknown ? outbox.add({ text: words, files: [], images: [], quote: null, steer: false, queues: false, begins: null }) : null
+  function say(steer = false) {
     const { files, images, quote, edit } = store.draft(chatId)
     const { text, chat: { queue, quick, replying, partner } } = view
     if (!view.ready || view.unknown || edit || !text.trim() && !images.length && !files.length) return null

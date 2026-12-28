@@ -44,7 +44,7 @@ import { Greeting } from './greeting.mjs'
 import { TasksButton } from './schedules/Told.jsx'
 import { Quoted } from './talk/Quoted.jsx'
 import { Talk } from './talk/Talk.jsx'
-import { Picks, useFirstTalk } from './talk/first.jsx'
+import { useFirstTalk } from './talk/first.jsx'
 import './task.css'
 import './talk/talk.css'
 
@@ -245,10 +245,12 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const title = chat?.partner?.name || chat?.task?.title || (compact ? 'Vora' : t.untitled)
   const planning = Boolean(chat?.plan?.on)
   const plan = chat ? openPlan(chat.messages, chat.queue.starting?.planId) : null
+  const uncovered = useGateClear()
+  const first = useFirstTalk({ chat, here: visible && uncovered && ready && !preview && !settingsOpen, ready: modelReady, lang, report: error => commands.current.report(error) })
   // What the user may say next, once the last round is answered and nothing is in the composer.
   const answered = chat?.messages.at(-1)?.seq
-  const suggestible = Boolean(preferences.suggestions && visible && answered && empty && !quote && !edit && !live && !tasks.length && !asks.length && !chat.first && !planning && !locked && !paused && !engineOff)
-  const suggestion = suggestible && view.suggestion?.revision === answered ? view.suggestion.text : null
+  const suggestible = Boolean(preferences.suggestions && visible && answered && empty && !quote && !edit && !live && !tasks.length && !asks.length && !first.writing && !planning && !locked && !paused && !engineOff)
+  const suggestion = suggestible && view.suggestion?.revision === answered ? view.suggestion.texts : null
   useEffect(() => {
     if (suggestible) void commands.current.suggest().catch(() => { /* No suggestion then. */ })
   }, [suggestible, id, answered])
@@ -270,9 +272,6 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   useLayoutEffect(() => {
     if (ready) onContext?.({ chatId: id, project: workspace && { ...workspace, projectId: chat.task.project.id }, projectId: chat?.task?.project?.id, partner: Boolean(chat?.partner), title, face })
   }, [onContext, ready, id, workspace, chat?.task?.project?.id, Boolean(chat?.partner), title, face?.id, face?.avatar])
-  const uncovered = useGateClear()
-  const first = useFirstTalk({ chat, here: visible && uncovered && ready && !preview && !settingsOpen, ready: modelReady, lang, report: error => commands.current.report(error) })
-  const picks = first.open && empty && !live && !asks.length && !edit && !quote && !view.outbox?.length && !modelMissing
   const stage = useRef(null)
   const outfit = useOutfit(preferences)
   useEffect(() => starting && uncovered ? mountSeason(stage.current, '.task-entry, .task-desk[data-outfit]') : undefined, [starting, uncovered])
@@ -494,7 +493,6 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
             commands.current.save(prompt)
             input.current?.focus()
           }} />}
-          {picks && <Picks first={chat.first} disabled={locked || paused || engineOff} lang={lang} pick={text => { wrote.current = true; sent.current = commands.current.say(false, text); input.current?.focus() }} />}
           <div className="task-entry" data-tray={starting}>
           {starting && <div className="task-tray">
             <TaskMenu label={draftProject?.name ?? t.noProject} icon="folder" disabled={disabled} items={[
@@ -511,7 +509,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
           </div>}
           <Composer id={own('draft')} ref={input} value={text} disabled={locked} placeholder={tasks.length > 0 ? t.meanwhile : planning ? plan ? t.toRevise : t.toPlan : errand ? strings[lang].group.demand(name) : t.placeholder(name)} plan={edit ? null : chat?.plan} onPlan={text => run('plan', true, text)}
             token={planning && <PlanToken lang={lang} disabled={locked} onLeave={leavePlan} />} onRemoveToken={leavePlan}
-            suggestion={suggestion} onTakeSuggestion={() => { run('save', suggestion); input.current?.focus() }}
+            suggestion={suggestion} onTakeSuggestion={words => { run('save', words); input.current?.focus() }}
             chatId={id} lang={lang} InputComponent={SuggestingInput} commands={commandList} onMention={target => setMention({ id: Date.now(), target })} onNotice={notify}
             onKeyDownCapture={event => {
               if (event.altKey && event.key === 'Enter') { event.stopPropagation(); return }

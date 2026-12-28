@@ -1380,10 +1380,16 @@ export class PartnerConductor {
   // this Host saw end; the prompt suggestion answers it (suggestion.js).
   completedRevision(chatId) {
     const state = this.liveOf(chatId)
-    if (!state?.completedSeq || this.lanes.get(chatId)?.busy || state.busy || state.rebuilding || state.handle?.running || state.interactions.size > 0 || this.isPaused(state)) return null
-    const queue = this.registry.queue(state.sessionId)
+    return state?.completedSeq && this.idleRevision(chatId) === state.completedSeq ? state.completedSeq : null
+  }
+
+  // Where the timeline stands while a chat waits for the user and nothing is under way, whether or not this Host saw its last turn.
+  idleRevision(chatId) {
+    const state = this.liveOf(chatId), sessionId = this.sessionIdOf(chatId)
+    if (this.lanes.get(chatId)?.busy || state && (state.busy || state.rebuilding || state.handle?.running || state.interactions.size > 0 || this.isPaused(state))) return null
+    const queue = this.registry.queue(sessionId)
     if (queue.inputs.length > 0 && !queue.paused) return null
-    return this.latestSeq(state.sessionId) === state.completedSeq ? state.completedSeq : null
+    return this.latestSeq(sessionId)
   }
 
   // The newest of the user's and the engine's words, with the directory the chat works in.

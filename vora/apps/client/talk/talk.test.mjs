@@ -65,6 +65,7 @@ async function page(t, { messages = [], running = false, send, clear, status = '
       case 'partners/model': return { catalog: { sources: [{ engine: 'dsh', id: 'p', models: [{ id: 'm', name: 'M' }] }] }, picks: { favorites: [], recent: [] }, route: { engine: 'dsh', provider: 'p', model },
         permissionModes: { current: 'ask', options: [{ id: 'ask', name: '请求批准' }, { id: 'full', name: '完全访问' }] } }
       case 'partners/model/describe': return {}
+      case 'partners/suggestion': return host.chat.first?.step === 'call' ? { revision: 2, text: '叫我 Castle' } : { revision: null, text: null }
       default: throw Error(method)
     }
   } }
@@ -204,29 +205,27 @@ test('a wish to open a group, its answer and a plan stand in the talk after what
   assert.equal(document.querySelector('[data-kind="other"] .gc-from').textContent, '周报')
 })
 
-const WAITING = { step: 'waiting', choices: [], offers: [] }
+const WAITING = { step: 'waiting' }
 const HELLO = { id: 'h', seq: 1, clientId: 'first-talk:hello', role: 'assistant', content: { text: '你好，我是 Vora。', quick: 1 }, createdAt: 1 }
 const WHO = { ...HELLO, id: 'w', seq: 2, clientId: 'first-talk:who', content: { text: '先认识一下，我该怎么称呼你？', quick: 1 } }
 const said = document => [...document.querySelectorAll('.gc-bubble')].filter(node => !node.querySelector('.gc-typing')).map(node => node.textContent)
 const asked = (host, name) => host.calls.filter(([method]) => method === name).map(([, payload]) => ({ ...payload }))
 
-test('a new user is spoken to first: one line after the other, then answers to pick, which are sent as they are', async t => {
+test('a new user is spoken to first: one line after the other, then what to answer is suggested in the composer', async t => {
   const { document, host, change, field, mine } = await page(t, { first: WAITING, moves: true, send: () => new Promise(() => {}) })
   await until(() => asked(host, 'partners/first-talk/begin').length)
   assert.deepEqual(asked(host, 'partners/first-talk/begin'), [{ chatId: 'clara', lang: 'zh', want: '' }])
   assert.deepEqual(asked(host, 'desktop/companion/set'), [{ enabled: true }], 'she comes out on the desktop')
-  change({ messages: [HELLO, WHO], first: { step: 'call', choices: [{ text: '叫我 Castle' }, { text: '先跳过', quiet: true }], offers: [] } })
+  change({ messages: [HELLO, WHO], first: { step: 'call' } })
   await until(() => document.querySelector('.gc-typing'))
-  assert.ok(!document.querySelector('.pt-choices'))
+  assert.ok(!document.querySelector('.pc-composer-suggestion'))
   await until(() => said(document).length === 1 && document.querySelector('.gc-typing'))
   await until(() => said(document).length === 2)
-  await until(() => document.querySelector('.pt-choices'))
+  const shown = () => document.querySelector('.pc-composer-suggestion > span')?.textContent
+  await until(() => shown() === '叫我 Castle')
   assert.deepEqual(said(document), [HELLO.content.text, WHO.content.text])
-  ;[...document.querySelectorAll('.pt-choices button')][0].click()
-  await until(() => asked(host, 'partners/send').length)
-  assert.equal(asked(host, 'partners/send')[0].text, '叫我 Castle')
-  assert.deepEqual([mine(), field().value], [['叫我 Castle'], ''])
-  await until(() => !document.querySelector('.pt-choices'))
+  document.querySelector('.pc-composer-suggestion > kbd').click()
+  await until(() => field().value === '叫我 Castle' && !shown())
   assert.equal(asked(host, 'partners/first-talk/begin').length, 1)
 })
 
@@ -242,8 +241,8 @@ test('she waits for the tour, and without a model says only what is missing', as
 
 test('the card of what she noted changes it where it stands', async t => {
   const { document, host } = await page(t, { messages: [{ id: 'n', seq: 1, role: 'notice', content: { kind: 'first-talk-noted' }, createdAt: 1 }], noted: { call: '老康', style: '', name: '小满' },
-    first: { step: 'offers', choices: [], offers: ['陪我演一场戏'] } })
-  await until(() => document.querySelector('.pt-noted') && document.querySelector('.vora-hero-task'))
+    first: { step: 'offers' } })
+  await until(() => document.querySelector('.pt-noted'))
   assert.deepEqual([...document.querySelectorAll('.pt-noted dd')].map(node => node.textContent), ['老康', '默认', '小满'])
   document.querySelector('[aria-label="修改称呼你"]').click()
   await until(() => document.querySelector('.pt-noted input'))

@@ -176,7 +176,7 @@ test('a suggestion is asked for once per answer, and one for an earlier answer o
   assert.deepEqual(asked, ['a'])
   answer({ revision: 2, text: '接着做' })
   await first
-  assert.deepEqual(view.suggestion, { revision: 2, text: '接着做' })
+  assert.deepEqual(view.suggestion, { revision: 2, texts: ['接着做'] })
   chats.a.push(row(3, 'assistant', { text: 'more' }))
   await session.refresh()
   const late = session.suggest()

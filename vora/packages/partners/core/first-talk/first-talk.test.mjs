@@ -9,6 +9,7 @@ import { createPartnerRpc } from '../../partner-rpc.js'
 import { PartnerConductor } from '../engine/conductor.js'
 import { PartnerFeed } from '../engine/feed.js'
 import { PartnerSettings } from '../engine/settings.js'
+import { PartnerSuggestions } from '../engine/suggestion.js'
 import { createGroups } from '../groups/index.js'
 import { settled, temporary } from '../groups/test-kit.mjs'
 import { PartnerRegistry } from '../partners/registry.js'
@@ -27,7 +28,7 @@ function open(t, { root = temporary(t) } = {}) {
   const settings = new PartnerSettings({ registry, conductor })
   const groups = createGroups({ registry, conductor, report: error => { throw error } })
   const firstTalk = new FirstTalk({ conductor })
-  const rpc = createPartnerRpc({ registry, conductor, feed: new PartnerFeed(conductor), settings, groups })
+  const rpc = createPartnerRpc({ registry, conductor, feed: new PartnerFeed(conductor), settings, groups, suggestions: new PartnerSuggestions({ conductor }) })
   let closed = false
   const close = async () => { if (closed) return; closed = true; firstTalk.close(); await groups.close(); await conductor.close(); registry.close() }
   t.after(close)
@@ -35,6 +36,7 @@ function open(t, { root = temporary(t) } = {}) {
   let count = 0, said = ''
   return {
     root, registry, conductor, vora, firstTalk, rpc, close, handle,
+    guess(answer) { conductor.completeText = async (_chat, spec) => { this.guessed = spec; return answer } },
     chat: () => rpc('partners/chat', { chatId: vora }),
     begin: extra => rpc('partners/first-talk/begin', { chatId: vora, lang: 'zh', ...extra }),
     async say(text) { said = text; await rpc('partners/send', { chatId: vora, clientId: `u${++count}`, text }); await settled(); return handle().sent.at(-1).text },
@@ -42,7 +44,8 @@ function open(t, { root = temporary(t) } = {}) {
     async done(text = '好') { handle().emit({ type: 'message', clientId: `a${++count}`, role: 'assistant', content: { text } }); handle().finish(); await settled() },
   }
 }
-const texts = view => view.choices.map(row => row.text)
+const suggested = async ({ rpc, vora }) => { const { text, more = [] } = await rpc('partners/suggestion', { chatId: vora }); return text === null ? [] : [text, ...more] }
+const OFFERS = ['帮我组一支团队', '拉个群聊一件事', '陪我演一场戏', '每天早上给我讲一件事']
 
 test('she speaks first, asks three things, keeps the answers and then shows what she can do', async t => {
   const room = open(t), { registry, vora } = room
@@ -51,7 +54,7 @@ test('she speaks first, asks three things, keeps the answers and then shows what
   await room.begin()
   let chat = await room.chat()
   assert.deepEqual(chat.messages.map(row => [row.role, row.content.text]), [['assistant', '你好，我是 Vora。'], ['assistant', '先认识一下，我该怎么称呼你？']])
-  assert.deepEqual(texts(chat.first), ['叫我 Castle', '先跳过'])
+  assert.deepEqual(await suggested(room), ['叫我 Castle'])
 
   // The model hears what the product said in its place, and which question stands.
   const heard = await room.say('叫我老康吧')
@@ -61,18 +64,19 @@ test('she speaks first, asks three things, keeps the answers and then shows what
   await room.use('first_talk_answer', { answer: '老康' })
   assert.equal(registry.user.read().name, '老康')
   await room.done()
-  assert.deepEqual(texts((await room.chat()).first), ['干脆利落', '温柔耐心', '爱开玩笑', '先跳过'])
+  room.guess('1. 直接说重点\n2. 温柔耐心一点\n\n- 温柔耐心一点\n「多开玩笑」\n第四条')
+  assert.deepEqual(await suggested(room), ['直接说重点', '温柔耐心一点', '多开玩笑'], 'what she asks is answered in several ways')
+  assert.match(room.guessed.prompt, /Return 3 clearly different/u)
 
   assert.doesNotMatch(await room.say('温柔耐心'), /先认识一下/u)
   assert.match((await room.use('first_talk_answer', { answer: '温柔耐心' })).next, /从这一句起/u)
   await room.done()
   assert.equal(styleOf(registry.home(vora).readSoul()), '温柔耐心')
-  assert.deepEqual(texts((await room.chat()).first), ['就叫 Vora', '帮我想几个'])
 
   await room.say('帮我想几个')
-  await room.use('first_talk_answer', { answer: '', ideas: ['阿沃', '薇拉', '小满', '多余'] })
-  await room.done()
-  assert.deepEqual(texts((await room.chat()).first), ['阿沃', '薇拉', '小满', '就叫 Vora'])
+  assert.match((await room.use('first_talk_answer', { answer: '', undecided: true })).next, /三个/u)
+  await room.done('阿沃、薇拉、小满，喜欢哪个？')
+  assert.equal((await room.chat()).first.step, 'name')
   await room.say('小满')
   await room.use('first_talk_answer', { answer: '小满' })
   await room.done('都记下了')
@@ -81,32 +85,32 @@ test('she speaks first, asks three things, keeps the answers and then shows what
   assert.match(registry.home(vora).readSoul(), /^你叫 小满，女性，是用户的/u)
   assert.deepEqual(chat.messages.slice(-2).map(row => row.content.text ?? row.content.kind), ['都记下了', 'first-talk-noted'])
   assert.deepEqual(chat.noted, { call: '老康', style: '温柔耐心', name: '小满' })
-  assert.deepEqual(chat.first.offers, ['帮我组一支团队', '陪我演一场戏', '每天早上给我讲一件事'], 'no group without anybody to be in it')
+  assert.deepEqual(await suggested(room), OFFERS.filter(text => text !== OFFERS[1]), 'no group without anybody to be in it')
   await assert.rejects(async () => room.use('first_talk_answer', { answer: 'x' }), { code: 'nothing-asked' })
 
   assert.match(await room.say('帮我组一支团队'), /做图、做视频[\s\S]*partner_create/u)
   await room.done()
   registry.create({ name: '林舟' })
   const allowed = { content: { text: '', answered: { ability: 'partners', made: { kind: 'partner', id: 'x' } } } }
-  assert.match(room.firstTalk.lead(vora, allowed), /再请一位/u, 'with the first there, the user is asked about the second')
-  assert.deepEqual(texts((await room.chat()).first), ['再请一位'])
-  assert.match(await room.say('再请一位'), /第二位/u)
+  assert.match(room.firstTalk.lead(vora, allowed), /第二位也请来/u, 'with the first there, the user is asked about the second')
+  await room.done('要把第二位也请来吗？')
+  room.guess('好，把第二位也请来')
+  assert.deepEqual(await suggested(room), ['好，把第二位也请来'])
+  assert.match(await room.say('好，把第二位也请来'), /partner_create[\s\S]*第二位也请来$/u)
   await room.done()
   assert.equal(room.firstTalk.lead(vora, { content: { text: '', answered: { ability: 'partners', made: null } } }), '', 'not after a no')
   registry.create({ name: '周远' })
-  assert.deepEqual(texts((await room.chat()).first), [], 'the team is complete')
-  assert.deepEqual((await room.chat()).first.offers, ['拉个群聊一件事', '陪我演一场戏', '每天早上给我讲一件事'])
+  assert.deepEqual(await suggested(room), OFFERS.slice(1), 'the team is complete')
 
   // A scene goes on in the user's own words until they stop it.
   await room.say('陪我演一场戏')
   await room.done()
-  assert.deepEqual(texts((await room.chat()).first), ['深夜小酒馆', '被困空间站', '你来定'])
-  assert.deepEqual((await room.chat()).first.offers, [])
+  room.guess('深夜小酒馆\n被困空间站')
+  assert.deepEqual(await suggested(room), ['深夜小酒馆', '被困空间站'])
   for (const words of ['深夜小酒馆', '来杯热的', '外面还在下雨']) { assert.equal(await room.say(words), words); await room.done() }
-  assert.deepEqual(texts((await room.chat()).first), ['停'])
-  assert.match(await room.say('停'), /出戏/u)
+  assert.match(await room.say('停。'), /出戏/u)
   await room.done()
-  assert.deepEqual((await room.chat()).first.offers, ['拉个群聊一件事', '每天早上给我讲一件事'])
+  assert.deepEqual(await suggested(room), [OFFERS[1], OFFERS[3]])
 
   // Something of the user's own ends it for good.
   await room.say('帮我整理桌面')
@@ -134,7 +138,7 @@ test('whoever speaks first is not asked, and somebody with other things to do is
   await room.begin()
   await room.say('先帮我查天气')
   await room.done()
-  assert.deepEqual((await room.chat()).first, { step: 'call', choices: [], offers: [] }, 'the answers to pick go, the question may still be answered')
+  assert.deepEqual([(await room.chat()).first, await suggested(room)], [{ step: 'call' }, []], 'nothing is suggested, the question may still be answered')
   await room.say('再查明天的')
   await room.done()
   assert.equal((await room.chat()).first, null)
@@ -174,9 +178,9 @@ test('the card changes what was noted where it is kept', async t => {
 
 test('the way of talking is one section of the SOUL, whatever stands around it', () => {
   const soul = '你叫 Vora。\n\n## 规矩\n\n先问。\n'
-  const once = withStyle(soul, '干脆利落', '先说结论')
-  assert.equal(once, `${soul.trimEnd()}\n\n## 跟用户说话的方式\n\n干脆利落：先说结论\n`)
-  assert.equal(withStyle(once, '', ''), soul)
+  const once = withStyle(soul, '干脆利落')
+  assert.equal(once, `${soul.trimEnd()}\n\n## 跟用户说话的方式\n\n干脆利落\n`)
+  assert.equal(withStyle(once, ''), soul)
   const between = withStyle(`${once}\n## 后来加的\n\n别的。\n`, '爱开玩笑')
   assert.equal(styleOf(between), '爱开玩笑')
   assert.match(between, /后来加的\n\n别的。/u)
