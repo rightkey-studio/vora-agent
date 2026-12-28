@@ -32,6 +32,8 @@ macOS 窗口使用顶部 50 像素放置系统窗口按钮和侧栏开关。用�
 
 [个性化](preferences/index.jsx)放关于我、Vora 了解到的，以及伙伴每次回答前都会读的规则。[模型引擎](models/index.jsx)依次是默认模型、五个引擎、密钥与积分，规则见 [DESIGN §6.7](../../DESIGN.md#67-设置页)。引擎和密钥展开后列出[可用模型](models/ModelList.jsx)，可以收藏或设为默认；收藏和对话里的模型菜单共用一份。默认模型可以选任一引擎列出的模型，规则见[默认模型](../../docs/dsh-plugin/assistant.md#默认模型)。[DeepSeek Harness](models/HarnessRow.jsx)的展开内容还有 DeepSeek 账号、工作方式、本地插件和配置文件。模型凭据交给 Host 的凭据服务保存。界面读取配置状态和来源。登录授权地址仅由桌面进程打开。
 
+[接引擎](setup/index.jsx)是全新安装在登录页之后看到的一屏：查出电脑上有哪些引擎，帮用户接好一个，定下默认模型。[engines.mjs](setup/engines.mjs)把 Host 的回答变成每一行和 Vora 的话，[store.mjs](setup/store.mjs)负责查询、安装和等待，行为见[新手引导](../../docs/onboarding/README.md#第四步接引擎)。
+
 DeepSeek 授权由[窗口内的账号服务](models/account.mjs)跟踪。关闭设置后仍会检查授权结果并更新对话的模型列表。重新打开设置时读取账号资料。退出或凭据失效会清除头像和余额。
 
 [插件管理](plugins/README.md)区分配置保存、实际生效及启动故障恢复。运行参数没有界面，在配置文件里改。引擎自带的会话日志和反馈上传在[启动补丁](../../independent/boot.mjs)里关闭，没有对应的设置。通话设置保持关闭。更新日志按照发行清单过滤版本。

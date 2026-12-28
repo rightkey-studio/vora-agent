@@ -104,6 +104,8 @@ export function modelAccount({ request }) {
     },
     dispose() { reset(); state = initial },
     getSnapshot: () => state,
+    /** An engine outside this account gained or lost its models: whoever shows them reads them again. */
+    modelsChanged() { for (const listener of availability) listener() },
     clearError() { if (state.requestError) emit({ requestError: null }) },
     refresh, update,
     signIn: () => update('deepseek/start'),

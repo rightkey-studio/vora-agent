@@ -52,7 +52,7 @@ const CLIENT_SOURCES = new Set([
   'packages/theme/wallpaper.js',
   'packages/theme/live2d',
   'packages/theme/season/scene.js',
-  ...['art', 'figure.mjs', 'follow.mjs', 'import.mjs'].map(name => 'packages/companion/' + name),
+  ...['art', 'figure.mjs', 'follow.mjs', 'import.mjs', 'smooth.mjs'].map(name => 'packages/companion/' + name),
 ])
 const CONTENT_NATIVE_TARGETS = { 'mac-arm64': 'darwin-arm64', 'mac-x64': 'darwin-x64', 'win-x64': 'win32-x64' }
 

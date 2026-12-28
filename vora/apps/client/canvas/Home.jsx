@@ -8,7 +8,7 @@ import { Attachments } from '../conversation/Attachments.jsx'
 import { VoiceButton } from '../conversation/VoiceButton.jsx'
 import { readAttachment, withoutMeta } from '../conversation/session.mjs'
 import { useGeneral } from '../general/index.jsx'
-import { session } from '../account/index.jsx'
+import { modelSession, session } from '../account/index.jsx'
 import { CrewPicker } from '../partners/crew.jsx'
 import { still } from '../../../packages/ui/motion.mjs'
 import { Picture } from './Picture.jsx'
@@ -165,6 +165,7 @@ export function Home({ lang, state, actions, visible, kept, go, openChat, manage
   const [modelMissing, setModelMissing] = useState(false)
   const [models, readModels] = useReducer(count => count + 1, 0)
   useEffect(() => { if (modelMissing) readModels() }, [crew.reads])
+  useEffect(() => modelSession.onAvailability(readModels), [])
   const { partner } = crew
   const [draft, setDraft] = kept
   const draftNow = useRef(draft)

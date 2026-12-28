@@ -3757,3 +3757,10 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 不是流式的模型也能边说边出字：只重识别还没定下来的一段，段落太长时在安静处切开。
 - 预编译的原生库可能带着包许可证没写的组件：`sherpa-onnx-node` 标的是 Apache-2.0，文件里却有 GPL-3.0 的 espeak-ng。登记第三方代码时要看编译选项和二进制内容，不能只看包的许可证。
 - 回归验证：`node --test packages/speech/speech.test.mjs`、`apps/host/voice/model.test.mjs`、`apps/client/conversation/dictation.test.mjs`。Intel Mac 和 Windows 未验证。
+
+## KB-395：判断登录页是否离开，不能在首次渲染时读
+
+- 适用：`apps/client/gate.mjs`，以及任何要等登录页离开才开始的界面。
+- 登录页在首次渲染提交时才给 `<html>` 加上 `data-vora-gate`。同一次渲染里读，会得到「已经离开」，动画就在登录页底下播完，用户什么都看不到，截图也看不出来。
+- 做法：初始值一律当作没离开，提交之后再读。检查时录下每个阶段的时间，不能只看最后一张截图。
+- 回归验证：`node --test apps/client/setup/setup.test.mjs`。

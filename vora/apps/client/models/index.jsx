@@ -95,7 +95,9 @@ function useDefaultModel(version) {
   return { ...state, load, star }
 }
 
-function DefaultModel({ t, view, failed, entries, busy, save }) {
+/** @param {object} props `view` and `failed` come from `preferences/default-model`, `entries` are the user's keys. `words` replaces sentences that point to this page. */
+export function DefaultModel({ lang, view, failed, entries, busy, save, words }) {
+  const t = { ...labels[lang], ...words }
   const { chosen = null, current = null, sources = [] } = view ?? {}
   // The user's API keys run on DeepSeek Harness or Pi: any other engine may have a provider of the same ID.
   const label = (engine, id, name) => t.sources[id] ?? (engine === 'dsh' || engine === 'pi' ? entries.find(entry => entry.name === id)?.label : null) ?? name ?? id
@@ -256,7 +258,7 @@ export function Models({ lang, notify, onPluginsChange }) {
     {error && !adding && <SettingAlert action={<Button size="sm" variant="ghost" disabled={busy} onClick={() => { account.clearError(); account.refresh() }}>{t.retry}</Button>}>
       {message(t, error)}
     </SettingAlert>}
-    {catalog && <DefaultModel {...{ t, view: defaults, failed, busy, save }} entries={keys} />}
+    {catalog && <DefaultModel {...{ lang, view: defaults, failed, busy, save }} entries={keys} />}
     <SettingGroup title={t.engines} data-sources="engines">
       <CodexSource {...parts} SourceRow={ChatGPTRow} call={call} />
       <AntigravitySource {...parts} SourceRow={AntigravityRow} call={call} />

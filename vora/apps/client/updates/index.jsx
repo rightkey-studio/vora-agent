@@ -139,6 +139,9 @@ function readStorage(key) {
   try { return localStorage.getItem(key) } catch { return null }
 }
 
+/** Whether the app never ran in this data folder before; read before `WhatsNew` notes this version. */
+export const firstRun = readStorage(SEEN_KEY) === null
+
 function writeStorage(key, value) {
   try { localStorage.setItem(key, value) } catch (error) { console.error('[updates] storage:', error) }
 }

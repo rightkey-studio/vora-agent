@@ -16,7 +16,7 @@ const mark = h(CodexMark)
 // Codex ships inside ChatGPT, whose account and plan it uses; the command-line tool and its setup keep the name Codex.
 const NAME = 'ChatGPT'
 
-const accountText = account => [account.type === 'apiKey' ? 'API Key' : PLAN_NAMES[account.plan] ?? 'ChatGPT', account.email].filter(Boolean).join('，')
+export const accountText = account => [account.type === 'apiKey' ? 'API Key' : PLAN_NAMES[account.plan] ?? 'ChatGPT', account.email].filter(Boolean).join('，')
 
 // Codex reports each window by length: five hours and a week on paid plans, thirty days on Free.
 export function windowLabel(minutes) {

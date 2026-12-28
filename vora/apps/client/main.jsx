@@ -8,6 +8,7 @@ import { Login } from './account/index.jsx'
 import { AccountButton } from './account/AccountButton.jsx'
 import { CallCard } from './call/CallCard.jsx'
 import { CallDetails } from './call/CallDetails.jsx'
+import { Setup } from './setup/index.jsx'
 import { VoiceKey } from './voice/KeyDialog.jsx'
 import { VoiceModel } from './voice/ModelDialog.jsx'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -45,7 +46,7 @@ import { FaceStrip, Few, GroupedTasks, gathered } from './rail-rows.jsx'
 import { turnPage } from './page-turn.mjs'
 import { useRevealed } from './rail-reveal.mjs'
 import { CrewFace, crewMenu, teamMenu } from './partners/crew.jsx'
-import { RequiredBanner, RequiredPage, UpdateCard, UpdateRow, WhatsNew } from './updates/index.jsx'
+import { RequiredBanner, RequiredPage, UpdateCard, UpdateRow, WhatsNew, firstRun } from './updates/index.jsx'
 import { strings } from './locale.mjs'
 import { timeAgo } from './time.mjs'
 import canvas from './canvas/index.jsx'
@@ -828,6 +829,7 @@ function Shell() {
       openProviders={() => { setSettingsTab('providers'); setSettings(true) }} visible={visible} notify={notify} onVisit={visit} onOpenGroup={openGroup}
       onOpen={destination => typeof destination === 'string' ? enterChat(destination) : close()}
       preview={{ chatId, place, close, enter: enterChat, dock: canDock ? page => openBeside(chatId, page) : null, float: () => setFloating({ chatId }) }} /></Recover>} />
+    <Setup first={firstRun} lang={preferences.lang} mode={desk.mode} preferences={preferences} />
     <Settings {...{ t, preferences, update, notify, refreshPlugins }} open={settings} setOpen={setSettings}
       tab={settingsTab} setTab={setSettingsTab} />
     <RequiredPage lang={preferences.lang} notify={notify} />

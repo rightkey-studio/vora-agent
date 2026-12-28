@@ -13,7 +13,7 @@ const source = process.argv[2]
 if (!source) throw new Error('usage: import.mjs <pack>/hd/assets')
 const art = join(import.meta.dirname, 'art')
 const CELL = { width: 512, height: 832 }
-const CLIPS = ['idle', 'talk', 'smile', 'sad', 'acknowledge', 'question']
+const CLIPS = ['idle', 'talk', 'smile', 'sad', 'acknowledge', 'question', 'happy']
 const OUTFITS = [
   { id: 'tee', from: 'vora-chibi-c', name: { zh: '短袖', en: 'T-shirt' } },
   { id: 'cardigan', from: 'vora-chibi-a', name: { zh: '开衫', en: 'Cardigan' } },
@@ -55,6 +55,7 @@ for (const { id, from, name } of OUTFITS) {
     hats[id][sheet] = manifest.santa.poses[file].map(pose => pose.map(value => Math.round(value * 10) / 10))
   }))
   await sharp(join(base, 'preview.png')).resize(192, 192, { fit: 'inside' }).png({ compressionLevel: 9, palette: true, quality: 90 }).toFile(join(art, id, 'preview.png'))
+  await sharp(join(base, 'actions/idle.png')).extract({ left: 0, top: 0, ...CELL }).resize(CELL.width / 2, CELL.height / 2).webp({ quality: 80, effort: 6 }).toFile(join(art, id, 'poster.webp'))
   outfits.push({ id, name, headTop: await headTop(join(base, 'actions/idle.png')), blink: manifest.blinkFrames,
     ...(manifest.frontOnly ? {} : { turns: manifest.transitions.coordinates }) })
 }
