@@ -82,7 +82,7 @@ function checkContextPreview() {
   assert.deepEqual(closed.preview.blocks.map(block => [block.id, block.target]), [
     ['partnerPersona', '所有伙伴，所有引擎'], ['partnerMemory', '所有伙伴，所有引擎'], ['taskBoard', '所有伙伴，所有引擎'],
     ['agentRules', 'Vora 自己的对话，所有引擎'], ['recordDestination', 'Vora 自己的对话，所有引擎'],
-    ['timeContext', 'DSH 伙伴引擎 · 每个模型步骤（所有伙伴）'],
+    ['timeContext', 'DeepSeek Harness 伙伴引擎 · 每个模型步骤（所有伙伴）'],
   ])
   const session = { snapshotEvents: () => [
     { type: 'system/message', data: { message: { content: [{ type: 'text', text: 'hx-Vora 的系统提示' }] } } },

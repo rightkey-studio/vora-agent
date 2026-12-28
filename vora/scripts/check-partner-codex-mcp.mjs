@@ -122,14 +122,14 @@ try {
   assert.match(token, /^[0-9a-f]{64}$/)
   assert.ok(!JSON.stringify(received()).includes(token) && !JSON.stringify(entries().filter(entry => entry.spawn)).includes(token), 'the token is in no request and no argument')
 
-  // AC1: the listing is the partner's tools, one for one, as the DSH engine mounts them.
+  // AC1: the listing is the partner's tools, one for one, as the DSH engine mounts them, then the chat's own.
   const jiaClient = await connect(jiaUrl, token)
   clients.push(jiaClient)
   const listed = (await jiaClient.listTools()).tools
   const expected = partnerTools(registry, jia.id, () => {})
-  assert.deepEqual(listed.map(tool => ({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema })),
+  assert.deepEqual(listed.filter(tool => tool.name !== 'chat_clear').map(tool => ({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema })),
     expected.map(tool => ({ name: tool.name, description: tool.description, inputSchema: tool.parameters })))
-  assert.deepEqual(listed.map(tool => tool.name), ['memory_list', 'memory_search', 'memory_read', 'memory_write', 'memory_delete', 'skill_save', 'history_search', 'history_read'])
+  assert.deepEqual(listed.map(tool => tool.name), ['memory_list', 'memory_search', 'memory_read', 'memory_write', 'memory_delete', 'skill_save', 'history_search', 'history_read', 'conversation_read', 'chat_clear'])
 
   // AC1: Codex (the stub) writes a memory through the thread's server; it is a file in the partner's memories/.
   const write = { type: 'user', name: 'hx-oolong', title: 'hx-爱喝乌龙', body: 'hx-用户爱喝冻顶乌龙。' }

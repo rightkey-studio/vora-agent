@@ -69,7 +69,8 @@ assert.equal(quick.length, 3)
 for (const { tools, system } of quick) {
   assert.deepEqual(tools.filter(name => !/^(?:start_work|add_to_work|stop_work|memory_|history_|conversation_read$|self_profile$)/.test(name)), [], 'a session that only talks has the partner\'s tools alone')
   assert(tools.includes('start_work'))
-  assert.doesNotMatch(system, /DeepSeek Harness|`?present`? to publish/i, 'and reads nothing about the tools it lacks')
+  // Vora's own rules name the engine once, to say that the partner does not go by it.
+  assert.doesNotMatch(system.replace('不自称 DeepSeek Harness', ''), /DeepSeek Harness|`?present`? to publish/i, 'and reads nothing about the tools it lacks')
 }
 const main = requests.find(request => request.model === 'main')
 assert(main.tools.includes('bash'), 'the primary model keeps its work mode')

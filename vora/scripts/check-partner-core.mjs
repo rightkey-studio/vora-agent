@@ -281,7 +281,7 @@ process.stdin.once('data', () => {
   const dshCalls = /\bctx\.agents\b|\.agents\.(?:create|resume|get)\(|sessionController|snapshotEvents|session\/event|agent\/(?:pre-step|status|assistant-stream)|approval\/request|user-questions\/request|\buserApproval\b|\buserQuestions\b|\.approval\.request|['"](?:user|assistant)\/message['"]|tool\/result/
   for (const file of outsideAdapter) assert.doesNotMatch(readFileSync(file, 'utf8'), dshCalls, relative(pkg, file))
   for (const file of files(join(pkg, 'core'))) {
-    for (const [, specifier] of readFileSync(file, 'utf8').matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+    for (const [, specifier] of readFileSync(file, 'utf8').matchAll(/(?<!['"])\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
       assert.ok(specifier.startsWith('node:') || specifier.startsWith('.') || specifier === 'js-yaml', `${relative(pkg, file)} imports ${specifier}`)
     }
   }
