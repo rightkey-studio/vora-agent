@@ -229,7 +229,14 @@ async function shutdown(code) {
   if (finished || stopping) return
   stopping = true
   const releaseShutdown = updateLock.acquire('shutdown', 'app-exit')
+  // Ending the engines takes seconds, and what they were asked for is called off: nobody has to watch that. Hiding a
+  // window in macOS full screen would leave a black space instead.
+  const hidden = Boolean(window && !window.isDestroyed() && window.isVisible() && !window.isFullScreen())
   try {
+    if (hidden) {
+      saveState()
+      window.hide()
+    }
     updates?.dispose()
     bridge?.close()
     sites?.close()
@@ -252,6 +259,7 @@ async function shutdown(code) {
       exit(1)
     } else {
       stopping = false
+      if (hidden && !window.isDestroyed()) window.show()
       dialog.showErrorBox('Vora Agent', messages().stop)
     }
   }

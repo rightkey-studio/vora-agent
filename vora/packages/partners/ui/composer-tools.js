@@ -41,7 +41,9 @@ const ASK_FIRST = 'ask'
 const FULL_ACCESS = 'full'
 const PERMISSION_ICONS = Object.freeze({ ask: LockIcon, auto: ShieldIcon, full: ShieldAlertIcon })
 const routeKey = (engine, provider, model) => JSON.stringify([engine, provider, model])
-const failureText = error => error?.message || String(error)
+// The desktop refuses with a bare code (apps/desktop/preload.cjs), which says nothing to the user.
+const reasonOf = error => error?.message && error.message !== error.code ? error.message : null
+const failureText = (what, error) => what + '失败' + (reasonOf(error) ? '：' + reasonOf(error) : '，请重试')
 export { engineName }
 // A source that offers nothing now is named in the picker by why, with what
 // the engine says can be done about it on this computer (EngineCatalog
@@ -240,7 +242,7 @@ export function ModelControls({ picker = true, unavailable, call, chatId, permis
     let live = true
     call('partners/model', { chatId }).then(
       ({ catalog, picks, workModes: _modes, permissionModes: permissions, ...view }) => { if (live) setState({ phase: 'ready', chatId, view, catalog, picks, permissions }) },
-      error => { if (live) { setState(current => (current.phase === 'ready' && current.chatId === chatId ? current : { phase: 'error', chatId, view: null, catalog: null, picks: null, permissions: null })); onNotice(`读取模型失败：${failureText(error)}`) } },
+      error => { if (live) { setState(current => (current.phase === 'ready' && current.chatId === chatId ? current : { phase: 'error', chatId, view: null, catalog: null, picks: null, permissions: null })); if (error?.code !== 'cancelled') onNotice(failureText('读取模型', error)) } },
     )
     return () => { live = false }
   }, [chatId])
@@ -295,7 +297,7 @@ export function ModelControls({ picker = true, unavailable, call, chatId, permis
         onSwitchRegistered({ engine: payload.engine, model: chosen?.name ?? payload.model })
       }
     } catch (error) {
-      onNotice(`切换模型失败：${failureText(error)}`)
+      onNotice(failureText('切换模型', error))
     } finally {
       setBusy('')
     }
@@ -307,7 +309,7 @@ export function ModelControls({ picker = true, unavailable, call, chatId, permis
       const { permissionModes: permissions, ...view } = await call('partners/permission/set', { chatId, mode })
       setState(current => ({ ...current, view, permissions }))
     } catch (error) {
-      onNotice(`切换审批方式失败：${failureText(error)}`)
+      onNotice(failureText('切换审批方式', error))
     } finally {
       setBusy('')
     }
@@ -317,7 +319,7 @@ export function ModelControls({ picker = true, unavailable, call, chatId, permis
       const picks = await call('partners/model/favorite', { engine: item.engine, provider: item.provider, model: item.model, favorite: on })
       setState(current => ({ ...current, picks }))
     } catch (error) {
-      onNotice(`${on ? '收藏' : '取消收藏'}失败：${failureText(error)}`)
+      onNotice(failureText(on ? '收藏' : '取消收藏', error))
     }
   }
   const sources = state.catalog.sources.filter(source => source.models.length)
@@ -513,7 +515,7 @@ function useSources(call, chatId, kind) {
       setState(current => ({ ...current, [key]: { phase: current[key]?.phase === 'ready' ? 'ready' : 'loading', rows: current[key]?.rows ?? [] } }))
       call(endpoint, { chatId }).then(
         value => { if (live) setState(current => ({ ...current, [key]: { phase: 'ready', rows: pick(value) } })) },
-        error => { if (live) setState(current => ({ ...current, [key]: { phase: 'error', rows: [], error: failureText(error) } })) },
+        error => { if (live) setState(current => ({ ...current, [key]: { phase: 'error', rows: [], error: failureText('读取', error) } })) },
       )
     }
     if (kind === 'skill') read('skill', 'partners/skills', value => value.skills)

@@ -739,7 +739,7 @@ function Shell() {
     try {
       const { plugins } = await request('plugins/list', {})
       setEnabled(plugins.filter(row => row.enabled && row.fiberPhase === 'active').map(row => row.moduleName))
-    } catch { notify(t.unavailable) }
+    } catch (error) { if (error.code !== 'cancelled') notify(t.unavailable) /* Called off: the app is quitting. */ }
   }
   useEffect(() => { void refreshPlugins() }, [])
   useEffect(() => {

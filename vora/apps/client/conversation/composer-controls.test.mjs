@@ -241,3 +241,14 @@ test('several suggestions are written one after the other, and Tab takes the one
   window.setLines([])
   await until(() => shown() === undefined && field.placeholder === '发消息')
 })
+
+test('models that could not be read are told of in words, and not at all when the app called it off by quitting', { timeout: 20_000 }, async t => {
+  const told = async error => (await page(t, `
+    import { ModelControls } from '../../../packages/partners/ui/composer-tools.js'
+    window.told = []
+    createRoot(document.getElementById('root')).render(<PortalContainer.Provider value={document.body}><TooltipProvider><ModelControls unavailable={() => null} call={window.call} chatId="c" onNotice={text => window.told.push(text)} /></TooltipProvider></PortalContainer.Provider>)
+  `, window => { window.call = () => Promise.reject(error) })).told.join()
+  assert.equal(await told({ code: 'cancelled', message: 'cancelled' }), '')
+  assert.equal(await told({ code: 'host-closed', message: 'host-closed' }), '读取模型失败，请重试')
+  assert.equal(await told({ code: 'x', message: '没有登录' }), '读取模型失败：没有登录')
+})
