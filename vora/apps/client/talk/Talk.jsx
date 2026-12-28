@@ -8,35 +8,68 @@ import { displayRow } from '../../../packages/client-api/tool-details.mjs'
 import { buildTimeline, everyStep } from '../../../packages/partners/ui/timeline.js'
 import { useGeneral } from '../general/index.jsx'
 import { Approval } from '../conversation/Approval.jsx'
-import { DecisionLine, HostNote, Images, QuestionCard, QuoteBlock, WorkItem, WorkspaceChangesCard } from '../conversation/Cards.mjs'
+import { DecisionLine, Doing, Elapsed, HostNote, Images, QuestionCard, QuoteBlock, WorkItem, WorkspaceChangesCard } from '../conversation/Cards.mjs'
 import { Gallery, ReplyContext, ReplyFile } from '../conversation/ReplyFile.jsx'
 import { SentContent } from '../conversation/Timeline.jsx'
 import { StepList } from '../conversation/Steps.mjs'
 import { MarkdownText } from '../conversation/Text.jsx'
 import { foldLists } from '../conversation/step-list.mjs'
 import { turnFailure } from '../conversation/turn-failure.mjs'
-import { foldWork, withoutModelNotes } from '../conversation/work-rows.mjs'
-import { workCopy } from '../conversation/work-text.mjs'
+import { foldWork, withoutModelNotes, workItem } from '../conversation/work-rows.mjs'
+import { activity, workCopy } from '../conversation/work-text.mjs'
 import { Answered, Handed } from '../groups/Handed.jsx'
 import { jobLine } from '../partners/job.mjs'
 import { feedbackCopy, rateAnswer } from '../tools/Feedback.jsx'
 import { Failed, Fired, useRetry, useTasksOf } from '../schedules/Told.jsx'
 import { Noted } from './first.jsx'
 import { useTalkMotion } from './motion.mjs'
-import { isPicture, momentText, talkKeys, talkRows } from './rows.mjs'
+import { isPicture, momentText, talkKeys, talkRows, toolAtWork } from './rows.mjs'
 
 const copy = {
-  zh: { typing: '正在输入', recalling: '正在回顾之前的聊天', stop: '停下', look: '查看过程', sent: '已送达', read: '已读', failed: '没发出去', again: '重发', drop: '删除', copy: '复制', quote: '引用', thanks: '已记下', nothing: '还没有可看的过程' },
-  en: { typing: 'Typing', recalling: 'Looking back over the chat', stop: 'Stop', look: 'View work', sent: 'Delivered', read: 'Read', failed: 'Not sent', again: 'Resend', drop: 'Delete', copy: 'Copy', quote: 'Quote', thanks: 'Noted', nothing: 'Nothing to see yet' },
+  zh: { typing: '正在输入', thinking: '正在思考', recalling: '正在回顾之前的聊天', stop: '停下', look: '查看过程', sent: '已送达', read: '已读', failed: '没发出去', again: '重发', drop: '删除', copy: '复制', quote: '引用', thanks: '已记下', nothing: '这次没有可看的过程' },
+  en: { typing: 'Typing', thinking: 'Thinking', recalling: 'Looking back over the chat', stop: 'Stop', look: 'View work', sent: 'Delivered', read: 'Read', failed: 'Not sent', again: 'Resend', drop: 'Delete', copy: 'Copy', quote: 'Quote', thanks: 'Noted', nothing: 'Nothing to see for this one' },
 }
-const ACTIONS = ['quote', 'again', 'drop', 'stop', 'answer', 'respond', 'older', 'jump', 'openChat', 'openGroup', 'fail', 'retry']
+const ACTIONS = ['quote', 'again', 'drop', 'stop', 'stopTask', 'answer', 'respond', 'older', 'jump', 'openChat', 'openGroup', 'fail', 'retry']
 // A person reads before writing.
 const READING_MS = 650
+// What a partner is at stays long enough to be read, however short the step.
+const STEP_MS = 1500
 
 const Small = ({ icon, label, ...props }) => <Tooltip label={label}><Button size="icon" variant="ghost" aria-label={label} {...props}>{typeof icon === 'string' ? <Icon name={icon} size={14} absoluteStrokeWidth={false} /> : icon}</Button></Tooltip>
 
-/** What stands behind a reply: the steps in full and the files they changed. `work` grows while the partner is still at it. */
-function Behind({ row, close, chatId, store, name, startOf, lang, live }) {
+/** @returns {object | null} The tool at work, each for at least STEP_MS; those that came and went meanwhile are left out. */
+function useSteady(use) {
+  const [shown, show] = useState(use), since = useRef(0)
+  const key = use?.label, same = shown?.label === key
+  useEffect(() => {
+    if (same) return
+    const timer = setTimeout(() => { since.current = Date.now(); show(use) }, shown ? Math.max(0, since.current + STEP_MS - Date.now()) : 0)
+    return () => clearTimeout(timer)
+  }, [key, same])
+  return shown
+}
+
+/** Keeps the end of a dialog in view whenever `on` changes, unless the reader went up to read. It stands inside, for a dialog mounts what it holds after itself. */
+function Follow({ on }) {
+  const end = useRef(null), follows = useRef(true)
+  useEffect(() => {
+    const body = end.current.closest('.vora-dialog-body')
+    const scrolled = () => { follows.current = body.scrollHeight - body.scrollTop - body.clientHeight < 24 }
+    body.addEventListener('scroll', scrolled, { passive: true })
+    return () => body.removeEventListener('scroll', scrolled)
+  }, [])
+  useLayoutEffect(() => {
+    const body = end.current.closest('.vora-dialog-body')
+    if (follows.current) body.scrollTop = body.scrollHeight
+  }, on)
+  return <span ref={end} hidden />
+}
+
+/**
+ * What stands behind a reply: the steps in full and the files they changed. While the partner is still at it, `work` grows, `thinking` is the
+ * thought it is in the middle of, and `since` is when it began.
+ */
+function Behind({ row, close, chatId, store, name, startOf, lang, live, thinking, since }) {
   const { preferences } = useGeneral()
   const [shut, setShut] = useState(() => new Set())
   const [turns, setTurns] = useState([])
@@ -47,12 +80,16 @@ function Behind({ row, close, chatId, store, name, startOf, lang, live }) {
     window.vora.request('workspace/changes', { chatId }).then(({ turns }) => { if (current) setTurns(turns ?? []) }, () => { /* The steps are there without them. */ })
     return () => { current = false }
   }, [chatId])
+  const last = row.work.at(-1)
   const toggle = (key, open) => setShut(old => { const next = new Set(old); open ? next.delete(key) : next.add(key); return next })
   return <Dialog open onOpenChange={close} title={copy[lang].look} description={row.message?.model} className="pt-behind">
-    {!row.work.length && <p className="pc-meta">{copy[lang].nothing}</p>}
+    {!row.work.length && !live && <p className="pc-meta">{copy[lang].nothing}</p>}
     {row.work.map(item => item.kind === 'steps' ? <StepList key={item.key} steps={item.list} going lang={lang} />
-      : <WorkItem key={item.key} item={{ ...item, decisions: [] }} live={live && item === row.work.at(-1)} expanded={!shut.has(item.key)} onExpanded={open => toggle(item.key, open)}
+      : <WorkItem key={item.key} item={{ ...item, decisions: [] }} live={live && item === last} streamingReasoning={Boolean(thinking)} expanded={!shut.has(item.key)} onExpanded={open => toggle(item.key, open)}
         {...{ lang, startOf, store, chatId }} transcript={preferences.transcript} codeView={preferences.codeView} partnerName={name} />)}
+    {live && last?.kind !== 'work' && <div className="pc-work" data-now><span className="pc-work-head"><Doing verb={row.recalls ? copy[lang].recalling : activity([], thinking, lang).verb} busy /><Elapsed startedAt={since} lang={lang} /></span></div>}
+    {live && thinking && !shut.has(last?.key) && <p className="pc-thought">{thinking}</p>}
+    {live && <Follow on={[thinking, row.work]} />}
     {turns.filter(turn => turn.anchorSeq !== null && seqs.includes(turn.anchorSeq)).map(turn => <WorkspaceChangesCard key={turn.seq} summary={turn} chatId={chatId} lang={lang} />)}
   </Dialog>
 }
@@ -65,10 +102,14 @@ function Note({ save, close, lang }) {
   </Dialog>
 }
 
+const Typing = ({ label, before, words }) => <article className="gc-bubble"><p className="gc-typing" role="status" aria-label={label}>{before}<span key={words}>{words}</span><i /><i /><i /></p></article>
+
 /** Something said, by the user or the partner, with what can be done with it. `latest` is the newest row, `last` the newest of the user's. */
 function Said({ row, latest, last, name, parts, act, lang }) {
   const t = copy[lang], mine = row.kind === 'mine', typing = row.kind === 'typing', failed = row.state === 'failed'
   const text = mine ? row.content.text : row.message?.content.text
+  // Of the bubbles of one reply the last one has the button; the menu of each has it.
+  const looks = row.last && row.work?.length > 0
   const items = [
     ...(!typing && row.at ? [{ heading: momentText(row.at, lang) }] : []),
     ...(failed ? [{ label: t.again, onSelect: () => act.again(row) }] : []),
@@ -76,15 +117,15 @@ function Said({ row, latest, last, name, parts, act, lang }) {
     ...(!typing && row.id ? [{ label: t.quote, onSelect: () => act.quote(row) }] : []),
     ...(typing || row.work?.length ? [{ label: t.look, onSelect: () => act.look(row) }] : []),
     ...(mine && row.state === 'read' ? [{ label: workCopy[lang].context, onSelect: () => act.context(row) }] : []),
-    ...(typing || last && act.live ? [{ label: t.stop, onSelect: act.stop }] : []),
+    ...(typing || last && act.live ? [{ label: t.stop, onSelect: () => act.stop(row) }] : []),
     ...(row.kind === 'said' ? [{ separator: true }, { label: feedbackCopy[lang].positive, icon: 'thumbUp', onSelect: () => act.rate(row, 'positive') }, { label: feedbackCopy[lang].negative, icon: 'thumbDown', onSelect: () => act.rate(row, 'negative') }] : []),
     ...(failed ? [{ separator: true }, { label: t.drop, danger: true, onSelect: () => act.drop(row) }] : []),
   ]
-  const acts = typing ? <span className="pt-acts"><Small icon="stop" label={t.stop} onClick={act.stop} /></span>
-    : row.id && <span className="pt-acts"><Small icon={<QuoteIcon />} label={t.quote} onClick={() => act.quote(row)} /></span>
+  const acts = typing ? <span className="pt-acts"><Small icon="stop" label={t.stop} onClick={() => act.stop(row)} /><Small icon="eye" label={t.look} onClick={() => act.look(row)} /></span>
+    : (row.id || looks) && <span className="pt-acts">{row.id && <Small icon={<QuoteIcon />} label={t.quote} onClick={() => act.quote(row)} />}{looks && <Small icon="eye" label={t.look} onClick={() => act.look(row)} />}</span>
   const bubble = mine ? <article className="pc-user"><SentContent content={row.content} name={name} {...parts} /></article>
-    : typing ? <article className="gc-bubble"><p className="gc-typing" role="status" aria-label={name + ' ' + (row.recalls ? t.recalling : row.use?.label ?? t.typing)}>
-      {row.use && <Tooltip key={row.use.icon} label={row.use.label}><span className="pt-use"><Icon name={row.use.icon} size={14} absoluteStrokeWidth={false} /></span></Tooltip>}{row.recalls ? t.recalling : t.typing}<i /><i /><i /></p></article>
+    : typing ? <Typing label={name + ' ' + (row.use?.label ?? row.words)} words={row.use?.words ?? row.words}
+      before={row.use && <Tooltip key={row.use.icon} label={row.use.label}><span className="pt-use"><Icon name={row.use.icon} size={14} absoluteStrokeWidth={false} /></span></Tooltip>} />
     : row.kind === 'pictures' ? <Images store={parts.store} chatId={parts.chatId} images={row.images} produced />
     : row.kind === 'files' ? <div className="pt-files">{row.files.map(file => <ReplyFile key={file.href} {...file} label={file.href.split(/[\\/]/).at(-1)} alone />)}</div>
     : <article className="gc-bubble" data-picture={isPicture(row.text) || undefined}>
@@ -100,7 +141,7 @@ function Said({ row, latest, last, name, parts, act, lang }) {
 
 /**
  * @param {object} props
- * @param {object} props.chat The partner's own chat as the Host tells it.
+ * @param {object} props.chat The partner's own chat as the Host tells it, without what a cleared screen hides (screen.mjs).
  * @param {object[]} props.sending What was sent and is not in it yet (outbox.mjs).
  * @param {boolean} props.live Whether the partner is answering or waits for the user.
  * @param {{ view: object, dock: object, sent: object }} props.refs What scrolls, what lies over its end, and the key of the message just sent.
@@ -137,14 +178,24 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
   // Older parts of the chat are being summed up while the user waits: that is not writing.
   const recalls = Boolean(chat.compacting)
   const typing = recalls || writing || replies && (!unread || taken === unread)
+  // What it does in the background goes on in the same bubble whenever it says nothing itself.
+  const task = !typing && !interactions.length ? given.work?.find(row => row.startedAt && !row.waiting) : null
+  const doing = useMemo(() => {
+    const item = task && workItem(task.id, (task.steps ?? []).map(displayRow))
+    return item ? [...(item.list ? [{ kind: 'steps', key: 'steps:' + item.key, list: item.list }] : []), ...(item.steps.length ? [item] : [])] : []
+  }, [task?.id, task?.steps])
+  const step = useSteady(recalls ? null : typing ? use : task ? toolAtWork(doing, lang) : null)
   const [keys] = useState(talkKeys)
-  const icon = use?.icon, doing = use?.label
-  const rows = useMemo(() => keys.name(said, typing ? { work, use: recalls ? null : use, recalls } : null), [said, typing, recalls, icon, doing])
+  const rows = useMemo(() => keys.name(said, typing ? { work, use: recalls ? null : step, recalls, words: recalls ? copy[lang].recalling : copy[lang].typing }
+    : task ? { work: doing, use: step, task: { id: task.id, startedAt: task.startedAt }, words: copy[lang].thinking } : null), [said, typing, recalls, step, doing, task?.id, lang])
   useLayoutEffect(() => { keys.placed(rows) }, [rows])
   // A card comes and goes like a message.
   const waiting = cards.map(card => card.key).join('\n')
   const moving = useMemo(() => [...rows, ...waiting ? waiting.split('\n') : []], [rows, waiting])
-  useTalkMotion({ view: refs.view, list, dock: refs.dock }, { rows: moving, sent: refs.sent, chat: chatId, visible })
+  const hid = useRef(false)
+  useTalkMotion({ view: refs.view, list, dock: refs.dock }, { rows: moving, sent: refs.sent, chat: chatId, visible, returned: hid.current && !given.hidden })
+  useLayoutEffect(() => { hid.current = Boolean(given.hidden) }, [given.hidden])
+
 
   const [looked, look] = useState(null)
   const [noted, note] = useState(null)
@@ -158,7 +209,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
     copy: text => void navigator.clipboard.writeText(text).then(() => notify(t.copied), () => notify(t.failed)),
     quote: row => does.quote(row.message ?? { id: row.id, role: 'user', content: row.content }),
     look: row => look(row.name), context: row => openPage({ type: 'context', key: 'context', messageId: row.id }),
-    stop: () => does.stop(), again: row => does.again(row.key), drop: row => does.drop(row.key),
+    stop: ({ task }) => task ? does.stopTask(task.id) : does.stop(), again: row => does.again(row.key), drop: row => does.drop(row.key),
     rate(row, rating, words) {
       const { task } = row.message.content
       void rateAnswer(chatId, task?.seq ?? row.message.seq, rating, words).then(() => { if (rating === 'negative' && !words) note(row); else notify(copy[lang].thanks) }, () => notify(feedbackCopy[lang].error))
@@ -211,7 +262,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
       {drawn}
       {cards.map(({ key, node }) => <div key={key} className="pt-row pc-row" data-key={key} data-kind="ask">{node}</div>)}
     </div>
-    {shown && <Behind row={shown} close={() => look(null)} live={shown.kind === 'typing'} startOf={message => times.get(message.id) ?? message.createdAt ?? NaN} {...{ chatId, store, name, lang }} />}
+    {shown && <Behind row={shown} close={() => look(null)} live={shown.kind === 'typing'} thinking={shown.task ? '' : chat.streaming?.reasoning} since={shown.task?.startedAt ?? chat.messages.at(-1)?.createdAt ?? NaN} startOf={message => shown.task?.startedAt ?? times.get(message.id) ?? message.createdAt ?? NaN} {...{ chatId, store, name, lang }} />}
     {noted && <Note lang={lang} close={() => note(null)} save={words => act.rate(noted, 'negative', words)} />}
   </Gallery></ReplyContext.Provider>
 }

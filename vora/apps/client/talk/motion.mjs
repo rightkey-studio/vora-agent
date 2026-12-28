@@ -49,9 +49,10 @@ function launch(row, field, edge) {
  * @param {{ current: string | null }} talk.sent The key of the message that was just sent. It shows, wherever the user was.
  * @param {string} talk.chat Another conversation is there at once, without motion.
  * @param {boolean} talk.visible
+ * @param {boolean} talk.returned Whether what a cleared screen hid has just come back.
  * @returns {() => void} Lets go of the newest words, for whoever goes elsewhere in the talk.
  */
-export function useTalkMotion({ view, list, dock }, { rows, sent, chat, visible }) {
+export function useTalkMotion({ view, list, dock }, { rows, sent, chat, visible, returned }) {
   const before = useRef({ rows: new Map(), top: 0, pinned: true, chat: null })
   const now = useRef()
   now.current = {
@@ -98,7 +99,7 @@ export function useTalkMotion({ view, list, dock }, { rows, sent, chat, visible 
     const { rows: was, top } = old
     read()
     const { rows: places, top: scrolled } = before.current, calm = still()
-    let known = was.size === 0, late = 0
+    let known = was.size === 0 && !returned, late = 0
     for (const row of list.current.children) {
       const { key } = row.dataset, last = was.get(key), next = places.get(key)
       if (!next) continue

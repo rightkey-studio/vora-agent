@@ -6,7 +6,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { createPortal } from 'react-dom'
 import { Button, ClippedText, Composer, Menu, ScrollArea, Tooltip, WorkingLamp } from '../../packages/ui/index.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
-import { AddPicker, ModelControls, PERMISSION_ICONS, SuggestingInput, TALK_COMMANDS, commandOf, engineName, planRequest } from '../../packages/partners/ui/composer-tools.js'
+import { AddPicker, ModelControls, SuggestingInput, TALK_COMMANDS, commandOf, engineName, planRequest } from '../../packages/partners/ui/composer-tools.js'
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/avatars.js'
 import { PortalContainer, TooltipProvider } from '../../packages/partners/ui/controls.js'
 import { strings } from './locale.mjs'
@@ -45,6 +45,7 @@ import { TasksButton } from './schedules/Told.jsx'
 import { Quoted } from './talk/Quoted.jsx'
 import { Talk } from './talk/Talk.jsx'
 import { useFirstTalk } from './talk/first.jsx'
+import { onScreen, useScreenStart } from './talk/screen.mjs'
 import './task.css'
 import './talk/talk.css'
 
@@ -52,9 +53,9 @@ const labels = {
   zh: {
     workspace: '打开工作区', finishDraft: '请先处理当前草稿', manage: '伙伴设置',
     renameUnavailable: '请先打开已有的对话。', rename: '重命名', archive: '归档', delete: '删除对话', deleteWarning: '这项操作将永久删除对话记录。', more: '更多操作',
-    configure: '设置模型', reload: '重新读取模型', noModel: { error: '没有读到模型', empty: '还没有可用的模型', choose: '这位伙伴还没有选模型' }, permission: '审批方式',
+    configure: '设置模型', reload: '重新读取模型', noModel: { error: '没有读到模型', empty: '还没有可用的模型', choose: '这位伙伴还没有选模型' },
     copied: '已复制', preview: '预览', close: '关闭', previous: '上一个', next: '下一个', play: '播放', pause: '暂停', seek: '播放进度', turnFailed: '这一轮没有完成', missing: '找不到文件或消息，请检查项目和访问权限', unavailable: '暂时无法连接',
-    clearChat: '清空聊天记录', clear: '清空', clearWarning: name => `聊天记录会删除，${name} 记住的事会保留。`, clearBusy: name => name + ' 正在做群里交办的工作，做完再清空',
+    clearChat: '清空聊天记录', clear: '清空', clearWarning: name => `聊天记录和上下文会删除，${name} 记住的事会保留。`, clearBusy: name => name + ' 正在做群里交办的工作，做完再清空',
     compacting: '正在压缩上下文', unchanged: '当前上下文无需压缩', paused: '伙伴已暂停', resume: '恢复',
     older: '更早的消息', steer: '插话', unread: '等待读取', opening: '正在打开会话', sending: '正在发送', queue: '排队发送', edit: '正在编辑队列中的消息', detached: '原消息已离开队列，可作为新消息发送',
     save: '保存更改', retry: '重新发送', replying: '正在回复', reveal: reveal.zh, download: '另存为…', openWith: '用默认应用打开',
@@ -76,10 +77,10 @@ const labels = {
     workspace: 'Open workspace', finishDraft: 'Finish your current draft first', manage: 'Partner settings',
     renameUnavailable: 'Open an existing chat first.', rename: 'Rename', archive: 'Archive', delete: 'Delete chat', deleteWarning: 'This permanently deletes chat history.', more: 'More actions',
     copied: 'Copied', preview: 'Preview', close: 'Close', previous: 'Previous', next: 'Next', play: 'Play', pause: 'Pause', seek: 'Playback position', turnFailed: 'This turn did not finish', missing: 'File or message unavailable. Check project access.', unavailable: 'Unavailable',
-    clearChat: 'Clear chat history', clear: 'Clear', clearWarning: name => `This deletes the chat history. ${name} keeps what is in memory.`, clearBusy: name => name + ' is working for a group. Clear the chat once that is done.',
+    clearChat: 'Clear chat history', clear: 'Clear', clearWarning: name => `This deletes the chat history and its context. ${name} keeps what is in memory.`, clearBusy: name => name + ' is working for a group. Clear the chat once that is done.',
     compacting: 'Compacting context', unchanged: 'No compaction needed', paused: 'Partner paused', resume: 'Resume',
     older: 'Earlier messages', steer: 'Steer', unread: 'Waiting to be read', opening: 'Opening the session', sending: 'Sending', queue: 'Queue message', edit: 'Editing a queued message', detached: 'No longer queued. Send as a new message.',
-    configure: 'Set up model', reload: 'Retry models', noModel: { error: 'Could not read the models', empty: 'No model is available yet', choose: 'This partner has no model yet' }, permission: 'Approvals', save: 'Save changes', retry: 'Retry', replying: 'Replying', reveal: reveal.en, download: 'Save as…', openWith: 'Open in default app',
+    configure: 'Set up model', reload: 'Retry models', noModel: { error: 'Could not read the models', empty: 'No model is available yet', choose: 'This partner has no model yet' }, save: 'Save changes', retry: 'Retry', replying: 'Replying', reveal: reveal.en, download: 'Save as…', openWith: 'Open in default app',
     openOutside: 'Open in default browser', copyLink: 'Copy link', fileGone: 'File no longer exists', fileBlocked: 'This file is protected and cannot be opened here', fileFailed: 'Could not open the file. Try again.',
     image: 'Image', binary: 'Text preview unavailable.', registered: 'The next message will use',
     confirmChange: 'Confirm change', cancel: 'Cancel', expand: 'Expand input', shrink: 'Collapse input',
@@ -231,7 +232,6 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const talk = Boolean(chat?.partner)
   const commandList = talk ? TALK_COMMANDS : undefined
   const sent = useRef(null), dock = useRef(null)
-  const [permissions, setPermissions] = useState(null)
   const stop = live && !talk && !quick && !edit && empty
   const act = (method, payload) => run('act', method, payload)
   const disabled = !ready || sending || ['holding', 'saving', 'sending'].includes(edit?.phase)
@@ -247,6 +247,8 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const plan = chat ? openPlan(chat.messages, chat.queue.starting?.planId) : null
   const uncovered = useGateClear()
   const first = useFirstTalk({ chat, here: visible && uncovered && ready && !preview && !settingsOpen, ready: modelReady, lang, report: error => commands.current.report(error) })
+  const start = useScreenStart(id)
+  const seenChat = useMemo(() => talk ? onScreen(first.chat, start) : first.chat, [talk, first.chat, start])
   // What the user may say next, once the last round is answered and nothing is in the composer.
   const answered = chat?.messages.at(-1)?.seq
   const suggestible = Boolean(preferences.suggestions && visible && answered && empty && !quote && !edit && !live && !tasks.length && !asks.length && !first.writing && !planning && !locked && !paused && !engineOff)
@@ -337,12 +339,22 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   }
   const canSteer = live && !quick && !stop && !edit && !view.begins && chat.queue.steerable
   const steerFirst = canSteer && preferences.busyAction === 'steer'
+  /** A command of a partner's chat (TALK_COMMANDS). There is nothing to clear in an empty one. */
+  function obey(command) {
+    if (command === 'clear') run('wipe')
+    else if (chat.messages.length || chat.queue.inputs.length) setDialog({ action: 'clear' })
+    input.current?.focus()
+  }
   function send(alternate = false) {
     if (stop) return act('partners/interrupt')
     wrote.current = true
     pinned.current = true
     const command = !edit && !files.length && !images.length && !quote && commandOf(text, commandList)?.name
     if (command === 'compact') return run('compact')
+    if (command === 'clear' || command === 'reset') {
+      run('save', '')
+      return obey(command)
+    }
     const toPlan = !edit && planRequest(text)
     if (chat.plan && (command === 'plan' || toPlan)) {
       if (!chat.plan.supported) return notify(t.noPlan(engineName(chat.plan.engine)))
@@ -378,19 +390,10 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const from = group && group.chatId === (chat?.task?.id ?? chat?.partner?.id) ? group.id : null
   const actions = <Actions bare={Boolean(preview)} {...{ view, t, run, call, disabled, notify, dialog, setDialog, onVisit }} live={live || tasks.length > 0} crew={crew && !starting && crewMenu(crew)}
     copy={chat?.task && copyMenu({ id, folder: chat.task.project?.folders?.[0]?.path, t: strings[lang].references, notify })} />
-  // Everything about whom the user talks with, behind one button.
-  const partnerMenu = talk && <Menu align="end" trigger={<Button id={own('partner-menu')} aria-label={t.more} size="icon" variant="ghost" disabled={disabled}><Icon name="more" size={18} /></Button>} items={[
-    ...(permissions?.options.length > 1 ? [{ label: t.permission, note: permissions.options.find(mode => mode.id === permissions.current)?.name, disabled: permissions.busy, items: permissions.options.map(mode => {
-      const Mark = PERMISSION_ICONS[mode.id]
-      return { label: mode.name, icon: Mark && <Mark />, checked: mode.id === permissions.current, onSelect: () => { if (mode.id !== permissions.current) permissions.choose(mode.id) } }
-    }) }] : []),
-    copyMenu({ id, t: strings[lang].references, notify }),
-    { id: own('partner-settings'), label: t.manage, onSelect: () => setDialog({ action: 'manage', partnerId: id }) },
-    { separator: true },
-    { label: t.clearChat, danger: true, disabled: !chat.messages.length && !chat.queue.inputs.length, onSelect: () => setDialog({ action: 'clear' }) },
-  ]} />
+  const partnerSettings = talk && <Tooltip label={t.manage} side="bottom"><Button id={own('partner-settings')} aria-label={t.manage} size="icon" variant="ghost" disabled={disabled}
+    onClick={() => setDialog({ action: 'manage', partnerId: id })}><Icon name="settings" size={16} /></Button></Tooltip>
   const talkDoes = talk && {
-    quote: onQuote, jump: key => run('jump', key), again: key => run('again', key), drop: key => run('drop', key), stop: () => act('partners/interrupt'), answer,
+    quote: onQuote, jump: key => run('jump', key), again: key => run('again', key), drop: key => run('drop', key), stop: () => act('partners/interrupt'), stopTask: workId => act('partners/work/stop', { workId }), answer,
     respond: (row, answer) => commands.current.respond(row, answer), older: () => run('older'), openChat: chatId => run('change', chatId), openGroup: onOpenGroup, fail: onFailure, retry: message => run('retry', message),
   }
   // What waits for the user beside the partner's own questions: groups it wants to open, a task to look at, a plan to start.
@@ -407,7 +410,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
     {phase === 'loading' ? t.connecting : phase === 'error' ? t.reload : phase === 'choose' ? t.model : t.configure}
   </Button>
   const modelControls = chat && <ModelControls key={[id, view.opened, modelsVersion].join(':')} call={window.vora.request}
-    unavailable={phase => !talk ? setUp(phase) : phase !== 'loading' && <div className="pc-composer-chip"><span>{t.noModel[phase]}</span>{setUp(phase)}</div>} picker={!talk} onPermissions={talk ? setPermissions : undefined} chatId={id} permission={Boolean(chat.partner || chat.task?.project)} onNotice={notify}
+    unavailable={phase => !talk ? setUp(phase) : phase !== 'loading' && <div className="pc-composer-chip"><span>{t.noModel[phase]}</span>{setUp(phase)}</div>} picker={!talk} chatId={id} permission={talk ? null : Boolean(chat.task?.project)} onNotice={notify}
     onOpenEngines={openProviders} onSetup={openProviders}
     onModelReady={(ready, read) => setModelReady(ready ? read || null : false)} pickRequest={pickRequest}
     conversed={chat.messages.some(row => row.role === 'user')}
@@ -424,7 +427,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
         if (event.nativeEvent.isTrusted && event.dataTransfer.files.length && !locked) commands.current.beginDrop()
       }}
       data-task={chat?.task?.id} data-crew={Boolean(worker || chat?.task && chat.messages.some(row => row.content?.reason === 'partner-change'))} data-partner={chat?.partner?.id} aria-label={t.messages}>
-      {preview ? <PreviewHeading {...{ preview, title, lang }} partner={chat?.partner ?? worker} name={chat?.partner ? '' : worker?.name} waits={Boolean(chat?.interactions.length || asks.length)} live={!talk && (live || tasks.length > 0)}>{partnerMenu}</PreviewHeading> : <header className="task-heading">
+      {preview ? <PreviewHeading {...{ preview, title, lang }} partner={chat?.partner ?? worker} name={chat?.partner ? '' : worker?.name} waits={Boolean(chat?.interactions.length || asks.length)} live={!talk && (live || tasks.length > 0)}>{partnerSettings}</PreviewHeading> : <header className="task-heading">
         {!starting && <>
           {from && <Tooltip label={strings[lang].group.back}><Button size="icon" variant="ghost" aria-label={strings[lang].group.back} onClick={() => onOpenGroup(from)}><Icon name="chevronLeft" size={16} /></Button></Tooltip>}
           {chat?.partner ? <PartnerAvatar partner={chat.partner} /> : worker ? <CrewBadge partner={worker} /> : compact && <img className="task-avatar" src={avatar} alt="" />}
@@ -437,7 +440,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
         {!starting && <TasksButton chatId={id} lang={lang} />}
         {actions}
         {talk && <CallButton lang={lang} partner={chat.partner} />}
-        {partnerMenu}
+        {partnerSettings}
         {!compact && !workspaceOpen && onVisit && <Tooltip label={t.workspace}><Button id="open-workspace" size="icon" variant="ghost"
           aria-label={t.workspace} disabled={!ready || Boolean(primaryFolder && !workspace)} onClick={() => onVisit('workspace')}><Icon name="panelRight" size={16} absoluteStrokeWidth={false} /></Button></Tooltip>}
       </header>}
@@ -448,7 +451,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
             const node = event.currentTarget
             pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80
           }}>
-          {talk ? <Talk key={id} {...{ canvas, store, live, visible, ready, own, t, lang }} chat={first.chat} writing={first.writing} greeting={first.greeting} chatId={id} partners={roster.partners} sending={view.outbox} loadingOlder={view.loadingOlder}
+          {talk ? <Talk key={id} {...{ canvas, store, live, visible, ready, own, t, lang }} chat={seenChat} writing={first.writing} greeting={first.greeting} chatId={id} partners={roster.partners} sending={view.outbox} loadingOlder={view.loadingOlder}
             refs={{ view: scroll, dock, sent }} on={talkDoes} cards={cards} /> : <div className="task-column">
             {chat?.hasMore && <Button variant="ghost" className="pc-older" disabled={view.loadingOlder} onClick={() => {
               before.current = scroll.current.scrollHeight - scroll.current.scrollTop
@@ -510,7 +513,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
           <Composer id={own('draft')} ref={input} value={text} disabled={locked} placeholder={tasks.length > 0 ? t.meanwhile : planning ? plan ? t.toRevise : t.toPlan : errand ? strings[lang].group.demand(name) : t.placeholder(name)} plan={edit ? null : chat?.plan} onPlan={text => run('plan', true, text)}
             token={planning && <PlanToken lang={lang} disabled={locked} onLeave={leavePlan} />} onRemoveToken={leavePlan}
             suggestion={suggestion} onTakeSuggestion={words => { run('save', words); input.current?.focus() }}
-            chatId={id} lang={lang} InputComponent={SuggestingInput} commands={commandList} onMention={target => setMention({ id: Date.now(), target })} onNotice={notify}
+            chatId={id} lang={lang} InputComponent={SuggestingInput} commands={commandList} onCommand={obey} onMention={target => setMention({ id: Date.now(), target })} onNotice={notify}
             onKeyDownCapture={event => {
               if (event.altKey && event.key === 'Enter') { event.stopPropagation(); return }
               if (canSteer && preferences.sendKey === 'enter' && event.key === 'Enter' && !event.shiftKey &&
@@ -537,7 +540,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
             attachments={<>{quote && talk && <Quoted text={quote.text || t.image} label={t.remove} disabled={locked} onRemove={() => modify({ quote: null })} />}<Attachments {...{ t, files, images }} busy={locked} onChange={modify} draw={image => <StoredImage store={store} chatId={id} image={image} />} /></>}
             leading={<AddPicker key={[id, worker?.id].join(':')} call={call} chatId={id} busy={locked} request={mention}
               onInsert={insert} onRemoveMention={target => insert('', target)} onClose={() => input.current?.focus()}
-              onRefer={conversation => { commands.current.refer(conversation); input.current?.focus() }}
+              onRefer={conversation => { commands.current.refer(conversation); input.current?.focus() }} commands={commandList} onCommand={obey}
               onAttach={() => fileInput.current.click()} plan={chat?.plan} onPlan={on => { run('plan', on); input.current?.focus() }}
               onLinkProject={chat?.partner && (() => setDialog({ action: 'manage', partnerId: id, page: 'environment' }))} />}>
             {!talk && modelControls}

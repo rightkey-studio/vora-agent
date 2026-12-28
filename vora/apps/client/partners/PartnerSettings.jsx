@@ -3,11 +3,13 @@ import { Button, Dialog, Input, Menu, ScrollArea, Select, useToast } from '../..
 import { SettingAlert, SettingGroup, SettingItem, SettingRow, Switch } from '../../../packages/ui/settings.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { engineName } from '../../../packages/partners/ui/composer-tools.js'
+import { copyRows } from '../conversation/references.jsx'
+import { strings } from '../locale.mjs'
 import { VoicePicker } from '../voice/VoicePicker.jsx'
 import { DUTIES, DUTIES_HINT, DUTIES_MAX, JOB, JOB_HINT, JOB_MAX, SOUL_HINT, Capabilities, EffortSelect, EngineSelect, Identity, ModelSelect, SavedText, newProject, reason, useConnectorList, useEfforts, useProjects, useRead, useSavedText } from './parts.jsx'
 
 const PAGES = [['profile', '资料', 'user'], ['environment', '环境', 'folder'], ['capabilities', '能力', 'puzzle'], ['model', '模型', 'model'], ['voice', '音色', 'mic'],
-  ['memory', '记忆', 'memory'], ['history', '历史检索', 'history'], ['advanced', '高级', 'sliders']]
+  ['memory', '记忆', 'memory'], ['history', '聊天记录', 'history'], ['advanced', '高级', 'sliders']]
 const MEMORY_TYPES = { user: '关于你', feedback: '你的要求', project: '项目', reference: '参考', digest: '归档' }
 
 /** What a page shows until its first read answers; a failure offers the read again. */
@@ -53,6 +55,25 @@ function Environment({ partnerId, call, act }) {
   </SettingGroup>
 }
 
+/** How far the partner goes without asking, in the chat with the user. What its engine cannot do is not offered. */
+function Approvals({ partnerId, name, call, act }) {
+  const read = useRead(async () => (await call('partners/model', { chatId: partnerId })).permissionModes)
+  const [asking, setAsking] = useState(false)
+  const { current = '', options = [] } = read.value ?? {}
+  async function choose(mode) {
+    read.set(old => ({ ...old, current: mode }))
+    const view = await act('partners/permission/set', { chatId: partnerId, mode })
+    view ? read.set(view.permissionModes) : read.reload()
+  }
+  return <>
+    <SettingRow label="审批方式" help="只管和它的私聊，项目对话在各自的输入框下面选。" error={read.error} hint={options.find(mode => mode.id === current)?.description}>
+      <Select aria-label="审批方式" disabled={options.length < 2} value={options.length ? current : ''} placeholder={read.value ? '暂不可用' : '读取中'} options={options.map(mode => ({ value: mode.id, label: mode.name }))}
+        onValueChange={mode => { if (mode !== current) mode === 'full' ? setAsking(true) : void choose(mode) }} /></SettingRow>
+    {asking && <Ask title="开启完全访问？" description={`${name} 之后可以修改这台电脑上的任意文件、联网执行命令，都不再问你。随时可以在这里改回来。`} action="开启" danger
+      onClose={() => setAsking(false)} run={() => choose('full')} />}
+  </>
+}
+
 function CapabilityPage({ partnerId, profile, call, act, onManage }) {
   const apps = useRead(async () => (await call('partners/apps', { partnerId })).apps)
   const skills = useRead(async () => (await call('partners/skills', { chatId: partnerId })).skills)
@@ -72,6 +93,7 @@ function CapabilityPage({ partnerId, profile, call, act, onManage }) {
     if (kind === 'app') skills.reload()
   }
   return <>
+    <Approvals {...{ partnerId, call, act }} name={profile.name} />
     <Capabilities apps={apps.value} skills={skills.value} connectors={connectors.value} system={profile.system} onChange={change} onManage={onManage}
       details={skill => skill.origin === 'own' && <div className="partner-own"><span>它自己写的技能</span><Button size="sm" variant="danger" onClick={() => setRemoving(skill)}>删除</Button></div>} />
     {removing && <Ask title={'删除技能「' + removing.name + '」？'} description="会从它的技能文件夹里删除，无法恢复。" action="删除" danger onClose={() => setRemoving(null)}
@@ -190,6 +212,7 @@ function MemoryPage({ partnerId, name, call, act, run }) {
 }
 
 function HistoryPage({ partnerId, call }) {
+  const notify = useToast()
   const [query, setQuery] = useState('')
   const [result, setResult] = useState({ busy: false, hits: null, error: '' })
   async function search() {
@@ -199,6 +222,9 @@ function HistoryPage({ partnerId, call }) {
     catch (failure) { setResult({ busy: false, hits: null, error: reason(failure) }) }
   }
   return <>
+    <SettingRow label="复制对话" hint="链接只能在这台电脑上打开">
+      {copyRows({ id: partnerId, t: strings.zh.references, notify, alone: false }).map(row => <Button key={row.label} onClick={row.onSelect}>{row.label}</Button>)}
+    </SettingRow>
     <form className="partner-search" role="search" onSubmit={event => { event.preventDefault(); void search() }}>
       <Input type="search" aria-label="搜索和它聊过的内容" placeholder="搜索和它聊过的内容" value={query} onChange={event => setQuery(event.target.value)} />
       <Button type="submit" busy={result.busy}>搜索</Button>

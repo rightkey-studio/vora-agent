@@ -112,6 +112,7 @@ body > .vora-dialog ~ .vora-scrim { z-index: var(--vora-z-modal); }
 .partner-capabilities > .vora-input { margin: 4px 0; }
 .partner-capabilities .setting-item:last-child { border-bottom: 0; }
 
+.partner-page > .setting-row + :is(.partner-capabilities, .partner-search) { margin-top: 16px; }
 .partner-settings .partner-form { gap: 24px; }
 .partner-page[data-page="profile"] { padding-top: 24px; }
 .partner-page[data-page="capabilities"] { padding-top: 12px; }

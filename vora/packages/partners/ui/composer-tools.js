@@ -2,7 +2,7 @@ import * as React from 'react'
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Combobox } from '@base-ui/react/combobox'
 import { ClippedText, Confirm, Hint, PartnerSelect, PortalContainer, Shortened, confirmSkipped } from './controls.js'
-import { AllIcon, AttachmentIcon, CheckIcon, ChevronIcon, ConversationIcon, FavoritesIcon, FileIcon, FolderAddIcon, PlanIcon, FolderIcon, LockIcon, ModelLogo, PlusIcon, RecentIcon, SearchIcon, ShieldAlertIcon, ShieldIcon, SourceMark, StarIcon } from './icons.js'
+import { AllIcon, AttachmentIcon, CheckIcon, ChevronIcon, ClearChatIcon, ClearScreenIcon, ConversationIcon, FavoritesIcon, FileIcon, FolderAddIcon, PlanIcon, FolderIcon, LockIcon, ModelLogo, PlusIcon, RecentIcon, SearchIcon, ShieldAlertIcon, ShieldIcon, SourceMark, StarIcon } from './icons.js'
 import { MENU_ROW, attachMenuHighlight } from '../../ui/menu-highlight.mjs'
 import { EffortPicker } from './effort.js'
 import { modelNote } from './model-notes.js'
@@ -39,7 +39,7 @@ const ENGINE_SWITCH_CONFIRM = 'engine-switch'
 // The permission modes by id (core/engine/permissions.js): the one a route naming none means, and the one that asks nothing.
 const ASK_FIRST = 'ask'
 const FULL_ACCESS = 'full'
-export const PERMISSION_ICONS = Object.freeze({ ask: LockIcon, auto: ShieldIcon, full: ShieldAlertIcon })
+const PERMISSION_ICONS = Object.freeze({ ask: LockIcon, auto: ShieldIcon, full: ShieldAlertIcon })
 const routeKey = (engine, provider, model) => JSON.stringify([engine, provider, model])
 const failureText = error => error?.message || String(error)
 export { engineName }
@@ -211,7 +211,7 @@ function ModelPicker({ model, provider, name, current, catalog, picks, pending, 
 // its default effort; the effort is a control of its own beside it (effort.js).
 // `permission: false` leaves the permission control out where there is no
 // project to protect; a mode wider than asking is still shown, so access
-// that was widened is never out of sight.
+// that was widened is never out of sight. `null` leaves it out altogether: a partner's own chat has it in the settings.
 // `engineSwitch` names the newest switch row of the timeline: when a switch
 // is made, the picker reads the routes again, so it knows which engine the
 // session now runs on. `modelChange` names the newest model-change note: a
@@ -224,9 +224,7 @@ function ModelPicker({ model, provider, name, current, catalog, picks, pending, 
 // `picker: false` leaves the model out (a partner's own chat, whose models belong to the partner and are chosen in
 // its settings); only when it has none does `unavailable('choose')` stand in, since nothing can be sent then.
 // `onModelReady` hears whether a message can be sent, and whether the models were read by then.
-// `onPermissions` hears `{ current, options, busy, choose }` whenever it changes and shows the choice in a place of its
-// own, so it is not drawn here; asking about full access stays here.
-export function ModelControls({ picker = true, onPermissions, unavailable, call, chatId, permission = true, onNotice, engineSwitch, modelChange, conversed, onSwitchRegistered, onOpenEngines, onModelReady, pickRequest, onSetup }) {
+export function ModelControls({ picker = true, unavailable, call, chatId, permission = true, onNotice, engineSwitch, modelChange, conversed, onSwitchRegistered, onOpenEngines, onModelReady, pickRequest, onSetup }) {
   const [state, setState] = useState({ phase: 'loading', chatId, view: null, catalog: null, picks: null, permissions: null })
   const [confirmingFull, setConfirmingFull] = useState(false)
   const [busy, setBusy] = useState('')
@@ -283,9 +281,6 @@ export function ModelControls({ picker = true, onPermissions, unavailable, call,
 
   // Full access is asked about every time it is entered (Cindy); any other mode is taken at once.
   const choosePermission = value => (value === FULL_ACCESS ? setConfirmingFull(true) : permit(value))
-  useEffect(() => {
-    onPermissions?.(state.permissions && { ...state.permissions, busy: busy === 'permission', choose: choosePermission })
-  }, [state.permissions, busy, chatId])
 
   if (state.phase !== 'ready') return unavailable ? h('div', { className: 'pc-model-controls' }, unavailable(state.phase)) : null
   async function change(kind, payload) {
@@ -344,7 +339,7 @@ export function ModelControls({ picker = true, onPermissions, unavailable, call,
   const chooseEffort = effort => change('effort', {
     engine, provider, model: modelId, ...(effort === DEFAULT_EFFORT || effort === effortBase(detail) ? {} : { reasoningEffort: effort }),
   })
-  const shownPermission = !onPermissions && state.permissions?.options.length > 1 && (permission || state.permissions.current !== ASK_FIRST)
+  const shownPermission = permission !== null && state.permissions?.options.length > 1 && (permission || state.permissions.current !== ASK_FIRST)
   return h('div', { className: 'pc-model-controls' },
     !sources.length ? unavailable('empty') : !picker ? (modelId ? null : unavailable('choose')) : h(ModelPicker, {
       model: modelId, provider, name: modelName || '选择模型', current, catalog: state.catalog, picks: state.picks, busy: busy === 'model',
@@ -395,8 +390,13 @@ export const PARTNER_COMMANDS = Object.freeze([
   { name: 'compact', label: '上下文压缩' },
 ])
 
-// A partner's own chat makes room by itself, so there is nothing to ask for.
-export const TALK_COMMANDS = Object.freeze(PARTNER_COMMANDS.filter(command => command.name !== 'compact'))
+// A partner's own chat makes room by itself, so there is no `/compact`. What `runs` is done once it is chosen (`onCommand`), and `@` and the +
+// offer it as well.
+export const TALK_COMMANDS = Object.freeze([
+  ...PARTNER_COMMANDS.filter(command => command.name !== 'compact'),
+  { name: 'clear', label: '清屏', note: '只清空画面，上下文还在', icon: 'clear-screen', runs: true },
+  { name: 'reset', label: '清空聊天记录', note: '上下文一起清除，记忆保留', icon: 'clear-chat', runs: true },
+])
 
 export function commandOf(text, commands = PARTNER_COMMANDS) {
   const name = /^\/([a-z0-9-]+)$/.exec(text.trim())?.[1]
@@ -431,12 +431,13 @@ function commandItems(query, leading, plan, commands) {
   return commands.filter(command => (command.name.includes(query) || command.label.includes(query)) && (command.name !== 'plan' || plan && !plan.on))
     .map(command => {
       const absent = command.name === 'plan' ? planAbsent(plan) : null
-      return { key: `command:${command.name}`, kind: command.name === 'plan' ? 'plan' : 'insert', label: `/${command.name}`, note: absent ?? command.label, disabled: Boolean(absent), insert: `/${command.name}` }
+      return { key: `command:${command.name}`, kind: command.runs ? 'command' : command.name === 'plan' ? 'plan' : 'insert', name: command.name, label: `/${command.name}`,
+        note: absent ?? (command.note ? `${command.label}，${command.note}` : command.label), disabled: Boolean(absent), insert: `/${command.name}` }
     })
 }
 
-function skillItems(skills, query) {
-  return skills.filter(skill => skill.enabled && skill.userInvocable && SKILL_NAME.test(skill.name) && skill.name.includes(query) && !PARTNER_COMMANDS.some(command => command.name === skill.name))
+function skillItems(skills, query, commands) {
+  return skills.filter(skill => skill.enabled && skill.userInvocable && SKILL_NAME.test(skill.name) && skill.name.includes(query) && ![...PARTNER_COMMANDS, ...commands].some(command => command.name === skill.name))
     .sort((a, b) => Number(!a.name.startsWith(query)) - Number(!b.name.startsWith(query)) || a.name.localeCompare(b.name))
     .slice(0, SUGGESTIONS_MAX)
     .map(skill => ({ key: `skill:${skill.name}`, kind: 'insert', label: `/${skill.name}`, note: skill.description, insert: `/${skill.name}` }))
@@ -477,14 +478,17 @@ const planRow = plan => ({ key: 'action:plan', kind: 'plan', icon: 'plan', label
 export const conversationNote = row => row.excerpt ?? (row.project || (row.kind === 'task' ? row.partner?.name : undefined))
 const conversationRow = row => ({ key: `conversation:${row.id}`, kind: 'conversation', icon: 'conversation', label: row.title, note: conversationNote(row), conversation: row })
 
-function referenceGroups(query, { files, folders, conversations, linkable, assets, plan }) {
+function referenceGroups(query, { files, folders, conversations, linkable, assets, plan, commands }) {
   const talks = conversations.map(conversationRow)
-  if (query) return [{ value: 'conversations', label: '对话', items: talks }, { value: 'files', label: talks.length ? '文件' : null, items: fileItems(files, query) }]
+  const runs = { value: 'commands', label: '命令', items: commands.filter(command => command.runs && (command.label + ' /' + command.name).includes(query))
+    .map(({ name, label, note, icon }) => ({ key: `command:${name}`, kind: 'command', name, icon, label, note })) }
+  if (query) return [runs, { value: 'conversations', label: '对话', items: talks }, { value: 'files', label: talks.length ? '文件' : null, items: fileItems(files, query) }]
   const rows = folders.map(folder => ({ key: `folder:${folder.base}`, kind: 'insert', icon: 'folder', label: folder.name, note: folder.project && folder.project !== folder.name ? folder.project : undefined, insert: `@${folder.base}` }))
   return [
     { value: 'add', label: '添加', items: [ATTACH, ...(assets ? [PICK_ASSET] : []), ...(plan ? [planRow(plan)] : [])] },
     { value: 'folders', label: '文件夹', items: linkable ? [...rows, LINK_PROJECT] : rows },
     { value: 'conversations', label: '最近的对话', items: talks },
+    runs,
   ]
 }
 
@@ -546,7 +550,7 @@ export function useConversations(call, { on, query, except }) {
   return { phase: state.query === query ? state.phase : 'loading', rows: fits ? state.rows : [] }
 }
 
-const ROW_ICONS = { conversation: ConversationIcon, attach: AttachmentIcon, folder: FolderIcon, 'folder-add': FolderAddIcon, file: FileIcon, plan: PlanIcon }
+const ROW_ICONS = { conversation: ConversationIcon, attach: AttachmentIcon, folder: FolderIcon, 'folder-add': FolderAddIcon, file: FileIcon, plan: PlanIcon, 'clear-screen': ClearScreenIcon, 'clear-chat': ClearChatIcon }
 
 // The panel shared by `/`, `@` and the +: Cindy's glass card with one
 // highlight gliding between rows (menu-highlight.js), labelled groups and a
@@ -583,8 +587,8 @@ function SuggestPanel({ label, groups, empty, search = null, keyboardSource = nu
 // partner's chat only) or to pick from the cloud library (`onPickAsset`, the
 // canvas home only) or turns plan mode on or off (`plan`, a task only), and takes the `@` away; closing it
 // without a choice leaves the `@` as written. Where another conversation may go along with the message (`onRefer`),
-// they are found here too, by title and by what was said. Without a `chatId` (a group) there are no folders.
-export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMention, onClose, onAttach, onLinkProject, onPickAsset, onRefer, except = chatId, plan, onPlan }) {
+// they are found here too, by title and by what was said. `commands` that run are offered last (`onCommand`). Without a `chatId` (a group) there are no folders.
+export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMention, onClose, onAttach, onLinkProject, onPickAsset, onRefer, except = chatId, plan, onPlan, commands = [], onCommand }) {
   const container = useContext(PortalContainer)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -599,7 +603,7 @@ export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMenti
   const search = query.trim().toLowerCase()
   const conversations = useConversations(call, { on: open && Boolean(onRefer), query: search, except })
   const source = search ? sources.files : sources.folders
-  const groups = referenceGroups(search, { files: sources.files?.rows ?? [], folders: sources.folders?.rows ?? [], conversations: onRefer ? conversations.rows : [], linkable: Boolean(onLinkProject), assets: Boolean(onPickAsset), plan }).filter(group => group.items.length > 0)
+  const groups = referenceGroups(search, { files: sources.files?.rows ?? [], folders: sources.folders?.rows ?? [], conversations: onRefer ? conversations.rows : [], linkable: Boolean(onLinkProject), assets: Boolean(onPickAsset), plan, commands }).filter(group => group.items.length > 0)
 
   function change(next, details) {
     setOpen(next && !busy)
@@ -623,6 +627,7 @@ export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMenti
       else if (item.kind === 'conversation') onRefer(item.conversation)
       else if (item.kind === 'asset') onPickAsset()
       else if (item.kind === 'plan') onPlan(!plan.on)
+      else if (item.kind === 'command') onCommand(item.name)
       else onLinkProject()
     }
   }
@@ -659,7 +664,7 @@ export function AddPicker({ call, chatId, busy, request, onInsert, onRemoveMenti
 // while it is open, Base UI moves the highlight and Enter picks, and Tab picks
 // too. The text is the draft's: Base UI's own value changes (Esc clearing, a
 // pick replacing the whole text) are ignored.
-export function SuggestingInput({ call, chatId, value, onText, inputRef, onKeyDown, readOnly, onMention, plan, onPlan, commands = PARTNER_COMMANDS, ...textareaProps }) {
+export function SuggestingInput({ call, chatId, value, onText, inputRef, onKeyDown, readOnly, onMention, plan, onPlan, commands = PARTNER_COMMANDS, onCommand, ...textareaProps }) {
   const container = useContext(PortalContainer)
   const [caret, setCaret] = useState(null)
   const [dismissed, setDismissed] = useState(null)
@@ -680,7 +685,7 @@ export function SuggestingInput({ call, chatId, value, onText, inputRef, onKeyDo
   }, [value])
 
   // Commands and skills are listed in groups of their own, each under its label.
-  const groups = !kind ? [] : [{ value: 'command', label: '命令', items: commandItems(word.query, word.start === 0, plan, commands) }, { value: 'skill', label: '技能', items: skillItems(sources.skill?.rows ?? [], word.query) }].filter(group => group.items.length > 0)
+  const groups = !kind ? [] : [{ value: 'command', label: '命令', items: commandItems(word.query, word.start === 0, plan, commands) }, { value: 'skill', label: '技能', items: skillItems(sources.skill?.rows ?? [], word.query, commands) }].filter(group => group.items.length > 0)
   const empty = kind ? emptyText(SKILL_EMPTY, sources.skill, word.query) : ''
 
   function plans(rest) {
@@ -695,6 +700,13 @@ export function SuggestingInput({ call, chatId, value, onText, inputRef, onKeyDo
     const after = value.slice(word.end)
     // Plan mode is a mark, not words: it takes the place of what was typed for it.
     if (item.kind === 'plan') return plans(after)
+    if (item.kind === 'command') {
+      const rest = after.trimStart()
+      nextCaret.current = 0
+      setCaret(0)
+      onText(rest)
+      return onCommand(item.name)
+    }
     const inserted = `${item.insert}${after.startsWith(' ') ? '' : ' '}`
     nextCaret.current = word.start + inserted.length + (after.startsWith(' ') ? 1 : 0)
     setCaret(nextCaret.current)

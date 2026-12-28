@@ -54,7 +54,7 @@ async function page(t, { messages = [], running = false, send, clear, status = '
       case 'draft/get': return { revision: 0, text: '' }
       case 'draft/save': return { revision: payload.revision + 1 }
       case 'partners/chat': return host.chat
-      case 'partners/warm': case 'partners/interrupt': return {}
+      case 'partners/warm': case 'partners/interrupt': case 'partners/work/stop': return {}
       case 'partners/status': return { status }
       case 'partners/send': return send(payload)
       case 'partners/clear': return clear()
@@ -71,7 +71,7 @@ async function page(t, { messages = [], running = false, send, clear, status = '
   } }
   window.eval(script)
   await until(() => document.getElementById('draft') && !document.getElementById('draft').disabled)
-  return { document, host, field: () => document.getElementById('draft'), mine: () => [...document.querySelectorAll('.pc-user')].map(node => node.textContent),
+  return { window, document, host, tell, field: () => document.getElementById('draft'), mine: () => [...document.querySelectorAll('.pc-user')].map(node => node.textContent),
     change(patch) { host.chat = { ...host.chat, ...patch }; tell({ type: 'chat-changed', chatId: 'clara' }) },
     say(text) {
       const field = document.getElementById('draft')
@@ -131,14 +131,63 @@ test('what was not sent before a restart is still there, and what arrived after 
   assert.deepEqual(mine(), ['到了', '没到'])
 })
 
-test('the work shows as typing alone, and stopping stands beside it', async t => {
+test('the bubble says what the partner is at, and stopping stands beside it', async t => {
   const { document, host } = await page(t, { running: true, messages: [{ id: 'm', seq: 1, role: 'user', content: { text: '查天气' }, createdAt: 1 },
     { id: 'u', seq: 2, role: 'tool_use', toolUseId: 't', content: { name: 'web_search', arguments: '{"query":"天气"}' }, createdAt: 2 }] })
   await until(() => document.querySelector('.gc-typing'))
   assert.ok(!document.querySelector('.pc-work'))
   assert.match(document.querySelector('.gc-typing').getAttribute('aria-label'), /知夏 .*天气/u)
+  assert.equal(document.querySelector('.gc-typing').textContent, '正在搜索网页')
   document.querySelector('.pt-acts button[aria-label="停下"]').click()
   await until(() => host.calls.some(([method]) => method === 'partners/interrupt'))
+})
+
+test('a task in the background keeps the bubble, which says the step, holds a short one, and stops that task alone', async t => {
+  const asked = { id: 'm', seq: 1, role: 'user', content: { text: '查天气' }, createdAt: 1 }, told = { id: 'a', seq: 3, role: 'assistant', content: { text: '我来查。', quick: true }, createdAt: 3 }
+  const step = (seq, role, toolUseId, content) => ({ id: 's' + seq, seq, role, toolUseId, content: { ...content, work: 'w' }, createdAt: seq })
+  const search = step(4, 'tool_use', 't', { name: 'web_search', arguments: '{"query":"上海天气"}' }), found = step(5, 'tool_result', 't', { text: '晴' })
+  const task = (...steps) => ({ quick: true, replying: false, messages: [asked, told, ...steps], work: [{ id: 'w', text: '查天气', messageId: 'm', startedAt: 2, waiting: null, steps }] })
+  const { document, host, change } = await page(t, { messages: [asked] })
+  const words = () => document.querySelector('.gc-typing')?.textContent
+  change(task())
+  await until(() => words() === '正在思考')
+  change(task(search))
+  await until(() => words() === '正在搜索网页')
+  change(task(search, found))
+  await delay(200)
+  assert.equal(words(), '正在搜索网页', 'long enough to be read')
+  await until(() => words() === '正在思考')
+  document.querySelector('[data-typing] button[aria-label="停下"]').click()
+  await until(() => host.calls.some(([method, payload]) => method === 'partners/work/stop' && payload.workId === 'w'))
+  assert.ok(!host.calls.some(([method]) => method === 'partners/interrupt'))
+  change({ ...task(search, found), replying: true })
+  await until(() => words() === '正在输入')
+  change({ ...task(search), work: [{ ...task(search).work[0], waiting: 'approval' }], interactions: [{ id: 'i', kind: 'approval', toolName: 'exec', reason: 'x' }] })
+  await until(() => !document.querySelector('.gc-typing'))
+  change({ replying: false, interactions: [], work: [], messages: [asked, told, search, found, step(6, 'assistant', null, { text: '明天晴。' }), step(7, 'notice', null, { kind: 'work-end', outcome: 'completed', text: '查天气', messageId: 'm', startedAt: 2 })] })
+  await until(() => said(document).at(-1) === '明天晴。')
+  assert.ok(!document.querySelector('.gc-typing'))
+})
+
+test('while it thinks, what it thinks can be looked at, and the look stays open when it answers', async t => {
+  const asked = { id: 'm', seq: 1, role: 'user', content: { text: '帮我想想' }, createdAt: 1 }
+  const { document, host, change } = await page(t, { running: true, messages: [asked] })
+  const look = () => document.querySelector('.pt-behind')
+  await until(() => document.querySelector('.pt-acts button[aria-label="查看过程"]'))
+  assert.deepEqual([...document.querySelectorAll('[data-typing] .pt-acts button')].map(node => node.getAttribute('aria-label')), ['停下', '查看过程'])
+  document.querySelector('.pt-acts button[aria-label="查看过程"]').click()
+  await until(look)
+  assert.match(look().textContent, /正在工作/u, 'before the first thought there is that it is at work')
+  change({ streaming: { text: '', reasoning: '先看预算' } })
+  await until(() => look().querySelector('.pc-thought')?.textContent === '先看预算')
+  assert.match(look().textContent, /正在思考/u)
+  change({ streaming: { text: '', reasoning: '先看预算，再看时间' } })
+  await until(() => look().querySelector('.pc-thought').textContent === '先看预算，再看时间')
+  assert.deepEqual(said(document), [], 'the talk itself shows only that it is typing')
+  const thought = { id: 'h', seq: 2, role: 'thinking', content: { text: '先看预算，再看时间。' }, createdAt: 9001 }
+  change({ streaming: { text: '', reasoning: '' }, messages: [asked, thought, { id: 'a', seq: 3, role: 'assistant', content: { text: '想好了。' }, createdAt: 9500 }], partner: { ...host.chat.partner, running: false } })
+  await until(() => said(document)[0] === '想好了。')
+  assert.match(look().textContent, /思考了 9 秒先看预算，再看时间。/u)
 })
 
 const talked = [
@@ -155,7 +204,7 @@ test('a chat cleared by the partner is empty here as well, and nothing of it com
   assert.equal(document.body.textContent.includes('压缩'), false, 'a talk has no line about the context')
   change({ interactions: [{ id: 'host:1', kind: 'approval', confirm: 'clear', toolName: 'chat_clear', reason: '原话' }] })
   await until(() => document.getElementById('approval')?.textContent)
-  assert.equal(document.getElementById('approval').textContent, '清空聊天记录聊天记录会删除，知夏 记住的事会保留。取消清空')
+  assert.equal(document.getElementById('approval').textContent, '清空聊天记录聊天记录和上下文会删除，知夏 记住的事会保留。取消清空')
   change({ interactions: [], messages: [], cleared: 4 })
   await until(() => document.querySelector('.pt-empty'))
   assert.deepEqual(mine(), [])
@@ -251,4 +300,42 @@ test('the card of what she noted changes it where it stands', async t => {
   input.dispatchEvent(new input.ownerDocument.defaultView.KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' }))
   await until(() => asked(host, 'partners/first-talk/set').length)
   assert.deepEqual(asked(host, 'partners/first-talk/set'), [{ chatId: 'clara', call: '阿堡' }])
+})
+
+const WISH = { id: 'm', seq: 1, role: 'user', content: { text: '发条语音给我' }, createdAt: 1 }
+
+test('what a partner did after it spoke is looked at beside its last words', async t => {
+  const { document } = await page(t, { messages: [WISH, { id: 'a', seq: 2, role: 'assistant', content: { text: '好。\n\n我记下来。' }, createdAt: 2 },
+    { id: 'u', seq: 3, role: 'tool_use', toolUseId: 't', content: { name: 'web_search', arguments: '{"query":"天气"}' }, createdAt: 3 }, { id: 'r', seq: 4, role: 'tool_result', toolUseId: 't', content: { text: '晴' }, createdAt: 4 }] })
+  await until(() => said(document).length === 2)
+  assert.deepEqual([...document.querySelectorAll('.pt-row')].map(row => row.dataset.kind), ['time', 'mine', 'said', 'said'])
+  assert.deepEqual([...document.querySelectorAll('[data-kind="said"]')].map(row => [...row.querySelectorAll('.pt-acts button')].map(node => node.getAttribute('aria-label'))), [['引用'], ['查看过程']])
+  document.querySelector('[data-kind="said"] button[aria-label="查看过程"]').click()
+  await until(() => document.querySelector('.pt-behind')?.textContent.includes('天气'))
+})
+
+test('a cleared screen hides what was said and nothing else, until earlier messages are asked for', async t => {
+  const { window, document, host, change, field, mine, say } = await page(t, { messages: talked })
+  const hidden = () => window.localStorage.getItem('screen:clara')
+  say('/clear')
+  await until(() => document.querySelector('.pt-empty'))
+  assert.deepEqual([mine(), field().value, hidden()], [[], '', '3'])
+  assert.ok(!host.calls.some(([method]) => ['partners/clear', 'partners/send'].includes(method)), 'the Host hears nothing of it')
+  change({ messages: [...talked, { id: 'm4', seq: 4, role: 'user', clientId: 'c4', content: { text: '接着说' }, createdAt: 4000 }] })
+  await until(() => mine().length)
+  assert.deepEqual(mine(), ['接着说'])
+  button(document, '更早的消息').click()
+  await until(() => mine().length === 2)
+  assert.deepEqual([mine(), hidden(), Boolean(button(document, '更早的消息'))], [['你好', '接着说'], null, false])
+})
+
+test('clearing the chat itself asks first, and the partner keeps only what it remembers', async t => {
+  const { document, host, field, mine, say } = await page(t, { messages: talked, clear: () => { host.chat = { ...host.chat, messages: [], cleared: 4 }; return { cleared: true } } })
+  say('/reset')
+  await until(() => document.querySelector('.vora-dialog'))
+  assert.match(document.querySelector('.vora-dialog').textContent, /清空聊天记录聊天记录和上下文会删除，知夏 记住的事会保留。取消清空/u)
+  assert.deepEqual([mine(), field().value], [['你好'], ''])
+  button(document, '清空').click()
+  await until(() => document.querySelector('.pt-empty'))
+  assert.equal(host.calls.filter(([method]) => method === 'partners/clear').length, 1)
 })

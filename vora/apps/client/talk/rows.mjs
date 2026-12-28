@@ -1,5 +1,5 @@
 /** A partner's own chat as the bubbles of a talk: what was said, and behind each reply the work it took. */
-import { everyStep, opensTurn, toolState } from '../../../packages/partners/ui/timeline.js'
+import { everyStep, opensTurn, toolName, toolState } from '../../../packages/partners/ui/timeline.js'
 import { picturesIn, presented, producedImages, sameFile } from '../conversation/files.mjs'
 import { describeTool, toolKind } from '../conversation/work-text.mjs'
 import { failedAt } from '../schedules/words.mjs'
@@ -61,13 +61,20 @@ export function bubblesOf(text) {
   return bubbles
 }
 
-const ICONS = { run: 'terminal', read: 'folder', search: 'search', web: 'globe', open: 'globe', write: 'edit', edit: 'edit', skill: 'book', delegate: 'group', image: 'paint', use: 'tool' }
-/** @returns {{ icon: string, label: string } | null} The tool at work, for the small sign before "typing". */
+const ICONS = { run: 'terminal', read: 'folder', search: 'search', web: 'globe', open: 'globe', write: 'edit', edit: 'edit', skill: 'book', delegate: 'group', image: 'paint', voice: 'mic', use: 'tool' }
+// What a person would say they are at; what exactly is in the label.
+const DOING = {
+  zh: { run: '正在运行命令', read: '正在查阅文件', search: '正在查找文件', web: '正在搜索网页', open: '正在浏览网页', write: '正在写文件', edit: '正在修改文件', skill: '正在加载技能', delegate: '正在分配任务', image: '正在画图', voice: '正在录语音', use: '正在处理', memory: '正在回忆', history: '正在翻聊天记录' },
+  en: { run: 'Running a command', read: 'Reading files', search: 'Looking for files', web: 'Searching the web', open: 'Browsing the web', write: 'Writing a file', edit: 'Editing files', skill: 'Loading a skill', delegate: 'Handing out tasks', image: 'Drawing', voice: 'Recording', use: 'Working', memory: 'Recalling', history: 'Looking through the chat' },
+}
+const doingOf = step => /(?:^|_)(memory|history|conversation)_/u.exec(toolName(step))?.[1].replace('conversation', 'history') ?? toolKind(step)
+
+/** @returns {{ icon: string, label: string, words: string } | null} The tool at work: the small sign in the typing bubble, what it says, and that with its object. */
 export function toolAtWork(work, lang) {
   const step = everyStep(work.flatMap(item => item.steps ?? [])).findLast(row => row.kind === 'tool' && toolState(row) === 'running')
   if (!step) return null
   const { verb, target } = describeTool(step, true, lang)
-  return { icon: ICONS[toolKind(step)], label: target ? verb + ' ' + target : verb }
+  return { icon: ICONS[toolKind(step)], label: target ? verb + ' ' + target : verb, words: DOING[lang][doingOf(step)] }
 }
 
 const timeOf = item => item.message?.createdAt ?? item.steps?.flatMap(step => [step.message, step.use, step.result]).find(Boolean)?.createdAt
@@ -97,9 +104,14 @@ export function talkRows({ items, inputs, paused, sending, live, interactions, s
   }
   let last
   let work = []
-  // What was done and never spoken of still shows that it was done; mere thinking does not.
-  const leave = () => {
-    if (work.some(item => item.list || everyStep(item.steps).some(step => step.kind === 'tool'))) rows.push({ kind: 'work', key: 'done:' + work[0].key, work })
+  // The last thing the partner said in this turn. What it did afterwards is looked at from there.
+  let spoke = null
+  // Work in a turn without a word still shows that it was done; mere thinking does not.
+  const leave = (stopped = false, key = work[0]?.key) => {
+    if (spoke) {
+      spoke.work.push(...work)
+      if (stopped) spoke.stopped = true
+    } else if (stopped ? work.length : work.some(item => item.list || everyStep(item.steps).some(step => step.kind === 'tool'))) rows.push({ kind: 'work', key: 'done:' + key, work, stopped })
     work = []
   }
   const brought = (steps, item) => {
@@ -119,7 +131,10 @@ export function talkRows({ items, inputs, paused, sending, live, interactions, s
       if (!fired && (last === undefined || at - last > PAUSE_MS)) rows.push({ kind: 'time', key: 'time:' + key, at })
       last = at
     }
-    if (opensTurn(item)) leave()
+    if (opensTurn(item)) {
+      leave()
+      spoke = null
+    }
     switch (item.kind) {
       case 'user':
         rows.push(mine(message, 'read'))
@@ -139,7 +154,9 @@ export function talkRows({ items, inputs, paused, sending, live, interactions, s
           const bubbles = bubblesOf(text)
           bubbles.forEach((bubble, part) => rows.push({ kind: 'said', side: 'partner', at: message.createdAt, key: part ? key + ':' + part : key, id: part ? undefined : message.id, message, text: bubble, work: behind,
             quote: part ? null : task?.quote ?? null, last: part === bubbles.length - 1, stopped: Boolean(interrupted) && part === bubbles.length - 1 }))
-        } else if (behind.length) rows.push({ kind: 'work', key: 'done:' + key, work: behind, stopped: Boolean(interrupted) })
+          if (!task) spoke = rows.at(-1)
+        } else if (!task) leave(Boolean(interrupted), key)
+        else if (behind.length) rows.push({ kind: 'work', key: 'done:' + key, work: behind, stopped: Boolean(interrupted) })
         if (!task) work = []
         else if (task.item) brought(task.item.steps, item)
         break

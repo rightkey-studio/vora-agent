@@ -125,12 +125,11 @@ try {
     await shot('create')
     await esc()
     await page.getByText('hx-test-甲', { exact: true }).first().click()
-    await wait('#partner-menu')
+    await wait('#partner-settings')
     await shot('partner')
-    await click('#partner-menu')
     await click('#partner-settings')
     await shot('desktopmanage')
-    for (const [text, name] of [['环境','environment'], ['能力','abilities'], ['模型','partner-model'], ['记忆','memory'], ['历史检索','history'], ['高级','advanced']]) {
+    for (const [text, name] of [['环境','environment'], ['能力','abilities'], ['模型','partner-model'], ['记忆','memory'], ['聊天记录','history'], ['高级','advanced']]) {
       await page.locator('.partner-settings nav button', { hasText: text }).click()
       await shot(name)
     }

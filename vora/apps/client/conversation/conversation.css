@@ -1,5 +1,6 @@
 /* Vora partner controls, cards and transitions from dsh-assistant/dsh/ui. */
-.task-page{
+/* The dialog behind a reply is drawn outside the page it belongs to. */
+.task-page,.pt-behind{
   --pc-t1:var(--vora-ink);
   --pc-t2:var(--vora-muted);
   --pc-t3:var(--vora-faint);
@@ -43,8 +44,9 @@
   --pc-layer-modal:60;--pc-layer-confirm:65;
   --pc-enter:250ms;
   --pc-band:var(--vora-band);
- position:relative; color:var(--pc-t1);
+  color:var(--pc-t1);
 }
+.task-page{position:relative}
 :where(.task-page) :where(button){font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
 :where(.task-page) :where(button:not([aria-disabled="true"])){cursor:pointer}
 .pc-older{align-self:center}

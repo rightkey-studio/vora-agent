@@ -5,6 +5,7 @@ import { Icon } from '../../../packages/icons/index.jsx'
 import { CreatePartner } from '../partners/CreatePartner.jsx'
 import { PartnerSettings } from '../partners/PartnerSettings.jsx'
 import { forgetOutbox } from '../talk/outbox.mjs'
+import { restoreScreen } from '../talk/screen.mjs'
 import { rosterChanged } from './session.mjs'
 
 function TaskManagement({ action, chat, t, close, run, notify }) {
@@ -43,6 +44,7 @@ function ClearChat({ chat, t, close, run, call, notify }) {
     setBusy(true)
     try {
       await call('partners/clear', { chatId: chat.partner.id })
+      restoreScreen(chat.partner.id)
       run('refresh')
       rosterChanged()
     } catch (error) { notify(error.code === 'clear-group-work' ? t.clearBusy(chat.partner.name) : t.failed) }
@@ -84,7 +86,7 @@ export function Actions({ bare, view, t, run, call, disabled, notify, dialog, se
     {action === 'manage' && partnerId && <PartnerSettings key={partnerId} initialPage={dialog.page} onClose={close} partnerId={partnerId} call={call} onVisit={onVisit}
       activity={{ running: live, queued: chat?.queue.inputs.length }}
       onProfile={profile => { rosterChanged(); if ([id, chat?.task?.partner?.id].includes(profile.id)) run('refresh') }}
-      onDeleted={deleted => { close(); forgetOutbox(deleted); rosterChanged(); if (deleted === id) run('change') }} />}
+      onDeleted={deleted => { close(); forgetOutbox(deleted); restoreScreen(deleted); rosterChanged(); if (deleted === id) run('change') }} />}
     {action === 'clear' && chat?.partner && <ClearChat key={id} {...{ chat, t, close, run, call, notify }} />}
     {chat?.task && ['delete', 'rename'].includes(action) && <TaskManagement key={id} action={action} chat={chat} t={t} close={close} run={run} notify={notify} />}
   </>

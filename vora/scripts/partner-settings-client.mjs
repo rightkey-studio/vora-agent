@@ -12,7 +12,7 @@ import { createCheckEnvironment } from './isolated-environment.mjs'
 import { PNG, settingsRuntime, settle, until } from './partner-settings-fixture.mjs'
 
 const require = createRequire(import.meta.url)
-const PAGES = ['资料', '环境', '能力', '模型', '音色', '记忆', '历史检索', '高级']
+const PAGES = ['资料', '环境', '能力', '模型', '音色', '记忆', '聊天记录', '高级']
 
 // The dialogs as the client ships them, with the React they run on.
 async function bundledDialogs(directory) {
@@ -470,7 +470,7 @@ export async function checkSettingsClient() {
     await click(switchOf('开启记忆'))
     await until(() => registry.capabilities(partner.id).memory?.enabled === true, 'memory back on')
 
-    await openPage('历史检索')
+    await openPage('聊天记录')
     await type($('[aria-label="搜索和它聊过的内容"]'), 'hx-先聊')
     await click(button('搜索'))
     await until(() => byText('.partner-hit p', 'hx-先聊一轮'), 'the history hit')

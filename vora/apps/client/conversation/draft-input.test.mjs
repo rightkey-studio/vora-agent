@@ -72,16 +72,9 @@ for (const kind of ['task', 'partner']) test('typed and composing text survives 
   const input = () => document.getElementById('draft')
   await until(() => input() && !input().disabled)
   await until(() => document.getElementById('model-setup')?.textContent === '设置模型')
-  // A conversation outside any project asks first and offers no other mode; a partner's modes are behind the button of its heading.
-  if (kind === 'partner') {
-    const menu = document.getElementById('partner-menu')
-    menu.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }))
-    await until(() => document.querySelector('[role="menu"]')?.textContent.includes('审批方式请求批准'))
-    assert.ok(document.getElementById('partner-settings'))
-    document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }))
-    // The menu hands the focus back a tick after it is gone; the field takes it only then.
-    await until(() => !document.querySelector('[role="menu"]') && document.activeElement === menu)
-  } else assert.doesNotMatch(document.body.textContent, /请求批准/u)
+  // A conversation outside any project asks first and offers no other mode; a partner's modes are in its settings, which the heading opens.
+  assert.equal(Boolean(document.getElementById('partner-settings')), kind === 'partner')
+  assert.doesNotMatch(document.body.textContent, /请求批准/u)
   const field = input()
   field.focus()
   function type(value, isComposing = false) {

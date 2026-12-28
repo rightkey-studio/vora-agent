@@ -26,7 +26,8 @@
 .task-page .pt-dock > .pc-model-controls:empty { display: none; }
 
 .pt-talk { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; padding: 24px max(var(--task-gutter), (100cqw - 748px) / 2) calc(var(--dock, 80px) + 14px); font-size: var(--vora-conversation-size); line-height: 1.6; }
-.pt-talk[data-empty] { flex: none; padding-top: 0; }
+/* What a cleared screen hides is asked for at the top, as earlier messages are. */
+.pt-talk[data-empty] { order: -1; flex: none; padding-top: 0; }
 .pt-talk > .pt-row.pc-row { gap: 0; margin: 16px 0 0; align-items: stretch; }
 .pt-talk > .pt-row[data-joined] { margin-top: 4px; }
 .pt-talk > .pt-row:is([data-kind="decision"], [data-kind="work"], [data-kind="other"]) { margin-top: 12px; }
@@ -62,9 +63,11 @@
 .pt-under[data-failed] { height: 28px; color: var(--vora-error); }
 .pt-under .vora-button { height: 24px; min-height: 24px; padding: 0 8px; }
 
-/* Typing, and a small sign of what the partner is at. */
+/* Typing, or what the partner is at, with a small sign of it. */
 .gc-bubble .gc-typing { display: flex; align-items: center; height: 1cap; text-box: none; white-space: nowrap; }
 .gc-typing > .pt-use { display: grid; margin-right: 6px; animation: pt-state var(--vora-pop-in); }
+.pt-said .gc-typing > span:not(.pt-use) { animation: pt-words var(--vora-pop-in); }
+@keyframes pt-words { from { opacity: 0; } }
 
 /* One line: add, words, voice, send. It grows with what is written. */
 .pt-dock .pc-composer { flex-flow: row wrap; align-items: flex-end; gap: 0 6px; padding: 7px 8px; border-radius: 24px; container-type: normal; }
@@ -90,7 +93,9 @@
 .pt-empty b { font-size: var(--vora-body); font-weight: 500; }
 .pt-empty small { max-width: 40ch; color: var(--vora-muted); font-size: var(--vora-caption); }
 .pt-behind .pc-work { width: 100%; }
+/* The thought under way continues the steps above it. */
+.pt-behind .pc-work:not([data-now]) + .pc-thought { margin-left: 12px; }
 
 @container (max-width: 560px) { .pt-said > :is(.pc-user, .gc-bubble) { max-width: 86%; } }
-:root[data-motion="reduced"] :is(.pt-under > span, .pt-use, .gc-typing i) { animation: none; }
-@media (prefers-reduced-motion: reduce) { .pt-under > span, .pt-use, .gc-typing i { animation: none; } }
+:root[data-motion="reduced"] :is(.pt-under > span, .gc-typing > span, .gc-typing i) { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pt-under > span, .pt-said .gc-typing > span, .gc-typing i { animation: none; } }

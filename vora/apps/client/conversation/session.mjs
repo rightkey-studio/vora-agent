@@ -3,6 +3,7 @@ import { createChatStore } from '../../../packages/partners/ui/chat-store.js'
 import { ApiError } from '../../../packages/client-api/index.mjs'
 import { withReference } from '../../../packages/partners/core/conversations/link.js'
 import { REFUSED, outboxOf, withoutMeta } from '../talk/outbox.mjs'
+import { clearScreen, restoreScreen, screenStart } from '../talk/screen.mjs'
 import { beginsOf, setBegins } from '../board/begin.mjs'
 
 export const initial = { connection: 'connecting', text: '', chat: null, ready: false, status: '', opened: 0 }
@@ -190,6 +191,10 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
   }
   async function older() {
     const beforeSeq = view.chat.messages[0]?.seq
+    if (beforeSeq <= screenStart(chatId)) {
+      restoreScreen(chatId)
+      return true
+    }
     if (!beforeSeq || !view.chat.hasMore || view.loadingOlder) return
     const turn = generation
     update({ loadingOlder: true })
@@ -204,6 +209,7 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
   }
   async function jump(id) {
     const turn = generation
+    if (!(view.chat.messages.find(message => message.id === id)?.seq > screenStart(chatId))) restoreScreen(chatId)
     while (current(turn) && !view.chat.messages.some(message => message.id === id) && view.chat.hasMore) {
       if (!await older()) break
     }
@@ -432,6 +438,11 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     await save(text)
     if (current(turn) && view.text === text) await send()
   }
+  /** Takes what was said so far out of sight. */
+  async function wipe() {
+    const last = view.chat?.messages.at(-1)
+    if (last) clearScreen(chatId, last.seq)
+  }
   /** Has the older history summed up. The command leaves the composer at once; the conversation shows how it goes. */
   async function compact() {
     if (view.compacting || !view.ready || view.sending) return
@@ -550,7 +561,7 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
   void reload().catch(report)
   return {
     get chatId() { return chatId },
-    partnerRequest, save, detach, type, suggest, send, say, again, drop, reload, followDefault, act, assign, continueInNew, compact, plan, planFor, startPlan, retry, change, query, seen, report, attach, refresh, modify, refer, older, jump, respond,
+    partnerRequest, save, detach, type, suggest, send, say, again, drop, reload, followDefault, act, assign, continueInNew, compact, wipe, plan, planFor, startPlan, retry, change, query, seen, report, attach, refresh, modify, refer, older, jump, respond,
     beginDrop() { dropTurn = generation },
     dispose() {
       const { images, files, quote, edit } = store.draft(chatId)

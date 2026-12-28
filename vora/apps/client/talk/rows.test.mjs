@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildTimeline } from '../../../packages/partners/ui/timeline.js'
 import { foldLists } from '../conversation/step-list.mjs'
-import { bubblesOf, momentText, talkKeys, talkRows } from './rows.mjs'
+import { bubblesOf, momentText, talkKeys, talkRows, toolAtWork } from './rows.mjs'
 
 const MINUTE = 60_000
 let seq = 0
@@ -37,6 +37,13 @@ test('work stands behind the reply that follows it and not in the talk', () => {
   assert.equal(rows[2].work[0].steps.length, 1)
   assert.equal(rows[2].work, rows[3].work, 'either bubble shows it')
   assert.deepEqual(rows.map(item => item.id !== undefined), [false, true, true, false], 'one element per message')
+})
+
+test('what was done after the last words is seen from them, in that turn alone', () => {
+  const before = call('read_file', { path: '/a' }), after = call('remember', { text: '用语音回复' })
+  const { rows } = talk([user('以后用语音回我'), before, result(before), said('好。\n\n我记下来。'), after, result(after), user('谢谢'), said('不客气。')])
+  assert.deepEqual(rows.map(item => item.kind), ['time', 'mine', 'said', 'said', 'mine', 'said'])
+  assert.deepEqual(rows.map(item => item.work?.flatMap(row => row.steps).length), [undefined, undefined, 2, 2, undefined, 0])
 })
 
 test('work nobody spoke of can still be seen; mere thinking leaves nothing', () => {
@@ -103,4 +110,11 @@ test('a scheduled task that began stands in the place of the time, and one that 
   assert.deepEqual(talk([again, broke], { scheduled: failing(again.id) }).rows.map(item => [item.kind, item.scheduled?.id]), [['fired', undefined], ['other', 's']], 'an error offers it itself')
   const missed = row('notice', { kind: 'schedule-missed', taskId: 's', title: '整理反馈', dueAt: 1, late: false })
   assert.deepEqual(talk([first, answer, missed], { scheduled: failing(missed.id) }).rows.map(item => [item.kind, item.silent]), [['fired', undefined], ['said', undefined], ['fired', undefined], ['failed', true]], 'nobody said why')
+})
+
+test('a partner says what it is at in its own words, its memory and the chat included', () => {
+  const at = (name, args = {}) => toolAtWork([{ kind: 'work', steps: [{ kind: 'tool', key: 'k', use: { content: { name, arguments: args } }, result: null }] }], 'zh')
+  assert.deepEqual(at('web_search', { query: '天气' }), { icon: 'globe', label: '正在搜索网页 天气', words: '正在搜索网页' })
+  assert.deepEqual(['exec', 'read', 'file_change', 'memory_search', 'history_read', 'conversation_read', 'todo_add'].map(name => at(name).words),
+    ['正在运行命令', '正在查阅文件', '正在修改文件', '正在回忆', '正在翻聊天记录', '正在翻聊天记录', '正在处理'])
 })
