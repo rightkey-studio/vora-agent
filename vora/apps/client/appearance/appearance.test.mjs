@@ -104,7 +104,9 @@ test('The gallery keeps six backdrops, a custom one, nine built-in images, selec
   }
   window.eval(output.outputFiles.find(file => file.path.endsWith('.js')).text)
   await until(() => document.querySelectorAll('.vora-theme-tile').length === 17)
-  assert.equal(root.dataset.theme, 'dark')
+  assert.equal(root.dataset.theme, 'light', 'nothing chosen is light, also on a dark system')
+  find('#theme [data-value=system]').click()
+  await until(() => root.dataset.theme === 'dark')
   media.matches = false
   media.dispatchEvent(new window.Event('change'))
   await until(() => root.dataset.theme === 'light')
