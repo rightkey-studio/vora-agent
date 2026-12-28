@@ -21,8 +21,16 @@ const WRITING = [700, 950]
 const OPENING = ['first-talk:hello', 'first-talk:who']
 const WANT = 'vora.first.want', COMPANION = 'vora.first.companion'
 
-/** What the user wants to do, in the words of the questions they answered: what she offers is about that. */
-export const keepWant = words => localStorage.setItem(WANT, words)
+/**
+ * What the user wants to do, in the words of the questions they answered: what she offers is about that.
+ * @param {{ zh: string, en: string }} words In both languages: the app may be in the other one by the time she speaks.
+ */
+export const keepWant = words => localStorage.setItem(WANT, JSON.stringify(words))
+
+function wantIn(lang) {
+  try { return JSON.parse(localStorage.getItem(WANT))?.[lang] ?? '' }
+  catch { return '' } // Kept as plain words by a version before this one.
+}
 
 /** Once in an installation she also comes out on the desktop. Whoever sends her away is not asked again. */
 function comeOut() {
@@ -53,7 +61,7 @@ export function useFirstTalk({ chat, here, ready, lang, report }) {
     begun.current = chatId
     // What she said while there was no model stands there already.
     setSaid(still() ? null : greeted.current ? 1 : 0)
-    window.vora.request('partners/first-talk/begin', { chatId, lang, want: localStorage.getItem(WANT) ?? '' }).then(() => localStorage.removeItem(WANT), error => {
+    window.vora.request('partners/first-talk/begin', { chatId, lang, want: wantIn(lang) }).then(() => localStorage.removeItem(WANT), error => {
       begun.current = null
       setSaid(null)
       report(error)

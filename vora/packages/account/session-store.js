@@ -20,7 +20,7 @@ export function createCall(rpc) {
 // One snapshot shared by the gate and the account entry.
 // - `session` is null until the Host first answers.
 // - `busy` names the user's request in flight (a background read shows nothing).
-// - `error` is what the last failed request said: { message, field }.
+// - `error` is what the last failed request said: { code, message, field }.
 // - `sent` is the address the last code went to, while the code step is open.
 // - `prompting`: a guest asked to sign in (something they opened needs a Vora account); the stage shows until they
 //   sign in or close it.
@@ -35,7 +35,7 @@ export function createSessionStore(call, { now = Date.now } = {}) {
   const set = (patch) => { state = { ...state, ...patch }; for (const listener of listeners) listener() }
   // Once signed in there is nothing left to prompt for; a later sign-out starts from the stage, not from a prompt.
   const withSession = (session) => (session?.status === 'signed-in' ? { session, prompting: false, wanted: null } : { session })
-  const failure = (error) => (error instanceof RequestError ? { message: error.message, field: error.field } : { message: '连不上 Vora Agent 的本地服务，请重试', field: null })
+  const failure = (error) => (error instanceof RequestError ? { code: error.code, message: error.message, field: error.field } : { code: 'local', message: '连不上 Vora Agent 的本地服务，请重试', field: null })
 
   const read = async () => {
     if (action) return

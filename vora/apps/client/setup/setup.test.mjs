@@ -181,11 +181,11 @@ const page = () => build({
     import { UIProvider } from '../../../packages/ui/index.jsx'
     import { Login, session } from '../account/index.jsx'
     import { Setup, beginSetup } from './index.jsx'
-    window.show = ({ first, lang = 'zh' }) => {
+    window.show = ({ first, lang: began = 'zh' }) => {
       const root = createRoot(document.querySelector('.app-shell'), { onUncaughtError: error => window.failures.push(error.message) }), start = beginSetup(first, session)
       function App() {
-        const [mode, setMode] = React.useState(localStorage.mode ?? 'work'), enter = next => { localStorage.mode = next; setMode(next) }
-        return <><Login /><Setup start={start} lang={lang} desk={{ mode, enter, change: next => { enter(next); window.opened.push(next) } }} preferences={{ seasonal: true, reduced: true }} /></>
+        const [lang, onLang] = React.useState(began), [mode, setMode] = React.useState(localStorage.mode ?? 'work'), enter = next => { localStorage.mode = next; setMode(next) }
+        return <><Login lang={lang} /><Setup start={start} lang={lang} onLang={onLang} desk={{ mode, enter, change: next => { enter(next); window.opened.push(next) } }} preferences={{ seasonal: true, reduced: true }} /></>
       }
       root.render(<UIProvider><App /></UIProvider>)
       window.leave = () => root.unmount()
@@ -214,7 +214,15 @@ async function open(t, { storage = {} } = {}) {
   window.eval(script)
   const text = () => document.querySelector('.setup')?.textContent.replaceAll('\u00a0', ' ') ?? '', button = name => [...document.querySelectorAll('.setup button, .vora-stage button')].find(node => node.textContent.startsWith(name))
   const press = async name => { await until(() => button(name) && !button(name).hasAttribute('aria-disabled'), name); button(name).click() }
-  return { window, document, state, account, sent, sizes, text, button, press, stage: () => document.querySelector('.vora-stage:not([data-closing])') }
+  const speak = async name => {
+    document.querySelector('.setup-language').dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, button: 0 }))
+    const item = () => [...document.querySelectorAll('[role=menuitem]')].find(node => node.textContent === name)
+    await until(item, 'the languages')
+    assert.equal(document.querySelector('[role=menuitem][aria-current]').textContent, document.querySelector('.setup-language').textContent)
+    item().click()
+    await until(() => !document.querySelector('[role=menu]') && document.querySelector('.setup-language').textContent === name, name)
+  }
+  return { window, document, state, account, sent, sizes, text, button, press, speak, stage: () => document.querySelector('.vora-stage:not([data-closing])') }
 }
 async function answer({ press, text }, ...answers) {
   await press('开始')
@@ -289,6 +297,37 @@ test('From the questions to an engine without an account', async t => {
   assert.deepEqual(window.failures, [])
 })
 
+test('The language is changed on any page, with everything chosen so far kept', async t => {
+  const { window, document, sent, text, button, press, speak } = await open(t)
+  window.show({ first: true })
+  await until(() => button('开始'))
+  await speak('English')
+  await until(() => button('Start') && !/\p{Script=Han}/u.test(text()), 'the first page is in English')
+  await speak('中文')
+  await press('开始')
+  await press('技术开发')
+  await speak('English')
+  await until(() => document.querySelector('[role=radio][aria-checked=true]') && !/\p{Script=Han}/u.test(text()), 'the answer is kept')
+  await speak('中文')
+  await press('继续')
+  await press('编程与软件')
+  await press('继续')
+  await press('熟悉编程工具')
+  await press('继续')
+  await press('朋友推荐')
+  await press('继续')
+  await press('进入全能模式')
+  await until(() => text().includes('推荐先装'))
+  assert.equal(sent.length, 1)
+  await speak('English')
+  await until(() => !/\p{Script=Han}/u.test(text()), 'the engines are in English')
+  const want = JSON.parse(window.localStorage.getItem('vora.first.want'))
+  assert.equal(want.zh, '编程与软件、产品研发')
+  assert.ok(want.en && !/\p{Script=Han}/u.test(want.en), 'she can speak of it in either language')
+  assert.equal(sent.length, 1, 'the answers are not sent again')
+  assert.deepEqual(window.failures, [])
+})
+
 test('The canvas asks for the account, and opens once an engine is settled', async t => {
   const shown = await open(t), { window, document, state, account, sizes, text, press, stage } = shown
   window.show({ first: true })
@@ -305,6 +344,28 @@ test('The canvas asks for the account, and opens once an engine is settled', asy
   await until(() => !document.querySelector('.setup'))
   assert.deepEqual(sizes, ['small', 'roomy', 'roomy', 'normal'])
   assert.deepEqual(window.opened, ['canvas'])
+  assert.deepEqual(window.failures, [])
+})
+
+test('The login stage speaks the chosen language, its failures too', async t => {
+  const { window, document, state, button, press, speak, stage } = await open(t)
+  window.show({ first: true })
+  await until(() => button('开始'))
+  await speak('English')
+  await press('Start')
+  for (const step of [1, 2, 3, 4]) {
+    await until(() => document.querySelectorAll('.setup-steps [data-on]').length === step)
+    await press(document.querySelector('.setup-option').textContent)
+    await press('Next')
+  }
+  await until(() => document.querySelector('.setup-mode'))
+  await press(document.querySelector('.setup-foot > button:last-child').textContent)
+  await until(() => stage()?.textContent.includes('need a Vora account'))
+  assert.doesNotMatch(stage().textContent + stage().querySelector('input').placeholder, /\p{Script=Han}/u)
+  state.answers['account/session/send-code'] = () => ({ ok: false, error: { code: 'email-invalid', message: '邮箱格式不对，请检查后重试', details: { field: 'email' } } })
+  stage().querySelector('[role=checkbox]').click()
+  await press('Send code')
+  await until(() => stage().querySelector('[role=alert]')?.textContent === 'Check the email address and try again')
   assert.deepEqual(window.failures, [])
 })
 

@@ -50,6 +50,7 @@ import { turnPage } from './page-turn.mjs'
 import { useRevealed } from './rail-reveal.mjs'
 import { CrewFace, crewMenu, teamMenu } from './partners/crew.jsx'
 import { RequiredBanner, RequiredPage, UpdateCard, UpdateRow, WhatsNew, firstRun } from './updates/index.jsx'
+import { openingLanguage } from './languages.mjs'
 import { strings } from './locale.mjs'
 import { timeAgo } from './time.mjs'
 import canvas from './canvas/index.jsx'
@@ -83,7 +84,7 @@ function readPreferences() {
   catch { data = null }
   return {
     ...generalSettings(data),
-    lang: data?.lang === 'en' ? 'en' : 'zh',
+    lang: openingLanguage(data, navigator.language),
     ...readAppearance(data),
     content: data?.content !== false,
     collapsed: data?.collapsed === true,
@@ -791,7 +792,7 @@ function Shell() {
   const boardProps = { lang: preferences.lang, notify, chat: place.groupId ? GROUP + place.groupId : place.chatId, openChat: openFromBoard, layout: `${canSplit} ${compact && spot} ${collapsed}` }
   return <GeneralProvider {...{ preferences, notify, update }} onCommand={command} onPage={showPage}>
     <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
-    <Login />
+    <Login lang={preferences.lang} />
     <div className="rail-top"><Tool id="collapse" icon="panelLeft" label={collapsed ? t.expand : t.collapse} action={() => update({ collapsed: !collapsed })} /></div>
     <Sidebar {...{ t, search, setSearch, pages, prefs, save, visit, manage, showSettings, showVoice, update, setPortal, edit, setEdit, groupId, openGroup }} active={active !== 'partners' && !(workspaceOpen && split) ? active : groupId ? 'group' : 'partners'}
       desk={{ ...desk, place: active === 'canvas' ? desk.place : null }}
@@ -846,7 +847,7 @@ function Shell() {
       onOpen={destination => typeof destination === 'string' ? enterChat(destination) : close()}
       preview={{ chatId, place, close, enter: enterChat, dock: canDock ? page => openBeside(chatId, page) : null, float: () => setFloating({ chatId }) }} /></Recover>} />
     <Tours mode={desk.mode} lang={preferences.lang} preferences={preferences} covered={settings} prepare={prepareTour} done={mode => { if (mode === 'work') focus('draft') }} />
-    <Setup start={setupStart} lang={preferences.lang} desk={desk} preferences={preferences} />
+    <Setup start={setupStart} lang={preferences.lang} desk={desk} preferences={preferences} onLang={lang => update({ lang })} />
     <Settings {...{ t, preferences, update, notify, refreshPlugins }} open={settings} setOpen={setSettings}
       tab={settingsTab} setTab={setSettingsTab} />
     <RequiredPage lang={preferences.lang} notify={notify} />

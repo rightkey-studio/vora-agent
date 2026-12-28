@@ -5,12 +5,13 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from '../../../packages/icons/index.jsx'
-import { Button, Tooltip } from '../../../packages/ui/index.jsx'
+import { Button, Menu, Tooltip } from '../../../packages/ui/index.jsx'
 import { session } from '../account/index.jsx'
 import { useSeason } from '../appearance/index.jsx'
 import { SETUP_ATTRIBUTE, useAdmitted } from '../gate.mjs'
 import { Bubble, Leaf, useWriting } from './Bubble.jsx'
 import { useEngines } from './Engines.jsx'
+import { LANGUAGES } from '../languages.mjs'
 import { keepWant } from '../talk/first.jsx'
 import { tour } from '../tour/state.mjs'
 import { labels } from './labels.mjs'
@@ -60,6 +61,15 @@ function Pages({ lang, mode, season, engines: connecting, begin, leave }) {
   </div>
 }
 
+/** Each language by its own name, for whoever cannot read this one. */
+function LanguageMenu({ lang, onLang }) {
+  const name = LANGUAGES.find(({ value }) => value === lang).label
+  // Windows keeps its own buttons on the right, so there it stands on the left.
+  return <Menu align={document.documentElement.hasAttribute('data-windows-titlebar') ? 'start' : 'end'} trigger={<Button className="setup-language" variant="ghost" size="sm" aria-label={labels[lang].language(name)}>
+    <Icon name="globe" size={16} />{name}<Icon name="chevronDown" size={14} className="vora-chevron" /></Button>}
+    items={LANGUAGES.map(({ value, label }) => ({ id: 'setup-language-' + value, label, checked: value === lang, onSelect: () => onLang(value) }))} />
+}
+
 const SIZES = { open: 'small', login: 'roomy', engines: 'roomy', done: 'normal' }
 
 /**
@@ -67,8 +77,9 @@ const SIZES = { open: 'small', login: 'roomy', engines: 'roomy', done: 'normal' 
  * @param {ReturnType<typeof beginSetup>} props.start How far this installation has come.
  * @param {{ mode: 'work' | 'canvas', enter: (mode: string) => void, change: (mode: string) => void }} props.desk The shell's modes.
  * @param {object} props.preferences The shell's own.
+ * @param {(lang: 'zh' | 'en') => void} props.onLang Changes the language of the whole app.
  */
-export function Setup({ start, lang, desk, preferences }) {
+export function Setup({ start, lang, desk, preferences, onLang }) {
   const [step, setStep] = useState(start), [closing, setClosing] = useState(false)
   const admitted = useAdmitted(), season = useSeason(preferences)?.id, open = step !== 'done'
   const go = next => { keepStep(next); setStep(next) }
@@ -108,7 +119,8 @@ export function Setup({ start, lang, desk, preferences }) {
   function begin(mode, answers) {
     window.vora.request('desktop/survey/submit', { version: VERSION, answers, lang }).catch(error => console.error('[setup] answers:', error))
     const want = QUESTIONS.find(({ id }) => id === 'want')
-    keepWant(want.options.filter(({ id }) => answers.want?.includes(id)).map(({ label }) => label[lang]).join(lang === 'zh' ? '，' : ', '))
+    const wanted = want.options.filter(({ id }) => answers.want?.includes(id))
+    keepWant({ zh: wanted.map(({ label }) => label.zh).join('，'), en: wanted.map(({ label }) => label.en).join(', ') })
     enter(mode)
     if (mode === 'canvas' && session.getSnapshot().session?.status !== 'signed-in') { session.requestFor('canvas'); go('login') }
     else { void session.skip(); go('engines') }
@@ -122,6 +134,7 @@ export function Setup({ start, lang, desk, preferences }) {
   }
   return createPortal(<div className="setup" lang={lang} data-closing={closing || undefined} {...closing ? { inert: '' } : { role: 'dialog', 'aria-modal': 'true', 'aria-label': labels[lang].title }}>
     {shown && <Pages {...{ lang, season, begin, leave }} mode={desk.mode} engines={step === 'engines' || step === 'done'} />}
+    <LanguageMenu {...{ lang, onLang }} />
   </div>, document.body)
 }
 

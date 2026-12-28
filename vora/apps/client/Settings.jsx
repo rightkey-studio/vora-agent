@@ -9,6 +9,7 @@ import { AccountSettings } from './account/index.jsx'
 import { Appearance } from './appearance/index.jsx'
 import { Connectors } from './connectors/index.jsx'
 import { Conversation, General } from './general/index.jsx'
+import { LANGUAGES } from './languages.mjs'
 import { Models } from './models/index.jsx'
 import { Personalization, Changes } from './preferences/index.jsx'
 import { ArchivedSettings } from './projects/ArchivedSettings.jsx'
@@ -37,9 +38,9 @@ export function Settings({ t, open, setOpen, tab, setTab, preferences, update, n
       </div>)}</nav>
       <ScrollArea className="pref-content">
         {tab === 'general' && <>
-          <AccountSettings close={() => setOpen(false)} />
+          <AccountSettings close={() => setOpen(false)} lang={lang} />
           <SettingRow label={t.language}><Select id="language" aria-label={t.language} value={preferences.lang}
-            options={[{ value: 'zh', label: '中文' }, { value: 'en', label: 'English' }]}
+            options={LANGUAGES}
             onValueChange={lang => update({ lang })} /></SettingRow>
           <General {...{ lang, preferences, update }} />
         </>}

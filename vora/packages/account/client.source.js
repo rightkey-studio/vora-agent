@@ -12,10 +12,11 @@ import { createDeepSeekAccount } from './deepseek-account.js'
 import { MODEL_WAY_GLYPHS, registerHeroStart } from './hero-start.js'
 import { createModelReadiness } from './model-readiness.js'
 import { createCall, createSessionStore } from './session-store.js'
-import { BOOT_MIN_MS, BOOT_TITLE, BRAND_INNER, STAGE_CSS } from './stage.js'
+import { BOOT_MIN_MS, BRAND_INNER, STAGE_CSS } from './stage.js'
 import { mountSide } from '../theme/live2d/figure.js'
 import { mountSeason } from '../theme/season/scene.js'
 import { STYLES } from './styles.js'
+import { WORDS, Words, said, useWords } from './words.js'
 
 export const inject = ['slots', 'connection']
 const LAUNCHER_PRIORITY = -1
@@ -77,13 +78,14 @@ function PrimaryButton({ label, busy, onClick, quiet = false }) {
 }
 
 function Consent({ agreed, onChange, nudged }) {
+  const t = useWords(), [agree, terms, and, privacy] = t.consent
   return h('div', { className: 'vora-stage-consent' },
-    nudged && h('span', { className: 'vora-stage-bubble', role: 'alert' }, '请先阅读并同意用户协议和隐私政策'),
+    nudged && h('span', { className: 'vora-stage-bubble', role: 'alert' }, t.consentFirst),
     h(Checkbox.Root, { id: 'vora-stage-consent', className: 'vora-stage-check', checked: agreed, onCheckedChange: (value) => onChange(value === true) },
       h(Checkbox.Indicator, { className: 'vora-stage-check-mark' }, h(HugeiconsIcon, { icon: Tick02Icon, size: 10, strokeWidth: 2.5, absoluteStrokeWidth: true, 'aria-hidden': true }))),
-    h('label', { htmlFor: 'vora-stage-consent' }, '我已阅读并同意 ',
-      h('a', { href: LEGAL.terms, target: '_blank', rel: 'noreferrer' }, '用户协议'), ' 和 ',
-      h('a', { href: LEGAL.privacy, target: '_blank', rel: 'noreferrer' }, '隐私政策')))
+    h('label', { htmlFor: 'vora-stage-consent' }, agree,
+      h('a', { href: LEGAL.terms, target: '_blank', rel: 'noreferrer' }, terms), and,
+      h('a', { href: LEGAL.privacy, target: '_blank', rel: 'noreferrer' }, privacy)))
 }
 
 // A text input with its own draft (U-083) and a field-level error bubble out of its top-right corner (U-108).
@@ -103,11 +105,11 @@ function Field({ id, value, onChange, onEnter, error, ...rest }) {
     error && h('span', { id: `${id}-error`, className: 'vora-field-bubble', role: 'alert' }, error))
 }
 
-const fieldError = (state, field) => (state.error?.field === field ? state.error.message : null)
+const fieldError = (state, field, t) => (state.error?.field === field ? said(state.error, t) : null)
 // What the panel says under its title: a panel-level error, a browser sign-in that failed, or the default line.
 function Sub({ state, children }) {
-  const message = state.error && !state.error.field ? state.error.message : state.session?.failure?.message
-  return message ? h('p', { className: 'vora-stage-sub', role: 'alert' }, message) : h('p', { className: 'vora-stage-sub' }, children)
+  const t = useWords(), error = state.error && !state.error.field ? state.error : state.session?.failure
+  return error ? h('p', { className: 'vora-stage-sub', role: 'alert' }, said(error, t)) : h('p', { className: 'vora-stage-sub' }, children)
 }
 const Title = ({ children }) => h('h1', { id: 'vora-stage-title', className: 'vora-stage-title' }, children)
 const methodsOf = (state) => state.session?.methods ?? { email: true, providers: [] }
@@ -115,39 +117,40 @@ const methodsOf = (state) => state.session?.methods ?? { email: true, providers:
 // Signing in is optional (system-architecture §2.1): the first stage offers to go on without it, and a guest asked to
 // sign in for something closes the stage instead (the button or Esc) and stays a guest. Skipping needs no consent.
 function SkipRow({ store, state }) {
+  const t = useWords()
   if (state.prompting) return null
   return h('div', { className: 'vora-stage-links', 'data-single': '' },
-    h('button', { type: 'button', className: 'vora-stage-link', 'data-quiet': '', 'aria-busy': state.busy === 'skip' || undefined, onClick: () => { if (!state.busy) store.skip() } }, state.wanted === 'canvas' ? '先用全能模式' : '暂不登录'))
+    h('button', { type: 'button', className: 'vora-stage-link', 'data-quiet': '', 'aria-busy': state.busy === 'skip' || undefined, onClick: () => { if (!state.busy) store.skip() } }, state.wanted === 'canvas' ? t.withoutCanvas : t.skip))
 }
 
 // What the stage is up for: a new installation, a feature that needs the account, or the canvas mode just chosen.
-const askOf = (state) => state.wanted === 'canvas' ? ['登录 Vora 账号', '画布和出图需要 Vora 账号'] : state.prompting ? ['登录 Vora 账号', '这项功能需要 Vora 账号'] : ['欢迎使用 Vora Agent', null]
+const askOf = (state, t) => state.wanted === 'canvas' ? [t.signInTo, t.forCanvas] : state.prompting ? [t.signInTo, t.forFeature] : [t.welcome, null]
 
 function EmailView({ store, state, guard, draft }) {
-  const [title, why] = askOf(state)
+  const t = useWords(), [title, why] = askOf(state, t)
   const [email, setEmail] = draft
   const methods = methodsOf(state)
   const send = () => guard(() => store.sendCode(email.trim()))
   if (!methods.email) {
     return h(Fragment, null,
       h(Title, null, title),
-      h(Sub, { state }, why ?? '在浏览器里登录 Vora 账号'),
+      h(Sub, { state }, why ?? t.inBrowser),
       h('div', { className: 'vora-stage-actions' },
-        h(PrimaryButton, { label: '在浏览器中登录', busy: state.busy === 'browser', onClick: () => guard(() => store.signInWithBrowser()) }),
+        h(PrimaryButton, { label: t.browser, busy: state.busy === 'browser', onClick: () => guard(() => store.signInWithBrowser()) }),
         h(SkipRow, { store, state })))
   }
   return h(Fragment, null,
     h(Title, null, title),
-    h(Sub, { state }, state.session?.provider === 'mock' ? '模拟登录，不连接 Vora 服务器' : why ?? '登录 Vora 账号，使用 Vora 的全部功能'),
+    h(Sub, { state }, state.session?.provider === 'mock' ? t.mock : why ?? t.about),
     h('div', { className: 'vora-stage-actions' },
       h(Field, {
-        id: 'vora-stage-email', type: 'email', value: email, placeholder: '邮箱', autoComplete: 'email', autoFocus: true, 'aria-label': '邮箱',
-        error: fieldError(state, 'email'), onChange: (value) => { setEmail(value); store.clearError() }, onEnter: send,
+        id: 'vora-stage-email', type: 'email', value: email, placeholder: t.email, autoComplete: 'email', autoFocus: true, 'aria-label': t.email,
+        error: fieldError(state, 'email', t), onChange: (value) => { setEmail(value); store.clearError() }, onEnter: send,
       }),
-      h(PrimaryButton, { label: '获取验证码', busy: state.busy === 'send-code', onClick: send }),
+      h(PrimaryButton, { label: t.sendCode, busy: state.busy === 'send-code', onClick: send }),
       // One way through the browser (2026-12-07): Google, GitHub and the rest are chosen on Vora's own sign-in page.
-      h('div', { className: 'vora-stage-or', 'aria-hidden': 'true' }, h('i'), '或', h('i')),
-      h(PrimaryButton, { label: '在浏览器中登录', quiet: true, busy: state.busy === 'browser', onClick: () => guard(() => store.signInWithBrowser()) }),
+      h('div', { className: 'vora-stage-or', 'aria-hidden': 'true' }, h('i'), t.or, h('i')),
+      h(PrimaryButton, { label: t.browser, quiet: true, busy: state.busy === 'browser', onClick: () => guard(() => store.signInWithBrowser()) }),
       h(SkipRow, { store, state })))
 }
 
@@ -166,7 +169,7 @@ function useCountdown(since) {
 }
 
 function CodeView({ store, state }) {
-  const sent = state.sent ?? { email: '', at: 0 }
+  const t = useWords(), sent = state.sent ?? { email: '', at: 0 }
   const [code, setCode] = useState('')
   const seconds = useCountdown(sent.at)
   const submit = (value = code) => { if (value.trim()) store.signInWithCode(sent.email, value.trim()) }
@@ -178,33 +181,34 @@ function CodeView({ store, state }) {
     if (/^\d{6}$/.test(next) && state.busy !== 'sign-in') submit(next)
   }
   return h(Fragment, null,
-    h(Title, null, '输入验证码'),
-    h(Sub, { state }, `已发送到 ${sent.email}`),
+    h(Title, null, t.enterCode),
+    h(Sub, { state }, t.sentTo(sent.email)),
     h('div', { className: 'vora-stage-actions' },
       h(Field, {
-        id: 'vora-stage-code', value: code, placeholder: '6 位验证码', inputMode: 'numeric', autoComplete: 'one-time-code',
-        autoFocus: true, maxLength: CODE_LENGTH, 'aria-label': '验证码', 'data-code': '', error: fieldError(state, 'code'), onChange: change, onEnter: () => submit(),
+        id: 'vora-stage-code', value: code, placeholder: t.codeHint, inputMode: 'numeric', autoComplete: 'one-time-code',
+        autoFocus: true, maxLength: CODE_LENGTH, 'aria-label': t.code, 'data-code': '', error: fieldError(state, 'code', t), onChange: change, onEnter: () => submit(),
       }),
-      h(PrimaryButton, { label: '登录', busy: state.busy === 'sign-in', onClick: () => submit() }),
+      h(PrimaryButton, { label: t.signIn, busy: state.busy === 'sign-in', onClick: () => submit() }),
       h('div', { className: 'vora-stage-links' },
-        h('button', { type: 'button', className: 'vora-stage-link', onClick: store.changeEmail }, '更换邮箱'),
+        h('button', { type: 'button', className: 'vora-stage-link', onClick: store.changeEmail }, t.changeEmail),
         seconds > 0
-          ? h('span', { className: 'vora-stage-hint' }, `${seconds} 秒后可重新发送`)
-          : h('button', { type: 'button', className: 'vora-stage-link', 'aria-busy': state.busy === 'send-code' || undefined, onClick: () => store.sendCode(sent.email) }, '重新发送'))))
+          ? h('span', { className: 'vora-stage-hint' }, t.resendIn(seconds))
+          : h('button', { type: 'button', className: 'vora-stage-link', 'aria-busy': state.busy === 'send-code' || undefined, onClick: () => store.sendCode(sent.email) }, t.resend))))
 }
 
 // Waiting on the browser: the same line as Vora's consent page (this computer — the browser), a light running along it.
 function BrowserView({ store, state }) {
+  const t = useWords()
   return h(Fragment, null,
-    h(Title, null, '在浏览器中完成登录'),
-    h(Sub, { state }, '已在浏览器打开 Vora，点「授权」后会回到这里'),
-    h('div', { className: 'vora-stage-wire', role: 'status', 'aria-label': '等待浏览器登录' },
+    h(Title, null, t.finish),
+    h(Sub, { state }, t.opened),
+    h('div', { className: 'vora-stage-wire', role: 'status', 'aria-label': t.waiting },
       h('span', { className: 'vora-stage-wire-end' }, h(HugeiconsIcon, { icon: ComputerIcon, size: 18, strokeWidth: 1.5, 'aria-hidden': true })),
       h('span', { className: 'vora-stage-wire-line', 'aria-hidden': 'true' }, h('i')),
       h('span', { className: 'vora-stage-wire-end' }, h(HugeiconsIcon, { icon: Globe02Icon, size: 18, strokeWidth: 1.5, 'aria-hidden': true }))),
     h('div', { className: 'vora-stage-actions' },
-      h(PrimaryButton, { label: '重新打开浏览器', quiet: true, busy: state.busy === 'reopen', onClick: store.reopen }),
-      h('button', { type: 'button', className: 'vora-stage-link', 'aria-busy': state.busy === 'cancel' || undefined, onClick: store.cancel }, '取消')))
+      h(PrimaryButton, { label: t.reopen, quiet: true, busy: state.busy === 'reopen', onClick: store.reopen }),
+      h('button', { type: 'button', className: 'vora-stage-link', 'aria-busy': state.busy === 'cancel' || undefined, onClick: store.cancel }, t.cancel)))
 }
 
 // The panel's content by what is known: nothing yet → "connecting" (or retry); signed out → the address, the code or
@@ -219,18 +223,19 @@ const viewOf = (state, current) => {
 }
 
 function View({ name, store, state, guard, draft }) {
+  const t = useWords()
   if (name === 'login') return h(EmailView, { store, state, guard, draft })
   if (name === 'code') return h(CodeView, { store, state })
   if (name === 'browser') return h(BrowserView, { store, state })
   if (name === 'retry') {
     return h(Fragment, null,
-      h(Title, null, '连接失败'),
-      h('p', { className: 'vora-stage-sub', role: 'alert' }, state.error?.message),
-      h('div', { className: 'vora-stage-actions' }, h(PrimaryButton, { label: '重试', busy: false, onClick: store.refresh })))
+      h(Title, null, t.failed),
+      h('p', { className: 'vora-stage-sub', role: 'alert' }, state.error && said(state.error, t)),
+      h('div', { className: 'vora-stage-actions' }, h(PrimaryButton, { label: t.retry, busy: false, onClick: store.refresh })))
   }
   return h(Fragment, null,
-    h(Title, null, BOOT_TITLE),
-    h('span', { className: 'vora-stage-spinner', role: 'status', 'aria-label': BOOT_TITLE }))
+    h(Title, null, t.connecting),
+    h('span', { className: 'vora-stage-spinner', role: 'status', 'aria-label': t.connecting }))
 }
 
 // The old content fades while the new one rises in its place; the panel itself never changes size.
@@ -252,8 +257,9 @@ function usePollWhileWaiting(store, waiting) {
 }
 
 function Dismiss({ store }) {
-  return h(ShellTooltip, { label: '关闭', keys: ['Esc'], side: 'bottom' },
-    h('button', { type: 'button', className: 'vora-stage-dismiss', 'aria-label': '关闭', onClick: store.dismissSignIn },
+  const t = useWords()
+  return h(ShellTooltip, { label: t.close, keys: ['Esc'], side: 'bottom' },
+    h('button', { type: 'button', className: 'vora-stage-dismiss', 'aria-label': t.close, onClick: store.dismissSignIn },
       h(HugeiconsIcon, { icon: Cancel01Icon, size: 20, strokeWidth: 1.5, absoluteStrokeWidth: true, 'aria-hidden': true })))
 }
 
@@ -295,7 +301,7 @@ function Stage({ store, state, entering, closing, onClosed }) {
 
 // still: in place (the first frame handed over, or a close was called off) · open: shown again after signing out, fading
 // in · closing: fading out for a signed-in user · gone.
-function Gate({ store }) {
+function Gate({ store, lang = 'zh' }) {
   const state = useSession(store)
   const out = admitted(state)
   const [phase, setPhase] = useState(out ? 'gone' : 'still')
@@ -318,7 +324,7 @@ function Gate({ store }) {
     return () => clearTimeout(timer)
   }, [out])
   if (phase === 'gone') return null
-  return createPortal(h(Stage, { store, state: out ? { ...state, ...asked.current } : state, entering: phase === 'open', closing: phase === 'closing', onClosed: () => setPhase('gone') }), document.body)
+  return createPortal(h(Words.Provider, { value: WORDS[lang] }, h(Stage, { store, state: out ? { ...state, ...asked.current } : state, entering: phase === 'open', closing: phase === 'closing', onClosed: () => setPhase('gone') })), document.body)
 }
 
 const icon = (glyph, size) => h(HugeiconsIcon, { icon: glyph, size, strokeWidth: 1.5, absoluteStrokeWidth: true, 'aria-hidden': true })
@@ -334,21 +340,22 @@ function useGlide(layer) {
 
 // Settings › 通用 opens with the Vora account, in the host's preference-row shape: who is signed in and what the
 // account holds on the left, the one account action on the right.
-function AccountRow({ store }) {
+function AccountRow({ store, lang = 'zh' }) {
+  const t = WORDS[lang]
   const state = useSession(store)
   const account = signedIn(state) ? state.session.account : null
   const credits = state.session?.credits
   const detail = account
-    ? [account.email ?? 'Vora 账号', Number.isFinite(credits) ? `积分 ${credits.toLocaleString('en-US')}` : null].filter(Boolean).join(' · ')
-    : '登录后使用 Vora 的功能'
+    ? [account.email ?? t.account, Number.isFinite(credits) ? t.credits(credits.toLocaleString('en-US')) : null].filter(Boolean).join(' · ')
+    : t.whySignIn
   return h('div', { className: 'vora-settings-account' },
     h(Avatar, { account }),
     h('div', { className: 'vora-settings-account-text' },
-      h('div', { className: 'vora-settings-account-name' }, account?.name ?? '未登录'),
+      h('div', { className: 'vora-settings-account-name' }, account?.name ?? t.guest),
       h('div', { className: 'vora-settings-account-detail' }, detail)),
     account
-      ? h(Button, { variant: 'outline', size: 'sm', disabled: state.busy === 'sign-out', onClick: store.signOut }, '退出登录')
-      : h(Button, { variant: 'primary', size: 'sm', onClick: store.requestSignIn }, '登录'))
+      ? h(Button, { variant: 'outline', size: 'sm', disabled: state.busy === 'sign-out', onClick: store.signOut }, t.signOut)
+      : h(Button, { variant: 'primary', size: 'sm', onClick: store.requestSignIn }, t.signIn))
 }
 
 function ensureStyles() {

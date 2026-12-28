@@ -119,6 +119,10 @@
 .setup-vora { position:absolute; left:calc(50% + 6px); bottom:13px; width:280px; height:455px; object-fit:contain; translate:-50% 0; opacity:0; pointer-events:none; transition:opacity 320ms ease-out,width 460ms var(--vora-ease-enter),height 460ms var(--vora-ease-enter) }
 .setup-stage[data-page=engines] .setup-vora { width:350px; height:569px }
 .setup-vora[data-ready] { opacity:1 }
+/* In the window's top band, across from the system's own buttons, which Windows has on the right; it stays while a low window is scrolled. */
+.vora-button.setup-language { position:fixed; z-index:2; top:calc((var(--vora-band) - 28px) / 2); right:16px; height:28px; min-height:28px; padding:0 10px; gap:6px }
+.setup-language[aria-expanded=true] .vora-chevron { transform:rotate(180deg) }
+:root[data-windows-titlebar] .setup-language { right:auto; left:38px }
 
 @keyframes setup-appear { from { opacity:0 } }
 @keyframes setup-fade { to { opacity:0 } }

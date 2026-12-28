@@ -38,13 +38,11 @@ export const STYLES = `
 .vora-stage-dismiss:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover));color:var(--vora-ink,var(--dsw-alias-label-primary))}
 .vora-stage-hint{color:var(--vora-muted,var(--dsw-alias-label-secondary));font-variant-numeric:tabular-nums}
 /* The other ways in: round buttons of one size in one row (U-027, U-052), each named by its tooltip (U-029). */
-.vora-gate-secondary{position:relative;display:grid;place-items:center;width:100%;height:40px;padding:0 24px;border:1px solid var(--vora-line-strong,var(--dsw-alias-border-l3));border-radius:999px;background:transparent;color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms),transform var(--vora-motion-press,160ms ease-out)}
+.vora-gate-secondary{position:relative;display:grid;place-items:center;width:100%;height:40px;padding:0 24px;border:1px solid var(--vora-line-strong,var(--dsw-alias-border-l3));border-radius:999px;background:transparent;color:var(--vora-ink,var(--dsw-alias-label-primary));font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:background-color var(--vora-duration-feedback,150ms)}
 .vora-gate-secondary:hover{background:var(--vora-overlay,var(--dsw-alias-interactive-bg-hover))}
-.vora-gate-secondary:active:not([aria-disabled]){transform:scale(.97)}
 .vora-gate-secondary[aria-busy] .vora-gate-primary-label{color:transparent}
 .vora-gate-secondary[aria-busy]::after{content:"";position:absolute;width:14px;height:14px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:vora-spin .8s linear infinite}
-.vora-gate-primary{position:relative;display:grid;place-items:center;width:100%;height:40px;padding:0 24px;border:0;border-radius:999px;background:var(--vora-primary,var(--dsw-alias-button-primary-fill));color:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted));font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:transform var(--vora-motion-press,160ms ease-out)}
-.vora-gate-primary:active:not([aria-disabled]){transform:scale(.97)}
+.vora-gate-primary{position:relative;display:grid;place-items:center;width:100%;height:40px;padding:0 24px;border:0;border-radius:999px;background:var(--vora-primary,var(--dsw-alias-button-primary-fill));color:var(--vora-on-primary,var(--dsw-alias-label-primary-inverted));font:inherit;font-size:14px;font-weight:500;cursor:pointer}
 .vora-gate-primary[aria-disabled]{cursor:default}
 .vora-gate-primary[aria-busy] .vora-gate-primary-label{color:transparent}
 .vora-gate-primary[aria-busy]::after{content:"";position:absolute;width:14px;height:14px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:vora-spin .8s linear infinite}

@@ -9,7 +9,7 @@ export const session = createSessionStore(createCall({
 
 export const modelSession = modelAccount({ request: (operation, payload) => window.vora.request(operation, payload) })
 
-export function Login() {
+export function Login({ lang }) {
   useEffect(() => {
     const release = ensureStyles()
     const refresh = () => { if (document.visibilityState === 'visible') void session.refresh() }
@@ -28,11 +28,11 @@ export function Login() {
       document.removeEventListener('visibilitychange', refresh)
     }
   }, [])
-  return <Gate store={session} />
+  return <Gate store={session} lang={lang} />
 }
 
-export function AccountSettings({ close }) {
-  return <AccountRow store={session} close={close} />
+export function AccountSettings({ close, lang }) {
+  return <AccountRow store={session} close={close} lang={lang} />
 }
 
 export function Examples({ fill }) {

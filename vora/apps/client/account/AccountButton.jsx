@@ -7,6 +7,7 @@ import { calls, onLine, useCall } from '../call/store.mjs'
 import { useCompanion } from '../companion/settings.mjs'
 import { shortcutLabel, useGeneral } from '../general/index.jsx'
 import { nativeMenuShortcut } from '../general/preferences.mjs'
+import { LANGUAGES } from '../languages.mjs'
 import { tour } from '../tour/state.mjs'
 import { session } from './index.jsx'
 import './account.css'
@@ -17,7 +18,6 @@ const labels = {
   en: { account: (name, credits) => `Account: ${name}${credits ? `, canvas credits ${credits}` : ''}`, guest: 'Not signed in', credits: 'Canvas credits', unread: 'Unavailable',
     theme: 'Theme', themes: { light: 'Light', dark: 'Dark', system: 'System' }, language: 'Language', companion: 'Companion', call: 'Live call', hangUp: 'Hang up', tour: 'Tour', signIn: 'Sign in', settings: 'Settings', signOut: 'Sign out' },
 }
-const LANGUAGES = [{ value: 'zh', label: '中文' }, { value: 'en', label: 'English' }]
 
 /** A menu row whose choices all show at once. The row keeps the focus, so the arrow keys have one meaning in it. */
 function choice({ icon, label, options, value, onChange }) {

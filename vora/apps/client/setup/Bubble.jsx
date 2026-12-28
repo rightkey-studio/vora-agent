@@ -19,12 +19,15 @@ function parse(raw, lang) {
 }
 
 /**
- * Writes a line. One that was heard before stands there at once.
+ * Writes a line. One that was heard before, in either language, stands there at once.
  * @returns {{ plain: string, parts: object[], count: number, writing: boolean, finish: () => void }}
  */
 export function useWriting(raw, lang) {
   const { plain, parts } = parse(raw, lang)
-  const heard = useRef(new Set())
+  const heard = useRef(new Set()), last = useRef({ plain, lang })
+  // What was said is not said again in the other language: it stands there at once.
+  if (last.current.lang !== lang && heard.current.has(last.current.plain)) heard.current.add(plain)
+  last.current = { plain, lang }
   const whole = heard.current.has(plain) || still()
   const [at, setAt] = useState({ plain, count: 0 })
   const count = whole ? plain.length : at.plain === plain ? at.count : 0

@@ -49,7 +49,7 @@ const isExcludedAppFile = name => EXCLUDED_APP_BASENAME.test(name)
 /** Page modules and art that `buildClient` puts into `apps/client`; the Desktop and Host processes never load them. */
 const CLIENT_SOURCES = new Set([
   ...['avatar', 'client.source', 'credit-iris', 'deepseek-account', 'hero-start', 'menu-highlight', 'model-readiness',
-    'model-sources', 'session-store', 'stage-art', 'stage', 'styles'].map(name => `packages/account/${name}.js`),
+    'model-sources', 'session-store', 'stage-art', 'stage', 'styles', 'words'].map(name => `packages/account/${name}.js`),
   'packages/theme/wallpaper.js',
   'packages/theme/live2d',
   'packages/theme/season/scene.js',
