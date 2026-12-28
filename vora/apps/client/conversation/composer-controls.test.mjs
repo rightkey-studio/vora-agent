@@ -194,8 +194,8 @@ test('the model is offered where it is missing, fetched only when asked for, and
   for (const [state, text, button] of [
     [{ phase: 'checking', loaded: TOTAL }, '正在校验', '取消下载'],
     [{ phase: 'missing', loaded: 96_200_000 }, '上次下载到 96 MB', '继续'],
-    [{ phase: 'missing', loaded: 96_200_000, reason: 'offline' }, '网络断开了，已下载的部分还在', '继续'],
-    [{ phase: 'missing', reason: 'offline' }, '连不上下载服务，请检查网络后重试', '重试'],
+    [{ phase: 'queued' }, '排队中，共 240 MB', '取消下载'],
+    [{ phase: 'waiting', loaded: 96_200_000 }, '网络断开，恢复后自动继续', '取消下载'],
     [{ phase: 'missing', reason: 'unavailable' }, '下载来源暂时不可用，请稍后重试', '重试'],
     [{ phase: 'missing', reason: 'corrupt' }, '文件不完整，已删除', '重新下载'],
     [{ phase: 'missing', reason: 'disk', short: 160_000_000 }, '磁盘空间不足，还需要 160 MB', '重试'],

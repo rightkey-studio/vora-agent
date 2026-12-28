@@ -51,6 +51,7 @@ export async function buildClient(directory) {
   cpSync(join(root, 'packages/theme/live2d/packs'), join(directory, 'live2d'), { recursive: true })
   cpSync(join(root, 'packages/companion/art'), join(directory, 'companion'), { recursive: true })
   copyFileSync(join(root, 'apps/client/call/ringback.mp3'), join(directory, 'ringback.mp3'))
+  cpSync(join(root, 'apps/client/voice/samples'), join(directory, 'voices'), { recursive: true })
   // An audio worklet is loaded by address.
   copyFileSync(join(root, 'apps/client/conversation/dictation-worklet.mjs'), join(directory, 'dictation-worklet.mjs'))
   copyFileSync(join(root, 'packages/theme/live2d/LICENSE'), join(directory, 'live2d-studio-LICENSE.txt'))

@@ -3,7 +3,7 @@
 .setup[data-closing] { opacity:0; pointer-events:none }
 /* As large as the window opens; both grow for the engines. */
 .setup-stage { box-sizing:border-box; display:grid; grid-template:minmax(0,1fr) / 632px minmax(0,1fr); width:min(960px,100%); height:456px; margin:auto; transition:width 460ms var(--vora-ease-enter),height 460ms var(--vora-ease-enter) }
-.setup-stage[data-page=engines] { width:min(1040px,100%); height:680px }
+.setup-stage[data-page=engines] { width:min(1040px,100%); height:760px }
 .setup-left { position:relative; z-index:1; display:grid; grid-template-rows:auto minmax(0,1fr) 36px; gap:20px; min-width:0; min-height:0; padding:52px 0 36px 48px }
 /* The first page is one bubble with its button, in the middle. */
 .setup-stage[data-page=welcome] .setup-left { grid-template-rows:auto; align-content:center; padding-block:0 }
@@ -59,7 +59,7 @@
 /* The new choices come in after each other, from the side the page comes from. */
 .setup-page :is(.setup-option,.setup-mode,.setup-note) { animation:setup-come 380ms var(--vora-ease-enter) calc(120ms + var(--at,0) * 24ms) backwards }
 
-.setup-list { position:relative; container-type:inline-size }
+.setup-list { --row:65px; position:relative; container-type:inline-size }
 .setup-around { position:absolute; border-radius:50%; box-shadow:inset 0 0 0 1px var(--vora-line); transition:opacity 260ms ease-out,scale 420ms var(--vora-ease-enter); animation:setup-around 420ms var(--vora-ease-enter) 200ms backwards }
 .setup-around::before { content:""; position:absolute; inset:-60px; border-radius:50%; background:radial-gradient(closest-side,color-mix(in srgb,var(--vora-glow) 22%,transparent),transparent) }
 .setup-around::after { content:""; position:absolute; inset:-1px; border-radius:50%; background:conic-gradient(transparent 50%,var(--vora-ink)); mask:radial-gradient(closest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2px)); animation:setup-turn 1.6s linear infinite }
@@ -70,8 +70,8 @@
 .setup-engine::before { content:""; position:absolute; inset:0 0 -1px; border-radius:var(--vora-radius-input); background:var(--vora-hover); opacity:0; transition:opacity 300ms }
 .setup-engine[data-best]::before { opacity:1 }
 .setup-list .setting-item-row[data-expandable]::before,.setup-list button.setting-item-head::after { inset:0 }
-.setup-list .setting-item-row,.setup-default .setting-row { box-sizing:border-box; min-height:69px; padding:8px 12px; transition:min-height 240ms var(--vora-ease-enter) }
-.setup-list:has(.setting-item[data-open]) :is(.setting-item-row,.setup-default .setting-row) { min-height:61px }
+.setup-list .setting-item-row,.setup-default .setting-row { box-sizing:border-box; min-height:calc(var(--row) - 1px); padding:8px 12px; transition:min-height 240ms var(--vora-ease-enter) }
+.setup-list:has(.setting-item[data-open]) :is(.setting-item-row,.setup-default .setting-row) { min-height:calc(var(--row) - 7px) }
 .setup-engine .setting-item-head small { white-space:normal }
 .setup-list .setting-status { width:64px }
 .setup-list:lang(en) .setting-status { width:88px }
@@ -96,6 +96,13 @@
 .setup-default:not([data-shown]) { visibility:hidden; opacity:0 }
 .setup-default .setting-row { border:0 }
 .setup-default .vora-select { max-width:240px }
+.setup-extra { display:grid; gap:8px; margin-top:auto; transition:opacity 300ms }
+.setup-extra:not([data-shown]) { visibility:hidden; opacity:0 }
+.setup-extra > p { display:flex; align-items:baseline; gap:8px; margin:0; padding:0 12px }
+.setup-extra > p small { color:var(--vora-muted); font-size:var(--vora-caption); font-variant-numeric:tabular-nums }
+.setup-extra .setup-options { grid-auto-rows:56px }
+.setup-page .setup-extra .setup-option { animation:none }
+.setup-extra small[data-tone=error] { color:var(--vora-error) }
 .setup-key { display:grid; grid-template-columns:minmax(0,1fr) 112px; gap:16px; align-items:center }
 .setup-key :is(.vora-input,.vora-button) { height:32px; min-height:32px }
 /* The two buttons are equally wide and end on the bubble's edges, so the steps between them stand in the middle. */
@@ -124,6 +131,12 @@
 @keyframes setup-edge { to { stroke-dashoffset:-100 } }
 @keyframes setup-close { from { stroke-dashoffset:100; opacity:1 } 60% { stroke-dashoffset:0; opacity:1 } to { stroke-dashoffset:0; opacity:0 } }
 
+/* A screen too low for the window: the engines move together, and what still does not fit is scrolled to. */
+@media (height < 760px) {
+  .setup-stage[data-page=engines] { height:auto; min-height:min(672px,100%) }
+  .setup-stage[data-page=engines] .setup-left { gap:12px; padding-block:28px 20px }
+  .setup-list { --row:62px }
+}
 /* Too narrow for the two of them: the choices stay. */
 @media (width < 940px) {
   .setup-stage { grid-template-columns:minmax(0,680px); justify-content:center }

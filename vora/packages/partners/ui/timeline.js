@@ -23,7 +23,7 @@ const ITEM_KINDS = { user: 'user', assistant: 'assistant', plan: 'plan', approva
 export function buildTimeline(messages) {
   const items = []
   let work = null
-  // The calls that sent off a sub-agent, by ID, and those of this turn without a result.
+  // The calls whose rows may come after the work they belong to, by ID, and those of this turn without a result.
   const agents = new Map()
   const atWork = new Set()
   for (const message of messages) {
@@ -48,6 +48,8 @@ export function buildTimeline(messages) {
       continue
     }
     if (!WORK_ROLES.has(message.role)) {
+      // The partner spoke by calling a tool: the result of the call comes after its words and still belongs to the call.
+      if (message.content.spoken) for (const step of work?.steps ?? []) if (step.use?.toolUseId && !step.result) expect(step)
       work = null
       items.push({ kind: start ? 'start' : ITEM_KINDS[message.role] ?? 'notice', key: message.id, seqs: [message.seq], message })
       continue
@@ -64,6 +66,9 @@ export function buildTimeline(messages) {
 
   function enlist(step) {
     step.children = []
+    expect(step)
+  }
+  function expect(step) {
     agents.set(step.use.toolUseId, step)
     atWork.add(step.use.toolUseId)
   }

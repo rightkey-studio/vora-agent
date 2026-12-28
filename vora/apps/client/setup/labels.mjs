@@ -25,6 +25,8 @@ export const labels = {
     piNeedsKey: '进入后在设置里填写密钥，由它运行', outdated: (version, minimum) => `当前 ${version}，需要 ${minimum} 以上`,
     signingIn: '在打开的浏览器里完成登录', preparing: '准备中', updating: '正在更新', step: text => text + '…', unread: '没有读到它的状态', disconnected: name => `${name} 自己的登录和对话历史都还在`,
     installFailed: reason => reason ? `安装失败：${reason}` : '安装失败，请重试', updateFailed: reason => reason ? `更新失败：${reason}` : '更新失败，请重试', loginFailed: reason => reason ?? '登录没有完成，请重试',
+    extra: { title: '语音功能', optional: '可选，以后也能在设置里下载', total: total => `进入后在后台下载，共 ${total}`, short: short => `磁盘空间不足，还需要 ${short}`,
+      input: { name: '语音输入', about: total => `边说边出字，约 ${total}` }, message: { name: '语音消息', about: total => `伙伴能发语音给你，约 ${total}` } },
     model: { modelHint: '正在读取模型…', modelFailed: '还没有读到模型，正在重试', noEngine: '接好上面任意一个引擎后可选', modelFrom: name => `来自${/^[a-z]/iu.test(name) ? ' ' : ''}${name}，以后可以在设置里换` },
     lines: {
       looking: { work: '我要靠 AI 引擎来思考和动手，先看看这台电脑上==有没有现成的==。', canvas: '出图用 Vora 的模型，和我聊天要靠 AI 引擎。先看看电脑上==有没有现成的==。' },
@@ -62,6 +64,8 @@ export const labels = {
     piNeedsKey: 'Add a key for it in Settings later', outdated: (version, minimum) => `Version ${version}. Needs ${minimum} or later`,
     signingIn: 'Finish signing in in your browser', preparing: 'Preparing', updating: 'Updating', step: text => text + '…', unread: 'Its state could not be read', disconnected: name => `Your ${name} sign-in and history are kept`,
     installFailed: reason => reason ? `Not installed: ${reason}` : 'Not installed. Try again', updateFailed: reason => reason ? `Not updated: ${reason}` : 'Not updated. Try again', loginFailed: reason => reason ?? 'Sign-in was not completed. Try again',
+    extra: { title: 'Voice', optional: 'Optional. You can add it later in Settings', total: total => `Downloads in the background once you are in, ${total}`, short: short => `Needs ${short} more disk space`,
+      input: { name: 'Voice input', about: total => `Types as you speak, ${total}` }, message: { name: 'Voice messages', about: total => `Partners talk to you, ${total}` } },
     model: { modelHint: 'Reading the models…', modelFailed: 'No models yet. Trying again', noEngine: 'Connect any engine above to choose one', modelFrom: name => `From ${name}. You can change it in Settings` },
     lines: {
       looking: { work: 'I need an AI engine to think and act. Let me see ==what this computer already has==.', canvas: 'Pictures use Vora’s models, but I need an AI engine to talk. Let me see ==what is already here==.' },

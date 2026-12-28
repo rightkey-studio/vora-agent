@@ -10,18 +10,18 @@ const KINDS = {
   read: 'read', read_image: 'read', view_image: 'read',
   glob: 'search', grep: 'search', web_search: 'web', web_fetch: 'open',
   write: 'write', edit: 'edit', str_replace_editor: 'edit', apply_patch: 'edit', file_change: 'edit',
-  skill: 'skill', subagent: 'delegate', image_generation: 'image',
+  skill: 'skill', subagent: 'delegate', image_generation: 'image', send_voice: 'voice',
 }
 const VERBS = {
   zh: {
     run: ['正在运行', '已运行'], read: ['正在读取', '已读取'], search: ['正在搜索', '已搜索'], web: ['正在搜索网页', '已搜索网页'],
     open: ['正在打开', '已打开'], write: ['正在写入', '已写入'], edit: ['正在编辑', '已编辑'], skill: ['正在加载技能', '已加载技能'],
-    delegate: ['正在委派', '已委派'], image: ['正在生成图片', '已生成图片'], use: ['正在使用', '已使用'],
+    delegate: ['正在委派', '已委派'], image: ['正在生成图片', '已生成图片'], voice: ['正在发语音', '已发语音'], use: ['正在使用', '已使用'],
   },
   en: {
     run: ['Running', 'Ran'], read: ['Reading', 'Read'], search: ['Searching', 'Searched'], web: ['Searching the web', 'Searched the web'],
     open: ['Opening', 'Opened'], write: ['Writing', 'Wrote'], edit: ['Editing', 'Edited'], skill: ['Loading skill', 'Loaded skill'],
-    delegate: ['Delegating', 'Delegated'], image: ['Generating image', 'Generated image'], use: ['Using', 'Used'],
+    delegate: ['Delegating', 'Delegated'], image: ['Generating image', 'Generated image'], voice: ['Sending a voice message', 'Sent a voice message'], use: ['Using', 'Used'],
   },
 }
 const EXPLORING = new Set(['read', 'search'])
@@ -65,6 +65,7 @@ export function describeTool(step, running, lang = 'zh') {
           : kind === 'skill' ? oneLine(args.name ?? args.skill)
             : kind === 'delegate' ? oneLine(args.description) || oneLine(args.prompt)
               : kind === 'use' ? toolName(step)
+              : kind === 'voice' ? ''
                 : files.length ? files.join(lang === 'en' ? ', ' : '、') : fileName(args.file_path ?? args.path)
   return { verb: VERBS[lang][kind][running ? 0 : 1], target }
 }

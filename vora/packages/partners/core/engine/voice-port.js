@@ -1,5 +1,5 @@
 import { PartnerError } from '../partners/errors.js'
-import { partnerVoice, withPartnerVoice } from './capabilities.js'
+import { partnerSpeaker, partnerVoice, withPartnerSpeaker, withPartnerVoice } from './capabilities.js'
 import { partnerPromptParts } from './prompt.js'
 
 // What a voice reply carries back: the conclusion, read aloud by the voice model.
@@ -32,6 +32,14 @@ export class VoicePort {
   setVoice(partnerId, voice) {
     this.registry.update(partnerId, { capabilities: capabilities => withPartnerVoice(capabilities, voice) })
     return partnerVoice(this.registry.capabilities(partnerId))
+  }
+
+  /** Who says the partner's voice messages. */
+  speaker(partnerId) { return partnerSpeaker(this.registry.capabilities(partnerId)) }
+
+  setSpeaker(partnerId, speaker) {
+    this.registry.update(partnerId, { capabilities: capabilities => withPartnerSpeaker(capabilities, speaker) })
+    return this.speaker(partnerId)
   }
 
   // The newest lines of the partner's own chat with the user, oldest first.

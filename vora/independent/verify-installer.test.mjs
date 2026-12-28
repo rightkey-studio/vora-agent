@@ -32,6 +32,7 @@ import {
   verifySpeechEngine,
   verifyNoOfficialUi,
 } from './verify-installer.mjs'
+import { speechProgramOf } from './speech-program.mjs'
 
 const ENGINE_VERSION = release.upstream.tag.slice('dsh-v'.length)
 
@@ -157,7 +158,7 @@ function createSyntheticApp(t, { target = 'mac-arm64', useAsar = false, extraApp
   const { sha256 } = createSyntheticRuntime(runtimeDir, target)
 
   const speech = Object.fromEntries(['packages/speech/worker.mjs', 'node_modules/sherpa-onnx-node/package.json',
-    `node_modules/sherpa-onnx-${{ 'mac-arm64': 'darwin-arm64', 'mac-x64': 'darwin-x64', 'win-x64': 'win-x64' }[target]}/sherpa-onnx.node`].map(file => [file, '{}\n']))
+    `node_modules/sherpa-onnx-${{ 'mac-arm64': 'darwin-arm64', 'mac-x64': 'darwin-x64', 'win-x64': 'win-x64' }[target]}/sherpa-onnx.node`, speechProgramOf(target)].filter(Boolean).map(file => [file, '{}\n']))
   const appFiles = {
     'package.json': JSON.stringify({
       name: 'vora-agent',
@@ -453,12 +454,14 @@ test('verifyInstaller validates artifacts directory with the update manifest, ni
   assert.throws(() => verifyChannelMetadata(ymlPath), /SHA-512 mismatch/)
 })
 
-test('the speech recognizer is packed for its platform, outside the archive', () => {
-  const files = (native, unpacked = true) => new Map(['packages/speech/worker.mjs', 'node_modules/sherpa-onnx-node/package.json', ...native.flatMap(name => [`node_modules/${name}/package.json`, `node_modules/${name}/sherpa-onnx.node`])].map(name => [name, { unpacked }]))
+test('the speech recognizer and the speech program are packed for their platform, outside the archive', () => {
+  const files = (native, unpacked = true, program = 'speech.exe') => new Map(['packages/speech/worker.mjs', `packages/speech/bin/${program}`, 'node_modules/sherpa-onnx-node/package.json', ...native.flatMap(name => [`node_modules/${name}/package.json`, `node_modules/${name}/sherpa-onnx.node`])].map(name => [name, { unpacked }]))
   verifySpeechEngine(files(['sherpa-onnx-win-x64']), 'asar', 'win-x64')
   assert.throws(() => verifySpeechEngine(files(['sherpa-onnx-win-x64'], false), 'asar', 'win-x64'), /cannot be loaded/)
-  assert.throws(() => verifySpeechEngine(files(['sherpa-onnx-darwin-arm64']), 'dir', 'mac-x64'), /Missing speech recognizer file: node_modules\/sherpa-onnx-darwin-x64/)
-  assert.throws(() => verifySpeechEngine(files(['sherpa-onnx-darwin-arm64', 'sherpa-onnx-darwin-x64']), 'dir', 'mac-arm64'), /foreign package/)
+  assert.throws(() => verifySpeechEngine(files(['sherpa-onnx-darwin-arm64']), 'dir', 'mac-x64'), /Missing speech file: node_modules\/sherpa-onnx-darwin-x64/)
+  assert.throws(() => verifySpeechEngine(files(['sherpa-onnx-darwin-arm64', 'sherpa-onnx-darwin-x64'], true, 'speech'), 'dir', 'mac-arm64'), /foreign package/)
+  assert.throws(() => verifySpeechEngine(files(['sherpa-onnx-darwin-arm64']), 'dir', 'mac-arm64'), /Missing speech file: packages\/speech\/bin\/speech/)
+  verifySpeechEngine(files(['sherpa-onnx-darwin-x64']), 'dir', 'mac-x64')
 })
 
 test('stageAppDirectory and builder-config include migration modules and brand.mjs without test files', async t => {

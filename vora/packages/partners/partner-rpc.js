@@ -49,7 +49,7 @@ const optionalText = (value, label) => {
 
 function preview(message) {
   if (!message) return null
-  return { role: message.role, text: message.content.text ?? '', images: message.content.images?.length ?? 0, files: message.content.files?.length ?? 0, createdAt: message.createdAt }
+  return { role: message.role, text: message.content.text ?? '', ...(message.content.spoken ? { spoken: true } : {}), images: message.content.images?.length ?? 0, files: message.content.files?.length ?? 0, createdAt: message.createdAt }
 }
 
 export function createPartnerRpc({ registry, conductor, feed, settings, suggestions, engines, groups = null }) {
@@ -385,9 +385,9 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       return {}
     },
     'partners/create': async payload => {
-      const choices = fields('partners/create', payload, ['name'], ['avatar', 'jobTitle', 'description', 'soul', 'projects', 'disabledApps', 'disabledSkills', 'disabledConnectors', 'model', 'system'])
+      const choices = fields('partners/create', payload, ['name'], ['avatar', 'jobTitle', 'description', 'soul', 'projects', 'disabledApps', 'disabledSkills', 'disabledConnectors', 'model', 'speaker', 'system'])
       text(choices.name, '名字')
-      for (const [key, label] of [['avatar', '头像'], ['jobTitle', '岗位'], ['description', '岗位职责'], ['soul', '性格']]) optionalText(choices[key], label)
+      for (const [key, label] of [['avatar', '头像'], ['jobTitle', '岗位'], ['description', '岗位职责'], ['soul', '性格'], ['speaker', '音色']]) optionalText(choices[key], label)
       for (const key of ['projects', 'disabledApps', 'disabledSkills', 'disabledConnectors']) if (choices[key] !== undefined) texts(choices[key], key)
       if (choices.system !== undefined) assertLeaves(choices.system)
       const model = choices.model === undefined ? undefined : fields('partners/create', choices.model, ['engine', 'provider', 'model'], ['reasoningEffort'])

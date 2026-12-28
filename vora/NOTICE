@@ -58,5 +58,19 @@ The model it uses is not part of this product; the user downloads it:
   Licensed under the FunASR Model Open Source License Agreement 1.1 and
   https://github.com/QwenAudio/SenseVoice/blob/main/MODEL_LICENSE.md
 
+Voice messages are said by speech.cpp, whose program contains ggml, cpp-httplib
+and miniaudio (packages/speech/speech.cpp-LICENSE.txt):
+
+  speech.cpp
+  Copyright (c) 2026 Sakasegawa
+  Licensed under the MIT License
+
+The model it uses is not part of this product; the user downloads it. The voice
+samples in apps/client/voice/samples were made with it:
+
+  Qwen3-TTS 0.6B CustomVoice, by the Qwen team of Alibaba Cloud
+  https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
+  Licensed under the Apache License, Version 2.0
+
 Third-party components bundled by individual packages keep their own notices
 next to them (for example THIRD_PARTY_NOTICES.md and *-LICENSE.md files).

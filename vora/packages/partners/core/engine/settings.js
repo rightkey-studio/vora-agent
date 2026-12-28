@@ -3,7 +3,7 @@ import { PartnerError } from '../partners/errors.js'
 import { assertLeaves } from '../partners/abilities.js'
 import { spawn } from 'node:child_process'
 import { basename } from 'node:path'
-import { disabledApps, disabledConnectors, disabledSkills, memoryEnabled, quickModel, withApp, withConnector, withMemory, withPrimaryRoute, withQuickModel, withSkill } from './capabilities.js'
+import { disabledApps, disabledConnectors, disabledSkills, memoryEnabled, quickModel, withApp, withConnector, withMemory, withPartnerSpeaker, withPrimaryRoute, withQuickModel, withSkill } from './capabilities.js'
 import { PERMISSION_ASK, PERMISSION_MODES, permissionOf } from './permissions.js'
 import { listFolderFiles } from './folder-files.js'
 
@@ -61,7 +61,7 @@ export class PartnerSettings {
    * @param {{ engine: string, provider: string, model: string, reasoningEffort?: string }} [choices.model]
    * @param {Record<string, 'off' | 'ask' | 'always'>} [choices.system] - how far it may go with the system abilities; asked first where nothing is said.
    */
-  async create({ name, avatar, jobTitle, description, soul, projects, disabledApps: apps = [], disabledSkills: skills = [], disabledConnectors: connectors = [], model, system }) {
+  async create({ name, avatar, jobTitle, description, soul, projects, disabledApps: apps = [], disabledSkills: skills = [], disabledConnectors: connectors = [], model, speaker, system }) {
     if (avatar !== undefined && !avatar.startsWith('gallery:')) throw new PartnerError('invalid-avatar', '新建时只能选图库里的头像')
     if (system) assertLeaves(system)
     for (const id of apps) this.assertApp(id)
@@ -70,6 +70,7 @@ export class PartnerSettings {
     for (const id of apps) capabilities = withApp(capabilities, id, false)
     for (const skill of skills) capabilities = withSkill(capabilities, skill, false)
     for (const id of connectors) capabilities = withConnector(capabilities, id, false)
+    if (speaker !== undefined) capabilities = withPartnerSpeaker(capabilities, speaker)
     if (model) {
       const { route } = await this.offeredRoute(this.newRoute(model.engine), model)
       capabilities = withPrimaryRoute(capabilities, route)

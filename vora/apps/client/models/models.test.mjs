@@ -38,7 +38,7 @@ test('One page holds the default model, every engine with its models, and the ke
   })
   const script = result.outputFiles.find(file => file.path.endsWith('.js')).text
   assert.doesNotMatch(script, /__ModuleLoader__|@deepseek-ai\/|--(?:dsw|dsh|sdsh)-/)
-  const dom = new JSDOM('<html lang="zh"><body><div id="root"></div></body></html>', { pretendToBeVisual: true, runScripts: 'outside-only' })
+  const dom = new JSDOM('<html lang="zh"><body><div id="root"></div></body></html>', { url: 'https://vora.test/', pretendToBeVisual: true, runScripts: 'outside-only' })
   const { window } = dom
   const { document } = window
   t.after(() => { window.unmount?.(); window.close() })

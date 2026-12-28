@@ -33,7 +33,7 @@ async function until(check) {
 }
 
 /** A page with one partner, whose Host does with a message what `send` says. */
-async function page(t, { messages = [], running = false, send, clear, status = 'unknown', kept, begins, first = null, noted = null, model = 'm', armed, moves }) {
+async function page(t, { messages = [], running = false, send, clear, status = 'unknown', kept, begins, first = null, noted = null, model = 'm', armed, moves, voice }) {
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://fixture.invalid/', pretendToBeVisual: true, runScripts: 'outside-only' })
   const { document } = window
   t.after(() => { window.dispose?.(); window.close() })
@@ -54,6 +54,7 @@ async function page(t, { messages = [], running = false, send, clear, status = '
       case 'draft/get': return { revision: 0, text: '' }
       case 'draft/save': return { revision: payload.revision + 1 }
       case 'partners/chat': return host.chat
+      case 'voice/message': case 'voice/message/audio': case 'voice/message/heard': case 'voice/speech': case 'voice/speech/download': case 'voice/speech/remove': return voice(method, payload)
       case 'partners/warm': case 'partners/interrupt': case 'partners/work/stop': return {}
       case 'partners/status': return { status }
       case 'partners/send': return send(payload)
@@ -302,7 +303,73 @@ test('the card of what she noted changes it where it stands', async t => {
   assert.deepEqual(asked(host, 'partners/first-talk/set'), [{ chatId: 'clara', call: '阿堡' }])
 })
 
+const SPOKEN = { id: 'v', seq: 2, role: 'assistant', content: { text: '在呢。\n\n我一直都在。', quick: 1, spoken: { speaker: 'serena', language: 'zh' } }, createdAt: 2 }
 const WISH = { id: 'm', seq: 1, role: 'user', content: { text: '发条语音给我' }, createdAt: 1 }
+const READY = { phase: 'ready', seconds: 4.4, levels: Array(36).fill(.5), heard: false }
+const labelled = (document, start) => [...document.querySelectorAll('button')].find(node => node.getAttribute('aria-label')?.startsWith(start))
+function withSound(window) {
+  const sounds = []
+  window.URL.createObjectURL = () => 'blob:sound'
+  window.URL.revokeObjectURL = () => {}
+  window.Audio = class {
+    constructor(address) { this.address = address; this.duration = 4.4; this.currentTime = 0; sounds.push(this) }
+    async play() { this.onplay() }
+    pause() { this.onpause() }
+  }
+  return sounds
+}
+
+test('a voice message is one bubble that plays, pauses, shows its words and is marked until it was played', async t => {
+  const { window, document, host } = await page(t, { messages: [WISH, SPOKEN], voice: method => method === 'voice/message' ? READY : method === 'voice/message/audio' ? { audio: new Uint8Array(4), mediaType: 'audio/wav' } : {} })
+  const sounds = withSound(window)
+  await until(() => labelled(document, '播放语音'))
+  assert.equal(labelled(document, '播放语音').getAttribute('aria-label'), '播放语音，4 秒')
+  assert.deepEqual([said(document), Boolean(document.querySelector('.pt-unheard'))], [['0:04'], true])
+  labelled(document, '播放语音').click()
+  await until(() => labelled(document, '暂停语音'))
+  assert.equal(document.querySelector('.pt-unheard'), null)
+  assert.equal(asked(host, 'voice/message/heard').length, 1)
+  sounds[0].currentTime = 2.2
+  sounds[0].ontimeupdate()
+  await until(() => document.querySelectorAll('.pt-wave [data-past]').length === 18)
+  labelled(document, '暂停语音').click()
+  await until(() => labelled(document, '播放语音'))
+  labelled(document, '播放语音').click()
+  await until(() => labelled(document, '暂停语音'))
+  sounds[0].onended()
+  await until(() => labelled(document, '播放语音') && !document.querySelector('.pt-wave [data-past]'))
+  assert.equal(sounds.length, 1, 'going on is the same sound')
+  document.querySelector('.pt-voice').dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, clientX: 5, clientY: 5 }))
+  await until(() => [...document.querySelectorAll('[role="menuitem"]')].some(node => node.textContent === '转文字'))
+  const items = [...document.querySelectorAll('[role="menuitem"]')]
+  assert.ok(['复制文字', '引用'].every(label => items.some(node => node.textContent === label)))
+  items.find(node => node.textContent === '转文字').click()
+  await until(() => document.querySelector('.pt-voice-words')?.textContent === '在呢。\n\n我一直都在。')
+})
+
+test('the first voice message offers the download in its place and turns into the message there', async t => {
+  const missing = { phase: 'missing', loaded: 0, total: 873_894_144 }
+  const { document, host, tell } = await page(t, { messages: [WISH, SPOKEN], voice: method => method === 'voice/message' ? { phase: 'model' } : method === 'voice/speech/download' ? { ...missing, phase: 'downloading' } : missing })
+  await until(() => document.querySelector('.pt-install .pc-card-actions'))
+  assert.match(document.querySelector('.pt-install').textContent, /约 874 MB，只需下载一次/u)
+  assert.equal(asked(host, 'voice/speech/download').length, 0, 'nothing is downloaded unasked')
+  button(document, '下载').click()
+  await until(() => button(document, '取消下载'))
+  const row = document.querySelector('.pt-install').closest('.pt-row')
+  tell({ type: 'voice.speech', model: { ...missing, phase: 'downloading', loaded: 437_000_000 } })
+  await until(() => document.querySelector('.pt-install').textContent.includes('437 MB / 874 MB'))
+  tell({ type: 'voice.message', chatId: 'clara', id: 'v', view: { phase: 'making' } })
+  await until(() => document.querySelector('.gc-typing'))
+  tell({ type: 'voice.message', chatId: 'clara', id: 'v', view: READY })
+  await until(() => labelled(document, '播放语音'))
+  assert.ok(document.querySelector('.pt-voice').closest('.pt-row') === row)
+})
+
+test('a voice message whose sound cannot be made is read', async t => {
+  const { document } = await page(t, { messages: [WISH, SPOKEN], voice: () => ({ phase: 'failed' }) })
+  await until(() => said(document)[0]?.includes('我一直都在'))
+  assert.equal(document.querySelector('.pt-voice'), null)
+})
 
 test('what a partner did after it spoke is looked at beside its last words', async t => {
   const { document } = await page(t, { messages: [WISH, { id: 'a', seq: 2, role: 'assistant', content: { text: '好。\n\n我记下来。' }, createdAt: 2 },

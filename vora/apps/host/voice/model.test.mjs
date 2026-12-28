@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createDictations } from './dictation.mjs'
+import { createLine } from './line.mjs'
 import { createModel } from './model.mjs'
 
 const BIG = randomBytes(400_000), SMALL = randomBytes(900)
@@ -24,11 +25,12 @@ async function setUp(t, { sources = ['a'], freeBytes = async () => 1e12 } = {}) 
     response.writeHead(from ? 206 : 200, from ? { 'content-range': `bytes ${from}-${data.length - 1}/${data.length}` } : {}).end(data.subarray(from))
   })
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-  const make = () => createModel({ home, files: FILES, sources: sources.map(name => `http://127.0.0.1:${server.address().port}/${name}/`), freeBytes, emit: view => seen.push(view) })
+  Object.assign(site, { server, address: `http://127.0.0.1:${server.address().port}/` })
+  const make = options => createModel({ home, source: { folder: 'model-1', files: FILES, sources: sources.map(name => `http://127.0.0.1:${server.address().port}/${name}/`) }, freeBytes, offlineMs: 50, emit: view => seen.push(view), ...options })
   const model = make(), made = [model]
   t.after(async () => { await Promise.all(made.map(one => one.close())); server.closeAllConnections(); server.close(); rmSync(home, { recursive: true, force: true }) })
-  const settled = async (one = model) => { while (['downloading', 'checking'].includes(one.view().phase)) await delay(5); return one.view() }
-  return { home, model, make: () => { const next = make(); made.push(next); return next }, asked, seen, site, settled }
+  const settled = async (one = model) => { while (['queued', 'downloading', 'waiting', 'checking'].includes(one.view().phase)) await delay(5); return one.view() }
+  return { home, model, make: options => { const next = make(options); made.push(next); return next }, asked, seen, site, settled }
 }
 /** Sends the first half and then nothing, so that the download stands still. */
 const half = sent => ({ name, response, data }) => {
@@ -64,34 +66,61 @@ test('cancelling drops what was brought, and it can be started again', async t =
   assert.equal((await settled()).phase, 'ready')
 })
 
-test('what an earlier run left is not taken for the model and is continued', async t => {
+test('what was asked for goes on when the app is opened again, and nothing else does', async t => {
   const { model, make, asked, site, settled } = await setUp(t)
   site.answer = half()
   model.download()
   await until(() => model.view().loaded === 200_000)
   await model.close()
   const next = make()
-  assert.deepEqual([next.ready(), next.view()], [false, { phase: 'missing', loaded: 200_000, total: TOTAL }], 'it does not go on by itself')
+  assert.deepEqual([next.ready(), next.view()], [false, { phase: 'missing', loaded: 200_000, total: TOTAL }])
   site.answer = null
-  next.download()
+  next.resume()
   assert.equal((await settled(next)).phase, 'ready')
   assert.deepEqual(asked, ['a/model.onnx@0', 'a/model.onnx@200000', 'a/tokens.txt@0'])
+  await next.remove()
+  next.resume()
+  assert.equal(next.view().phase, 'missing', 'what was removed is not brought back')
 })
 
-test('a line that breaks off is taken up again, and a dead one keeps what there is', { timeout: 20_000 }, async t => {
-  const { model, asked, site, settled } = await setUp(t)
+test('a line that breaks off is taken up again, and without a network it waits for one', { timeout: 20_000 }, async t => {
+  const { model, asked, seen, site, settled } = await setUp(t)
   let broken = 0
   site.answer = call => {
     if (broken++) { call.response.destroy(); return true }
     return half(response => setTimeout(() => response.destroy(), 50))(call)
   }
   model.download()
-  const { reason, loaded, phase } = await settled()
-  assert.deepEqual([phase, reason, loaded], ['missing', 'offline', 200_000])
+  await until(() => model.view().phase === 'waiting')
+  assert.deepEqual(model.view(), { phase: 'waiting', loaded: 200_000, total: TOTAL })
   assert.deepEqual(asked, ['a/model.onnx@0', 'a/model.onnx@200000'])
+  await until(() => asked.length > 4)
   site.answer = null
-  assert.equal(model.download().reason, undefined)
   assert.equal((await settled()).phase, 'ready')
+  assert.equal(seen.some(view => view.reason), false)
+})
+
+test('one model at a time: the lower rank first, before one under way, and before all the one the user waits for', async t => {
+  const { home, make, site, settled } = await setUp(t), line = createLine()
+  const source = name => ({ folder: name, files: FILES, sources: [site.address + name + '/'] })
+  const small = make({ home, line, source: source('small') }), large = make({ home, line, rank: 1, source: source('large') }), phases = () => [small.view().phase, large.view().phase]
+  site.answer = half()
+  large.download()
+  await until(() => large.view().loaded === 200_000)
+  small.download()
+  await until(() => phases().join() === 'downloading,queued')
+  await until(() => small.view().loaded === 200_000)
+  await large.remove()
+  large.download({ first: true })
+  await until(() => phases().join() === 'queued,downloading')
+  await until(() => large.view().loaded === 200_000)
+  await large.remove()
+  assert.deepEqual(phases(), ['downloading', 'missing'], 'one that is cancelled lets the next go on')
+  large.download()
+  assert.deepEqual(phases(), ['downloading', 'queued'])
+  site.answer = null
+  site.server.closeAllConnections()
+  assert.deepEqual([(await settled(small)).phase, (await settled(large)).phase], ['ready', 'ready'])
 })
 
 test('a server that ignores the range sends the file from its start', async t => {
@@ -155,6 +184,7 @@ test('a dictation needs the model, belongs to its ID, and a damaged model is tol
   const { request } = createDictations({ home, emit: event => events.push(event), model, engine })
   const sound = Buffer.concat([Buffer.alloc(1), Buffer.from(new Int16Array(16_000).fill(9).buffer)]).subarray(1)
   await assert.rejects(request('voice/dictation/open', { id: 'one' }), { code: 'voice-model-missing' })
+  assert.ok((await request('voice/model/room', {})).bytes >= 0)
   await request('voice/model/download', {})
   await settled()
   await request('voice/dictation/open', { id: 'one' })

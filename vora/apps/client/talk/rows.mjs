@@ -148,10 +148,11 @@ export function talkRows({ items, inputs, paused, sending, live, interactions, s
         work.push(item)
         break
       case 'assistant': {
-        const { text = '', task, interrupted } = message.content
+        const { text = '', task, interrupted, spoken } = message.content
         const behind = task ? [...(task.item?.list ? [{ kind: 'steps', key: 'steps:' + key, list: task.item.list }] : []), ...(task.item?.steps.length ? [task.item] : [])] : work
         if (text.trim()) {
-          const bubbles = bubblesOf(text)
+          // A voice message is one, however much it says.
+          const bubbles = spoken ? [text] : bubblesOf(text)
           bubbles.forEach((bubble, part) => rows.push({ kind: 'said', side: 'partner', at: message.createdAt, key: part ? key + ':' + part : key, id: part ? undefined : message.id, message, text: bubble, work: behind,
             quote: part ? null : task?.quote ?? null, last: part === bubbles.length - 1, stopped: Boolean(interrupted) && part === bubbles.length - 1 }))
           if (!task) spoke = rows.at(-1)

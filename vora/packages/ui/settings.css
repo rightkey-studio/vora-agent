@@ -60,7 +60,8 @@ button.setting-item-head::after { content: ""; position: absolute; inset: 0 -8px
 .setting-item-chevron { flex: none; color: var(--vora-muted); transition: transform var(--vora-motion-caret); }
 .setting-item[data-open] .setting-item-chevron { transform: rotate(180deg); }
 .setting-item-action { display: flex; flex: none; justify-content: flex-end; gap: 8px; }
-.setting-item-action .vora-button { min-height: 32px; min-width: 84px; }
+.setting-item-action .vora-button { min-height: 32px; }
+.setting-item-action .vora-button:not([data-size="icon"]) { min-width: 84px; }
 .setting-item-action > .vora-select { margin-right: -12px; }
 .setting-item-details { display: flex; flex-direction: column; gap: 8px; padding: 0 0 16px; font-size: var(--vora-caption); }
 .setting-item-details[data-marked] { padding-left: 44px; }

@@ -43,6 +43,19 @@
 .pt-talk .gc-bubble[data-picture] { padding: 0; background: none; }
 .pt-talk .gc-bubble[data-picture] :is(p, .pc-media-row) { margin: 0; text-box: none; }
 .pt-talk .pc-thumbs[data-produced] { margin: 0; }
+/* A voice message: the longer, the wider, up to a minute. */
+.pt-talk .pt-voice { box-sizing: border-box; width: calc(188px + var(--seconds, 0) * 3px); padding: 8px 14px 8px 8px; }
+.pt-voice[data-unknown] { visibility: hidden; }
+.pt-voice-play { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.pt-voice-play > .vora-button { flex: none; border-radius: var(--vora-radius-full); background: var(--vora-control); }
+.pt-voice-play > time { flex: none; color: var(--vora-muted); font-size: var(--vora-caption); font-variant-numeric: tabular-nums; }
+.pt-wave { flex: 1; display: flex; align-items: center; justify-content: space-between; min-width: 0; height: 24px; }
+.pt-wave > i { width: 2px; height: max(3px, calc(var(--level) * 100%)); border-radius: 1px; background: var(--vora-faint); transition: background var(--vora-duration-feedback); }
+.pt-wave > i[data-past] { background: var(--vora-ink); }
+.gc-bubble > .pt-voice-words { padding: 2px 0 4px 6px; }
+.pt-unheard { flex: none; width: 8px; height: 8px; margin-left: 4px; border-radius: 50%; background: var(--vora-bubble); }
+.pt-install { box-sizing: border-box; width: min(360px, 100%); }
+.pt-install > .pc-meta { margin: 0; }
 .pt-files { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .pt-files .pc-media-row { margin: 0; }
 

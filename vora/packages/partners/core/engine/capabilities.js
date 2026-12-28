@@ -2,6 +2,8 @@
 // chain (one primary route in this phase), the quick model, and the built-in Apps, skills and connectors it switched off. Unknown fields
 // written by a later version are carried along untouched.
 
+import { assertSpeaker, DEFAULT_SPEAKER } from './spoken.js'
+
 const ROUTE_FIELDS = ['engine', 'preset', 'provider', 'model', 'reasoningEffort', 'permission']
 
 function cleanRoute(route) {
@@ -91,6 +93,16 @@ export function partnerVoice(capabilities) {
 export function withPartnerVoice(capabilities, voice) {
   const { voice: _previous, ...rest } = capabilities
   return voice ? { ...rest, voice: { id: voice.id, name: voice.name } } : rest
+}
+
+// Who says the partner's voice messages. One that is no longer built in is kept, so that the user is asked to choose again.
+export function partnerSpeaker(capabilities) {
+  const speaker = capabilities?.speaker
+  return typeof speaker === 'string' && speaker ? speaker : DEFAULT_SPEAKER
+}
+
+export function withPartnerSpeaker(capabilities, speaker) {
+  return { ...capabilities, speaker: assertSpeaker(speaker) }
 }
 
 /** A route as the conductor stores it: only the fields an engine reads. */

@@ -1,4 +1,4 @@
-/** Why voice input or a call did not work, in the user's words and with what to do about it. */
+/** Why voice input, a voice message or a call did not work, in the user's words and with what to do about it. */
 const texts = {
   'voice-key-missing': ['还没有填写 MOSS 密钥', 'Add your MOSS key first'],
   'voice-key-refused': ['MOSS 密钥不可用，请重新填写', 'MOSS refused the key. Enter it again'],
@@ -20,6 +20,8 @@ const texts = {
   lost: ['通话中断了，请重新拨打', 'The call broke off. Call again'],
   silence: ['很久没有人说话，已自动挂断', 'Nobody spoke for a while, so the call ended'],
   nothing: ['没有听到说话声', 'No speech was heard'],
+  'voice-on-call': ['正在通话，挂断后再听', 'Hang up before listening'],
+  'voice-sound': ['这段声音放不出来，请重试', 'This cannot be played. Try again'],
   calling: ['正在通话，挂断后再用语音输入', 'Hang up before using voice input'],
 }
 

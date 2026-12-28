@@ -17,22 +17,31 @@ export type CallTold = { id: string; partnerId: string; name: string; at: number
 /** One event of a call: `at` in milliseconds since it began, and who sent it. */
 export type CallEntry = { at: number; from: 'moss' | 'app'; event: MossEvent }
 
-/** The model voice input recognizes with on this computer. `loaded` and `total` are bytes; `reason` says why the last download ended, `short` how many bytes the disk lacks. */
+/** A model that works on this computer: the one voice input recognizes with, or the one that says voice messages, for which some computers are `unsupported`. They are downloaded one after the other: the next is `queued`, and one `waiting` for the network goes on by itself. `loaded` and `total` are bytes; `reason` says why the last download ended, `short` how many bytes the disk lacks. */
 export type SpeechModel = {
-  phase: 'missing' | 'downloading' | 'checking' | 'ready'; loaded: number; total: number
-  reason?: 'offline' | 'unavailable' | 'corrupt' | 'disk' | 'unwritable'; short?: number
+  phase: 'missing' | 'queued' | 'downloading' | 'waiting' | 'checking' | 'ready' | 'unsupported'; loaded: number; total: number
+  reason?: 'unavailable' | 'corrupt' | 'disk' | 'unwritable'; short?: number
 }
 
 /**
- * The model reports its changes as `{ type: 'voice.model', model }` events. A dictation reports the words so far as `{ type: 'voice.dictation', id, text }`,
+ * How the sound of a voice message stands: the `model` is missing, it is in the `making`, `ready`, or it `failed` and the message is read.
+ * `levels` is its loudness from first to last, between 0 and 1. Every change comes as a `{ type: 'voice.message', chatId, id, view }` event.
+ */
+export type VoiceMessage = { phase: 'model' | 'making' | 'failed' } | { phase: 'ready'; seconds: number; levels: number[]; heard: boolean }
+
+/**
+ * The models report their changes as `{ type: 'voice.model', model }` (voice input) and `{ type: 'voice.speech', model }` (voice messages) events. A dictation reports the words so far as `{ type: 'voice.dictation', id, text }`,
  * or `code` instead of `text` when it cannot go on. While a delegated matter runs, the Host sends `{ type: 'voice.task', callId, id, status, text, spoken }` events. */
 export interface VoiceCalls {
   'voice/get': [Empty, { configured: boolean }]
   'voice/key': [{ key: string | null }, { configured: boolean }]
   'voice/transcribe': [{ audio: Uint8Array }, { text: string }]
   'voice/model': [Empty, SpeechModel]
-  'voice/model/download': [Empty, SpeechModel]
+  /** `first` goes before the other model, for a user who waits for this one. */
+  'voice/model/download': [{ first?: boolean }, SpeechModel]
   'voice/model/remove': [Empty, SpeechModel]
+  /** How many bytes models may take on this computer. */
+  'voice/model/room': [Empty, { bytes: number }]
   'voice/dictation/open': [{ id: string }, Empty]
   'voice/dictation/audio': [{ id: string; audio: Uint8Array }, Empty]
   'voice/dictation/finish': [{ id: string }, { text: string }]
@@ -41,6 +50,14 @@ export interface VoiceCalls {
   'voice/preview': [{ id: string }, { audio: Uint8Array; mediaType: string }]
   'voice/partner': [{ partnerId: string }, { voice: Voice | null }]
   'voice/partner/set': [{ partnerId: string; voice: Voice | null }, { voice: Voice | null }]
+  'voice/speaker': [{ partnerId: string }, { speaker: string }]
+  'voice/speaker/set': [{ partnerId: string; speaker: string }, { speaker: string }]
+  'voice/speech': [Empty, SpeechModel]
+  'voice/speech/download': [{ first?: boolean }, SpeechModel]
+  'voice/speech/remove': [Empty, SpeechModel]
+  'voice/message': [{ chatId: string; id: string }, VoiceMessage]
+  'voice/message/audio': [{ chatId: string; id: string }, { audio: Uint8Array; mediaType: string }]
+  'voice/message/heard': [{ chatId: string; id: string }, Empty]
   'voice/settings': [Empty, { settings: CallSettings; defaults: CallSettings }]
   'voice/settings/set': [{ patch: Partial<CallSettings> }, { settings: CallSettings; events: MossEvent[] }]
   'voice/calls': [Empty, { calls: { id: string; partnerId: string; name: string; at: number; lasted: number }[] }]

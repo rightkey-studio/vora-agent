@@ -19,6 +19,7 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import release from '../release.json' with { type: 'json' }
+import { stageSpeechProgram } from './speech-program.mjs'
 import { buildParseBinaries } from '../packages/app-content/native/build-parse.mjs'
 import { verifyParseBundle } from '../packages/app-content/parse-service.mjs'
 import { checkAppBoundary } from './check-app-boundary.mjs'
@@ -286,6 +287,7 @@ export async function stageAppDirectory({ appDir, runtimeDir, version, signed = 
       'apps/client/live2d-studio-LICENSE.txt',
       'apps/client/ReactBits-LICENSE.md',
       'packages/speech/onnxruntime-LICENSE.txt',
+      'packages/speech/speech.cpp-LICENSE.txt',
       'apps/client/assets/GoogleSansFlex-OFL.txt',
       'apps/client/assets/IBMPlexMono-OFL.txt',
       '../runtime/LICENSE.dsh',
@@ -477,6 +479,7 @@ export async function packageTarget(options) {
     commit: git.commit,
     dirty: git.dirty,
   })
+  await stageSpeechProgram(appDir, target)
 
   rmSync(builderOut, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 })
   mkdirSync(builderOut, { recursive: true })

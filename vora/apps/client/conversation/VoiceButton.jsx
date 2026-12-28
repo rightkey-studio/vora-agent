@@ -9,7 +9,7 @@ import { Hint } from '../../../packages/partners/ui/controls.js'
 import { MicIcon } from '../../../packages/partners/ui/icons.js'
 import { useHearing } from '../../../packages/ui/index.jsx'
 import { askForKey } from '../voice/key.mjs'
-import { askForModel } from '../voice/model.mjs'
+import { recognizer } from '../voice/model.mjs'
 import { explain, wantsKey } from '../voice/reasons.mjs'
 import { listen } from './dictation.mjs'
 import './voice.css'
@@ -74,7 +74,7 @@ export function VoiceButton({ lang, notify, input, source = listen }) {
     if (said && input.current) write(input.current, said)
     if (state === 'done') return
     if (wantsKey(reason)) askForKey()
-    if (reason === 'voice-model-missing') askForModel()
+    if (reason === 'voice-model-missing') recognizer.ask()
     if (reason !== 'voice-key-missing' && reason !== 'voice-model-missing') notify(explain(lang, reason))
   }
   function press() {

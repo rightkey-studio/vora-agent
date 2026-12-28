@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 
 /** The questions, then the login stage and the engines (apps/client/setup). */
-export const FIRST_SIZES = { small: { width: 960, height: 456 }, roomy: { width: 1040, height: 680 } }
+export const FIRST_SIZES = { small: { width: 960, height: 456 }, roomy: { width: 1040, height: 760 } }
 
 /**
  * Grows a window around its middle, inside the screen. It never gets smaller: whoever made it larger wants it so.

@@ -47,7 +47,7 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
     try {
       const off = { disabledApps: apps.filter(app => !app.enabled).map(app => app.id), disabledSkills: skills.filter(skill => !skill.enabled).map(skill => skill.name),
         disabledConnectors: connectors.filter(row => !row.enabled).map(row => row.id) }
-      const partner = await call('partners/create', { name, avatar: form.avatar, projects: form.projects, ...off, system: form.system,
+      const partner = await call('partners/create', { name, avatar: form.avatar, projects: form.projects, ...off, system: form.system, ...(form.speaker ? { speaker: form.speaker } : {}),
         ...(form.jobTitle.trim() ? { jobTitle: form.jobTitle.trim() } : {}), ...(form.description.trim() ? { description: form.description.trim() } : {}), ...(form.soul.trim() ? { soul: form.soul.trim() } : {}), ...(route ? { model: route } : {}) })
       if (form.upload) await upload(partner.id)
       onCreated(partner)

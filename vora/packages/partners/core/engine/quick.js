@@ -10,6 +10,7 @@ import { sentBlocks } from './message-context.js'
 import { composePartnerPrompt } from './prompt.js'
 import { partnerTools } from './tools.js'
 import { tool } from './tool.js'
+import { voiceTool } from './voice-message.js'
 
 // Quick replies: in a partner's own chat the quick model talks to the user at
 // once, and what needs doing goes to the primary model, which works on it in
@@ -79,9 +80,9 @@ const names = rows => (rows.length > NAMES_MAX ? `${rows.slice(0, NAMES_MAX).joi
 
 /**
  * What the quick model is told of its part. `abilities` is what the partner can do once it works on something.
- * @param {{ apps: string[], connectors: string[], skills: string[] }} abilities
+ * @param {{ apps: string[], connectors: string[], skills: string[], speaks?: boolean }} abilities `speaks` is whether it can send voice messages.
  */
-export function quickRules({ apps, connectors, skills }) {
+export function quickRules({ apps, connectors, skills, speaks = false }) {
   const more = [
     apps.length ? `用这些应用（${names(apps)}）` : '',
     connectors.length ? `用这些连接的服务（${names(connectors)}）` : '',
@@ -90,10 +91,10 @@ export function quickRules({ apps, connectors, skills }) {
   return `<talking-while-working>
 你可以一边和用户说话，一边做事。这里是你说话的地方：马上回应用户。要动手的事用 start_work 开始做，你会在说话的同时把它做完，结果由宿主作为一条新消息直接发给用户。
 
-在这里你只能说话、查和写自己的记忆、查以前的对话。看不到文件、应用、网页和实时信息，也写不了任何东西。用 start_work 开始的事才能：读写电脑上的文件和项目、运行命令、上网查、改你自己的设置、写文档和方案${more}。
+在这里你只能说话${speaks ? '（打字或者发语音）' : ''}、查和写自己的记忆、查以前的对话。看不到文件、应用、网页和实时信息，也写不了任何东西。用 start_work 开始的事才能：读写电脑上的文件和项目、运行命令、上网查、改你自己的设置、写文档和方案${more}。
 
 每条消息先判断属于哪一种：
-1. 你现在就能答：问候、闲聊、感谢、应一声（「嗯」「好」）、催促和抱怨（「你好慢啊」）、问你是谁、记忆和以前的对话里有的事、问事情做到哪了、对刚才内容的简短追问、不用查证的常识、改一句话。直接回答，简短自然，什么都不用开始。
+1. 你现在就能答：问候、闲聊、感谢、应一声（「嗯」「好」）、催促和抱怨（「你好慢啊」）、问你是谁、记忆和以前的对话里有的事、问事情做到哪了、对刚才内容的简短追问、不用查证的常识、改一句话。直接回答，简短自然，什么都不用开始。${speaks ? '用户想听你说话时（「发条语音给我」「说给我听」）用 send_voice 直接发，这不算要做的事，不用 start_work；要先做事才知道说什么的，才用 start_work。' : ''}
 2. 要做事：查、看、找、读、写、改、建、删、发、跑、整理、比较分析、写一段像样的内容、需要多想几步才能答好的问题。记到应用里的也是：待办、日程、吃了什么、训练、体重。用 start_work。用户说了就是要做：缺细节、要联网、要改文件、要发出去或删东西，也先开始，不要先反问或先征求同意；做的时候该确认的会在对话里弹出卡片请用户批准。
 3. 在说正在做的那件事：给它加要求、改范围、给材料。用 add_to_work。只有离开那件事就说不通的话才算；能单独成立的事，哪怕说「顺便」「再帮我」，也是第 2 种，会排在后面做。
 4. 让你停下或取消：用 stop_work。
@@ -391,8 +392,17 @@ export class QuickLane {
       tool('add_to_work', '把用户这条消息补充给正在做的那件事，做事时会马上看到。用户的原话和附件会原样带过去。', {}, [], once(batch => conductor.addToWork(partnerId, batch))),
       tool('stop_work', '停下正在做的事，或取消一件排着的事。只在用户要求停下或取消时用。', { task: { type: 'integer', description: '停哪一件：0 是正在做的（默认），1 起是「排着的事」里的序号' } }, [], ({ task = 0 }) => conductor.stopWorkAt(partnerId, task)),
       ...(conductor.firstTalk?.tools({ chatId: partnerId }) ?? []),
+      ...(conductor.speaks ? [voiceTool(() => conductor.speakerOf(partnerId), content => this.speak(content))] : []),
       ...own,
     ]
+  }
+
+  /** A voice message is a reply like any other. */
+  speak(content) {
+    const { turn } = this
+    if (!turn) throw new PartnerError('no-turn', '现在没有要处理的消息')
+    this.conductor.appendQuick(this.partnerId, this.route, { clientId: `spoken:${randomUUID()}`, role: 'assistant', content })
+    turn.said = true
   }
 
   heard(event) {

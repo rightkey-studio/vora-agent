@@ -4,7 +4,7 @@ import { FILES_PER_INPUT, IMAGE_MAX_BYTES, IMAGES_PER_INPUT, imageMediaType, rea
 import { PartnerError } from '../partners/errors.js'
 import { accountOf } from './accounts.js'
 import { clearTool } from './chat-clear.js'
-import { disabledApps, disabledConnectors, disabledSkills, primaryRoute, quickModel, storedRoute } from './capabilities.js'
+import { disabledApps, disabledConnectors, disabledSkills, partnerSpeaker, primaryRoute, quickModel, storedRoute } from './capabilities.js'
 import { QUICK_PRESETS } from './quick-presets.js'
 import { PERMISSION_ASK, PERMISSION_FULL, PERMISSION_MODES, permissionOf } from './permissions.js'
 import { buildHandoff } from './handoff.js'
@@ -21,6 +21,7 @@ import { partnerTools } from './tools.js'
 import { ABILITIES } from '../partners/abilities.js'
 import { NO_CONNECTORS } from './connectors.js'
 import { LEAD_NOTES, voiceCallContent, voiceCallLead } from './voice-call.js'
+import { voiceTool } from './voice-message.js'
 
 const MAX_INPUT_LENGTH = 100_000
 // A quote keeps the head of the quoted message: enough to know what it was, not a second copy of it.
@@ -119,6 +120,8 @@ export class PartnerConductor {
     this.schedules = null
     // The first talk with a new user (first-talk/first-talk.js), attached once it exists.
     this.firstTalk = null
+    // Whether the partners can say something aloud, which takes a program this computer may have none of (attachSpeaker).
+    this.speaks = false
     // Counts the requests of an account together with the groups' own (attachLimits).
     this.limits = null
     // What the Apps give the partners; a change reaches their live sessions before the next request.
@@ -158,6 +161,9 @@ export class PartnerConductor {
 
   /** @param {import('../groups/work.js').GroupWork} groups - told how the turns on a group's work go; it says which inputs are still wanted. */
   attachGroups(groups) { this.groups = groups }
+
+  /** From now on partners send voice messages; whoever says so makes the sound of them. */
+  attachSpeaker() { this.speaks = true }
 
   /** @param {import('../board/board.js').TaskBoard} board - told how the turns of every chat go. */
   attachBoard(board) { this.board = board }
@@ -440,7 +446,7 @@ export class PartnerConductor {
   // A task has none of the host's: null, so an engine mounts nothing.
   sessionTools(state) {
     if (!state.partnerId) return null
-    const composed = [...partnerTools(this.registry, state.partnerId, () => this.refresh(state.partnerId), this.settings, this.conversations), ...(state.task ? [] : [clearTool(this, state)])]
+    const composed = [...partnerTools(this.registry, state.partnerId, () => this.refresh(state.partnerId), this.settings, this.conversations), ...(state.task ? [] : [clearTool(this, state), ...(this.speaks ? [voiceTool(() => this.speakerOf(state.partnerId), content => this.sendVoice(state, content))] : [])])]
     return () => {
       const own = this.groups ? [...composed.map(tool => this.groups.guarded(state, tool)), ...this.groups.tools(state), ...this.board?.tools(state) ?? [], ...this.schedules?.tools(state) ?? [], ...this.firstTalk?.tools(state) ?? []] : composed
       const names = new Set(own.map(tool => tool.name))
@@ -449,6 +455,15 @@ export class PartnerConductor {
       const connected = this.connectors.tools(this.disabledConnectors(state.partnerId)).filter(({ tool }) => !taken.has(tool.name) && taken.add(tool.name))
       return [...own, ...products.map(product => this.productTool(state, product)), ...connected.map(row => this.connectorTool(state, row))]
     }
+  }
+
+  speakerOf(partnerId) { return partnerSpeaker(this.registry.capabilities(partnerId)) }
+
+  // What a partner says aloud goes to the user at once, also out of a task it does while it talks: it is no step of that task.
+  sendVoice(state, content) {
+    if (state.group) throw new PartnerError('not-now', '现在做的是群里交办的工作，不能给用户发语音')
+    this.appendEvent({ chatId: state.chatId, sessionId: state.sessionId }, this.routeOf(state), { clientId: `spoken:${randomUUID()}`, role: 'assistant', content })
+    if (state.work) this.lanes.get(state.chatId)?.outdate()
   }
 
   disabledApps(partnerId) {
@@ -965,6 +980,7 @@ export class PartnerConductor {
       apps: this.products.list().filter(app => !off.apps.includes(app.id)).map(app => app.name),
       connectors: this.connectors.list().filter(row => !off.connectors.includes(row.id)).map(row => row.name),
       skills: this.skillSet(partnerId).enabled.map(skill => skill.name),
+      speaks: this.speaks,
     }
   }
 

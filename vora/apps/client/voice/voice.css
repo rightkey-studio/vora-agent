@@ -7,7 +7,22 @@
 .voice-model-state { display:grid; gap:8px }
 .voice-model-state small { color:var(--vora-muted); font-variant-numeric:tabular-nums }
 .voice-model-state small[role=alert] { color:var(--vora-error) }
-.voice-model-bar { height:6px; background:color-mix(in srgb,var(--vora-ink) 10%,transparent); mask:repeating-linear-gradient(90deg,#000 0 calc((100% + 2px) / 12 - 2px),transparent 0 calc((100% + 2px) / 12)) }
+.voice-model-bar { display:block; height:6px; background:color-mix(in srgb,var(--vora-ink) 10%,transparent); mask:repeating-linear-gradient(90deg,#000 0 calc((100% + 2px) / 12 - 2px),transparent 0 calc((100% + 2px) / 12)) }
 .voice-model-bar > span { display:block; height:100%; background:var(--vora-ink); transition:width var(--vora-duration-feedback) linear }
 @media (forced-colors:active) { .voice-model-bar { background:Canvas } .voice-model-bar > span { background:Highlight; forced-color-adjust:none } }
+.setting-row .voice-model-bar { max-width:280px; margin-top:6px }
+/* The row above the account seat while models are downloaded. */
+.voice-fetch { display:flex; align-items:center; gap:4px; min-width:0; animation:voice-fetch-in 320ms var(--vora-ease-enter) backwards }
+.voice-fetch[data-leaving] { opacity:0; transition:opacity 200ms ease-out }
+.voice-fetch > .update-row { flex:1 }
+.voice-fetch > .update-row > svg { flex:none }
+.voice-fetch small { margin-left:auto; color:var(--vora-muted); font-size:var(--vora-caption); font-variant-numeric:tabular-nums }
+.voice-fetch[data-kind=failed] > .update-row > svg { color:var(--vora-error) }
+.voice-fetch-ring { fill:none; stroke-width:2; rotate:-90deg }
+.voice-fetch-ring circle { stroke:color-mix(in srgb,var(--vora-ink) 14%,transparent) }
+.voice-fetch-ring circle + circle { stroke:var(--vora-ink); stroke-dasharray:100; stroke-linecap:round; transition:stroke-dashoffset 240ms linear }
+.voice-fetch[data-kind=waiting] .voice-fetch-ring circle + circle { stroke:var(--vora-muted) }
+@keyframes voice-fetch-in { from { opacity:0; transform:translateY(6px) } }
+:root[data-motion=reduced] :is(.voice-fetch,.voice-fetch-ring circle) { animation:none; transition:none }
+@media (prefers-reduced-motion:reduce) { .voice-fetch,.voice-fetch-ring circle { animation:none; transition:none } }
 .voice-key-error { display:block; margin-top:8px; color:var(--vora-error) }

@@ -194,7 +194,7 @@ export function createBuilderConfig(options) {
     },
     asar: true,
     // uv runs the 本地生成 Python core from real files: core-process.js resolves `app.asar.unpacked`.
-    // The recognizer process and its native libraries load from real files as well.
+    // The recognizer process with its native libraries and the speech program load from real files as well.
     // worker_threads loads the 技能地图 scan worker from real files too.
     asarUnpack: [
       'packages/app-win-aigc/core/**/*',

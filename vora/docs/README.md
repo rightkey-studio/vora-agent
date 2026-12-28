@@ -13,6 +13,7 @@
 - [新手引导方案](onboarding/README.md)：第一次打开的流程、问卷、两种模式的引导和帮助，待确认。
 - [桌面伙伴](desktop-companion/README.md)：桌面上的 Q 版形象，换装、配饰、头顶的气泡和分批，第一批已做。
 - [语音](voice/README.md)：实时语音、语音转文字和声纹怎么拆、从哪里触发，待确认。
+- [语音消息](voice-message/README.md)：伙伴在聊天里发语音，音色、第一次下载和模型；私聊已做，群聊和手机以后做。
 - [发行](distribution.md)：仓库结构、换品牌边界、版本、更新日志与更新发布。
 - [发布](release.md)：定版本、由 GitHub Actions 打包发布、本机验收的执行手册。
 - [Mac 签名与公证](mac-signing.md)：申请证书、配置发布流程、第一次签名版怎么验收。

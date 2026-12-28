@@ -6,7 +6,7 @@ import { DICTATION_SECONDS } from '../../../packages/client-api/voice.mjs'
 import { calls, onLine } from '../call/store.mjs'
 import { readKey } from '../voice/key.mjs'
 import { openMicrophone } from '../voice/microphone.mjs'
-import { chosenRecognizer, readModel } from '../voice/model.mjs'
+import { chosenRecognizer, recognizer } from '../voice/model.mjs'
 
 const FORMAT = { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 32_000 }
 const RATE = 16_000
@@ -31,7 +31,7 @@ const recognizers = {
   local: {
     rate: RATE,
     async ready() {
-      const { phase } = await readModel().catch(() => { throw trouble('voice-stopped') })
+      const { phase } = await recognizer.read().catch(() => { throw trouble('voice-stopped') })
       if (phase !== 'ready') throw trouble('voice-model-missing')
     },
     async start({ audio, source, heard, fail }) {

@@ -12,6 +12,7 @@ import { Keychain } from './keychain/index.jsx'
 import { Setup, beginSetup } from './setup/index.jsx'
 import { Tours } from './tour/index.jsx'
 import { VoiceKey } from './voice/KeyDialog.jsx'
+import { Fetching } from './voice/Fetching.jsx'
 import { VoiceModel } from './voice/ModelDialog.jsx'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
@@ -143,13 +144,13 @@ function PartnerLabel({ item, t }) {
   const text = preview ? plain(preview.text) || (preview.images ? t.image : '') : item.description
   return <span className="partner-label">
     <span><span>{item.name}</span>{item.running ? <WorkingLamp label={t.working} /> : <small>{time}</small>}</span>
-    {text && <small>{preview?.role === 'user' && t.sent}{text}</small>}
+    {text && <small>{preview?.role === 'user' && t.sent}{preview?.spoken && t.spoken}{text}</small>}
   </span>
 }
 
 // `openProject` is the project of the open chat, which `rows` does not know while that chat is still an empty draft; `renew` puts a new
 // chat in its place.
-function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidden, visit, target, groupId, openGroup, openProject, renew, manage, showSettings, update, setPortal, edit, setEdit, desk }) {
+function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidden, visit, target, groupId, openGroup, openProject, renew, manage, showSettings, showVoice, update, setPortal, edit, setEdit, desk }) {
   const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   const [rows, setRows] = useState({ partners: [], hidden: [], projects: [], dialogues: [] })
   const [failed, setFailed] = useState(false)
@@ -398,6 +399,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
     </Dialog>}
     <div className="rail-bottom">
       <UpdateRow lang={lang} />
+      <Fetching lang={lang} open={showVoice} />
       <AccountButton {...{ showSettings, update }} vora={rows.partners.find(row => row.kind === 'default')} />
     </div>
   </aside></CrewProvider>
@@ -705,6 +707,10 @@ function Shell() {
     document.getElementById('settings')?.focus({ preventScroll: true })
     setSettings(true)
   }
+  function showVoice() {
+    setSettingsTab('voice')
+    showSettings()
+  }
   async function load() {
     try {
       const value = await request('navigation/get', {})
@@ -787,7 +793,7 @@ function Shell() {
     <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
     <Login />
     <div className="rail-top"><Tool id="collapse" icon="panelLeft" label={collapsed ? t.expand : t.collapse} action={() => update({ collapsed: !collapsed })} /></div>
-    <Sidebar {...{ t, search, setSearch, pages, prefs, save, visit, manage, showSettings, update, setPortal, edit, setEdit, groupId, openGroup }} active={active !== 'partners' && !(workspaceOpen && split) ? active : groupId ? 'group' : 'partners'}
+    <Sidebar {...{ t, search, setSearch, pages, prefs, save, visit, manage, showSettings, showVoice, update, setPortal, edit, setEdit, groupId, openGroup }} active={active !== 'partners' && !(workspaceOpen && split) ? active : groupId ? 'group' : 'partners'}
       desk={{ ...desk, place: active === 'canvas' ? desk.place : null }}
       lang={preferences.lang} target={targetChat} openProject={context.projectId} renew={renew} hidden={collapsed} />
     {!collapsed && <RailDivider lang={preferences.lang} />}
@@ -848,7 +854,7 @@ function Shell() {
     <CallDetails lang={preferences.lang} />
     <Keychain lang={preferences.lang} />
     <VoiceKey lang={preferences.lang} />
-    <VoiceModel lang={preferences.lang} />
+    <VoiceModel lang={preferences.lang} railed={!collapsed} />
     <UpdateCard lang={preferences.lang} notify={notify} />
     <WhatsNew lang={preferences.lang} />
     </div>

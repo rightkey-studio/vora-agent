@@ -3756,7 +3756,9 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 二进制参数：页面送到 Host 的 `Uint8Array` 会变成 `Buffer`，它可能共用一大块内存，`slice()` 也不复制。要用 `new Uint8Array(value)` 复制一份，再取 `.buffer`，否则会读到别的数据。
 - 原生模块：`sherpa-onnx-node` 和用它的进程必须在 asar 外面，路径里的 `app.asar` 换成 `app.asar.unpacked`。各平台的原生包是可选依赖，跨平台打包要按 `package-lock.json` 的校验值单独取。
 - 没有人说话的片段，SenseVoice 会输出 `그.` 之类的字，要过滤。
+- 模型文件内容损坏时，sherpa-onnx 在加载时抛出 C++ 异常，整个进程以 SIGABRT 退出，JS 里接不到错误（2026-12-28 用全零文件实测）。所以识别放在单独的进程里，文件要大小和 SHA-256 都对才改成正式名字。
 - 不是流式的模型也能边说边出字：只重识别还没定下来的一段，段落太长时在安静处切开。
+- speech.cpp 0.20.3（2026-12-28，macOS arm64 实测）：`speech worker <模型>` 用一行一个 JSON 收发，协议版本 4，输出 24 kHz；mac 的 `speech` 不依赖同包的 dylib，单独一个文件就能跑；Windows 包要带上全部 dll（未在 Windows 上运行）；没有 Intel Mac 版。
 - 预编译的原生库可能带着包许可证没写的组件：`sherpa-onnx-node` 标的是 Apache-2.0，文件里却有 GPL-3.0 的 espeak-ng。登记第三方代码时要看编译选项和二进制内容，不能只看包的许可证。
 - 回归验证：`node --test packages/speech/speech.test.mjs`、`apps/host/voice/model.test.mjs`、`apps/client/conversation/dictation.test.mjs`。Intel Mac 和 Windows 未验证。
 

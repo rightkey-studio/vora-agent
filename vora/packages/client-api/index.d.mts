@@ -174,7 +174,7 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'feedback/set': [Chat & { seq: number; rating: Feedback['rating'] | null; note?: string; version: string | null }, Feedback | null]
   'host/status': [Empty, { state: string; protocol: number; capabilities: string[]; generation?: string }]
   'partners/list': [Empty, { partners: Detail[]; hidden: Detail[] }]
-  'partners/create': [{ name: string; avatar?: string; description?: string; projects?: string[]; disabledApps?: string[]; disabledSkills?: string[]; system?: Partial<SystemLeaves>; model?: { engine: Engine; provider: string; model: string; reasoningEffort?: string } }, Detail]
+  'partners/create': [{ name: string; avatar?: string; description?: string; projects?: string[]; disabledApps?: string[]; disabledSkills?: string[]; speaker?: string; system?: Partial<SystemLeaves>; model?: { engine: Engine; provider: string; model: string; reasoningEffort?: string } }, Detail]
   'partners/chat': [Chat & { beforeSeq?: number; limit?: number }, Detail]
   'partners/status': [Chat & { clientId: string }, Chat & { clientId: string; status: 'accepted' | 'queued' | 'unknown' }]
   'partners/send': [Chat & Message & { clientId: string; timeZone?: string; taskId?: string }, Detail]

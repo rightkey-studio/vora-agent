@@ -105,6 +105,8 @@ export function createVoice({ credentials, port, settings, log, emit, moss = cre
         case 'voice/preview': return moss.preview(previews.get(payload.id), signal)
         case 'voice/partner': return { voice: port.identity(payload.partnerId).voice }
         case 'voice/partner/set': return { voice: port.setVoice(payload.partnerId, payload.voice) }
+        case 'voice/speaker': return { speaker: port.speaker(payload.partnerId) }
+        case 'voice/speaker/set': return { speaker: port.setSpeaker(payload.partnerId, payload.speaker) }
         case 'voice/settings': return { settings: settings.get(), defaults: CALL_DEFAULTS }
         case 'voice/settings/set': {
           const before = settings.get(), after = settings.set(payload.patch)

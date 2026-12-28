@@ -12,16 +12,17 @@ import { still } from '../../../packages/ui/motion.mjs'
 import { modelSession } from '../account/index.jsx'
 import { DefaultModel } from '../models/index.jsx'
 import { ENGINES, isRunning, isStuck, isUsable, lineOf, nameOf, recommended, rowOf, usableOf } from './engines.mjs'
+import { useExtras } from './Extras.jsx'
 import { labels } from './labels.mjs'
 import { createSetup } from './store.mjs'
 
 const MARKS = { dsh: ModelLogo({ provider: 'deepseek', name: 'DeepSeek' }), chatgpt: <CodexMark />, opencode: <OpencodeMark />, antigravity: <AntigravityMark />, pi: <PiMark /> }
 const LOOK = 2000, GATHER = 720, CHECK = 520
-// Where the marks stand while she looks: the built-in engine in the middle, the others around it. In pixels of the list, whose rows are `ROW` high.
-const ROW = 70, MIDDLE = 210, RADIUS = 120, ANGLES = [null, -90, 0, 90, 180]
+// Where the marks stand while she looks: the built-in engine in the middle, the others around it. In pixels of the list, whose rows are `--row` high.
+const MIDDLE = 250, RADIUS = 120, ANGLES = [null, -90, 0, 90, 180]
 const placeOf = at => {
   const angle = ANGLES[at] * Math.PI / 180, [x, y] = ANGLES[at] === null ? [0, 0] : [RADIUS * Math.cos(angle), RADIUS * Math.sin(angle)]
-  return { '--x': `calc(50cqw + ${x - 28}px)`, '--y': MIDDLE + y - at * ROW - 35 + 'px', '--at': at }
+  return { '--x': `calc(50cqw + ${x - 28}px)`, '--y': `calc(${MIDDLE + y}px - ${at + .5} * var(--row))`, '--at': at }
 }
 const MOODS = { looking: ['question', 'question'], glad: ['happy', 'happy'], calm: ['acknowledge', 'question'] }
 
@@ -75,7 +76,7 @@ function Engine({ id, at, reveal, view, setup, best, lang }) {
  * @param {object} props
  * @param {boolean} props.active Whether the page is up: nothing is asked and nothing moves before.
  * @param {'work' | 'canvas'} props.mode What the user is going to start in.
- * @returns {{ line: string, moods: string[], connected: number, ready: boolean, leave: () => void, list: React.ReactNode }} What Vora says and shows, and the engines themselves.
+ * @returns {{ line: string, moods: string[], pleased: number, ready: boolean, leave: () => void, list: React.ReactNode }} What Vora says and shows, how much there is to please her, and the engines themselves with what can be downloaded besides.
  */
 export function useEngines({ active, lang, mode }) {
   const t = labels[lang], notify = useToast()
@@ -84,20 +85,20 @@ export function useEngines({ active, lang, mode }) {
   const [setup] = useState(() => createSetup({ request: window.vora.request, account: modelSession, accountText, notify: kind => say.current(kind) }))
   const view = useSyncExternalStore(setup.subscribe, setup.getSnapshot)
   const { catalog } = useSyncExternalStore(modelSession.subscribe, modelSession.getSnapshot)
-  const [choosing, setChoosing] = useState(false)
+  const [choosing, setChoosing] = useState(false), extras = useExtras(active)
   useEffect(() => { if (active) setup.start() }, [setup, active])
   const reveal = useReveal(active), usable = usableOf(view), ready = usable.length > 0 && Boolean(view.defaults?.current)
   // One that takes long keeps only its own row waiting, once there is something to go on with.
   const staged = reveal < ENGINES.length
   const looking = staged || !ready && !view.last && ENGINES.some(([id]) => !view.engines[id])
   const best = looking ? null : recommended(view)
-  const list = <div className="setup-list" aria-busy={looking}>
+  const list = <><div className="setup-list" aria-busy={looking}>
     <div className="setup-around" data-gone={reveal >= 0 || undefined} style={{ left: `calc(50% - ${RADIUS}px)`, top: MIDDLE - RADIUS, width: RADIUS * 2, height: RADIUS * 2 }} aria-hidden="true" />
     {ENGINES.map(([id], at) => <Engine key={id} {...{ id, at, reveal, view, setup, lang }} best={best === id} />)}
     <div className="setup-default" data-shown={!staged || undefined}>
       <DefaultModel lang={lang} view={!usable.length ? { sources: [] } : view.defaults?.current ? view.defaults : null} failed={isStuck(view)} entries={catalog?.entries ?? []} busy={choosing} words={t.model}
         save={async (_method, route) => { setChoosing(true); try { await setup.choose(route) } finally { setChoosing(false) } }} />
     </div>
-  </div>
-  return { line: lineOf({ ...view, looking, mode }, lang), moods: looking ? MOODS.looking : ready ? MOODS.glad : MOODS.calm, connected: looking ? 0 : usable.length, ready: ready && !staged, leave: setup.leave, list }
+  </div>{extras.part({ shown: !staged, lang })}</>
+  return { line: lineOf({ ...view, looking, mode }, lang), moods: looking ? MOODS.looking : ready ? MOODS.glad : MOODS.calm, pleased: looking ? 0 : usable.length + extras.picked, ready: ready && !staged, leave() { extras.start(); setup.leave() }, list }
 }

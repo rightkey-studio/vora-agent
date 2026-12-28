@@ -27,6 +27,7 @@ import { gunzipSync } from 'node:zlib'
 import yaml from 'js-yaml'
 import { parseUpdateManifest } from '../apps/desktop/update-manifest.mjs'
 import { PRODUCT_NAME } from './brand.mjs'
+import { speechProgramOf } from './speech-program.mjs'
 import { moduleSpecifiers } from './check-app-boundary.mjs'
 import { verifyNotarized } from './notarize.mjs'
 import { verify as verifyRuntime } from './verify.mjs'
@@ -350,17 +351,17 @@ export function verifyModuleImports(files, runtimeDir) {
 }
 
 /**
- * Require the recognizer process, its library and the native files of `target`, all outside the archive.
+ * Require the recognizer process, its library, the native files and the speech program of `target`, all outside the archive.
  * @param {Map<string, { unpacked?: boolean }>} files App payload keyed by POSIX path.
  * @param {'asar' | 'dir'} mode How the payload is packed.
  * @param {string} target Target identifier.
  */
 export function verifySpeechEngine(files, mode, target) {
   const native = { 'mac-arm64': 'sherpa-onnx-darwin-arm64', 'mac-x64': 'sherpa-onnx-darwin-x64', 'win-x64': 'sherpa-onnx-win-x64' }
-  for (const rel of ['packages/speech/worker.mjs', 'node_modules/sherpa-onnx-node/package.json', `node_modules/${native[target]}/sherpa-onnx.node`]) {
+  for (const rel of ['packages/speech/worker.mjs', 'node_modules/sherpa-onnx-node/package.json', `node_modules/${native[target]}/sherpa-onnx.node`, speechProgramOf(target)].filter(Boolean)) {
     const entry = files.get(rel)
-    assert.ok(entry, `Missing speech recognizer file: ${rel}`)
-    assert.ok(mode === 'dir' || entry.unpacked, `Speech recognizer file inside app.asar cannot be loaded: ${rel}`)
+    assert.ok(entry, `Missing speech file: ${rel}`)
+    assert.ok(mode === 'dir' || entry.unpacked, `Speech file inside app.asar cannot be loaded: ${rel}`)
   }
   for (const name of Object.values(native)) {
     assert.ok(name === native[target] || !files.has(`node_modules/${name}/package.json`), `Platform pruning violation: foreign package "${name}" in ${target}`)

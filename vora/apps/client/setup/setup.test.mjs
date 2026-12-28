@@ -327,6 +327,45 @@ test('Left at the engines, it comes back to them', async t => {
   assert.ok(!state.calls.includes('desktop/survey/submit'))
 })
 
+test('What is ticked beside the engines is downloaded once the user goes on, if the disk has room', async t => {
+  const { window, document, state, account, text, button, press } = await open(t, { storage: { 'vora.setup.v1': 'engines' } })
+  const GB = 1_000_000_000, sent = [], room = { bytes: GB }, model = total => ({ phase: 'missing', loaded: 0, total })
+  const option = name => [...document.querySelectorAll('.setup-extra [role=checkbox]')].find(node => node.textContent.startsWith(name)), ticked = () => [...document.querySelectorAll('.setup-extra [aria-checked=true]')].length
+  Object.assign(state.answers, {
+    'voice/model': () => model(240e6), 'voice/speech': () => model(874e6), 'voice/model/room': () => ({ ...room }),
+    'voice/model/download': () => { sent.push('model'); return { ...model(240e6), phase: 'downloading' } }, 'voice/speech/download': () => { sent.push('speech'); return { ...model(874e6), phase: 'queued' } },
+  })
+  account.guest = true
+  window.show({ first: false })
+  await until(() => option('语音消息') && button('安装'))
+  assert.equal(ticked(), 0, 'nothing is ticked for the user')
+  assert.match(text(), /可选，以后也能在设置里下载/u)
+  option('语音消息').click()
+  await until(() => ticked() === 1)
+  assert.match(text(), /进入后在后台下载，共 874 MB/u)
+  option('语音输入').click()
+  await until(() => option('语音输入').textContent.includes('还需要 114 MB'))
+  assert.equal(ticked(), 1)
+  room.bytes = 2 * GB
+  option('语音输入').click()
+  await until(() => ticked() === 2)
+  assert.match(text(), /共 1\.1 GB/u)
+  assert.deepEqual(sent, [])
+  await press('稍后设置')
+  await until(() => sent.length === 2)
+  assert.deepEqual(sent, ['model', 'speech'])
+  assert.deepEqual(window.failures, [])
+})
+
+test('A model that is there or cannot run here is not offered', async t => {
+  const { window, document, state, account, button } = await open(t, { storage: { 'vora.setup.v1': 'engines' } })
+  Object.assign(state.answers, { 'voice/model': () => ({ phase: 'ready', loaded: 1, total: 1 }), 'voice/speech': () => ({ phase: 'unsupported', loaded: 0, total: 0 }) })
+  account.guest = true
+  window.show({ first: false })
+  await until(() => button('安装'))
+  assert.equal(document.querySelector('.setup-extra'), null)
+})
+
 test('Every question has words, an icon and a line for every answer before it', () => {
   const icons = readFileSync(new URL('../../../packages/icons/index.jsx', import.meta.url), 'utf8')
   for (const lang of ['zh', 'en']) {

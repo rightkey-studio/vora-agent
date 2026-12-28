@@ -1,8 +1,11 @@
 /** The partner templates: every one is whole, wears its own face and leaves its name to the partner. */
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import { GALLERY } from '../../../packages/partners/core/partners/avatar-gallery.js'
 import { assertAvatarValue } from '../../../packages/partners/core/partners/avatars.js'
+import { SPEAKERS } from '../../../packages/partners/core/engine/spoken.js'
+import { LANGUAGES, sampleOf, VOICES } from '../voice/speakers.mjs'
 import { GROUPS, TEMPLATES, findTemplates, fromTemplate } from './templates.mjs'
 
 // The form's limits (parts.jsx).
@@ -27,6 +30,7 @@ test('the form takes a whole partner from any template, and the name stays out o
     // In a personality 「你」 is the partner, so these lines never mean the user by it.
     assert.doesNotMatch(template.personality + template.tone, /你/, name)
     if (name.length > 1) assert.ok(!soul.includes(name), name + ' may be renamed')
+    assert.ok(!template.speaker || SPEAKERS.includes(template.speaker), name)
     assert.ok(template.greeting && template.strengths.length && template.tasks.length, name)
   }
 })
@@ -37,4 +41,12 @@ test('each group has partners, and a search narrows within the group', () => {
   assert.deepEqual(findTemplates('build', '').map(row => row.id), ['build'])
   assert.deepEqual(findTemplates('', ' 报错  根因 ').flatMap(row => row.templates.map(item => item.id)), ['kai'])
   assert.deepEqual(findTemplates('create', '报错'), [])
+})
+
+test('every voice there is can be chosen, and heard in every language first', () => {
+  assert.deepEqual(VOICES.map(voice => voice.id).toSorted(), [...SPEAKERS].toSorted())
+  for (const { id, name, tags } of VOICES) for (const [language] of LANGUAGES) {
+    assert.ok(tags[language], name + ' ' + language)
+    assert.ok(existsSync(new URL('../voice/samples/' + sampleOf(id, language).split('/').at(-1), import.meta.url)), name + ' ' + language)
+  }
 })

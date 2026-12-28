@@ -56,7 +56,7 @@ function Pages({ lang, mode, season, engines: connecting, begin, leave }) {
         </footer>
       </>}
     </section>
-    <aside className="setup-right"><Vora label={t.vora} talking={words.writing} moods={connecting ? engines.moods : moodsOf(page)} nod={nods + engines.connected} page={page} season={season} /></aside>
+    <aside className="setup-right"><Vora label={t.vora} talking={words.writing} moods={connecting ? engines.moods : moodsOf(page)} nod={nods + engines.pleased} page={page} season={season} /></aside>
   </div>
 }
 

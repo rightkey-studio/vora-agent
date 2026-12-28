@@ -23,11 +23,13 @@ import { feedbackCopy, rateAnswer } from '../tools/Feedback.jsx'
 import { Failed, Fired, useRetry, useTasksOf } from '../schedules/Told.jsx'
 import { Noted } from './first.jsx'
 import { useTalkMotion } from './motion.mjs'
+import { useVoice, Voice } from './Voice.jsx'
+import { hush } from '../voice/player.mjs'
 import { isPicture, momentText, talkKeys, talkRows, toolAtWork } from './rows.mjs'
 
 const copy = {
-  zh: { typing: '正在输入', thinking: '正在思考', recalling: '正在回顾之前的聊天', stop: '停下', look: '查看过程', sent: '已送达', read: '已读', failed: '没发出去', again: '重发', drop: '删除', copy: '复制', quote: '引用', thanks: '已记下', nothing: '这次没有可看的过程' },
-  en: { typing: 'Typing', thinking: 'Thinking', recalling: 'Looking back over the chat', stop: 'Stop', look: 'View work', sent: 'Delivered', read: 'Read', failed: 'Not sent', again: 'Resend', drop: 'Delete', copy: 'Copy', quote: 'Quote', thanks: 'Noted', nothing: 'Nothing to see for this one' },
+  zh: { typing: '正在输入', thinking: '正在思考', recalling: '正在回顾之前的聊天', stop: '停下', look: '查看过程', sent: '已送达', read: '已读', failed: '没发出去', again: '重发', drop: '删除', copy: '复制', copyWords: '复制文字', toWords: '转文字', hideWords: '收起文字', quote: '引用', thanks: '已记下', nothing: '这次没有可看的过程' },
+  en: { typing: 'Typing', thinking: 'Thinking', recalling: 'Looking back over the chat', stop: 'Stop', look: 'View work', sent: 'Delivered', read: 'Read', failed: 'Not sent', again: 'Resend', drop: 'Delete', copy: 'Copy', copyWords: 'Copy text', toWords: 'Show text', hideWords: 'Hide text', quote: 'Quote', thanks: 'Noted', nothing: 'Nothing to see for this one' },
 }
 const ACTIONS = ['quote', 'again', 'drop', 'stop', 'stopTask', 'answer', 'respond', 'older', 'jump', 'openChat', 'openGroup', 'fail', 'retry']
 // A person reads before writing.
@@ -108,12 +110,15 @@ const Typing = ({ label, before, words }) => <article className="gc-bubble"><p c
 function Said({ row, latest, last, name, parts, act, lang }) {
   const t = copy[lang], mine = row.kind === 'mine', typing = row.kind === 'typing', failed = row.state === 'failed'
   const text = mine ? row.content.text : row.message?.content.text
+  const spoken = Boolean(row.message?.content.spoken), voice = useVoice(parts.chatId, spoken ? row.message.id : null)
+  const [words, setWords] = useState(false)
   // Of the bubbles of one reply the last one has the button; the menu of each has it.
   const looks = row.last && row.work?.length > 0
   const items = [
     ...(!typing && row.at ? [{ heading: momentText(row.at, lang) }] : []),
     ...(failed ? [{ label: t.again, onSelect: () => act.again(row) }] : []),
-    ...(text ? [{ label: t.copy, onSelect: () => act.copy(text) }] : []),
+    ...(voice?.phase === 'ready' ? [{ label: words ? t.hideWords : t.toWords, onSelect: () => setWords(!words) }] : []),
+    ...(text ? [{ label: spoken ? t.copyWords : t.copy, onSelect: () => act.copy(text) }] : []),
     ...(!typing && row.id ? [{ label: t.quote, onSelect: () => act.quote(row) }] : []),
     ...(typing || row.work?.length ? [{ label: t.look, onSelect: () => act.look(row) }] : []),
     ...(mine && row.state === 'read' ? [{ label: workCopy[lang].context, onSelect: () => act.context(row) }] : []),
@@ -126,6 +131,8 @@ function Said({ row, latest, last, name, parts, act, lang }) {
   const bubble = mine ? <article className="pc-user"><SentContent content={row.content} name={name} {...parts} /></article>
     : typing ? <Typing label={name + ' ' + (row.use?.label ?? row.words)} words={row.use?.words ?? row.words}
       before={row.use && <Tooltip key={row.use.icon} label={row.use.label}><span className="pt-use"><Icon name={row.use.icon} size={14} absoluteStrokeWidth={false} /></span></Tooltip>} />
+    // Without its sound it is read.
+    : spoken && voice?.phase !== 'failed' ? <Voice view={voice} chatId={parts.chatId} id={row.message.id} words={words && row.text} lang={lang} making={<Typing label={name + ' ' + t.typing} words={t.typing} />} />
     : row.kind === 'pictures' ? <Images store={parts.store} chatId={parts.chatId} images={row.images} produced />
     : row.kind === 'files' ? <div className="pt-files">{row.files.map(file => <ReplyFile key={file.href} {...file} label={file.href.split(/[\\/]/).at(-1)} alone />)}</div>
     : <article className="gc-bubble" data-picture={isPicture(row.text) || undefined}>
@@ -196,6 +203,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
   useTalkMotion({ view: refs.view, list, dock: refs.dock }, { rows: moving, sent: refs.sent, chat: chatId, visible, returned: hid.current && !given.hidden })
   useLayoutEffect(() => { hid.current = Boolean(given.hidden) }, [given.hidden])
 
+  useEffect(() => { if (!visible) hush() }, [visible])
 
   const [looked, look] = useState(null)
   const [noted, note] = useState(null)
