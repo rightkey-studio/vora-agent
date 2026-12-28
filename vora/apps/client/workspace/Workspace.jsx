@@ -6,6 +6,7 @@ import { File01Icon, Folder01Icon, Globe02Icon, Layers01Icon, TerminalIcon, Wren
 import { Icon } from '../../../packages/icons/index.jsx'
 import { AvatarCache, createAvatarCache } from '../../../packages/partners/ui/avatars.js'
 import { PreviewSlot } from '../conversation/Preview.jsx'
+import { Beta } from '../beta.jsx'
 import { CrewFace } from '../partners/crew.jsx'
 import { GroupFaceOf } from '../groups/parts.jsx'
 import { Browser, webAddress } from './Browser.jsx'
@@ -59,7 +60,7 @@ function Start({ t, open, data, project, visible }) {
     </form>
     {Object.entries(tools).map(([type, tool]) => tool.available && !tool.available(data) ? null :
       <Button key={type} variant="ghost" id={visible ? 'workspace-' + type : undefined} disabled={tool.project && !project} onClick={() => open(type)}>
-        <Glyph type={type} />{t[type]}
+        <Glyph type={type} />{t[type]}{type === 'board' && <Beta of="dsh-workbench" />}
       </Button>)}
     {!project && <p>{t.needsProject}</p>}
   </div>

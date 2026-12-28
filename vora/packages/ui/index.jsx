@@ -85,7 +85,7 @@ export function HelpTip({ label, children }) {
 }
 
 // The rows of `Menu` and `ContextMenu`: an action, one of several choices (`checked`), a menu of its own (`items`), a
-// group's title (`heading`) or a line (`separator`). `note` is a quiet remark after the label; `stay` leaves the menu open after it.
+// group's title (`heading`) or a line (`separator`). `badge` is a small mark after the label, `note` a quiet remark, `keys` its shortcut's keycaps; `stay` leaves the menu open after it.
 // `on` makes it a switch; `control` puts a slider or the like at its end, moved by `onStep(-1 | 1)` with the left and right keys. Both leave the menu open.
 function MenuItems({ kit: Kit, items }) {
   const mark = icon => typeof icon === 'string' ? <Icon name={icon} size={16} /> : icon
@@ -93,7 +93,7 @@ function MenuItems({ kit: Kit, items }) {
     : item.heading ? <Kit.Label key={index} className="vora-menu-label">{item.heading}</Kit.Label>
     : item.items ? <Kit.Sub key={item.id ?? index}>
       <Kit.SubTrigger className="vora-item" data-menu-row="" disabled={item.disabled}>
-        {mark(item.icon)}<span>{item.label}</span>{item.note && <small>{item.note}</small>}<Icon name="chevronRight" size={14} className="vora-item-end" />
+        {mark(item.icon)}<span>{item.label}</span>{item.badge}{item.note && <small>{item.note}</small>}<Icon name="chevronRight" size={14} className="vora-item-end" />
       </Kit.SubTrigger>
       <Kit.Portal><Kit.SubContent className={classes('vora-pop vora-menu', Kit === Context && 'vora-context', item.className)} sideOffset={8} alignOffset={-4} collisionPadding={item.collisionPadding ?? 12}>
         <Highlight /><MenuItems kit={Kit} items={item.items} />
@@ -101,7 +101,7 @@ function MenuItems({ kit: Kit, items }) {
     </Kit.Sub>
     : item.on !== undefined ? <Kit.CheckboxItem key={item.id ?? index} className="vora-item" data-menu-row="" checked={item.on} disabled={item.disabled}
       onSelect={event => event.preventDefault()} onCheckedChange={item.onSelect}>
-      {mark(item.icon)}<span>{item.label}</span>{item.note && <small>{item.note}</small>}<i aria-hidden="true" className="vora-switch vora-item-end" data-state={item.on ? 'checked' : 'unchecked'}><span /></i>
+      {mark(item.icon)}<span>{item.label}</span>{item.badge}{item.note && <small>{item.note}</small>}<i aria-hidden="true" className="vora-switch vora-item-end" data-state={item.on ? 'checked' : 'unchecked'}><span /></i>
     </Kit.CheckboxItem>
     // A drag that ends over another row must not choose that row, so the control keeps the pointer.
     : item.control ? <Kit.Item key={item.id ?? index} className="vora-item" data-menu-row="" disabled={item.disabled} onSelect={event => event.preventDefault()}
@@ -110,7 +110,7 @@ function MenuItems({ kit: Kit, items }) {
     </Kit.Item>
     : <Kit.Item key={item.id ?? index} id={item.id} className="vora-item" data-menu-row="" aria-current={item.checked || undefined}
       disabled={item.disabled} onSelect={item.stay ? event => { event.preventDefault(); item.onSelect() } : item.onSelect} data-danger={item.danger || undefined}>
-      {mark(item.icon)}<span>{item.label}</span>{item.note && <small>{item.note}</small>}{item.checked && <Icon name="check" size={14} className="vora-item-end" />}
+      {mark(item.icon)}<span>{item.label}</span>{item.badge}{item.note && <small>{item.note}</small>}{item.keys && <span className="vora-item-end"><Keys keys={item.keys} /></span>}{item.checked && <Icon name="check" size={14} className="vora-item-end" />}
     </Kit.Item>)
 }
 

@@ -3,6 +3,7 @@ import React from 'react'
 import { Button, Dialog, ScrollArea, Select } from '../../packages/ui/index.jsx'
 import { SettingRow, Switch } from '../../packages/ui/settings.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
+import { Beta } from './beta.jsx'
 import { Companion } from './companion/index.jsx'
 import { AccountSettings } from './account/index.jsx'
 import { Appearance } from './appearance/index.jsx'
@@ -33,7 +34,7 @@ export function Settings({ t, open, setOpen, tab, setTab, preferences, update, n
         {group && <span aria-hidden="true">{t[group]}</span>}
         {Object.entries(pages).map(([id, icon]) =>
           <Button key={id} id={id + '-tab'} variant="ghost" aria-pressed={tab === id} onClick={() => setTab(id)}>
-            <Icon name={icon} size={16} absoluteStrokeWidth={false} /><span>{t[id]}</span>
+            <Icon name={icon} size={16} absoluteStrokeWidth={false} /><span>{t[id]}</span><Beta of={id} />
           </Button>)}
       </div>)}</nav>
       <ScrollArea className="pref-content">

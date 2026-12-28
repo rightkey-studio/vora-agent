@@ -27,6 +27,7 @@ import { copyMenu, copyRows, openLinked } from './conversation/references.jsx'
 import { PreviewWindow, Previews, dropPreview, useWindow } from './conversation/Preview.jsx'
 import { Task } from './Task.jsx'
 import { Content } from './Content.jsx'
+import { Beta } from './beta.jsx'
 import { NavigationEditor } from './NavigationEditor.jsx'
 import { Settings } from './Settings.jsx'
 import { ProjectDialog } from './projects/ProjectDialog.jsx'
@@ -251,11 +252,11 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
   ]
   const everyone = useMemo(() => [...rows.partners, ...rows.hidden], [rows])
   const standaloneDialogues = rows.dialogues.filter(item => !item.project)
-  function row(id, label, icon, selected, action, menu, { running, waiting, group, note } = {}) {
+  function row(id, label, icon, selected, action, menu, { running, waiting, group, badge, note } = {}) {
     const mark = typeof icon === 'string' ? <Icon name={icon} size={16} absoluteStrokeWidth={false} /> : icon
     const button = <Button id={id} variant="ghost" className="nav-row" aria-label={waiting ? label + '，' + t.wantsYou : running ? label + '，' + t.working : label}
       aria-current={selected ? 'page' : undefined} data-menu-row="" onClick={action}>
-      {mark}<span>{label}</span>{group && <FromGroup name={group.name} t={t.group} />}{waiting ? <small className="row-wants">{t.wantsYou}</small> : running ? <WorkingLamp /> : note}
+      {mark}<span>{label}</span>{badge}{group && <FromGroup name={group.name} t={t.group} />}{waiting ? <small className="row-wants">{t.wantsYou}</small> : running ? <WorkingLamp /> : note}
     </Button>
     if (!menu) return React.cloneElement(button, { key: id })
     return <div key={id} className="chat-item">
@@ -293,13 +294,13 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
         : <nav className="nav-rows" aria-label={t.navigation}>
           <span ref={glide} className="vora-highlight" aria-hidden="true" />
           {apps.filter(page => page.placement === 'top').map(page =>
-            row('nav-' + page.id, t[page.id], page.icon, active === page.id, () => visit(page.id), undefined, page.id === 'schedules' && due ? { note: <Tooltip label={scheduleCopy[lang].upcoming(due.title)}><small className="nav-note">{daysTo(due.nextAt, Date.now()) === 0 ? clockOf(due.nextAt) : whenText(due.nextAt, lang)}</small></Tooltip> } : undefined))}
+            row('nav-' + page.id, t[page.id], page.icon, active === page.id, () => visit(page.id), undefined, { badge: <Beta of={page.id} />, note: page.id === 'schedules' && due ? <Tooltip label={scheduleCopy[lang].upcoming(due.title)}><small className="nav-note">{daysTo(due.nextAt, Date.now()) === 0 ? clockOf(due.nextAt) : whenText(due.nextAt, lang)}</small></Tooltip> : undefined }))}
           <Menu side="right" align="start"
             trigger={<Button id="nav-more" variant="ghost" className="nav-row" data-menu-row="" aria-label={t.more}
               aria-current={more.some(item => item.id === active) ? 'page' : undefined}>
               <Icon name="more" size={16} absoluteStrokeWidth={false} /><span>{t.more}</span>
             </Button>}
-            items={[...more.map(page => ({ id: 'nav-' + page.id, label: t[page.id], icon: page.icon, onSelect: () => visit(page.id) })),
+            items={[...more.map(page => ({ id: 'nav-' + page.id, label: t[page.id], badge: <Beta of={page.id} />, icon: page.icon, onSelect: () => visit(page.id) })),
               ...(more.length ? [{ separator: true }] : []),
               { label: t.navigation, icon: 'settings', disabled: !prefs || !apps.length,
                 onSelect: () => { setEdit(true) } }]} />
