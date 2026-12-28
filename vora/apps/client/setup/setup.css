@@ -15,7 +15,7 @@
 .setup-bubble[data-writing] { cursor:pointer }
 .setup-words { animation:setup-appear 200ms ease-out 100ms backwards }
 .setup-words > p { margin:0; font-size:calc(var(--vora-text) + 7px); font-weight:500; line-height:32px; text-box:trim-both cap alphabetic; text-wrap:balance; word-break:keep-all; overflow-wrap:anywhere }
-.setup-words em { font-style:normal; font-weight:600; color:var(--vora-brand); text-decoration:underline; text-decoration-thickness:1.5px; text-underline-offset:4px; text-decoration-color:color-mix(in srgb,currentColor 38%,transparent) }
+.setup-words em { font-style:normal; font-weight:600; color:var(--vora-brand) }
 :root[data-theme="dark"] .setup-words em { color:color-mix(in srgb,var(--vora-brand) 76%,var(--vora-ink)) }
 /* With a button in its corner: larger words, the button level with the last line and as far from the side as from the bottom. */
 .setup-words:has(> .vora-button) { display:flex; align-items:flex-end; justify-content:space-between; gap:24px }
