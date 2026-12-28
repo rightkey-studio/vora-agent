@@ -82,6 +82,17 @@ export function withMemory(capabilities, enabled) {
   return { ...capabilities, memory: { ...capabilities.memory, enabled } }
 }
 
+// What the partner sounds like in a live call; null until the user chooses a voice.
+export function partnerVoice(capabilities) {
+  const { id, name } = capabilities?.voice ?? {}
+  return typeof id === 'string' && id && typeof name === 'string' ? { id, name } : null
+}
+
+export function withPartnerVoice(capabilities, voice) {
+  const { voice: _previous, ...rest } = capabilities
+  return voice ? { ...rest, voice: { id: voice.id, name: voice.name } } : rest
+}
+
 /** A route as the conductor stores it: only the fields an engine reads. */
 export function storedRoute(route) {
   const kept = cleanRoute(route)

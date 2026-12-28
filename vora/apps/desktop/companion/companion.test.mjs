@@ -102,7 +102,7 @@ function desk(t, platform = 'darwin') {
       super()
       Object.assign(this, { options, sent: [], through: null, gone: false, shown: null, everywhere: false })
       this.box = { x: options.x, y: options.y, width: options.width, height: options.height }
-      this.webContents = Object.assign(new EventEmitter(), { mainFrame: {}, setWindowOpenHandler() {}, send: (_channel, value) => this.sent.push(value) })
+      this.webContents = Object.assign(new EventEmitter(), { mainFrame: {}, setWindowOpenHandler() {}, send: (_channel, value) => this.sent.push(value), setZoomMode: mode => { this.zoom = { mode } }, setZoomLevel: level => { this.zoom.level = level } })
       windows.push(this)
     }
     setAlwaysOnTop() {}
@@ -216,6 +216,14 @@ for (const platform of ['darwin', 'win32']) test(`her menu opens beside her, cha
   say({ type: 'away' }, menu)
   assert.equal(companion.enabled, false)
   assert(her.gone && menu.gone)
+})
+
+test('zooming the main window leaves her and her menu as they are', t => {
+  const { companion, windows, say } = desk(t)
+  companion.request('set', { enabled: true })
+  say({ type: 'ready' })
+  say({ type: 'over', over: true })
+  assert.deepEqual(windows.map(window => window.zoom), [{ mode: 'manual', level: 0 }, { mode: 'manual', level: 0 }])
 })
 
 test('what differs between the systems is set for each', t => {

@@ -2,9 +2,10 @@
 html, body { height: 100%; margin: 0; overflow: hidden; background: none; user-select: none; -webkit-user-select: none; }
 body { position: relative; }
 #figure { position: absolute; left: 50%; bottom: 0; height: var(--figure); aspect-ratio: 8 / 13; transform: translateX(-50%); }
-[data-under="figure"] body { cursor: grab; }
-[data-under="bubble"] body { cursor: pointer; }
-[data-dragged] body { cursor: grabbing; }
+/* On the root: it holds the pointer while a button is down, and shows its own cursor. */
+[data-under="figure"] { cursor: grab; }
+[data-under="bubble"] { cursor: pointer; }
+[data-held] { cursor: grabbing; }
 
 .cp-bubble { --room: 256px; position: absolute; left: 50%; bottom: calc(var(--figure) - var(--head) + 14px); width: max-content; max-width: var(--room); transform: translateX(-50%);
   filter: drop-shadow(0 0 .5px color-mix(in srgb, #000 28%, transparent)) drop-shadow(0 4px 10px rgb(0 0 0 / 16%)); transform-origin: 50% calc(100% + 12px); animation: cp-in var(--vora-pop-in); }

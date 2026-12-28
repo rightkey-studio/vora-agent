@@ -15,6 +15,7 @@ import { createCheckEnvironment } from '../../../scripts/isolated-environment.mj
 import { scriptedEngine } from '../../../scripts/partner-scripted-engine.mjs'
 import { readDeviceKey } from './device-key.mjs'
 import { createRemote } from './index.mjs'
+import { findAndroid } from './android.mjs'
 import { createKeepAwake, createLoginItem } from './power.mjs'
 
 const isolation = createCheckEnvironment('check-remote-desktop')
@@ -387,6 +388,16 @@ test('The device key lasts, is written encrypted, and is made anew only when it 
   assert.throws(() => readDeviceKey({ file, cipher: { ...cipher, isEncryptionAvailable: () => false } }), { code: 'locked' })
   assert.equal(readDeviceKey({ file, cipher }).id, first.id, 'withheld, it is kept')
   assert.notEqual(readDeviceKey({ file, cipher: { ...cipher, decryptString: () => { throw new Error('other key') } } }).id, first.id)
+})
+
+test('The newest Android app that is really there is offered', async () => {
+  const release = (tag_name, assets = [{ name: 'vora.apk', state: 'uploaded', size: 34_400_000 }], more) => ({ tag_name, draft: false, assets, ...more })
+  const ask = (answer, status = 200) => findAndroid({ origin: 'https://vora.test', fetch: async url => { assert.equal(url, 'https://vora.test/agent/releases.json'); return { status, json: async () => answer } } })
+  assert.deepEqual(await ask([release('mobile-v0.9.0'), release('mobile-v0.10.0'), release('v1.0.0'), release('mobile-v2.0.0', undefined, { draft: true }),
+    release('mobile-v1.0.0', [{ name: 'vora.apk', state: 'starter', size: 1 }]), release('mobile-v1.1.0', [{ name: 'notes.txt', state: 'uploaded', size: 1 }])]), { version: '0.10.0', size: '34 MB' })
+  assert.equal(await ask([release('v0.1.12')]), null)
+  await assert.rejects(ask({}, 502), { code: 'vora-unavailable' })
+  await assert.rejects(findAndroid({ origin: 'https://vora.test', fetch: async () => { throw new TypeError('fetch failed') } }), { code: 'offline' })
 })
 
 test('Keep awake follows the cable', () => {

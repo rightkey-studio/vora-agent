@@ -199,8 +199,8 @@ function finish() {
     + `基于 DeepSeek Harness ${release.upstream.tag}（commit ${release.upstream.commit.slice(0, 7)}）。\n\n`
     + (release.minimumVersionReason === undefined ? ''
       : `${release.minimumVersion} 以前的版本已停止支持，打开后会先更新：${release.minimumVersionReason}\n\n`)
-    + '安装包未签名：macOS 首次打开需在「系统设置 → 隐私与安全性」中允许'
-    + (targets.has('win-x64') ? '；Windows 会出现 SmartScreen 提示。\n\n' : '。这一版没有 Windows 安装包。\n\n')
+    + (draft.assets.some(asset => asset.name.endsWith('-unsigned.dmg')) ? 'macOS 安装包未签名，首次打开需在「系统设置 → 隐私与安全性」中允许。' : '')
+    + (targets.has('win-x64') ? 'Windows 安装包未签名，会出现 SmartScreen 提示。\n\n' : '这一版没有 Windows 安装包。\n\n')
     + generated
   const notesPath = join(work, 'notes.md')
   writeFileSync(notesPath, notes)

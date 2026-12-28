@@ -49,7 +49,7 @@ export function PlatformIntroView() {
     h('article', { className: 'wa-intro', 'aria-labelledby': 'wa-intro-title' },
       h('header', { className: 'wa-intro-head' },
         h('span', { className: 'wa-intro-eyebrow' }, 'Windows 本地 AIGC 工作流'),
-        h('h2', { id: 'wa-intro-title', className: 'wa-intro-title' }, '本地生成'),
+        h('h2', { id: 'wa-intro-title', className: 'wa-intro-title' }, '本地 AI 创作'),
         h('p', { className: 'wa-intro-lede' },
           '在 Windows 电脑上驱动本机的 ComfyUI 与 Tela，用 NVIDIA 显卡生成图片和视频。模型、任务和成品都留在本机。')),
 

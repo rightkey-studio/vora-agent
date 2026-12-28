@@ -134,8 +134,8 @@ function proxyAuthHeader(proxy) {
   return { 'proxy-authorization': `Basic ${token}` }
 }
 
-function openRequest(target, proxy, timeout, onResponse, onError) {
-  const headers = { 'cache-control': 'no-cache', 'user-agent': 'vora-win-aigc/0.1' }
+function openRequest(target, proxy, timeout, offset, onResponse, onError) {
+  const headers = { 'cache-control': 'no-cache', 'user-agent': 'vora-agent', ...(offset > 0 && { range: `bytes=${offset}-` }) }
   const attach = (req) => {
     req.setTimeout(timeout, () => req.destroy(new Error(`${target.host}: no data for ${timeout} ms`)))
     req.on('error', onError)
@@ -185,14 +185,21 @@ function openRequest(target, proxy, timeout, onResponse, onError) {
   tunnel.end()
 }
 
-export async function httpGet(url, { timeout = IDLE_TIMEOUT_MS, redirects = MAX_REDIRECTS, env = process.env, platform = process.platform, proxy, readSystemProxy } = {}) {
+/**
+ * GET through the proxy of the environment or of Windows.
+ * @param {string | URL} url
+ * @param {{ offset?: number, timeout?: number, redirects?: number }} [options] `offset` asks for the file from that byte on. A server
+ *   that can do so answers 206; one that cannot answers 200 with the whole file.
+ * @returns {Promise<import('node:http').IncomingMessage>} The answer, its body still to be read.
+ */
+export async function httpGet(url, { offset = 0, timeout = IDLE_TIMEOUT_MS, redirects = MAX_REDIRECTS, env = process.env, platform = process.platform, proxy, readSystemProxy } = {}) {
   const target = new URL(url)
   if (target.protocol !== 'https:' && target.protocol !== 'http:') {
     throw new Error(`${target.href}: only http(s) is allowed`)
   }
   const resolvedProxy = proxy !== undefined ? proxy : await resolveProxyFor(target, { env, platform, readSystemProxy })
   return new Promise((resolvePromise, reject) => {
-    openRequest(target, resolvedProxy, timeout, (response) => {
+    openRequest(target, resolvedProxy, timeout, offset, (response) => {
       const status = response.statusCode ?? 0
       const location = response.headers.location
       if (status >= 300 && status < 400 && location) {
@@ -202,9 +209,9 @@ export async function httpGet(url, { timeout = IDLE_TIMEOUT_MS, redirects = MAX_
         if (target.protocol === 'https:' && next.protocol !== 'https:') {
           return reject(new Error(`${url}: refusing redirect away from https`))
         }
-        return resolvePromise(httpGet(next, { timeout, redirects: redirects - 1, env, platform, proxy, readSystemProxy }))
+        return resolvePromise(httpGet(next, { offset, timeout, redirects: redirects - 1, env, platform, proxy, readSystemProxy }))
       }
-      if (status !== 200) {
+      if (status !== 200 && !(offset > 0 && status === 206)) {
         response.resume()
         return reject(new Error(`${target.href} answered ${status}`))
       }

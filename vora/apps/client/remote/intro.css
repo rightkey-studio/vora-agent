@@ -1,0 +1,158 @@
+/* The introduction of Vora 移动端 (DESIGN.md §6.7): the words, this computer, the phone. The phone is drawn as the app draws itself. */
+.mobile-band { position:relative; z-index:1 }
+.mobile-band .vora-button { margin-left:auto }
+/* Reaches under the band and to the edges of the window, so that neither the light nor the shadows are cut before them. */
+.mobile-page { container:mi / size; min-height:0; margin:calc(var(--vora-band) * -1) -8px -8px 0; padding:var(--vora-band) 8px 8px 0; overflow:clip }
+@media (height < 620px) { .mobile-page { margin:0; padding:0; overflow:hidden auto } .mi-page { overflow:clip } }
+
+/* The words and the scene stand in the middle together. The scene takes the height that is left and scales. */
+.mi-page { display:grid; grid-template-columns:clamp(288px,36cqw,352px) minmax(0,680px); align-items:center; justify-content:center; gap:clamp(24px,5cqw,72px); box-sizing:border-box; height:100%; padding:0 32px 24px }
+.mi-words { display:grid; gap:20px; min-width:0 }
+.mi-words > * { margin:0; animation:mi-rise 480ms var(--vora-ease-enter) both }
+.mi-words > :nth-child(2) { animation-delay:60ms } .mi-words > :nth-child(3) { animation-delay:120ms } .mi-words > :nth-child(4) { animation-delay:180ms }
+@keyframes mi-rise { from { opacity:0; transform:translateY(8px) } }
+.mi-words h2 { font-size:clamp(28px,4cqw,40px); font-weight:600; line-height:1.28; letter-spacing:-.01em }
+.mi-words h2 span { display:block; white-space:nowrap }
+.mi-words small { text-wrap:pretty }
+.mi-words > p { color:var(--vora-muted); font-size:var(--vora-title); line-height:1.65; word-break:keep-all; overflow-wrap:anywhere }
+.mi-words .setting-row { border:0; border-top:1px solid var(--vora-edge-inner); padding-bottom:0 }
+.mi-get { min-height:44px; display:flex; align-items:center; gap:16px; margin-top:8px }
+.mi-get img { flex:none; border-radius:var(--vora-radius-button); box-shadow:0 0 0 1px var(--vora-edge-card) }
+.mi-get > div { display:grid; justify-items:start; gap:10px }
+.mi-get p { display:grid; gap:2px; margin:0 }
+.mi-get b { font-size:var(--vora-body); font-weight:500 }
+.mi-get small { color:var(--vora-muted); font-size:var(--vora-caption); line-height:1.6 }
+
+.mi-show { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; justify-items:center; gap:16px; height:100%; min-width:0; min-height:0; animation:mi-rise 600ms var(--vora-ease-enter) 120ms both }
+.mi-specs { display:flex; flex-wrap:wrap; column-gap:12px }
+.mi-specs span { white-space:nowrap }
+.mi-room { display:grid; place-items:center; width:100%; height:100%; min-width:0; min-height:0 }
+.mi-scene { --x:0; --y:0; position:relative; flex:none }
+
+/* The computer. */
+.mi-laptop { position:absolute; left:0; top:104px; width:560px; transform:translate(calc(var(--x) * -8px),calc(var(--y) * -6px)); transition:transform 400ms var(--vora-ease-enter) }
+.mi-screen { position:relative; box-sizing:border-box; height:366px; border:9px solid var(--vora-control); border-bottom-width:12px; border-radius:20px 20px 6px 6px; background:var(--vora-canvas); box-shadow:0 0 0 1px var(--vora-edge-float),var(--vora-shadow) }
+.mi-base { height:12px; margin:0 -26px; border-radius:2px 2px 14px 14px; background:var(--vora-control); box-shadow:0 0 0 1px var(--vora-edge-float) }
+.mi-screen header { display:flex; align-items:center; gap:6px; height:40px; padding:0 16px; border-bottom:1px solid var(--vora-edge-inner); font-size:13px }
+.mi-screen header b, .mi-screen footer b { font-weight:500 }
+.mi-inside { position:absolute; inset:0; animation:vora-fade 260ms both }
+.mi-pile { position:absolute; top:206px; display:grid; margin:0; translate:-6px; color:var(--vora-muted); font-size:12px; line-height:1.5; opacity:0; transition:opacity 300ms }
+.mi-pile b { color:var(--vora-ink); font-size:14px; font-weight:500 }
+.mi-pile[data-on] { opacity:1; transition-delay:1100ms }
+.mi-file { position:absolute; left:0; top:0; width:40px; height:52px; transition:transform 720ms cubic-bezier(.3,.9,.3,1) }
+.mi-scene[data-phase=go] .mi-file { transition-delay:var(--wait) }
+.mi-file > span { position:absolute; inset:0; box-sizing:border-box; display:grid; align-content:start; gap:4px; padding:8px 7px; border-radius:var(--vora-radius-xs); background:var(--vora-elevate); box-shadow:0 0 0 1px var(--vora-edge-float),0 1px 3px rgb(0 0 0 / .12); transition:box-shadow 200ms; animation:mi-drop 420ms var(--vora-ease-enter) var(--in) both }
+.mi-file i { height:2px; border-radius:1px; background:var(--vora-line-strong) }
+.mi-file i:nth-child(2) { width:70% } .mi-file i:nth-child(3) { width:45% }
+.mi-file small { position:absolute; right:6px; bottom:5px; color:var(--vora-muted); font-size:10px; line-height:1 }
+.mi-file[data-read] > span { box-shadow:0 0 0 1.5px var(--vora-glow),0 0 16px color-mix(in srgb,var(--vora-glow) 55%,transparent) }
+.mi-file[data-seen] small { color:var(--vora-ink) }
+@keyframes mi-drop { from { opacity:0; transform:translateY(6px) } }
+/* Each sheet rises off the screen when the wave reaches it, and is laid down on its pile. */
+.mi-file > [data-lift] { animation:mi-lift 720ms ease-in-out var(--wait) }
+@keyframes mi-lift { 30% { transform:scale(1.28); box-shadow:0 0 0 1px var(--vora-glow),0 14px 26px rgb(0 0 0 / .32) } }
+.mi-screen footer { position:absolute; left:12px; bottom:12px; display:flex; align-items:center; gap:8px; width:300px; box-sizing:border-box; padding:6px 12px 6px 6px; border-radius:var(--vora-radius-full); background:var(--vora-surface); box-shadow:inset 0 0 0 1px var(--vora-edge-card); font-size:12px; white-space:nowrap }
+.mi-screen footer > span:last-child { overflow:hidden; color:var(--vora-muted); text-overflow:ellipsis; font-variant-numeric:tabular-nums }
+.mi-scene :is(footer,header) .dshp-assistant-avatar { flex:none; width:24px; height:24px; overflow:hidden; border-radius:50% }
+.mi-scene .dshp-assistant-avatar img { display:block; width:100%; height:100%; object-fit:cover }
+
+/* The canvas. An empty node waits; light runs along its link while it generates, and the result clears up. */
+.mi-board { position:absolute; inset:41px 0 0; background:radial-gradient(circle,var(--vora-line) 1px,transparent 1px) 0 0/20px 20px }
+.mi-board svg { position:absolute; left:0; top:-41px; width:100%; height:calc(100% + 41px); fill:none }
+.mi-board path { stroke:var(--vora-line-strong); stroke-width:1.5; stroke-dasharray:100; stroke-dashoffset:100 }
+.mi-board [data-on] path:first-child { stroke-dashoffset:0; transition:stroke-dashoffset 500ms var(--vora-ease-enter) var(--in) }
+.mi-board path + path { stroke:var(--vora-glow); stroke-width:2; stroke-dasharray:22 100; stroke-dashoffset:22; stroke-linecap:round; opacity:0 }
+.mi-board[data-go] path + path { opacity:1; animation:mi-flow 900ms linear infinite }
+@keyframes mi-flow { to { stroke-dashoffset:-100 } }
+.mi-board figure { position:absolute; margin:-41px 0 0; overflow:hidden; border-radius:var(--vora-radius-button); background:var(--vora-surface); box-shadow:0 0 0 1px var(--vora-edge-float) }
+.mi-board :is(img,video) { display:block; width:100%; height:100%; object-fit:cover }
+.mi-board [data-node] { opacity:0; transform:scale(.9) }
+.mi-board [data-node][data-on] { opacity:1; transform:none; transition:opacity 300ms var(--in),transform 420ms var(--vora-ease-enter) var(--in) }
+.mi-board[data-go] [data-node] { box-shadow:0 0 0 1.5px var(--vora-glow),0 0 18px color-mix(in srgb,var(--vora-glow) 40%,transparent) }
+.mi-board [data-node] :is(img,video) { animation:mi-clear 800ms ease-out var(--wait) both }
+@keyframes mi-clear { from { opacity:0; filter:blur(14px); transform:scale(1.08) } }
+.mi-bar { position:absolute; left:8px; right:8px; bottom:8px; height:2px; border-radius:1px; background:linear-gradient(#fff,#fff) 0/0 100% no-repeat rgb(255 255 255 / .35); animation:mi-play 5s linear 700ms infinite }
+@keyframes mi-play { to { background-size:100% 100% } }
+
+/* The partners, then the group. */
+.mi-person { position:absolute; left:0; top:0; width:56px; transition:transform 700ms var(--vora-ease-enter) var(--wait),opacity 300ms }
+.mi-person .dshp-assistant-avatar { display:block; width:56px; height:56px; overflow:hidden; border-radius:50%; transform-origin:0 0; transition:transform 700ms var(--vora-ease-enter) var(--wait),box-shadow 200ms }
+.mi-person > small { display:block; margin:6px -12px 0; color:var(--vora-muted); font-size:12px; line-height:1.4; text-align:center; transition:opacity 160ms }
+.mi-person[data-asked] .dshp-assistant-avatar { box-shadow:0 0 0 2px var(--vora-canvas),0 0 0 3.5px var(--vora-glow) }
+.mi-person[data-asked] > small { color:var(--vora-ink) }
+.mi-person[data-in] .dshp-assistant-avatar { transform:scale(.65); box-shadow:none }
+.mi-person[data-in] > small { opacity:0 }
+.mi-person[data-out] { opacity:0 }
+.mi-person > p { position:absolute; left:48px; top:0; display:grid; justify-items:start; gap:3px; margin:0; white-space:nowrap; animation:mi-rise 360ms var(--vora-ease-enter) var(--say) both }
+.mi-person > p b { color:var(--vora-muted); font-size:12px; font-weight:400; line-height:1.4 }
+.mi-person > p span, .mi-same > p { padding:7px 12px; border-radius:14px; background:var(--vora-control); font-size:13px; line-height:1.5 }
+
+/* The same talk on both screens. */
+.mi-same { position:absolute; inset:56px auto 16px 16px; display:flex; flex-direction:column; align-items:flex-start; gap:10px; width:308px }
+.mi-same > p { margin:0; animation:mi-rise 320ms var(--vora-ease-enter) 260ms both }
+.mi-same > .mi-mine { align-self:flex-end; background:var(--vora-primary); color:var(--vora-on-primary) }
+.mi-talk > .mi-hers { max-width:84%; box-sizing:border-box; padding:9px 13px; border-radius:16px; background:var(--vora-control) }
+.mi-scene[data-case=chat] .mi-talk > .mi-mine { background:var(--vora-primary); color:var(--vora-on-primary) }
+.mi-typing { display:flex; gap:4px; align-items:center; height:21px }
+.mi-typing i { width:6px; height:6px; border-radius:50%; background:var(--vora-muted); animation:mi-type 1s ease-in-out infinite }
+.mi-typing i:nth-child(2) { animation-delay:140ms } .mi-typing i:nth-child(3) { animation-delay:280ms }
+@keyframes mi-type { 0%,60%,100% { opacity:.3 } 30% { opacity:1 } }
+
+/* The press spreads as light from the phone over the computer. */
+.mi-wave { position:absolute; width:1100px; height:1100px; margin:-550px; border-radius:50%; pointer-events:none; background:radial-gradient(closest-side,transparent 72%,color-mix(in srgb,var(--vora-glow) 38%,transparent) 90%,transparent); animation:mi-wave 1300ms cubic-bezier(.2,.6,.4,1) both }
+@keyframes mi-wave { from { transform:scale(.04); opacity:1 } 70% { opacity:.7 } to { transform:scale(1); opacity:0 } }
+
+/* The phone. */
+.mi-phone { position:absolute; left:352px; top:8px; display:flex; flex-direction:column; width:284px; height:596px; overflow:hidden; border-radius:42px; background:var(--vora-canvas); color:var(--vora-ink); font-size:14px; line-height:1.55; box-shadow:0 0 0 1px var(--vora-edge-float),0 0 0 8px var(--vora-control),0 0 0 9px var(--vora-edge-float),0 28px 64px rgb(0 0 0 / .32); transform:translate(calc(var(--x) * 12px),calc(var(--y) * 10px)); transition:transform 400ms var(--vora-ease-enter) }
+.mi-phone p { margin:0 }
+.mi-status { flex:none; display:flex; align-items:center; justify-content:space-between; height:44px; padding:4px 26px 0; font-size:13px }
+.mi-status b { width:44px; font-weight:600 }
+.mi-status i { width:72px; height:21px; border-radius:var(--vora-radius-full); background:#000 }
+.mi-status span { box-sizing:border-box; width:44px; height:10px; border-left:24px solid transparent; border-radius:3px; background:currentColor content-box; background-clip:padding-box }
+.mi-phone > header { flex:none; display:flex; align-items:center; gap:8px; height:46px; padding:0 12px; border-bottom:1px solid var(--vora-edge-inner) }
+.mi-phone > header b { font-size:15px; font-weight:500 }
+.mi-talk { flex:1; min-height:0; display:flex; flex-direction:column; align-items:flex-start; gap:12px; padding:14px; transition:opacity 240ms }
+.mi-scene[data-phase=leave] :is(.mi-talk,.mi-inside) { opacity:0; transition:opacity 240ms }
+.mi-talk > * { animation:mi-rise 320ms var(--vora-ease-enter) both }
+.mi-talk > .mi-mine { align-self:flex-end; max-width:84%; padding:9px 13px; border-radius:16px; background:var(--vora-control); animation:mi-send 420ms var(--vora-ease-enter) both }
+@keyframes mi-send { from { transform:translateY(340px) scaleX(1.2) } }
+.mi-doing { max-width:100%; overflow:hidden; color:var(--vora-muted); font-size:13px; font-variant-numeric:tabular-nums; text-overflow:ellipsis; white-space:nowrap }
+.mi-doing span { color:var(--vora-ink) }
+.mi-card { position:relative; box-sizing:border-box; width:100%; padding:14px; border-radius:16px; background:var(--vora-surface); box-shadow:inset 0 0 0 1px var(--vora-edge-card) }
+.mi-card > b { font-size:15px; font-weight:500 }
+.mi-card > p { margin:2px 0 12px; color:var(--vora-muted); font-size:13px }
+.mi-card > div { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+.mi-card .vora-button { position:relative; min-height:40px; font-size:14px }
+.mi-card svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none }
+.mi-card rect { fill:none; stroke:var(--vora-glow); stroke-width:1.5; stroke-dasharray:14 86; animation:mi-orbit 2.6s linear infinite }
+@keyframes mi-orbit { to { stroke-dashoffset:-100 } }
+.mi-card [data-tap] { transform:scale(.95); transition:transform 160ms 200ms }
+.mi-card [data-tap]::after { content:""; position:absolute; left:50%; top:50%; width:34px; height:34px; margin:-17px; border-radius:50%; background:color-mix(in srgb,var(--vora-glow) 60%,transparent); box-shadow:0 0 0 1.5px var(--vora-canvas); animation:mi-touch 420ms ease-out both }
+@keyframes mi-touch { from { opacity:0; transform:scale(1.8) } 55%, to { opacity:1; transform:none } }
+.mi-composer { flex:none; display:grid; grid-template-columns:minmax(0,1fr) 32px; align-items:end; gap:8px; margin:0 12px 26px; padding:8px 8px 8px 14px; border-radius:var(--vora-radius-composer); background:var(--vora-shell); box-shadow:inset 0 0 0 1px var(--vora-edge-float) }
+.mi-composer p { min-height:22px; padding:5px 0; }
+.mi-composer p > span { color:var(--vora-faint) }
+.mi-composer > i { display:grid; place-items:center; width:32px; height:32px; border-radius:50%; background:var(--vora-primary); color:var(--vora-on-primary); opacity:.35; transition:opacity 150ms }
+.mi-composer > i[data-on] { opacity:1 }
+.mi-caret { display:inline-block; width:1.5px; height:1.1em; margin-left:1px; vertical-align:-.18em; background:var(--vora-ink) }
+.mi-home { position:absolute; left:50%; bottom:8px; width:100px; height:4px; margin-left:-50px; border-radius:var(--vora-radius-full); background:var(--vora-ink) }
+
+@container mi (width < 900px) { .mi-show > .vora-segmented .vora-button { padding-inline:9px } .mi-page { padding-inline:24px } }
+/* Narrow: the words above, the scene in what is left. */
+@container mi (width < 780px) {
+  .mi-page { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); gap:20px; padding-bottom:16px }
+  .mi-words { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px 24px; align-items:center }
+  .mi-words h2, .mi-words > p { grid-column:1 }
+  .mi-get { grid-area:1/2/3/3; margin:0 }
+  .mi-words .setting-row { grid-column:1/-1 }
+}
+@container mi (width < 520px) {
+  .mi-words { grid-template-columns:minmax(0,1fr) }
+  .mi-get { grid-area:auto }
+}
+/* Low: the page scrolls, and the scene goes where it could not be made out. */
+@container mi (width >= 780px) and (height < 400px) { .mi-page { height:auto; padding-top:16px } .mi-show { height:380px } }
+@container mi (width < 780px) and (height < 560px) { .mi-show { display:none } .mi-page { grid-template-rows:auto; height:auto; padding-top:16px } }
+@container mi (width < 520px) and (height < 760px) { .mi-show { display:none } .mi-page { grid-template-rows:auto; height:auto; padding-top:16px } }
+:root[data-motion=reduced] :is(.mi-scene *,.mi-words > *,.mi-show) { animation:none !important; transition:none !important }
+@media (prefers-reduced-motion:reduce) { .mi-scene *, .mi-words > *, .mi-show { animation:none !important; transition:none !important } }

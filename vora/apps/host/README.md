@@ -21,6 +21,8 @@ window.vora -> main frame check -> supervisor -> child
 5. 业务服务就绪、接受第一个请求之前，恢复群聊里没做完的事。群聊先于各引擎关闭。
 6. 关闭期间拒绝新请求。子进程取消待完成的操作，关闭终端和状态库，然后关闭 Profile。异常断开时，主进程最多自动重启三次；稳定运行一段时间后，次数重新计算。明确的版本错误或文件校验失败会终止启动。
 
+[语音模块](voice/index.mjs)用用户的 MOSS 密钥请求转写、音色和通话凭据，密钥存在 DSH 凭据库的 `VORA_MOSS_API_KEY`，不下发给页面。通话设置存在 Host 目录的 `voice-call.json`，每通电话的记录存在 `voice-calls/`，留最近 30 通。语音输入默认在本机识别：[model.mjs](voice/model.mjs) 下载并校验模型，存在 Host 目录的 `speech/`；[dictation.mjs](voice/dictation.mjs) 把声音交给 [`packages/speech`](../../packages/speech/README.md) 的识别进程。同时只有一通电话；交给伙伴的事与请求分开运行，不受请求期限限制。规则见[语音](../../docs/voice/README.md)。
+
 ## 验证
 
 在项目根目录把 RUNTIME 替换为[独立 Host](../../independent/README.md)的绝对路径。测试使用临时目录、固定响应模型和模拟账号。终端测试在本机新建临时工作区，执行输出固定文本的命令。

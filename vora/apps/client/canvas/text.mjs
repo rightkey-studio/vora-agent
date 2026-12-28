@@ -1,7 +1,7 @@
 /** Copy of the 画布 mode. */
 export const text = {
   zh: {
-    mode: '模式', canvasMode: '画布', workMode: '工作', create: '新建画布', assets: '资产', featured: '精选', projects: '项目', all: '全部项目',
+    mode: '模式', canvasMode: '云端画布', workMode: '工作', create: '新建画布', assets: '资产', featured: '精选', projects: '云项目', all: '全部云项目',
     addProject: '新建项目', addCanvas: '新建画布', projectMenu: '项目操作', canvasMenu: '画布操作', rename: '重命名', copyName: '拷贝名称', copied: '已复制',
     openWeb: '在网页中打开', renameProject: '重命名项目', renameCanvas: '重命名画布', name: '名称', save: '保存', cancel: '取消',
     unnamed: '未命名项目', canvasName: count => '画布 ' + count, count: count => count + ' 张画布', blank: '空画布',
@@ -25,7 +25,7 @@ export const text = {
     error: '操作没有完成，请重试',
   },
   en: {
-    mode: 'Mode', canvasMode: 'Canvas', workMode: 'Work', create: 'New canvas', assets: 'Assets', featured: 'Featured', projects: 'Projects', all: 'All projects',
+    mode: 'Mode', canvasMode: 'Cloud canvas', workMode: 'Work', create: 'New canvas', assets: 'Assets', featured: 'Featured', projects: 'Cloud projects', all: 'All cloud projects',
     addProject: 'New project', addCanvas: 'New canvas', projectMenu: 'Project actions', canvasMenu: 'Canvas actions', rename: 'Rename', copyName: 'Copy name', copied: 'Copied',
     openWeb: 'Open on the web', renameProject: 'Rename project', renameCanvas: 'Rename canvas', name: 'Name', save: 'Save', cancel: 'Cancel',
     unnamed: 'Untitled project', canvasName: count => 'Canvas ' + count, count: count => count + (count === 1 ? ' canvas' : ' canvases'), blank: 'Empty canvas',

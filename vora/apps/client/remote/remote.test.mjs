@@ -1,4 +1,4 @@
-/** The 手机连接 page as it is used, over a scripted desktop process. */
+/** Vora 移动端 as it is used, its settings and its introduction, over a scripted desktop process. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -7,7 +7,8 @@ import { JSDOM } from 'jsdom'
 import { checkSource } from '../../../independent/client.mjs'
 import { accountClientPlugin } from '../account/build.mjs'
 import { strings } from '../locale.mjs'
-import { labels, lastSeen, problemOf } from './labels.mjs'
+import { words } from './intro-words.mjs'
+import { labels, lastSeen, PAGE, problemOf } from './labels.mjs'
 
 const bundle = await build({
   stdin: { contents: `
@@ -16,22 +17,26 @@ const bundle = await build({
     import { UIProvider } from '../../../packages/ui/index.jsx'
     import { session } from '../account/index.jsx'
     import { Remote } from './index.jsx'
+    import { RemotePage } from './Intro.jsx'
     session.requestSignIn = () => window.log.push('sign-in')
     session.signOut = async () => window.log.push('sign-out')
     const root = createRoot(document.getElementById('root'))
     window.unmount = () => root.unmount()
-    root.render(<UIProvider><Remote lang="zh" notify={value => window.log.push(value)} close={() => window.log.push('close')} /></UIProvider>)
+    const notify = value => window.log.push(value), leave = to => () => window.log.push(to)
+    window.draw = props => root.render(<UIProvider>{window.intro ? <RemotePage lang="zh" visible {...{ notify }} openSettings={leave('settings')} {...props} /> : <Remote lang="zh" {...{ notify }} close={leave('close')} />}</UIProvider>)
+    window.draw()
   `, resolveDir: import.meta.dirname, loader: 'jsx' },
-  plugins: [accountClientPlugin(checkSource)], write: false, bundle: true, outdir: 'out', platform: 'browser', format: 'iife', minify: true, loader: { '.ttf': 'file', '.woff2': 'file', '.webp': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl' },
+  plugins: [accountClientPlugin(checkSource)], write: false, bundle: true, outdir: 'out', platform: 'browser', format: 'iife', minify: true, loader: { '.ttf': 'file', '.woff2': 'file', '.webp': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl', '.mp4': 'dataurl' },
 })
 
-async function open(t, start = {}, phones = [], refuse = {}) {
+async function open(t, start = {}, phones = [], refuse = {}, intro) {
   const { window } = new JSDOM('<html lang="zh"><body><div id="root"></div></body></html>', { pretendToBeVisual: true, runScripts: 'outside-only' })
   const { document } = window
   t.after(() => { window.unmount?.(); window.close() })
   const listeners = new Set(), sent = []
   let view = { enabled: false, awakeOnPower: true, awakeOnBattery: false, state: 'off', signedIn: true, hasBattery: true, openAtLogin: false, loginBlocked: false, ...start }
   window.log = []
+  window.intro = Boolean(intro)
   window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
   window.vora = {
@@ -42,6 +47,7 @@ async function open(t, start = {}, phones = [], refuse = {}) {
       if (refuse[operation]) throw Object.assign(new Error(refuse[operation]), { code: refuse[operation] })
       if (operation === 'desktop/remote/set') view = { ...view, ...payload, state: { ...view, ...payload }.enabled ? 'online' : 'off' }
       if (operation === 'desktop/remote/remove') phones = phones.filter(phone => phone.id !== payload.id)
+      if (operation === 'desktop/remote/android') return structuredClone(intro.app)
       return structuredClone(/devices|remove/.test(operation) ? phones : view)
     },
   }
@@ -50,7 +56,7 @@ async function open(t, start = {}, phones = [], refuse = {}) {
     for (let attempt = 0; attempt < 200; attempt++) { if (condition()) return condition(); await delay(10) }
     assert.fail(String(condition) + ' · ' + document.body.textContent.slice(-400))
   }
-  const toggle = key => document.getElementById('remote-' + key)
+  const toggle = key => document.getElementById((intro ? 'mobile-' : 'remote-') + key)
   await until(() => toggle('enabled'))
   return {
     window, document, sent, until, toggle, text: () => document.body.textContent,
@@ -114,6 +120,41 @@ test('A setting the system refuses goes back, with the reason', async t => {
   await page.until(() => page.window.log.length)
   assert.deepEqual(page.window.log, ['系统没有接受这项设置，请稍后重试'])
   assert.equal(page.toggle('openAtLogin').getAttribute('aria-checked'), 'false')
+})
+
+test('The introduction offers the app that is out, lets phones in and leads to the settings', async t => {
+  const page = await open(t, {}, [], {}, { app: { version: '0.2.0', size: '34 MB' } })
+  await page.until(() => page.document.querySelector('.mi-get img'))
+  assert.match(page.text(), /测试版 0\.2\.034 MB/)
+  let copied
+  Object.defineProperty(page.window.navigator, 'clipboard', { value: { writeText: async text => { copied = text } } })
+  page.button('复制链接').click()
+  await page.until(() => page.window.log.length)
+  assert.deepEqual([copied, page.window.log.splice(0)], [PAGE, ['已复制下载链接']])
+  page.toggle('enabled').click()
+  await page.until(() => page.toggle('enabled').getAttribute('aria-checked') === 'true')
+  page.document.querySelector('button[aria-label="设置"]').click()
+  assert.deepEqual(page.window.log, ['settings'])
+  assert(page.document.querySelector('.mi-scene'))
+  page.window.draw({ visible: false })
+  await page.until(() => !page.document.querySelector('.mi-scene'))
+})
+
+test('Without an app to download there is no code, and a failed look may be repeated', async t => {
+  const none = await open(t, {}, [], {}, { app: null })
+  await none.until(() => /安卓版即将开放下载/.test(none.text()))
+  assert(!none.document.querySelector('.mi-get img') && !none.button('复制链接'))
+  const refuse = { 'desktop/remote/android': 'offline' }
+  const page = await open(t, {}, [], refuse, { app: { version: '0.2.0', size: '34 MB' } })
+  await page.until(() => /暂时查不到安装包/.test(page.text()))
+  delete refuse['desktop/remote/android']
+  page.button('重试').click()
+  await page.until(() => page.document.querySelector('.mi-get img'))
+})
+
+test('Both languages of the introduction say the same things', () => {
+  const form = value => Array.isArray(value) ? value.map(form) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, form(item)])) : typeof value
+  assert.deepEqual(form(words.en), form(words.zh))
 })
 
 test('Words for when a phone was there, and which problem comes first', () => {

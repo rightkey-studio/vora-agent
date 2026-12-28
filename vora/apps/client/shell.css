@@ -78,6 +78,10 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .side-rail .nav-row > span, .partner-row > span, .content-band h1, .nav-editor-row > span, .preferences-body nav span {
   min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap
 }
+/* At the end of its row, so the badges of a list line up; the grip stays after it. */
+:is(.nav-row,.nav-editor-row,.preferences-body nav button) > .vora-badge { margin-left:auto }
+.nav-editor-row > .vora-badge + svg:last-child { margin-left:0 }
+.content-band > .vora-badge { margin-left:-6px }
 .side-rail .partner-row { min-height:max(48px, 3em + 12px); padding:6px 8px; border-radius:var(--vora-radius-input) }
 .partner-item + .partner-item { margin-top:4px }
 .partner-label { flex:1 }
@@ -169,7 +173,7 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .vora-dialog.preferences { display:flex; flex-direction:column; width:min(800px,calc(100vw - 40px)); height:min(760px,calc(100vh - 48px)); max-width:none; padding:20px; border-radius:var(--vora-radius-card); border-color:var(--vora-edge-float) }
 .vora-dialog.preferences > header { margin:0 -10px 5px 12px }
 .preferences .vora-dialog-body { flex:1 }
-.preferences-body { height:100%; display:grid; grid-template-columns:164px minmax(0,1fr); gap:24px }
+.preferences-body { height:100%; display:grid; grid-template-columns:172px minmax(0,1fr); gap:24px }
 .preferences-body nav { display:flex; flex-direction:column; gap:4px; overflow:auto; padding-top:12px }
 .preferences-body nav [role=group] { display:flex; flex-direction:column; gap:4px }
 .preferences-body nav [role=group] + [role=group] { margin-top:12px }

@@ -1,0 +1,41 @@
+/** Words of the introduction: what is offered to download, and what the five cases of the scene say. */
+export const words = {
+  zh: {
+    title: ['人在外面，', '也能让伙伴干活'], lead: ['用手机派活、批准、看结果，', '活在这台电脑上做完。'],
+    code: '二维码，用安卓手机扫码下载', scan: '安卓手机扫码下载', specs: ({ version, size }) => ['Android 7 及以上', `测试版 ${version}`, size], iphone: 'iPhone 版还在开发中',
+    copy: '复制链接', copied: '已复制下载链接', soon: '安卓版即将开放下载', failed: '暂时查不到安装包', account: email => `手机登录 ${email} 就能连上`,
+    demo: '演示', typing: '正在输入', placeholder: '给 Vora 发消息', idle: '空闲', done: '已完成', no: '拒绝', refused: '已拒绝', onPhone: did => `${did}（来自手机）`,
+    invoice: '发票', month: month => `${month} 月`, count: count => `${count} 张`,
+    people: { clara: ['苏可颂', '主图我来，今晚出三版'], kai: ['陈野'], qingci: ['沈青瓷', '文案跟着主图写'], pip: ['阿冲'], mochi: ['阿柴', '周五发布，我来盯进度'], watson: ['华生先生'] },
+    cases: {
+      files: { label: '整理文件', title: ['下载', '发票'], ask: '把下载里的发票按月份归类', reading: '正在读取', found: '一共 18 张，日期都确认了。',
+        card: ['移动 18 个文件', '按月份放进「文稿 / 发票」'], yes: ['批准', '等你批准', '已批准'], told: '归好了。9 月 11 张，10 月 7 张，文件名没有改。', kept: '好，文件都没有动。' },
+      images: { label: '生成图片', title: ['秋季街拍'], ask: '用定妆照出三张街拍，秋天、老城、雨天', doing: [['正在查看', '定妆照'], ['正在写', '提示词'], ['正在连接', '3 个节点']], found: '画布上摆好了，提示词也写了。',
+        card: ['生成 3 张图片', '会使用 Vora 积分'], yes: ['批准', '等你批准', '已批准'], told: '三张都出好了，雨天那张最好。', aside: '3 张图片，在电脑上查看', kept: '好，先不生成，节点都留着。' },
+      video: { label: '生成视频', title: ['Vora 的一天'], ask: '把你在工位那张图做成视频', doing: [['正在查看', '工位.png'], ['正在写', '镜头描述'], ['正在连接', '视频节点']], found: '镜头不动，只让人和光动起来。',
+        card: ['生成 1 段视频', '会使用 Vora 积分'], yes: ['批准', '等你批准', '已批准'], told: '好了，5 秒，已经放在画布上。', aside: '1 段视频，在电脑上查看', kept: '好，先不生成，节点留着。' },
+      group: { label: '拉群分工', title: ['伙伴', '新品发布'], ask: '新品周五发布，拉人一起做', doing: [['正在安排', '分工']], found: '这件事要三个人。',
+        card: ['拉群「新品发布」', '苏可颂、沈青瓷、阿柴'], yes: ['允许', '等你允许', '已允许'], told: '群拉好了，他们已经开工。要你定的我来找你。', kept: '好，不拉群，我自己先做。' },
+      chat: { label: '日常聊天', title: ['Vora'], turns: [['开了一天会，好累', '先歇会儿。水喝了吗？'], ['还没。明天上午有什么事', '十点过方案，别的都没有。早点睡。']] },
+    },
+  },
+  en: {
+    title: ['Out and about,', 'work still gets done'], lead: ['Ask, approve and see results on your phone. ', 'The work happens on this computer.'],
+    code: 'QR code to download the app on an Android phone', scan: 'Scan with an Android phone', specs: ({ version, size }) => ['Android 7 or later', `Beta ${version}`, size], iphone: 'The iPhone app is in development',
+    copy: 'Copy link', copied: 'Download link copied', soon: 'The Android app is coming soon', failed: 'Could not look up the app', account: email => `Sign in as ${email} on your phone to connect`,
+    demo: 'Demo', typing: 'Typing', placeholder: 'Message Vora', idle: 'Idle', done: 'Done', no: 'Decline', refused: 'Declined', onPhone: did => `${did} from the phone`,
+    invoice: 'invoice', month: month => ({ 9: 'Sep', 10: 'Oct' })[month], count: count => `${count} files`,
+    people: { clara: ['Clara', 'Key visual, three drafts tonight'], kai: ['Kai'], qingci: ['Qingci', 'Copy to match the visual'], pip: ['Pip'], mochi: ['Mochi', 'I will keep us on time'], watson: ['Watson'] },
+    cases: {
+      files: { label: 'Files', title: ['Downloads', 'Invoices'], ask: 'Sort the invoices in Downloads by month', reading: 'Reading', found: '18 invoices, all dates confirmed.',
+        card: ['Move 18 files', 'Into Documents / Invoices, by month'], yes: ['Approve', 'Waiting for approval', 'Approved'], told: 'Sorted. 11 for September, 7 for October. File names are unchanged.', kept: 'All right, no files were moved.' },
+      images: { label: 'Images', title: ['Autumn street'], ask: 'Three street shots from the portrait: autumn, old town, rain', doing: [['Viewing', 'the portrait'], ['Writing', 'prompts'], ['Connecting', '3 nodes']], found: 'The canvas is laid out, prompts included.',
+        card: ['Generate 3 images', 'Uses Vora credits'], yes: ['Approve', 'Waiting for approval', 'Approved'], told: 'All three are done. The rainy one is the best.', aside: '3 images, view on the computer', kept: 'All right, nothing generated. The nodes stay.' },
+      video: { label: 'Video', title: ['A day of Vora'], ask: 'Turn the picture of you at your desk into a video', doing: [['Viewing', 'desk.png'], ['Writing', 'the shot'], ['Connecting', 'the video node']], found: 'The camera stays still. Only the light and I move.',
+        card: ['Generate 1 video', 'Uses Vora credits'], yes: ['Approve', 'Waiting for approval', 'Approved'], told: 'Done. Five seconds, on the canvas.', aside: '1 video, view on the computer', kept: 'All right, nothing generated. The node stays.' },
+      group: { label: 'Group', title: ['Partners', 'Launch'], ask: 'We launch on Friday. Get some people on it', doing: [['Planning', 'who does what']], found: 'This takes three people.',
+        card: ['Start the group “Launch”', 'Clara, Qingci and Mochi'], yes: ['Allow', 'Waiting for you', 'Allowed'], told: 'The group is up and they have started. I will come to you for decisions.', kept: 'All right, no group. I will start on my own.' },
+      chat: { label: 'Chat', title: ['Vora'], turns: [['Meetings all day. So tired', 'Take a break. Had any water?'], ['Not yet. What is on tomorrow morning?', 'The proposal at ten, nothing else. Sleep early.']] },
+    },
+  },
+}

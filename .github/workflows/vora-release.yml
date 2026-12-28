@@ -4,7 +4,8 @@
 # (publish-release.mjs): an installer alone fills the storage quota of workflow artifacts.
 # Every release runs the checks, then every installer target in the matrix, then publish, which writes one update manifest
 # per platform and architecture with release.json's `minimumVersion`.
-# Unsigned by default; `signing: signed` needs the signing secrets described in apps/desktop/packaging.
+# macOS installers are signed and notarized on a v* tag once the repository variable VORA_SIGNED_RELEASES is `true`, and on a
+# manual run with `signing: signed`. Both need the secrets of vora/docs/mac-signing.md and fail without them.
 name: Vora · Release
 
 on:
@@ -13,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       signing:
-        description: Code signing
+        description: Sign and notarize the macOS installers
         type: choice
         options: [unsigned, signed]
         default: unsigned
@@ -87,6 +88,8 @@ jobs:
           - { target: mac-arm64, runner: warp-macos-15-arm64-6x }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
+    env:
+      SIGNED: ${{ startsWith(matrix.target, 'mac-') && (inputs.signing == 'signed' || (github.event_name == 'push' && vars.VORA_SIGNED_RELEASES == 'true')) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -103,10 +106,19 @@ jobs:
           cache-dependency-path: vora/packages/app-content/resolver/go.sum
       - run: pnpm install --frozen-lockfile
       - run: npm ci --prefix vora
+      - name: Prepare macOS signing
+        if: env.SIGNED == 'true'
+        run: vora/scripts/mac-signing-setup.sh
+        env:
+          VORA_MACOS_CERTIFICATE: ${{ secrets.VORA_MACOS_CERTIFICATE }}
+          VORA_MACOS_CERTIFICATE_PASSWORD: ${{ secrets.VORA_MACOS_CERTIFICATE_PASSWORD }}
+          VORA_MACOS_NOTARY_KEY: ${{ secrets.VORA_MACOS_NOTARY_KEY }}
+          VORA_MACOS_NOTARY_KEY_ID: ${{ secrets.VORA_MACOS_NOTARY_KEY_ID }}
+          VORA_MACOS_NOTARY_ISSUER_ID: ${{ secrets.VORA_MACOS_NOTARY_ISSUER_ID }}
       # The default shell: PowerShell on Windows, as upstream packages there. Git Bash puts GNU tar
       # first on PATH, which reads the drive letter in D:\… as a remote host.
       - name: Package and verify installer
-        run: node vora/scripts/package.mjs ${{ matrix.target }} ${{ inputs.signing == 'signed' && '--signed' || '' }}
+        run: node vora/scripts/package.mjs ${{ matrix.target }} ${{ env.SIGNED == 'true' && '--signed' || '' }}
       # The checks above ran on the older Web runtime; this one runs on the DSH that was just packaged.
       - name: Quick replies on the packaged DSH
         run: node vora/scripts/check-shipped-engine.mjs vora/.build/independent/${{ matrix.target }}/runtime

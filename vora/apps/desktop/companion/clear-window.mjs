@@ -24,6 +24,9 @@ export function clearWindow(BrowserWindow, { bounds, session, focusable, level =
   // Windows shows a window on the virtual desktop it was opened on; there is nothing to set.
   if (platform === 'darwin') window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false, skipTransformProcessType: true })
   window.setIgnoreMouseEvents(true)
+  // Pages of one address share their zoom: zoomed with the main window, she would no longer be where the pointer is looked for.
+  window.webContents.setZoomMode('manual')
+  window.webContents.setZoomLevel(0)
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('will-navigate', event => event.preventDefault())
   return window

@@ -9,4 +9,4 @@ node vora/scripts/sync-remote-link.mjs <vora-mobile 目录>
 node vora/scripts/sync-remote-link.mjs --check
 ```
 
-`source.json` 记录来源提交和每个文件的摘要，`npm run check` 会核对。协议变化时，手机和 `micro-service` 的 `services/remote` 要一起改。电脑端的使用见[手机连接](../../apps/desktop/remote/README.md)。
+`source.json` 记录来源提交和每个文件的摘要，`npm run check` 会核对。协议变化时，手机和 `micro-service` 的 `services/remote` 要一起改。电脑端的使用见[Vora 移动端](../../apps/desktop/remote/README.md)。

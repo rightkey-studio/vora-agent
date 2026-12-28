@@ -4,7 +4,12 @@ import { GeneralProvider, generalSettings } from './general/index.jsx'
 import { Board } from './board/Board.jsx'
 import { WinAigc } from './win-aigc/index.jsx'
 import { SkillMap } from './skill-map/index.jsx'
-import { AccountButton, Login } from './account/index.jsx'
+import { Login } from './account/index.jsx'
+import { AccountButton } from './account/AccountButton.jsx'
+import { CallCard } from './call/CallCard.jsx'
+import { CallDetails } from './call/CallDetails.jsx'
+import { VoiceKey } from './voice/KeyDialog.jsx'
+import { VoiceModel } from './voice/ModelDialog.jsx'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -19,6 +24,7 @@ import { plainText } from '../../packages/partners/ui/timeline.js'
 import { Splitter } from './workspace/Splitter.jsx'
 import { RailDivider } from './RailDivider.jsx'
 import { Workspace } from './workspace/Workspace.jsx'
+import { RemotePage } from './remote/Intro.jsx'
 import { Beside, Page as SchedulesPage } from './schedules/List.jsx'
 import { schedules, useSchedules, writeWords } from './schedules/store.mjs'
 import { clockOf, copy as scheduleCopy, daysTo, nextOf, whenText } from './schedules/words.mjs'
@@ -27,6 +33,7 @@ import { copyMenu, copyRows, openLinked } from './conversation/references.jsx'
 import { PreviewWindow, Previews, dropPreview, useWindow } from './conversation/Preview.jsx'
 import { Task } from './Task.jsx'
 import { Content } from './Content.jsx'
+import { Beta } from './beta.jsx'
 import { NavigationEditor } from './NavigationEditor.jsx'
 import { Settings } from './Settings.jsx'
 import { ProjectDialog } from './projects/ProjectDialog.jsx'
@@ -52,7 +59,9 @@ registry.register({ id: 'settings', icon: 'settings', Page: Settings })
 // The id is kept from the board before this one: users' saved navigation refers to it.
 const BOARD = 'dsh-workbench'
 registry.register({ id: BOARD, icon: 'tasks', Page: Board, companion: true })
-registry.register({ id: 'schedules', placement: 'more', icon: 'schedule', Page: SchedulesPage })
+// `alone`: no conversation beside it.
+registry.register({ id: 'remote', icon: 'phone', Page: RemotePage, companion: true, alone: true })
+registry.register({ id: 'schedules', placement: 'more', icon: 'schedule', Page: SchedulesPage, companion: true })
 const content = { companion: true, id: 'dsh-content', placement: 'more', icon: 'link', Page: Content }
 const winAigc = { companion: true, id: 'win-aigc', placement: 'more', icon: 'sparkles', Page: WinAigc }
 const skillMap = { companion: true, id: 'dsh-skill-map', placement: 'more', icon: 'maps', Page: SkillMap }
@@ -136,7 +145,7 @@ function PartnerLabel({ item, t }) {
 
 // `openProject` is the project of the open chat, which `rows` does not know while that chat is still an empty draft; `renew` puts a new
 // chat in its place.
-function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidden, visit, target, groupId, openGroup, openProject, renew, manage, showSettings, setPortal, edit, setEdit, desk }) {
+function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidden, visit, target, groupId, openGroup, openProject, renew, manage, showSettings, update, setPortal, edit, setEdit, desk }) {
   const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   const [rows, setRows] = useState({ partners: [], hidden: [], projects: [], dialogues: [] })
   const [failed, setFailed] = useState(false)
@@ -251,11 +260,11 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
   ]
   const everyone = useMemo(() => [...rows.partners, ...rows.hidden], [rows])
   const standaloneDialogues = rows.dialogues.filter(item => !item.project)
-  function row(id, label, icon, selected, action, menu, { running, waiting, group, note } = {}) {
+  function row(id, label, icon, selected, action, menu, { running, waiting, group, badge, note } = {}) {
     const mark = typeof icon === 'string' ? <Icon name={icon} size={16} absoluteStrokeWidth={false} /> : icon
     const button = <Button id={id} variant="ghost" className="nav-row" aria-label={waiting ? label + '，' + t.wantsYou : running ? label + '，' + t.working : label}
       aria-current={selected ? 'page' : undefined} data-menu-row="" onClick={action}>
-      {mark}<span>{label}</span>{group && <FromGroup name={group.name} t={t.group} />}{waiting ? <small className="row-wants">{t.wantsYou}</small> : running ? <WorkingLamp /> : note}
+      {mark}<span>{label}</span>{badge}{group && <FromGroup name={group.name} t={t.group} />}{waiting ? <small className="row-wants">{t.wantsYou}</small> : running ? <WorkingLamp /> : note}
     </Button>
     if (!menu) return React.cloneElement(button, { key: id })
     return <div key={id} className="chat-item">
@@ -293,13 +302,13 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
         : <nav className="nav-rows" aria-label={t.navigation}>
           <span ref={glide} className="vora-highlight" aria-hidden="true" />
           {apps.filter(page => page.placement === 'top').map(page =>
-            row('nav-' + page.id, t[page.id], page.icon, active === page.id, () => visit(page.id), undefined, page.id === 'schedules' && due ? { note: <Tooltip label={scheduleCopy[lang].upcoming(due.title)}><small className="nav-note">{daysTo(due.nextAt, Date.now()) === 0 ? clockOf(due.nextAt) : whenText(due.nextAt, lang)}</small></Tooltip> } : undefined))}
+            row('nav-' + page.id, t[page.id], page.icon, active === page.id, () => visit(page.id), undefined, { badge: <Beta of={page.id} />, note: page.id === 'schedules' && due ? <Tooltip label={scheduleCopy[lang].upcoming(due.title)}><small className="nav-note">{daysTo(due.nextAt, Date.now()) === 0 ? clockOf(due.nextAt) : whenText(due.nextAt, lang)}</small></Tooltip> : undefined }))}
           <Menu side="right" align="start"
             trigger={<Button id="nav-more" variant="ghost" className="nav-row" data-menu-row="" aria-label={t.more}
               aria-current={more.some(item => item.id === active) ? 'page' : undefined}>
               <Icon name="more" size={16} absoluteStrokeWidth={false} /><span>{t.more}</span>
             </Button>}
-            items={[...more.map(page => ({ id: 'nav-' + page.id, label: t[page.id], icon: page.icon, onSelect: () => visit(page.id) })),
+            items={[...more.map(page => ({ id: 'nav-' + page.id, label: t[page.id], badge: <Beta of={page.id} />, icon: page.icon, onSelect: () => visit(page.id) })),
               ...(more.length ? [{ separator: true }] : []),
               { label: t.navigation, icon: 'settings', disabled: !prefs || !apps.length,
                 onSelect: () => { setEdit(true) } }]} />
@@ -385,7 +394,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
     </Dialog>}
     <div className="rail-bottom">
       <UpdateRow lang={lang} />
-      <AccountButton showSettings={showSettings} />
+      <AccountButton {...{ showSettings, update }} vora={rows.partners.find(row => row.kind === 'default')} />
     </div>
   </aside></CrewProvider>
 }
@@ -418,7 +427,7 @@ function Shell() {
   const notify = useToast()
   const collapsed = !edit && (preferences.collapsed || small)
   const [mounted, setMounted] = useState([])
-  const inContent = pages.some(page => page.companion && page.id === active)
+  const inContent = pages.some(page => page.companion && !page.alone && page.id === active)
   const boardLeads = active === BOARD
   const [canSplit, setCanSplit] = useState(innerWidth >= 1120)
   // Where the conversation stands when the board leads: a tab of the workspace, or the small window over the board, which is
@@ -473,7 +482,6 @@ function Shell() {
   const split = workspaceOpen && !full && canSplit
   const taskVisible = active === 'partners' || compact && (!beside || chatInFront) || split
   Object.assign(stage.current, { groupId, seen: taskVisible })
-  const other = pages.find(item => item.id === active && item.id === 'schedules')
   function visit(id) {
     if (id === 'connectors') {
       setSettingsTab(id)
@@ -768,22 +776,19 @@ function Shell() {
     <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
     <Login />
     <div className="rail-top"><Tool id="collapse" icon="panelLeft" label={collapsed ? t.expand : t.collapse} action={() => update({ collapsed: !collapsed })} /></div>
-    <Sidebar {...{ t, search, setSearch, pages, prefs, save, visit, manage, showSettings, setPortal, edit, setEdit, groupId, openGroup }} active={active !== 'partners' && !(workspaceOpen && split) ? active : groupId ? 'group' : 'partners'}
+    <Sidebar {...{ t, search, setSearch, pages, prefs, save, visit, manage, showSettings, update, setPortal, edit, setEdit, groupId, openGroup }} active={active !== 'partners' && !(workspaceOpen && split) ? active : groupId ? 'group' : 'partners'}
       desk={{ ...desk, place: active === 'canvas' ? desk.place : null }}
       lang={preferences.lang} target={targetChat} openProject={context.projectId} renew={renew} hidden={collapsed} />
     {!collapsed && <RailDivider lang={preferences.lang} />}
-    <canvas.Area {...{ desk, active, workspaceOpen }} lang={preferences.lang}><main className="app-stage" data-panel={compact && !boardLeads} data-split={split || beside} data-lead={beside ? 'board' : undefined} data-full={(workspaceOpen && !split) || undefined} data-banded={Boolean(other) || workspaceOpen || boardLeads || active === 'canvas' || undefined}>
+    <canvas.Area {...{ desk, active, workspaceOpen }} lang={preferences.lang}><main className="app-stage" data-panel={compact && !boardLeads} data-split={split || beside} data-lead={beside ? 'board' : undefined} data-full={(workspaceOpen && !split) || undefined} data-banded={active === 'schedules' || active === 'remote' || workspaceOpen || boardLeads || active === 'canvas' || undefined}>
       {desk.opened && <section className="content-page canvas-page" hidden={active !== 'canvas'}>
         <Recover t={t}><canvas.Page lang={preferences.lang} place={desk.place} labels={t} visible={active === 'canvas'} go={desk.go} showAssets={desk.showAssets} openChat={targetChat} manage={manage} settingsOpen={settings}
           openProviders={() => { setSettingsTab('providers'); setSettings(true) }} /></Recover>
       </section>}
-      {other && <section className="content-page" data-compact-side={compact || undefined}>
-        <Recover key={active} t={t}><other.Page {...scheduleProps} /></Recover>
-      </section>}
       {pages.filter(page => page.companion && mounted.includes(page.id)).map(product =>
         <section key={product.id} className="content-page" hidden={active !== product.id}>
-          <Recover t={t}><product.Page lang={preferences.lang} visible={active === product.id} notify={notify} onOpenChat={targetChat} {...product.id === BOARD && boardProps} /></Recover>
-          {active === product.id && !compact && <Button id="panel-toggle" className="chat-pill" onClick={() => boardLeads ? openVora() : small ? expand() : setPanel(true)}>
+          <Recover t={t}><product.Page lang={preferences.lang} visible={active === product.id} notify={notify} onOpenChat={targetChat} {...product.id === BOARD ? boardProps : product.id === 'schedules' ? scheduleProps : product.id === 'remote' && { openSettings: () => { setSettingsTab('remote'); setSettings(true) } }} /></Recover>
+          {active === product.id && !compact && !product.alone && <Button id="panel-toggle" className="chat-pill" onClick={() => boardLeads ? openVora() : small ? expand() : setPanel(true)}>
             <Icon name="message" size={16} />{t.chat}
           </Button>}
         </section>)}
@@ -826,6 +831,10 @@ function Shell() {
     <Settings {...{ t, preferences, update, notify, refreshPlugins }} open={settings} setOpen={setSettings}
       tab={settingsTab} setTab={setSettingsTab} />
     <RequiredPage lang={preferences.lang} notify={notify} />
+    <CallCard lang={preferences.lang} />
+    <CallDetails lang={preferences.lang} />
+    <VoiceKey lang={preferences.lang} />
+    <VoiceModel lang={preferences.lang} />
     <UpdateCard lang={preferences.lang} notify={notify} />
     <WhatsNew lang={preferences.lang} />
     </div>

@@ -1,5 +1,8 @@
-/** Words of 手机连接 and what they depend on. */
+/** Words of Vora 移动端 and what they depend on. */
 import { timeAgo } from '../time.mjs'
+
+/** Where the app is downloaded: the page the code leads to, which offers the newest one. */
+export const PAGE = 'https://vora.rightkey.studio/agent#as-pocket'
 
 export const labels = {
   zh: {

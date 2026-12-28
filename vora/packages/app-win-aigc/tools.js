@@ -75,7 +75,7 @@ export function createAssistantTools(core) {
   return [
     makeTool(
       'win_aigc_status',
-      '查看本机「本地生成」环境是否就绪：显卡显存、队列状态、生图（ComfyUI）和图生视频（Tela）是否可用；不可用时说明缺什么。在提交生成任务前可先查这里。',
+      '查看本机「本地 AI 创作」环境是否就绪：显卡显存、队列状态、生图（ComfyUI）和图生视频（Tela）是否可用；不可用时说明缺什么。在提交生成任务前可先查这里。',
       {
         full_check: {
           type: 'boolean',
@@ -115,7 +115,7 @@ export function createAssistantTools(core) {
 
     makeTool(
       'win_aigc_options',
-      '查看「本地生成」当前可用的工作流模板、默认参数、参数范围、已安装的模型和 LoRA 清单。',
+      '查看「本地 AI 创作」当前可用的工作流模板、默认参数、参数范围、已安装的模型和 LoRA 清单。',
       {},
       [],
       async (_args, signal) => {

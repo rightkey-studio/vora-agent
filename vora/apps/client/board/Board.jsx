@@ -6,6 +6,7 @@ import { still } from '../../../packages/ui/motion.mjs'
 import { CrewProvider, Small, useCrew } from '../groups/parts.jsx'
 import { useProjects } from '../partners/parts.jsx'
 import { strings } from '../locale.mjs'
+import { Beta } from '../beta.jsx'
 import { writeTask } from './begin.mjs'
 import { Card } from './Card.jsx'
 import { COLUMNS, SHORT, allowedFor, chatOf, columnsOf, moveOf, orderOf, placeBefore } from './state.mjs'
@@ -178,7 +179,7 @@ export function Board({ lang, visible, beside, chat, openChat, lead, layout, not
     <div className="tb-bar"><Tools t={t} /><Button id="board-lead" size="sm" variant="ghost" onClick={lead}>{t.lead}</Button></div>
     {columns}
   </section> : <>
-    <header className="content-band"><h1>{shell['dsh-workbench']}</h1><Tools t={t} /></header>
+    <header className="content-band"><h1>{shell['dsh-workbench']}</h1><Beta of="dsh-workbench" /><Tools t={t} /></header>
     <div className="share-stage">{columns}</div>
   </>)}</CrewProvider>
 }

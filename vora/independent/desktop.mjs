@@ -40,7 +40,7 @@ const write = (file, value) => writeFileSync(join(app, file), JSON.stringify(val
 write('package.json', { name: 'vora-agent-independent', productName: 'Vora Agent', version: release.version,
   private: true, type: 'module', main: 'apps/desktop/main.mjs' })
 await buildClient(join(app, 'apps/client'))
-copyAppSources(app)
+copyAppSources(app, identity.target)
 mkdirSync(join(app, 'independent'), { recursive: true })
 copyFileSync(join(import.meta.dirname, 'brand.mjs'), join(app, 'independent/brand.mjs'))
 const contract = JSON.parse(readFileSync(join(root, 'apps/host/protocol.json')))

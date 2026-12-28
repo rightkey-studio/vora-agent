@@ -1,0 +1,27 @@
+/* A call in progress (DESIGN.md §7.11). Over the page and under dialogs, like the update card. */
+.call-card { position:fixed; z-index:var(--vora-z-scrim); box-sizing:border-box; display:grid; gap:12px; width:300px; padding:12px; border:1px solid var(--vora-edge-float); border-radius:var(--vora-radius-card); background:var(--vora-call); color:var(--vora-call-ink); box-shadow:var(--vora-shadow); cursor:grab; user-select:none; -webkit-user-select:none; touch-action:none; animation:call-in var(--vora-panel-in) }
+.call-card:active { cursor:grabbing }
+.call-card[data-state=closed] { pointer-events:none; animation:call-out var(--vora-panel-out) forwards }
+.call-who { display:flex; align-items:center; gap:10px; min-width:0 }
+.call-who > div { display:grid; min-width:0; line-height:1.5 }
+.call-who > .call-more { flex:none; margin-left:auto; color:color-mix(in srgb,var(--vora-call-ink) 64%,transparent) }
+.call-who > .call-more:hover { background:color-mix(in srgb,var(--vora-call-ink) 8%,transparent); color:var(--vora-call-ink) }
+.call-who b { overflow:hidden; font-size:var(--vora-body); font-weight:500; text-overflow:ellipsis; white-space:nowrap }
+.call-who span:is([role=status],[role=timer]) { color:color-mix(in srgb,var(--vora-call-ink) 64%,transparent); font-size:var(--vora-text); font-variant-numeric:tabular-nums }
+.call-who i { display:inline-block; margin-left:3px; vertical-align:middle; width:3px; height:3px; border-radius:50%; background:currentColor; animation:call-dot 1.2s infinite both }
+.call-who i:nth-of-type(2) { animation-delay:.16s } .call-who i:nth-of-type(3) { animation-delay:.32s }
+.call-who .dshp-assistant-avatar { flex:none; width:36px; height:36px }
+.call-does { --call-key:6%; display:flex; gap:8px }
+:root[data-theme=dark] .call-does { --call-key:10% }
+.call-does > .vora-button { flex:1; height:36px; border:0; border-radius:var(--vora-radius-full); background:color-mix(in srgb,var(--vora-call-ink) var(--call-key),transparent); color:var(--vora-call-ink); box-shadow:none }
+.call-does > .vora-button:hover { background:color-mix(in srgb,var(--vora-call-ink) calc(var(--call-key) + 6%),transparent); color:var(--vora-call-ink) }
+.call-does > .vora-button[data-muted], .call-does > .vora-button[data-muted]:hover { background:var(--vora-call-ink); color:var(--vora-call) }
+.call-does > .vora-button.call-end { background:var(--vora-call-end); color:var(--vora-on-media) }
+.call-does > .vora-button.call-end:hover { background:color-mix(in srgb,var(--vora-call-end) 88%,var(--vora-on-media)) }
+@keyframes call-in { from { opacity:0; transform:translateY(-8px) } }
+@keyframes call-dot { 0%,60%,100% { opacity:.25 } 30% { opacity:1 } }
+@keyframes call-out { to { opacity:0; transform:translateY(-8px) } }
+:root[data-motion=reduced] .call-who i { animation:none }
+:root[data-motion=reduced] .call-card { animation:vora-fade 120ms linear }
+:root[data-motion=reduced] .call-card[data-state=closed] { animation:vora-unfade 100ms linear forwards }
+@media (prefers-reduced-motion:reduce) { .call-who i { animation:none } .call-card { animation:vora-fade 120ms linear } .call-card[data-state=closed] { animation:vora-unfade 100ms linear forwards } }

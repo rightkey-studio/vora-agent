@@ -21,6 +21,7 @@ import { Gallery, ReplyContext } from './conversation/ReplyFile.jsx'
 import { PartnerSide, QuestionCard, QueuePanel, StoredImage } from './conversation/Cards.mjs'
 import { Branch } from './conversation/Branch.jsx'
 import { Actions } from './conversation/Actions.jsx'
+import { CallButton } from './call/CallButton.jsx'
 import { VoiceButton } from './conversation/VoiceButton.jsx'
 import { copyMenu, pasteReference } from './conversation/references.jsx'
 import { TaskPanel } from './conversation/Work.jsx'
@@ -432,7 +433,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
         <span id="connection" data-connected={ready}>{t[view.connection]}</span>
         {!starting && <TasksButton chatId={id} lang={lang} />}
         {actions}
-        {talk && <VoiceButton call {...{ lang, notify, input }} />}
+        {talk && <CallButton lang={lang} partner={chat.partner} />}
         {partnerMenu}
         {!compact && !workspaceOpen && onVisit && <Tooltip label={t.workspace}><Button id="open-workspace" size="icon" variant="ghost"
           aria-label={t.workspace} disabled={!ready || Boolean(primaryFolder && !workspace)} onClick={() => onVisit('workspace')}><Icon name="panelRight" size={16} absoluteStrokeWidth={false} /></Button></Tooltip>}
@@ -538,7 +539,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
               onLinkProject={chat?.partner && (() => setDialog({ action: 'manage', partnerId: id, page: 'environment' }))} />}>
             {!talk && modelControls}
             {canSteer && <Button id={own('steer')} size="sm" disabled={locked || paused || engineOff || modelMissing} onClick={() => send(true)}>{steerFirst ? t.queue : t.steer}</Button>}
-            <VoiceButton {...{ lang, notify, input }} />
+            <VoiceButton key={id} {...{ lang, notify, input }} />
           </Composer>
           </div>
         </div>

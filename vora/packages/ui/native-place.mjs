@@ -2,6 +2,8 @@
 import { useLayoutEffect } from 'react'
 
 const ABOVE = '[role=dialog], [role=alertdialog], [role=menu], [role=listbox]'
+/** What floats covers the page only where it stands, and says so again in this attribute when it moves. */
+const FLOATS = 'data-floats'
 
 function bounds(element) {
   const { x, y, width, height } = element.getBoundingClientRect()
@@ -23,7 +25,12 @@ export function useNativePlace(ref, id, place, failed) {
     let live = true
     function follow() {
       const covered = [...document.querySelectorAll(ABOVE)].some(node => !node.contains(element) && node.getClientRects().length)
-      const rect = covered ? null : bounds(element), key = JSON.stringify(rect)
+      const own = element.getBoundingClientRect()
+      const crossed = [...document.querySelectorAll('[' + FLOATS + ']')].some(node => {
+        const box = node.getBoundingClientRect()
+        return box.left < own.right && box.right > own.left && box.top < own.bottom && box.bottom > own.top
+      })
+      const rect = covered || crossed ? null : bounds(element), key = JSON.stringify(rect)
       if (previous === key) return
       previous = key
       place(rect).catch(() => { if (live && previous === key) failed?.() })
@@ -31,7 +38,7 @@ export function useNativePlace(ref, id, place, failed) {
     const resize = new ResizeObserver(follow)
     resize.observe(element)
     const overlays = new MutationObserver(follow)
-    overlays.observe(document.body, { childList: true, subtree: true })
+    overlays.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: [FLOATS] })
     follow()
     return () => {
       live = false

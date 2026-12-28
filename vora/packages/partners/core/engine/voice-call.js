@@ -1,7 +1,7 @@
-// What Vora said and heard in a voice call, kept in her timeline as a host note
+// What a partner said and heard in a voice call, kept in its timeline as a host note
 // (`role: 'notice'`, `content.kind: 'voice-call'`). The voice model answered
-// these lines itself; Vora reads them with her next input and in a handoff, so
-// she knows what was said in the call.
+// these lines itself; the partner reads them with its next input and in a handoff, so
+// it knows what was said in the call.
 
 import { stamp } from './local-stamp.js'
 
@@ -33,7 +33,7 @@ const said = line => `${line.role === 'user' ? '用户' : '你'}：${line.text}`
 
 export const voiceCallText = content => content.lines.map(said).join('\n')
 
-// The notes since Vora last took an input, as the lead of that input's text:
+// The notes since the partner last took an input, as the lead of that input's text:
 // each stretch under the time it was recorded, oldest first.
 export function voiceCallLead(notes) {
   const stretches = []

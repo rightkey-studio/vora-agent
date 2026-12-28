@@ -85,7 +85,7 @@ export function HelpTip({ label, children }) {
 }
 
 // The rows of `Menu` and `ContextMenu`: an action, one of several choices (`checked`), a menu of its own (`items`), a
-// group's title (`heading`) or a line (`separator`). `note` is a quiet remark after the label; `stay` leaves the menu open after it.
+// group's title (`heading`) or a line (`separator`). `badge` is a small mark after the label, `note` a quiet remark, `keys` its shortcut's keycaps; `stay` leaves the menu open after it.
 // `on` makes it a switch; `control` puts a slider or the like at its end, moved by `onStep(-1 | 1)` with the left and right keys. Both leave the menu open.
 function MenuItems({ kit: Kit, items }) {
   const mark = icon => typeof icon === 'string' ? <Icon name={icon} size={16} /> : icon
@@ -93,7 +93,7 @@ function MenuItems({ kit: Kit, items }) {
     : item.heading ? <Kit.Label key={index} className="vora-menu-label">{item.heading}</Kit.Label>
     : item.items ? <Kit.Sub key={item.id ?? index}>
       <Kit.SubTrigger className="vora-item" data-menu-row="" disabled={item.disabled}>
-        {mark(item.icon)}<span>{item.label}</span>{item.note && <small>{item.note}</small>}<Icon name="chevronRight" size={14} className="vora-item-end" />
+        {mark(item.icon)}<span>{item.label}</span>{item.badge}{item.note && <small>{item.note}</small>}<Icon name="chevronRight" size={14} className="vora-item-end" />
       </Kit.SubTrigger>
       <Kit.Portal><Kit.SubContent className={classes('vora-pop vora-menu', Kit === Context && 'vora-context', item.className)} sideOffset={8} alignOffset={-4} collisionPadding={item.collisionPadding ?? 12}>
         <Highlight /><MenuItems kit={Kit} items={item.items} />
@@ -101,7 +101,7 @@ function MenuItems({ kit: Kit, items }) {
     </Kit.Sub>
     : item.on !== undefined ? <Kit.CheckboxItem key={item.id ?? index} className="vora-item" data-menu-row="" checked={item.on} disabled={item.disabled}
       onSelect={event => event.preventDefault()} onCheckedChange={item.onSelect}>
-      {mark(item.icon)}<span>{item.label}</span>{item.note && <small>{item.note}</small>}<i aria-hidden="true" className="vora-switch vora-item-end" data-state={item.on ? 'checked' : 'unchecked'}><span /></i>
+      {mark(item.icon)}<span>{item.label}</span>{item.badge}{item.note && <small>{item.note}</small>}<i aria-hidden="true" className="vora-switch vora-item-end" data-state={item.on ? 'checked' : 'unchecked'}><span /></i>
     </Kit.CheckboxItem>
     // A drag that ends over another row must not choose that row, so the control keeps the pointer.
     : item.control ? <Kit.Item key={item.id ?? index} className="vora-item" data-menu-row="" disabled={item.disabled} onSelect={event => event.preventDefault()}
@@ -110,7 +110,7 @@ function MenuItems({ kit: Kit, items }) {
     </Kit.Item>
     : <Kit.Item key={item.id ?? index} id={item.id} className="vora-item" data-menu-row="" aria-current={item.checked || undefined}
       disabled={item.disabled} onSelect={item.stay ? event => { event.preventDefault(); item.onSelect() } : item.onSelect} data-danger={item.danger || undefined}>
-      {mark(item.icon)}<span>{item.label}</span>{item.note && <small>{item.note}</small>}{item.checked && <Icon name="check" size={14} className="vora-item-end" />}
+      {mark(item.icon)}<span>{item.label}</span>{item.badge}{item.note && <small>{item.note}</small>}{item.keys && <span className="vora-item-end"><Keys keys={item.keys} /></span>}{item.checked && <Icon name="check" size={14} className="vora-item-end" />}
     </Kit.Item>)
 }
 
@@ -256,13 +256,36 @@ export function Segmented({ options, value, onValueChange, label, disabled, clas
   </div>
 }
 
+const Hearing = createContext(() => {})
+/**
+ * For voice input within a `Composer`: a function that takes the words heard so far, `{ text, start, end }` with the part of the draft
+ * they are going to replace, or null once it is over. Until then the draft can be neither changed nor sent.
+ */
+export const useHearing = () => useContext(Hearing)
+
+/** The draft with what is being heard in it. The field stays under it, holding the draft and the focus. */
+function Heard({ value, heard: { text, start, end } }) {
+  const frame = useRef(null), last = useRef(null)
+  useLayoutEffect(() => {
+    // Only the frame scrolls: `scrollIntoView` would move the conversation too.
+    const { current: box } = frame, bottom = last.current.offsetTop + last.current.offsetHeight
+    if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight
+  }, [text])
+  return <div ref={frame} className="pc-input pc-composer-heard" aria-hidden="true" onMouseDown={event => event.preventDefault()}
+    onScroll={event => event.currentTarget.parentElement.style.setProperty('--scrolled', `${-event.currentTarget.scrollTop}px`)}>
+    {value.slice(0, start)}<span>{text}</span><i ref={last} />{value.slice(end)}
+  </div>
+}
+
 export const Composer = forwardRef(function Composer({
   id, value, onChange, onSend, InputComponent, chatId, lang, onNotice, onMention, sendId, sendLabel = '发送', sendDisabled, placeholder, disabled,
   leading, attachments, children, mainAction, className, suggestion, onTakeSuggestion, token, onRemoveToken, expandLabel = '展开输入框', shrinkLabel = '收起输入框', ...props
 }, ref) {
   const [large, setLarge] = useState(false)
+  const [heard, setHeard] = useState(null)
   const frame = useRef(null)
   const stop = sendId === 'stop'
+  if (heard) suggestion = ''
   // The first line starts after the token, however wide its words are; the token scrolls with that line.
   useLayoutEffect(() => {
     if (!token) return
@@ -273,7 +296,7 @@ export const Composer = forwardRef(function Composer({
     return () => watch.disconnect()
   }, [Boolean(token)])
   const field = {
-    ...props, id, className: 'pc-input', rows: 1, disabled, placeholder: suggestion ? '' : placeholder, 'aria-label': placeholder, value,
+    ...props, ...(heard && { readOnly: true, onPaste: event => event.preventDefault() }), id, className: 'pc-input', rows: 1, disabled, placeholder: suggestion ? '' : placeholder, 'aria-label': placeholder, value,
     'aria-description': suggestion ? `${suggestion} (Tab)` : undefined,
     onScroll: event => frame.current.style.setProperty('--scrolled', `${-event.currentTarget.scrollTop}px`),
     onKeyDown(event) {
@@ -303,17 +326,18 @@ export const Composer = forwardRef(function Composer({
       {token && <div className="pc-composer-token">{token}</div>}
       {InputComponent && chatId
         ? <InputComponent {...field} inputRef={ref} call={window.vora.request} chatId={chatId}
-            onText={onChange} onMention={onMention} readOnly={disabled} />
+            onText={onChange} onMention={onMention} readOnly={disabled || Boolean(heard)} />
         : <textarea ref={ref} {...field} onInput={event => onChange(event.currentTarget.value)} onChange={() => {}} />}
+      {heard?.text && <Heard {...{ value, heard }} />}
       {/* The keyboard takes it with Tab and a screen reader hears it with the field; the keycap is for the pointer. */}
       {suggestion && <div className="pc-composer-suggestion" aria-hidden="true"><span>{suggestion}</span><kbd onMouseDown={event => event.preventDefault()} onClick={onTakeSuggestion}>Tab</kbd></div>}
     </div>
     <div className="pc-composer-tools">
       {leading && <div className="pc-composer-add">{leading}</div>}
-      {children}
+      <Hearing.Provider value={setHeard}>{children}</Hearing.Provider>
       {mainAction ?? <Tooltip label={sendLabel}>
         <Button id={sendId} className="pc-composer-main" size="icon" variant="primary"
-          aria-label={sendLabel} disabled={disabled || sendDisabled} onClick={() => onSend()}>
+          aria-label={sendLabel} disabled={disabled || sendDisabled || Boolean(heard) && !stop} onClick={() => onSend()}>
           {/* The arrow is drawn smaller within its frame than the other icons of the row. */}
           <Icon name={stop ? 'stop' : 'arrowUp'} size={stop ? 16 : 18} />
         </Button>

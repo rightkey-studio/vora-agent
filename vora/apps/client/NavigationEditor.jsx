@@ -6,6 +6,7 @@ import { SortableContext, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Button } from '../../packages/ui/index.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
+import { Beta } from './beta.jsx'
 import { DIVIDER, EMPTY_MORE, EMPTY_TOP, neighbour, place, readOrder, writeOrder } from './navigation-order.mjs'
 
 // --vora-motion-highlight, for the library's own animations.
@@ -15,7 +16,7 @@ const vertical = ({ transform }) => ({ ...transform, x: 0 })
 const still = () => document.documentElement.dataset.motion === 'reduced' || matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const Face = ({ page, t }) => <>
-  <Icon name={page.icon} size={16} absoluteStrokeWidth={false} /><span>{t[page.id]}</span><Icon name="grip" size={16} />
+  <Icon name={page.icon} size={16} absoluteStrokeWidth={false} /><span>{t[page.id]}</span><Beta of={page.id} /><Icon name="grip" size={16} />
 </>
 
 function useRow(id, t, options) {

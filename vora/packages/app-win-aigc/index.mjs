@@ -19,7 +19,7 @@ export { createRpcHandler } from './rpc.js'
 export { createAssistantTools } from './tools.js'
 export { WinAigcError } from './errors.js'
 
-const OWNER = '本地生成'
+const OWNER = '本地 AI 创作'
 const CAPABILITY = { id: 'win-aigc', description: '用本机模型生成图片和视频' }
 
 /**

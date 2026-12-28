@@ -1,4 +1,4 @@
-# @vora/app-win-aigc（本地生成）
+# @vora/app-win-aigc（本地 AI 创作）
 
 Vora Agent 内置 App。在装有 NVIDIA 显卡的 Windows x64 电脑上，用本机已安装的 ComfyUI（文字生图）和 Tela（MiniMax-H3 INT4 图生视频）在本地生成。macOS 显示介绍页，不启动生成核心，也不向 Agent 提供工具。
 
@@ -40,7 +40,7 @@ uv run --project vora/packages/app-win-aigc/core win-aigc video --asset <asset_i
 
 ## Agent 工具
 
-只在 Windows（或 mock 模式）上通过 `provideCapabilities('本地生成', { tools })` 提供：
+只在 Windows（或 mock 模式）上通过 `provideCapabilities('本地 AI 创作', { tools })` 提供：
 
 - `win_aigc_status`：查询环境与显存状态。引擎不可用时附带缺失的检查项。
 - `win_aigc_options`：查询可用的工作流、模型和 LoRA。

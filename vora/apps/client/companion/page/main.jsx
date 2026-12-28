@@ -126,23 +126,21 @@ function openChat() {
 addEventListener('pointerdown', event => {
   if (event.button !== 0) return
   press = { id: event.pointerId, x: event.screenX, y: event.screenY, on: at({ x: event.clientX, y: event.clientY }), drags: false }
+  if (press.on === 'figure') root.dataset.held = ''
   root.setPointerCapture(event.pointerId)
 })
 addEventListener('pointermove', event => {
   if (!press || press.id !== event.pointerId || press.drags || press.on !== 'figure') return
   if (Math.hypot(event.screenX - press.x, event.screenY - press.y) < DRAG_FROM) return
   press.drags = true
-  root.dataset.dragged = ''
   say({ type: 'drag', on: true })
 })
 function release(event) {
   if (!press || press.id !== event.pointerId) return
   const { on, drags } = press
   press = null
-  if (drags) {
-    delete root.dataset.dragged
-    return say({ type: 'drag', on: false })
-  }
+  delete root.dataset.held
+  if (drags) return say({ type: 'drag', on: false })
   if (event.type !== 'pointerup') return
   if (on === 'bubble') openChat()
   else if (on === 'figure' && event.detail < 2) figure.once('acknowledge')

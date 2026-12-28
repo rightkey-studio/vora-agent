@@ -679,7 +679,7 @@ export function createWinAigcApp({ call }) {
       className: 'vora-win-aigc',
       tabIndex: -1,
       'data-app-autofocus': true,
-      'aria-label': '本地生成',
+      'aria-label': '本地 AI 创作',
       onKeyDown,
     },
     h(Tooltip.Provider, { delayDuration: 150, skipDelayDuration: 500 },
@@ -690,7 +690,7 @@ export function createWinAigcApp({ call }) {
           onValueChange: (val) => { setIsTrash(false); setKindFilter(val) },
         },
         h('header', { className: 'wa-bar', 'data-window-drag': true, 'data-vora-band': true },
-          h('h1', { className: 'wa-title', 'data-vora-band-title': true }, '本地生成'),
+          h('h1', { className: 'wa-title', 'data-vora-band-title': true }, '本地 AI 创作'),
           galleryReady && !showChecklist
             ? h(React.Fragment, null,
               h(Tabs.List, { className: 'wa-tabs', 'aria-label': '成品筛选', 'data-vora-band-tabs': true },

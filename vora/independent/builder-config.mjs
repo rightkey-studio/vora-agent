@@ -22,6 +22,7 @@ import {
   PRODUCT_UPDATE_FEED_URL,
   SUPPORTED_INSTALLER_TARGETS,
 } from './brand.mjs'
+import { notarizeDiskImage } from './notarize.mjs'
 
 const VORA_ROOT = resolve(import.meta.dirname, '..')
 const REPO_ROOT = resolve(VORA_ROOT, '..')
@@ -193,12 +194,15 @@ export function createBuilderConfig(options) {
     },
     asar: true,
     // uv runs the 本地生成 Python core from real files: core-process.js resolves `app.asar.unpacked`.
+    // The recognizer process and its native libraries load from real files as well.
     // worker_threads loads the 技能地图 scan worker from real files too.
     asarUnpack: [
       'packages/app-win-aigc/core/**/*',
       'packages/app-skill-map/scan-worker.js',
       'packages/app-skill-map/scan.js',
       'packages/app-skill-map/paths.js',
+      'packages/speech/**/*',
+      'node_modules/sherpa-onnx-*/**/*',
     ],
     electronFuses: { runAsNode: true },
     extraMetadata: {
@@ -231,6 +235,7 @@ export function createBuilderConfig(options) {
       'packages/client-api/**/*',
       'packages/runtime-adapter/**/*',
       'packages/migration/**/*',
+      'packages/speech/**/*',
       'packages/app-content/**/*',
       'packages/app-win-aigc/**/*',
       'packages/app-skill-map/**/*',
@@ -256,7 +261,7 @@ export function createBuilderConfig(options) {
       category: 'public.app-category.developer-tools',
       extendInfo: {
         CFBundleLocalizations: ['en', 'zh_CN', 'ja', 'es', 'fr', 'de', 'ru', 'pt'],
-        NSMicrophoneUsageDescription: `${PRODUCT_NAME} uses your microphone to transcribe speech into message drafts.`,
+        NSMicrophoneUsageDescription: `${PRODUCT_NAME} uses your microphone for voice input and live calls.`,
       },
       identity: macIdentity,
       forceCodeSigning: signed,
@@ -297,6 +302,10 @@ export function createBuilderConfig(options) {
       url: feedUrl,
       channel: PRODUCT_UPDATE_CHANNEL,
     }],
+    // Runs before electron-builder hashes the file for the update channel.
+    ...(parsed.os === 'darwin' && signed && !skipNotarization
+      ? { artifactBuildCompleted: ({ file }) => file.endsWith('.dmg') ? notarizeDiskImage(file, env) : undefined }
+      : {}),
     afterPack: async context => {
       const resourcesDir = context.packager.getResourcesDir(context.appOutDir)
       cpSync(resolve(runtimeDir), join(resourcesDir, 'runtime'), { recursive: true, verbatimSymlinks: true })

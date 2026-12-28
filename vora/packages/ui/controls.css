@@ -105,7 +105,11 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
 .vora-item[data-danger] { color: var(--vora-error); }
 .vora-options .vora-item { justify-content: space-between; }
 .vora-item > small { flex: 1; min-width: 0; overflow: hidden; color: var(--vora-muted); font-size: var(--vora-caption); text-overflow: ellipsis; white-space: nowrap; }
-.vora-item > .vora-item-end { margin-left: auto; }
+.vora-item > :is(.vora-badge, .vora-item-end) { margin-left: auto; }
+.vora-item > .vora-badge + .vora-item-end { margin-left: 0; }
+/* A word about a name: right after it, or at the end of a row. */
+.vora-badge, .setting-badge { flex: none; padding: 2px 6px; border-radius: var(--vora-radius-xs); background: color-mix(in srgb, var(--vora-ink) 8%, transparent); color: var(--vora-muted); font-size: var(--vora-micro); font-style: normal; font-weight: 400; line-height: 1.5; white-space: nowrap; }
+:is(.vora-tooltip, .pc-tooltip) .vora-badge { margin-left: 6px; background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; }
 /* Beside a note the label keeps its line and gives way last. */
 .vora-item:has(> small) > span:last-of-type { flex: 0 1 auto; min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vora-item[data-state=open]:not([data-highlighted]) { background: var(--vora-hover); }
@@ -288,6 +292,10 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   overflow-y: auto;
   outline: none;
 }
+/* The words of voice input while they may still change. They set the height; the field lies unseen beneath. */
+.pc-composer-field > .pc-composer-heard { box-sizing: border-box; white-space: pre-wrap; overflow-wrap: break-word; cursor: default; }
+.pc-composer-heard > span { color: var(--vora-faint); }
+.pc-composer-field:has(> .pc-composer-heard) > textarea { position: absolute; inset: var(--field-top) 0 auto; height: 1lh; opacity: 0; pointer-events: none; }
 /* One height for the whole row (DESIGN §6): circles and named controls alike. */
 .pc-composer-tools { display: flex; height: 44px; align-items: center; gap: 6px; padding: 0 8px; }
 .pc-composer-add { margin-right: auto; }

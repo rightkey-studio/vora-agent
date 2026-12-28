@@ -1,0 +1,13 @@
+/* The one setting of a call that is written in words. */
+.voice-manner { flex-direction:column; align-items:stretch; gap:8px }
+.voice-manner textarea { field-sizing:content; min-height:72px; max-height:240px; line-height:1.6; resize:none }
+/* The dialog that takes a MOSS key. */
+.voice-key footer .voice-key-get { margin-right:auto }
+.voice-model { width:min(440px, calc(100vw - 32px)) }
+.voice-model-state { display:grid; gap:8px }
+.voice-model-state small { color:var(--vora-muted); font-variant-numeric:tabular-nums }
+.voice-model-state small[role=alert] { color:var(--vora-error) }
+.voice-model-bar { height:6px; background:color-mix(in srgb,var(--vora-ink) 10%,transparent); mask:repeating-linear-gradient(90deg,#000 0 calc((100% + 2px) / 12 - 2px),transparent 0 calc((100% + 2px) / 12)) }
+.voice-model-bar > span { display:block; height:100%; background:var(--vora-ink); transition:width var(--vora-duration-feedback) linear }
+@media (forced-colors:active) { .voice-model-bar { background:Canvas } .voice-model-bar > span { background:Highlight; forced-color-adjust:none } }
+.voice-key-error { display:block; margin-top:8px; color:var(--vora-error) }

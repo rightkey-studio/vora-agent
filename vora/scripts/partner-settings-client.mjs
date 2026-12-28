@@ -12,7 +12,7 @@ import { createCheckEnvironment } from './isolated-environment.mjs'
 import { PNG, settingsRuntime, settle, until } from './partner-settings-fixture.mjs'
 
 const require = createRequire(import.meta.url)
-const PAGES = ['资料', '环境', '能力', '模型', '记忆', '历史检索', '高级']
+const PAGES = ['资料', '环境', '能力', '模型', '音色', '记忆', '历史检索', '高级']
 
 // The dialogs as the client ships them, with the React they run on.
 async function bundledDialogs(directory) {

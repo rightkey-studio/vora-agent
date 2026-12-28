@@ -2505,6 +2505,7 @@
   - 被打断后模型知道说到哪里，用户说「接着说」会从断点后继续；前提是客户端按真实播放时长发 `playback.*` 回执。
 - 规则：把每条委托当作一条独立的用户输入交给执行方，不要假设能从协议拿到「这是对上一条的补充」或「取消」的结构化信号；需要确定性的取消时注册一个控制工具。让模型开口的内容必须挂在一条进行中的委托上。是否委托由模型决定，不保证每次都触发。
 - 未决：List Voices 返回的音色 `id` 传给 `change_voice` 被拒绝（`tts_voice_reference_invalid`），克隆音色能否用于实时对话尚无结论。
+- 2026-12-28 更新（`moss-live-1.1`，只读过文档，没有用真实密钥核对）：`response.create` 可以带 `instructions` 或 `speech`，能主动开口，接通后的招呼用的就是它；文档写明 `change_voice` 收公开音色库的 `id`；有 `session.delegation.cancelled` 和 `session.delegation.cancel`；没有公开浏览器以外来源的跨域许可，`vora-ui://app` 的请求返回 403（实测），要由主进程转发。
 
 ## KB-249：Codex 生图受用户全局 features 开关控制，生图条目可能只给 savedPath 或 fileId
 
@@ -3746,3 +3747,13 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 判断登录成功看页面自己的登录状态，不看登录面板有没有消失；平台可能已经不认页面记着的登录，这时清掉分区再打开一次。
 - 原生页面永远盖在网页上面。要显示弹窗、切换页面时先把它隐藏，不要指望层级。
 - 回归验证：`node --test apps/desktop/sites.test.mjs packages/app-content/social-library.test.mjs`；2026-12-27 在 macOS 用真实账号走过扫码、两步认证、读取和重开。Windows 未验证。
+
+## KB-394：在本机识别语音时要注意的几件事
+
+- 适用：`packages/speech`、`apps/host/voice/dictation.mjs`，以及以后任何从页面把二进制声音交给 Host 的功能。
+- 二进制参数：页面送到 Host 的 `Uint8Array` 会变成 `Buffer`，它可能共用一大块内存，`slice()` 也不复制。要用 `new Uint8Array(value)` 复制一份，再取 `.buffer`，否则会读到别的数据。
+- 原生模块：`sherpa-onnx-node` 和用它的进程必须在 asar 外面，路径里的 `app.asar` 换成 `app.asar.unpacked`。各平台的原生包是可选依赖，跨平台打包要按 `package-lock.json` 的校验值单独取。
+- 没有人说话的片段，SenseVoice 会输出 `그.` 之类的字，要过滤。
+- 不是流式的模型也能边说边出字：只重识别还没定下来的一段，段落太长时在安静处切开。
+- 预编译的原生库可能带着包许可证没写的组件：`sherpa-onnx-node` 标的是 Apache-2.0，文件里却有 GPL-3.0 的 espeak-ng。登记第三方代码时要看编译选项和二进制内容，不能只看包的许可证。
+- 回归验证：`node --test packages/speech/speech.test.mjs`、`apps/host/voice/model.test.mjs`、`apps/client/conversation/dictation.test.mjs`。Intel Mac 和 Windows 未验证。

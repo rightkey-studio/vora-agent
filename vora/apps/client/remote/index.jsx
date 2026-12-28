@@ -1,4 +1,4 @@
-/** 手机连接: whether phones may use this computer's partners, what keeps it reachable, and the phones signed in. */
+/** Vora 移动端: whether phones may use this computer's partners, what keeps it reachable, and the phones signed in. */
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ApiError } from '../../../packages/client-api/index.mjs'
 import { Icon } from '../../../packages/icons/index.jsx'
@@ -8,7 +8,8 @@ import { session } from '../account/index.jsx'
 import { strings } from '../locale.mjs'
 import { labels, lastSeen, problemOf } from './labels.mjs'
 
-const request = (operation, payload = {}) => window.vora.request('desktop/remote/' + operation, payload).catch(error => { throw new ApiError(error.code) })
+/** @returns {Promise<any>} The answer of the desktop process, whose failures come with the words to show. */
+export const request = (operation, payload = {}) => window.vora.request('desktop/remote/' + operation, payload).catch(error => { throw new ApiError(error.code) })
 const accountOf = () => session.getSnapshot().session
 
 /** The phones signed in to this account, read again whenever one comes or goes. */
@@ -43,8 +44,15 @@ function Phones({ t, lang, signedIn, view, email, notify }) {
   </SettingGroup>
 }
 
-/** @param {object} props `close` leaves the settings for the sign-in stage. */
-export function Remote({ lang, notify, close }) {
+/**
+ * The connection as the desktop process sees it, the same wherever it is shown.
+ * @param {string} lang Interface language.
+ * @param {(message: string) => void} notify Shows a passing message.
+ * @param {object} [options] `leave` clears the way for the sign-in stage; `prefix` begins the IDs of the switches.
+ * @returns {{ view: object | null, email?: string, run: Function, toggle: Function, enabled: (hint?: string) => React.ReactNode }} `enabled` draws
+ *   the main switch with what is wrong and the one thing to do about it; `hint` stands there while nothing is.
+ */
+export function useRemote(lang, notify, { leave = () => {}, prefix = 'remote-' } = {}) {
   const t = labels[lang]
   const account = useSyncExternalStore(session.subscribe, accountOf)
   const [view, setView] = useState(null)
@@ -57,8 +65,6 @@ export function Remote({ lang, notify, close }) {
     const off = window.vora.subscribe(event => { if (event.type === 'desktop.remote') setView(event.view) })
     return () => { window.removeEventListener('focus', read); off() }
   }, [])
-  if (!view) return <p className="setting-empty" role="status">{t.loading}</p>
-
   const run = (operation, payload) => request(operation, payload).catch(error => notify(error.message))
   async function set(key, value) {
     setSaving(key)
@@ -66,23 +72,32 @@ export function Remote({ lang, notify, close }) {
     catch (error) { notify(key === 'openAtLogin' ? t.loginFailed : error.message); await request('get').then(setView, () => {}) }
     setSaving('')
   }
-  const toggle = (key, props) => <Switch id={'remote-' + key} label={t[key]} checked={view[key]} busy={saving === key} onChange={value => set(key, value)} {...props} />
-
-  const known = account?.status === 'signed-in'
+  const toggle = (key, props) => <Switch id={prefix + key} label={t[key]} checked={Boolean(view?.[key])} busy={saving === key} onChange={value => set(key, value)} {...props} />
   const actions = {
-    signIn() { close(); session.requestSignIn() },
+    signIn() { leave(); session.requestSignIn() },
     // Vora hands out what phones need only while signing in.
-    async signInAgain() { await session.signOut(); close() },
+    async signInAgain() { await session.signOut(); leave() },
     relaunch: () => window.vora.request('desktop/relaunch').catch(error => notify(error.code === 'busy' ? t.busy : t.relaunchFailed)),
     reconnect: () => run('retry').then(next => next && setView(next)),
   }
-  const problem = problemOf(view, known)
-  const [message, label, action] = problem ? t.problems[problem] : []
-  return <>
-    <SettingRow label={t.enabled} hint={message && !view.enabled ? message : view.state === 'offline' ? t.unreachable : t.enabledHint} error={view.enabled && message}>
+  function enabled(hint = t.enabledHint) {
+    const problem = view && problemOf(view, account?.status === 'signed-in')
+    const [message, label, action] = problem ? t.problems[problem] : []
+    return <SettingRow label={t.enabled} hint={message && !view.enabled ? message : view?.state === 'offline' ? t.unreachable : hint} error={view?.enabled && message}>
       {action && <Button onClick={actions[action]}>{label}</Button>}
-      {toggle('enabled', { disabled: !view.signedIn && !view.enabled })}
+      {toggle('enabled', { disabled: !view || !view.signedIn && !view.enabled })}
     </SettingRow>
+  }
+  return { view, email: account?.account?.email, run, toggle, enabled }
+}
+
+/** @param {object} props The page of the settings; `close` leaves them for the sign-in stage. */
+export function Remote({ lang, notify, close }) {
+  const t = labels[lang]
+  const { view, email, run, toggle, enabled } = useRemote(lang, notify, { leave: close })
+  if (!view) return <p className="setting-empty" role="status">{t.loading}</p>
+  return <>
+    {enabled()}
     {view.enabled && <>
       <SettingRow label={t.awakeOnPower} hint={view.hasBattery && t.lid}>{toggle('awakeOnPower')}</SettingRow>
       {view.hasBattery && <SettingRow label={t.awakeOnBattery}>{toggle('awakeOnBattery')}</SettingRow>}
@@ -91,6 +106,6 @@ export function Remote({ lang, notify, close }) {
       {view.loginBlocked && <Button onClick={() => run('login-settings')}>{t.systemSettings}</Button>}
       {toggle('openAtLogin')}
     </SettingRow>
-    {view.signedIn && <Phones {...{ t, lang, view, notify }} signedIn={view.signedIn} email={account?.account?.email} />}
+    {view.signedIn && <Phones {...{ t, lang, view, notify, email }} signedIn={view.signedIn} />}
   </>
 }

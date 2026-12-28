@@ -32,6 +32,8 @@ import {
 } from './brand.mjs'
 import { createBuilderConfig, MACOS_ENTITLEMENTS, parseTarget, resolveMacIdentity, resolveUpdateFeedUrl, writeAppUpdateYml, writeChecksumManifest } from './builder-config.mjs'
 import { buildClient } from './client.mjs'
+import { copyLockedPackage } from './locked-package.mjs'
+import { notaryCredentials } from './notarize.mjs'
 import { signRuntime } from './sign-runtime.mjs'
 import { verify } from './verify.mjs'
 import { parseRelease } from '../scripts/release-rules.mjs'
@@ -133,9 +135,10 @@ export function assembleRuntime(target, workDir) {
  * Copy the Desktop, Host, shared packages and built-in Vora App sources into an Electron `app/` directory,
  * leaving out tests, docs, app UIs and native sources that are staged separately.
  * @param {string} appDir Target `app/` directory.
+ * @param {string} target Target identifier (`mac-arm64`, `mac-x64`, `win-x64`).
  */
-export function copyAppSources(appDir) {
-  for (const rel of ['apps/desktop', 'apps/host', 'packages/account', 'packages/remote-link', 'packages/theme', 'packages/companion', 'packages/client-api', 'packages/runtime-adapter', 'packages/migration']) {
+export function copyAppSources(appDir, target) {
+  for (const rel of ['apps/desktop', 'apps/host', 'packages/account', 'packages/remote-link', 'packages/theme', 'packages/companion', 'packages/client-api', 'packages/runtime-adapter', 'packages/migration', 'packages/speech']) {
     cpSync(join(VORA_ROOT, rel), join(appDir, rel), {
       recursive: true,
       filter: file => !isExcludedAppFile(basename(file)) && !CLIENT_SOURCES.has(relative(VORA_ROOT, file).split(sep).join('/')),
@@ -174,16 +177,19 @@ export function copyAppSources(appDir) {
       return !isExcludedAppFile(name)
     },
   })
-  copyAppDependencies(appDir)
+  copyAppDependencies(appDir, target)
 }
 
 /**
  * Copy the npm packages that the staged packages declare in `dependencies`, and their own dependencies, into
  * `app/node_modules`. App modules cannot resolve packages from `Resources/runtime/node_modules`, which is not
- * above `app.asar`. Client-only libraries belong in `devDependencies`: `buildClient` bundles them.
+ * above `app.asar`. Of the `optionalDependencies`, which hold native files for one platform each, the ones for
+ * `target` come along. Client-only libraries belong in `devDependencies`: `buildClient` bundles them.
  * @param {string} appDir Electron `app/` directory that already contains the staged packages.
+ * @param {string} target Target identifier.
  */
-function copyAppDependencies(appDir) {
+function copyAppDependencies(appDir, target) {
+  const { os, arch } = parseTarget(target)
   const sources = new Map()
   const install = (name, importer) => {
     const manifest = findPackageJSON(name, pathToFileURL(importer))
@@ -194,7 +200,11 @@ function copyAppDependencies(appDir) {
     }
     sources.set(name, source)
     cpSync(source, join(appDir, 'node_modules', name), { recursive: true, filter: file => basename(file) !== 'node_modules' })
-    for (const dependency of Object.keys(JSON.parse(readFileSync(manifest, 'utf8')).dependencies ?? {})) install(dependency, manifest)
+    const { dependencies = {}, optionalDependencies = {} } = JSON.parse(readFileSync(manifest, 'utf8'))
+    for (const dependency of Object.keys(dependencies)) install(dependency, manifest)
+    const native = Object.keys(optionalDependencies)
+    const copied = native.filter(dependency => copyLockedPackage(dependency, { os, arch }, join(appDir, 'node_modules', dependency)))
+    assert.ok(!native.length || copied.length, `package: ${name} has no native package for ${target}`)
   }
   for (const name of readdirSync(join(appDir, 'packages'))) {
     const manifest = join(VORA_ROOT, 'packages', name, 'package.json')
@@ -227,7 +237,7 @@ export async function stageAppDirectory({ appDir, runtimeDir, version, signed = 
   mkdirSync(resolvedApp, { recursive: true })
 
   await buildClient(join(resolvedApp, 'apps', 'client'))
-  copyAppSources(resolvedApp)
+  copyAppSources(resolvedApp, identity.target)
 
   const contractPath = join(VORA_ROOT, 'apps', 'host', 'protocol.json')
   const contract = JSON.parse(readFileSync(contractPath, 'utf8'))
@@ -274,6 +284,8 @@ export async function stageAppDirectory({ appDir, runtimeDir, version, signed = 
       'Apache-2.0.txt',
       'apps/client/Hugeicons-LICENSE.md',
       'apps/client/live2d-studio-LICENSE.txt',
+      'apps/client/ReactBits-LICENSE.md',
+      'packages/speech/onnxruntime-LICENSE.txt',
       'apps/client/assets/GoogleSansFlex-OFL.txt',
       'apps/client/assets/IBMPlexMono-OFL.txt',
       '../runtime/LICENSE.dsh',
@@ -426,6 +438,11 @@ export async function packageTarget(options) {
   const rel = validateRelease()
 
   const parsed = parseTarget(target)
+  const skipNotarization = env.VORA_MACOS_SKIP_NOTARIZATION === '1'
+  const macIdentity = parsed.os === 'darwin' ? resolveMacIdentity({ signed, env }) : '-'
+  if (!macIdentity) throw new Error('package: signed macOS build requires VORA_MACOS_SIGNING_IDENTITY or CSC_NAME')
+  const requireNotarized = parsed.os === 'darwin' && signed && !skipNotarization
+  if (requireNotarized) notaryCredentials(env)
   const workDir = join(BUILD_ROOT, 'independent', target)
   const appDir = join(workDir, 'app')
   const builderOut = join(workDir, signed ? 'signed-out' : 'unsigned-out')
@@ -434,10 +451,7 @@ export async function packageTarget(options) {
 
   const builtRuntime = providedRuntime ? resolve(providedRuntime) : assembleRuntime(target, workDir)
   let runtimeDir = builtRuntime
-  let macIdentity = '-'
   if (parsed.os === 'darwin') {
-    macIdentity = resolveMacIdentity({ signed, env })
-    if (!macIdentity) throw new Error('package: signed macOS build requires VORA_MACOS_SIGNING_IDENTITY or CSC_NAME')
     const signedRuntime = signRuntime({
       sourceDir: builtRuntime,
       outputDir: join(workDir, 'runtime-signed'),
@@ -477,7 +491,7 @@ export async function packageTarget(options) {
     electronDist,
     electronVersion: resolveElectronVersion(electronDist, join(workDir, 'engine')),
     signed,
-    skipNotarization: env.VORA_MACOS_SKIP_NOTARIZATION === '1',
+    skipNotarization,
     commit: git.commit,
     dirty: git.dirty,
     env,
@@ -508,7 +522,7 @@ export async function packageTarget(options) {
     }
     if (!skipVerify) {
       const { verifyInstaller } = await import('./verify-installer.mjs')
-      verifyInstaller(unpackedDir)
+      verifyInstaller(unpackedDir, { requireSigned: signed, requireNotarized })
     }
     return { target, version: rel.version, outputDir: unpackedDir, dir: true, artifacts: [] }
   }
@@ -530,7 +544,7 @@ export async function packageTarget(options) {
 
   if (!skipVerify) {
     const { verifyInstaller } = await import('./verify-installer.mjs')
-    verifyInstaller(finalOut)
+    verifyInstaller(finalOut, { requireSigned: signed, requireNotarized })
   }
 
   return {

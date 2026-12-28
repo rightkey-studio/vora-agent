@@ -7,7 +7,7 @@
 - **本机只做开发**：迭代功能、修 bug、跑检查，用[开发版](Knowledge/development/development-playbook.md#vora-agent-开发版)直接从源码运行验证。本机不打包、不上传发布文件。2026-12-09 起本机经代理（Shadowrocket TUN）往 GitHub 上传时，持续约 10 秒以上的连接会被断开，几十 MB 的文件传不上去；在 CI 里打包和上传都在 GitHub 自己的网络里完成。
 - **CI 负责发版**：推送 `v<版本>` tag 触发工作流。检查跑在 macOS runner 上（插件检查要编译运行 macOS 原生组件）；打哪些目标由工作流的打包矩阵决定，2026-12-25 的 0.1.9 起只打 `mac-arm64`（`win-x64` 与 `mac-x64` 在 `package.mjs` 里仍可用，恢复时在矩阵里加回）。矩阵里任何一个任务失败都不会发布。没有打的平台，`update-feed` 上的文件保持原样，已安装的应用停在原来的版本。
 - **少发版**：功能攒够、本机验证过再发。仓库 2026-12-10 起公开，托管 runner 不计额度；之前私有时组织的 Free 套餐额度被 macOS 的 10 倍计时耗尽，发布任务直接被拒，改回私有会重现这个问题。
-- 安装包未签名（ad-hoc）。0.1.8 及以前的 macOS 安装包不能在应用内更新（[KB-278](Knowledge/development/knowledge-base.md#kb-278未签名-macos-构建的应用内更新卡在正在准备重启)）：点「下载更新」会打开该版本的发布页，用户下载新 DMG 覆盖安装，profile 与数据保留。0.1.9 和 0.1.10 也一样，只给「下载安装包」（2026-12-25 用 0.1.9 → 0.1.10 实测）。之后的版本在应用内自动下载和替换，用户从 0.1.10 或更早的版本升级时要再手动装最后一次。
+- Mac 安装包默认未签名（ad-hoc）。证书配好并打开仓库变量 `VORA_SIGNED_RELEASES` 后，推送 tag 打出的 Mac 包都经过签名和公证，步骤见 [Mac 签名与公证](mac-signing.md)。0.1.8 及以前的 macOS 安装包不能在应用内更新（[KB-278](Knowledge/development/knowledge-base.md#kb-278未签名-macos-构建的应用内更新卡在正在准备重启)）：点「下载更新」会打开该版本的发布页，用户下载新 DMG 覆盖安装，profile 与数据保留。0.1.9 和 0.1.10 也一样，只给「下载安装包」（2026-12-25 用 0.1.9 → 0.1.10 实测）。之后的版本在应用内自动下载和替换，用户从 0.1.10 或更早的版本升级时要再手动装最后一次。
 
 ## 更新清单的签名密钥（只做一次）
 
@@ -91,8 +91,8 @@ git tag v<版本> && git push origin v<版本>
 
 ```sh
 osascript -e 'quit app "Vora Agent"'; pgrep -fl "Vora Agent"    # 没有输出才继续
-gh release download v<版本> -R rightkey-studio/vora-agent -p '*mac-arm64-unsigned.dmg' -D /tmp/vora-release --clobber
-MOUNT=$(hdiutil attach -nobrowse /tmp/vora-release/vora-agent-<版本>-mac-arm64-unsigned.dmg | awk -F'\t' '/\/Volumes\//{print $NF}')
+gh release download v<版本> -R rightkey-studio/vora-agent -p '*mac-arm64*.dmg' -D /tmp/vora-release --clobber
+MOUNT=$(hdiutil attach -nobrowse /tmp/vora-release/vora-agent-<版本>-mac-arm64*.dmg | awk -F'\t' '/\/Volumes\//{print $NF}')
 rm -rf "/Applications/Vora Agent.app" && ditto "$MOUNT/Vora Agent.app" "/Applications/Vora Agent.app"
 hdiutil detach "$MOUNT"
 open -a "/Applications/Vora Agent.app"

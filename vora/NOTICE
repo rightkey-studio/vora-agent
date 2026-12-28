@@ -29,6 +29,7 @@ its Cindy counterpart and states that it is modified:
   packages/partners/core/codex/request-user-input.js  Cindy request-user-input
   packages/partners/core/engine/partner-mcp.js        Cindy codexHttpBridge, codexEnvironment
   packages/partners/core/engine/turn-input.js         Cindy CodexAgent runtime instructions, referenced paths
+  packages/speech/dictation.mjs, words.mjs     Cindy LocalSherpaAsrProvider, localAsrSegments
   packages/partners/core/engine/suggestion.js  Cindy prompt recommendation
                                                      (its prediction prompt wording is reproduced)
   packages/ui/menu-highlight.mjs                     Cindy dropdown-menu-highlight
@@ -40,6 +41,22 @@ bundled into packages/theme/live2d/player.js:
   live2d-studio
   Copyright (c) 2026 LobeHub
   Licensed under the MIT License (packages/theme/live2d/LICENSE)
+
+Voice input is recognized with sherpa-onnx, which contains ONNX Runtime:
+
+  sherpa-onnx (npm sherpa-onnx-node)
+  Licensed under the Apache License, Version 2.0
+
+  ONNX Runtime
+  Copyright (c) Microsoft Corporation
+  Licensed under the MIT License (packages/speech/onnxruntime-LICENSE.txt)
+
+The model it uses is not part of this product; the user downloads it:
+
+  SenseVoiceSmall, by the FunAudioLLM / FunASR team of Alibaba Group
+  https://huggingface.co/FunAudioLLM/SenseVoiceSmall
+  Licensed under the FunASR Model Open Source License Agreement 1.1 and
+  https://github.com/QwenAudio/SenseVoice/blob/main/MODEL_LICENSE.md
 
 Third-party components bundled by individual packages keep their own notices
 next to them (for example THIRD_PARTY_NOTICES.md and *-LICENSE.md files).

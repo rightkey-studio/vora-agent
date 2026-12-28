@@ -1,4 +1,4 @@
-/** Verify both released voice notices with device access intercepted before any user gesture. */
+/** Verify that voice input without its model offers the download and a call without a MOSS key asks for one, with device access intercepted before any user gesture. */
 import assert from 'node:assert/strict'
 
 /**
@@ -17,15 +17,16 @@ export async function runVoice({ check, run, waitFor, type }) {
       } })
     })()`)
     try {
-      const notice = async (id, text) => {
-        await waitFor(`!!document.getElementById('${id}')`)
-        await run(`document.getElementById('${id}').click()`)
-        await waitFor(`!!document.querySelector('.vora-toast')?.textContent.includes('${text}')`)
-        assert(await run("document.activeElement === document.getElementById('draft')"))
+      const offersModel = async () => {
+        await waitFor("!!document.getElementById('voice-input')")
+        await run("document.getElementById('voice-input').click()")
+        await waitFor("document.activeElement?.id === 'voice-model-download'")
+        await run("document.querySelector('.voice-model header button').click()")
+        await waitFor("!document.querySelector('.voice-model') && document.activeElement === document.getElementById('draft')")
       }
       const ordinary = await run('localStorage.activeChat')
       const draft = await run("document.getElementById('draft').value")
-      await notice('voice-input', '语音输入还在接入中')
+      await offersModel()
       assert.equal(await run("document.getElementById('draft').value"), draft)
       await type('任务仍可输入', false)
       assert.equal(await run("document.getElementById('draft').value"), '任务仍可输入')
@@ -33,8 +34,11 @@ export async function runVoice({ check, run, waitFor, type }) {
       await waitFor("!!document.querySelector('.partner-item #nav-partners')")
       await run("document.getElementById('nav-partners').click()")
       await waitFor(`localStorage.activeChat !== ${JSON.stringify(ordinary)} && !!document.getElementById('voice-call')`)
-      await notice('voice-call', '语音通话还在接入中')
-      await notice('voice-input', '语音输入还在接入中')
+      await run("document.getElementById('voice-call').click()")
+      await waitFor("!!document.querySelector('.call-card [role=status]')?.textContent.includes('还没有填写 MOSS 密钥')")
+      await run("document.querySelector('.call-card button').click()")
+      await waitFor("!document.querySelector('.call-card')")
+      await offersModel()
       await type('伙伴仍可输入', false)
       assert(await run("document.getElementById('draft').value === '伙伴仍可输入' && !!document.getElementById('send')"))
       await type('', false)

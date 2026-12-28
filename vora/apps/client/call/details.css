@@ -1,0 +1,20 @@
+/* What a call was told and how it went. The rows are those of a message's context. */
+.vora-dialog.call-details { width:min(960px,100vw - 32px); height:min(720px,88dvh) }
+.call-details .vora-dialog-body { display:flex; flex:1; flex-direction:column; overflow:hidden }
+.call-views { display:flex; align-items:center; gap:8px; padding-bottom:8px }
+.call-views > :last-child { margin-left:auto }
+.call-event time { flex:none; width:52px; color:var(--vora-muted); font-size:var(--vora-caption); font-variant-numeric:tabular-nums }
+.call-event time + span { flex:none; color:var(--vora-muted); font-size:var(--vora-caption) }
+.call-event .context-name { max-width:45% }
+.call-part { padding:0 8px 20px }
+.call-part > header { display:flex; align-items:center; gap:8px; min-height:32px }
+.call-part h3 { margin:0; font-size:var(--vora-text); font-weight:600 }
+.call-part p { margin:0 0 8px; font-size:var(--vora-text); line-height:1.6 }
+.call-part > pre { margin:0; padding:12px; border-radius:var(--vora-radius-sm); background:var(--vora-surface); font:var(--vora-caption)/1.6 var(--vora-font-mono); white-space:pre-wrap; overflow-wrap:anywhere }
+.call-details .setting-row { margin:0 8px; min-height:44px; padding:8px 0 }
+.call-details .setting-row + .call-part { padding-top:12px }
+.call-sender { display:grid; gap:8px; padding-top:12px; border-top:1px solid var(--vora-line) }
+.call-sender textarea { font:var(--vora-caption)/1.6 var(--vora-font-mono); resize:none }
+.call-sender > div { display:flex; align-items:center; gap:12px }
+.call-sender small { color:var(--vora-error); font-size:var(--vora-caption) }
+.call-sender .vora-button { margin-left:auto }

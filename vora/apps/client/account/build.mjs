@@ -25,17 +25,14 @@ function account() {
     "import { mountSide } from '../theme/live2d/figure.js'",
     "import { mountSeason } from '../theme/season/scene.js'",
     between(client, 'const LEGAL', null)
-      .replace('  useEffect(() => settings.bind(openSettings), [settings, openSettings])', '')
-      .replace("const trigger = h('button', {", "const trigger = h('button', { id: 'settings',")
       .replace("onClick: store.requestSignIn", "onClick: () => { close(); store.requestSignIn() }")
       .replace('function AccountRow({ store })', 'function AccountRow({ store, close })')
-      .replace("h(ShortcutKeys, { keys: item.shortcut })", "h('kbd', null, item.shortcut.join(''))")
       .replace("if (phase === 'gone') return null", "useEffect(() => { if (phase !== 'closing') return; const timer = setTimeout(() => setPhase('gone'), 600); return () => clearTimeout(timer) }, [phase])\n  if (phase === 'gone') return null"),
     between(hero, 'import { ComputerTerminal01Icon', 'import { HugeiconsIcon'),
     between(hero, 'const HIDE_KEY', 'const icon ='),
     between(hero, 'function ModelWays', 'function HeroStart'),
     between(hero, 'export const MODEL_WAY_GLYPHS', '\n\n'),
-    'export { AccountLauncher, AccountRow, Gate, Suggestions, hiddenPreference, ModelWays, createCall, createSessionStore, ensureStyles }',
+    'export { AccountRow, Avatar, CreditIris, Gate, Suggestions, hiddenPreference, ModelWays, createCall, createSessionStore, ensureStyles, signedIn, useSession }',
   ].join('\n')
 }
 

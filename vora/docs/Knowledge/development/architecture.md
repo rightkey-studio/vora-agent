@@ -49,7 +49,7 @@ Host 插件使用 `export { name, inject, apply }`。所有直接访问的 Cordi
 
 异步业务任务应使用稳定消息 ID 投递 `Agent.followup()`，在 RC.2 中通过 `agent/inbox/spliced` 的队列移除与当前 `turn/start` 关联对应轮次，再读取该轮次的终态。`whenIdle()` 等待整个 Agent 的活动收敛，不能说明某条输入成功完成；一个工具返回也不能代表整个 Agent 任务结束。Inbox 只拒绝当前仍排队的重复消息 ID，已领取的 ID 可再次投递，跨重试幂等必须由业务层结合持久 Session 对账维护（KB-054）。
 
-Call 只经 Assistant 的 `assistantVoice` 通过 Vora 工作（[Assistant「语音委托」](../../dsh-plugin/assistant.md#语音委托assistantvoice)）：MOSS-Live 交来的委托是 Vora 的一条输入，与打字同样经伙伴协调层排队或引导进运行中的一轮，所以 Vora 用 DSH 还是 Codex 都可用；这一轮的最后一条回复就是委托结果。委托 ID 是幂等键，同一委托不重复执行。Call 不再读写 DSH Agent 的 Inbox、`followup`、`steer` 或自己的任务账本，产品工具的写入授权也不再经 `callTaskAuthority`：语音输入就是用户本人的输入。
+Call 只经 Assistant 的 `assistantVoice` 通过 Vora 工作（[Assistant「语音委托」](../../dsh-plugin/assistant.md#语音委托)）：MOSS-Live 交来的委托是 Vora 的一条输入，与打字同样经伙伴协调层排队或引导进运行中的一轮，所以 Vora 用 DSH 还是 Codex 都可用；这一轮的最后一条回复就是委托结果。委托 ID 是幂等键，同一委托不重复执行。Call 不再读写 DSH Agent 的 Inbox、`followup`、`steer` 或自己的任务账本，产品工具的写入授权也不再经 `callTaskAuthority`：语音输入就是用户本人的输入。
 
 应用播放操作保留 Call 的当前语音状态和 Vora 动作。音量优先级由 VoiceClient 的交流状态和 NativeAudio 的实际队列共同决定：聆听启用系统语音活动动态 ducking，助手播放期间强制压低其他音频，本地待机释放语音处理并保留普通输入采集；不修改用户系统或应用音量。
 

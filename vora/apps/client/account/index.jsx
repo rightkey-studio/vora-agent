@@ -1,9 +1,7 @@
 /** Share the Vora session across the gate, sidebar, settings and new conversation. */
 import React, { useEffect, useState } from 'react'
 import { modelAccount } from '../models/account.mjs'
-import { shortcutLabel, useGeneral } from '../general/index.jsx'
-import { nativeMenuShortcut } from '../general/preferences.mjs'
-import { AccountLauncher, AccountRow, Gate, Suggestions, hiddenPreference, createCall, createSessionStore, ensureStyles } from 'vora-account:entry'
+import { AccountRow, Gate, Suggestions, hiddenPreference, createCall, createSessionStore, ensureStyles } from 'vora-account:entry'
 
 export const session = createSessionStore(createCall({
   call: (_channel, method, payload) => window.vora.request('account/' + method, payload),
@@ -31,13 +29,6 @@ export function Login() {
     }
   }, [])
   return <Gate store={session} />
-}
-
-export function AccountButton({ showSettings }) {
-  const { preferences } = useGeneral()
-  const keys = shortcutLabel(preferences.shortcuts.settings || (nativeMenuShortcut('Comma') && 'Comma'))
-  return <AccountLauncher store={session} openSettings={showSettings}
-    settingsShortcut={keys ? { keys: keys.split(' ') } : undefined} />
 }
 
 export function AccountSettings({ close }) {

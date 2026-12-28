@@ -1,0 +1,15 @@
+/* Voice input (VoiceButton.jsx). While it listens, the sound takes the row and only add, stop and send stay. */
+.pc-composer-tools .pc-voice-button { display:grid; place-items:center; border-radius:var(--vora-radius-full) }
+.pc-voice-button > * { grid-area:1/1; transition:opacity 200ms,filter 200ms,transform 200ms cubic-bezier(.23,1,.32,1) }
+.pc-voice-button > i { width:12px; height:12px; border-radius:3px; background:currentColor }
+.pc-voice-button[aria-pressed=false] > i, .pc-voice-button[aria-pressed=true] > svg { opacity:0; filter:blur(2px); transform:scale(.6) }
+.pc-composer-tools .pc-voice-button[aria-pressed=true][aria-pressed=true] { background:var(--vora-selected); color:var(--vora-ink) }
+.pc-voice-wave { flex:1 1 0; align-self:center; min-width:0; width:0; height:22px; margin:0 6px; color:var(--vora-muted) }
+span.pc-voice-wave { align-content:center; font-size:var(--vora-text); overflow:hidden; white-space:nowrap }
+.pc-voice-button[aria-busy] > :not(.vora-spinner) { opacity:0 }
+.pc-composer-tools:has(> .pc-voice-wave) > :not(.pc-composer-add,.pc-voice-wave,.pc-voice-button,.pc-composer-main) { display:none }
+/* The one line of a partner's composer gives the words a line of their own above it. */
+.pt-dock .pc-composer:has(.pc-voice-wave) .pc-composer-field { order:-1; flex:0 0 100%; box-sizing:border-box; padding-inline:8px }
+.pt-dock .pc-composer:has(.pc-voice-wave) .pc-composer-suggestion { inset-inline:8px }
+:root[data-motion=reduced] .pc-voice-button > * { transition-property:opacity }
+@media (prefers-reduced-motion:reduce) { .pc-voice-button > * { transition-property:opacity } }

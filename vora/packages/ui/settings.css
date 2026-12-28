@@ -6,7 +6,7 @@
 .setting-text small, .setting-group > header small { color: var(--vora-muted); font-size: var(--vora-caption); font-weight: 400; line-height: 1.5; }
 .setting-text small[data-tone="error"] { color: var(--vora-error); }
 .setting-text > span > .vora-help { margin: -2px 0 -2px 4px; vertical-align: middle; }
-.setting-badge { margin-left: 8px; padding: 2px 6px; border-radius: var(--vora-radius-xs); background: var(--vora-control); color: var(--vora-muted); font-size: var(--vora-micro); font-style: normal; white-space: nowrap; }
+.setting-badge { margin-left: 8px; }
 .setting-control { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 8px; max-width: 60%; min-width: 0; }
 .setting-control .vora-select { max-width: 260px; }
 /* The value of a borderless select ends on the same right edge as switches and buttons. */
@@ -69,6 +69,9 @@ button.setting-item-head::after { content: ""; position: absolute; inset: 0 -8px
 .setting-item-details:has(> .setting-row) { gap: 0; padding-bottom: 4px; }
 .setting-item-details:has(> .setting-row) > * + * { border-top: 1px solid var(--vora-edge-inner); }
 
+/* Its ground hides the rows that pass behind it, also at the round corners. */
+.setting-notice { position: sticky; top: 0; z-index: var(--vora-z-sheet); padding-bottom: 8px; background: var(--vora-elevate); }
+.setting-notice > p { margin: 0; padding: 8px 12px; border-radius: var(--vora-radius-input); background: color-mix(in srgb, var(--vora-ink) 8%, transparent); color: var(--vora-muted); font-size: var(--vora-caption); line-height: 1.5; }
 .setting-alert { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 8px 8px 8px 12px; border-radius: var(--vora-radius-input); background: var(--vora-error-soft); color: var(--vora-error); font-size: var(--vora-caption); line-height: 1.5; }
 .setting-alert > span { flex: 1; min-width: 0; padding: 4px 0; overflow-wrap: anywhere; }
 .setting-empty { margin: 0; padding: 12px 0; color: var(--vora-muted); font-size: var(--vora-text); line-height: 1.5; }

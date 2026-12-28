@@ -610,7 +610,7 @@ async function mountWithBackend(backend) {
   backend.state.unsupportedPlatform = true
   const unmount = await mountWithBackend(backend)
   const intro = find('.wa-intro')
-  assert.equal(textOf(find('h2', '本地生成', intro)), '本地生成')
+  assert.equal(textOf(find('h2', '本地 AI 创作', intro)), '本地 AI 创作')
   assert.match(textOf(intro), /macOS 暂不支持本地运行/)
   assert.match(textOf(intro), /远程控制/)
   assert.deepEqual(all('.wa-intro-req dt', intro).map(textOf), ['系统', '显卡', '图片引擎', '视频引擎'])

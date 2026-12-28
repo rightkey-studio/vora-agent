@@ -6,11 +6,11 @@
 | --- | --- |
 | Button、Input、Textarea | 接受 DOM 属性和 ref。Button 的 busy 状态保留焦点 |
 | Select | 传入 value、onValueChange、options 和 aria-label。每项包含 value、label 和可选 disabled；分组写成 `{ label, options }` |
-| Menu、Tooltip | 触发控件需要转发 ref。Menu 的 items 支持 id、label、note（标签后的弱化说明）、icon、checked、disabled、onSelect、separator、heading（组名）和 items（子菜单）；ContextMenu 用同一套条目。提示气泡由 [tip.mjs](tip.mjs) 绘制，不占用 Radix 的浮层栈，Esc 会穿过它关闭下面的面板；触发控件自己的菜单或面板开着时不显示。有可见文字的控件不加提示，单行文字用 ClippedText，被省略号截断时才显示全文。标签旁的说明用 HelpTip，label 写「X 的说明」 |
+| Menu、Tooltip | 触发控件需要转发 ref。Menu 的 items 支持 id、label、badge（标签后的小标）、note（标签后的弱化说明）、icon、checked、disabled、onSelect、separator、heading（组名）和 items（子菜单）；ContextMenu 用同一套条目。提示气泡由 [tip.mjs](tip.mjs) 绘制，不占用 Radix 的浮层栈，Esc 会穿过它关闭下面的面板；触发控件自己的菜单或面板开着时不显示。有可见文字的控件不加提示，单行文字用 ClippedText，被省略号截断时才显示全文。标签旁的说明用 HelpTip，label 写「X 的说明」 |
 | Dialog | 接受 open、onOpenChange、title、description、trigger、children 和 footer。可选的 headerAction 在标题与关闭按钮之间显示操作。遮罩点击保留编辑内容。`dismissible={false}` 去掉关闭按钮并忽略 Esc，用于必须完成的步骤 |
 | ScrollArea | ref 指向可滚动的视口。外层必须有可用高度 |
 | Segmented | 接受 options（`{ value, label }`）、value、onValueChange 和 label。`radiogroup` 语义，方向键与 WASD 移动并选中，选中块在选项之间滑动（DESIGN §6.4） |
-| Composer | onChange 接收输入文字。leading 放置附件操作，attachments 放置已添加的附件（画在框内、文字上方），children 放置模型与权限。sendId 为 stop 时显示停止图标。可选 mainAction 用于伙伴空白输入框的通话按钮 |
+| Composer | onChange 接收输入文字。leading 放置附件操作，attachments 放置已添加的附件（画在框内、文字上方），children 放置模型与权限。sendId 为 stop 时显示停止图标。可选 mainAction 用于伙伴空白输入框的通话按钮。放在里面的语音按钮用 `useHearing()` 把识别中的字灰色显示在光标处，这期间输入框只读、不能发送，onChange 不会收到这些字 |
 | [Player](player.jsx) | 视频和音频的播放条，不出现系统自带的控件。`sound` 只显示播放条。`hoverPlay` 让按钮里的视频在悬停时静音播放 |
 | [Viewer](viewer.jsx) | 全屏查看图片和视频，画布与对话共用。点击外部或按 Esc 关闭，←→ 切换 |
 | WorkingLamp | 正在进行的九格点阵，直接排在文字后面或行尾；旁边没有文字说明时用 `label` 告诉读屏。`--lamp-dot` 与 `--lamp-gap` 调大小（DESIGN §8.2） |
@@ -31,6 +31,7 @@
 | Slider | value、min、max、step、unit，右侧显示当前值 |
 | SettingItem | 同类对象的一行：mark、name、sub、status（`[文字, ok｜off｜warn｜error]`）、action。传 children 才能展开 |
 | [Guide](guide.jsx) | 「?」悬停出的引导卡：title、text、steps（每步的说明），children 是 `state => 画面` |
+| SettingNotice | 改设置前要先知道的一两句话。放在页面最前面，滚动时固定在顶部 |
 | SettingAlert | 整块内容读取或保存失败时使用，可带一个操作 |
 
 ## 旧版视觉依据

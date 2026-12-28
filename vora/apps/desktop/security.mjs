@@ -55,7 +55,7 @@ const pages = new Set(['index.html', 'companion.html', 'companion-menu.html'])
 const types = new Map(Object.entries({
   html: 'text/html', css: 'text/css', mjs: 'text/javascript', js: 'text/javascript', json: 'application/json',
   png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', svg: 'image/svg+xml',
-  ico: 'image/x-icon', ttf: 'font/ttf', woff2: 'font/woff2', woff: 'font/woff',
+  ico: 'image/x-icon', ttf: 'font/ttf', woff2: 'font/woff2', woff: 'font/woff', mp3: 'audio/mpeg', mp4: 'video/mp4',
 }))
 /**
  * Serve the offered update's highlight clip (update-service.mjs). The updater bounds its size, so it is read whole.

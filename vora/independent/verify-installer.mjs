@@ -10,10 +10,10 @@
  * - Required native binaries, executable bits, licenses, and platform pruning
  * - The update manifest (`manifest-<platform>-<arch>.json`), legacy update channel metadata (`nightly(-mac).yml`),
  *   blockmaps, and checksum manifests
- * - Optional macOS signature verification and offline `desktop-test.mjs` boot smoke
+ * - Optional macOS signature and notarization verification and offline `desktop-test.mjs` boot smoke
  *
  * Usage:
- *   node vora/independent/verify-installer.mjs <path> [--require-signed] [--run-boot-smoke]
+ *   node vora/independent/verify-installer.mjs <path> [--require-signed] [--require-notarized] [--run-boot-smoke]
  */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -28,6 +28,7 @@ import yaml from 'js-yaml'
 import { parseUpdateManifest } from '../apps/desktop/update-manifest.mjs'
 import { PRODUCT_NAME } from './brand.mjs'
 import { moduleSpecifiers } from './check-app-boundary.mjs'
+import { verifyNotarized } from './notarize.mjs'
 import { verify as verifyRuntime } from './verify.mjs'
 
 const FORBIDDEN_APP_PATH = /(?:^|\/)(?:@deepseek-ai\/(?:dsh-client-(?!connection(?:\/|$)|file-upload(?:\/|$))[^/]+|dsh-web-app|dsh-host-frontend-static|dsh-cordis-client-runner)|(?:lib|dsh)\/client(?:\.browser)?\.js(?:\.map)?|boot-page\.module\.css|client\.browser\.js)(?:\/|$)/iu
@@ -349,6 +350,24 @@ export function verifyModuleImports(files, runtimeDir) {
 }
 
 /**
+ * Require the recognizer process, its library and the native files of `target`, all outside the archive.
+ * @param {Map<string, { unpacked?: boolean }>} files App payload keyed by POSIX path.
+ * @param {'asar' | 'dir'} mode How the payload is packed.
+ * @param {string} target Target identifier.
+ */
+export function verifySpeechEngine(files, mode, target) {
+  const native = { 'mac-arm64': 'sherpa-onnx-darwin-arm64', 'mac-x64': 'sherpa-onnx-darwin-x64', 'win-x64': 'sherpa-onnx-win-x64' }
+  for (const rel of ['packages/speech/worker.mjs', 'node_modules/sherpa-onnx-node/package.json', `node_modules/${native[target]}/sherpa-onnx.node`]) {
+    const entry = files.get(rel)
+    assert.ok(entry, `Missing speech recognizer file: ${rel}`)
+    assert.ok(mode === 'dir' || entry.unpacked, `Speech recognizer file inside app.asar cannot be loaded: ${rel}`)
+  }
+  for (const name of Object.values(native)) {
+    assert.ok(name === native[target] || !files.has(`node_modules/${name}/package.json`), `Platform pruning violation: foreign package "${name}" in ${target}`)
+  }
+}
+
+/**
  * Scan the packaged app payload for zero official DSH UI leakage, protocol digest match, and licenses.
  * @param {string} resourcesDir Resources directory.
  * @param {object} runtimeIdentity Parsed `runtime/runtime.json`.
@@ -378,6 +397,7 @@ function verifyAppPayload(resourcesDir, runtimeIdentity) {
   }
 
   const moduleCount = verifyModuleImports(files, join(resourcesDir, 'runtime'))
+  verifySpeechEngine(files, mode, runtimeIdentity.target)
 
   return { mode, fileCount: files.size, moduleCount, version: String(pkg.version ?? '') }
 }
@@ -385,7 +405,7 @@ function verifyAppPayload(resourcesDir, runtimeIdentity) {
 /**
  * Verify an unpacked macOS `.app` bundle or Windows application directory.
  * @param {string} appRoot Path to `Vora Agent.app` or unpacked Windows app dir.
- * @param {{ requireSigned?: boolean, skipDigestRecompute?: boolean }} [options]
+ * @param {{ requireSigned?: boolean, requireNotarized?: boolean, skipDigestRecompute?: boolean }} [options]
  */
 export function verifyAppBundle(appRoot, options = {}) {
   const root = realpathSync(appRoot)
@@ -438,6 +458,7 @@ export function verifyAppBundle(appRoot, options = {}) {
     execFileSync('codesign', ['--verify', '--deep', '--strict', root], { stdio: 'pipe', windowsHide: true })
     signatureVerified = true
   }
+  if (isMac && options.requireNotarized) verifyNotarized(root)
 
   return {
     ok: true,
@@ -574,7 +595,7 @@ export function verifyChecksumFiles(dir) {
 /**
  * Extract a `.zip` archive into an isolated temp directory and verify the contained app bundle.
  * @param {string} zipPath Path to `.zip` archive.
- * @param {{ requireSigned?: boolean, skipDigestRecompute?: boolean }} [options]
+ * @param {{ requireSigned?: boolean, requireNotarized?: boolean, skipDigestRecompute?: boolean }} [options]
  */
 export function verifyZipArchive(zipPath, options = {}) {
   const tempDir = mkdtempSync(join(tmpdir(), 'vora-verify-zip-'))
@@ -605,7 +626,7 @@ export function verifyZipArchive(zipPath, options = {}) {
  * Verify a packaged Vora Agent output: an unpacked `.app`, Windows unpacked directory,
  * `.zip` archive, or an artifacts output directory containing installers and metadata.
  * @param {string} targetPath Path to verify.
- * @param {{ requireSigned?: boolean, runBootSmoke?: boolean, skipDigestRecompute?: boolean }} [options]
+ * @param {{ requireSigned?: boolean, requireNotarized?: boolean, runBootSmoke?: boolean, skipDigestRecompute?: boolean }} [options]
  */
 export function verifyInstaller(targetPath, options = {}) {
   const resolved = resolve(targetPath)
@@ -673,6 +694,7 @@ export function verifyInstaller(targetPath, options = {}) {
   for (const bm of blockmaps) verifyBlockmap(join(resolved, bm))
   const checksumCount = verifyChecksumFiles(resolved)
   const zipAudits = zips.map(file => verifyZipArchive(join(resolved, file), options))
+  if (options.requireNotarized) for (const file of files) if (file.endsWith('.dmg')) verifyNotarized(join(resolved, file))
 
   return {
     ok: true,
@@ -690,14 +712,16 @@ if (import.meta.main) {
   const { values, positionals } = parseArgs({
     options: {
       'require-signed': { type: 'boolean', default: false },
+      'require-notarized': { type: 'boolean', default: false },
       'run-boot-smoke': { type: 'boolean', default: false },
       'skip-digest-recompute': { type: 'boolean', default: false },
     },
     allowPositionals: true,
   })
-  assert.ok(positionals[0], 'Usage: node vora/independent/verify-installer.mjs <path> [--require-signed] [--run-boot-smoke]')
+  assert.ok(positionals[0], 'Usage: node vora/independent/verify-installer.mjs <path> [--require-signed] [--require-notarized] [--run-boot-smoke]')
   const summary = verifyInstaller(positionals[0], {
     requireSigned: values['require-signed'],
+    requireNotarized: values['require-notarized'],
     runBootSmoke: values['run-boot-smoke'],
     skipDigestRecompute: values['skip-digest-recompute'],
   })

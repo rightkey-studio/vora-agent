@@ -1,10 +1,11 @@
-/** 手机连接: lets the phones of the signed-in account use the partners on this computer. */
+/** Vora 移动端: lets the phones of the signed-in account use the partners on this computer. */
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { voraOrigin } from '../../../packages/account/config.js'
 import { RelayLink, RemoteHost } from '../../../packages/remote-link/src/index.js'
 import { failure } from '../../host/state.mjs'
 import { createVora } from '../canvas/vora.mjs'
+import { findAndroid } from './android.mjs'
 import { readDeviceKey } from './device-key.mjs'
 import { createOffer } from './offer.mjs'
 import { createKeepAwake } from './power.mjs'
@@ -148,6 +149,7 @@ export function createRemote({ files, account, cipher, host, power, loginItem, o
       return view()
     },
     retry() { sync({ again: true }); return view() },
+    android: (_payload, signal) => findAndroid({ origin, signal, ...transport }),
     devices: (_payload, signal) => devices(signal),
     async remove({ id }, signal) {
       await vora.request('/remote/devices/' + id, { method: 'DELETE', signal })

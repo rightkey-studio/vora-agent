@@ -3,7 +3,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { AntigravityMark, OpencodeMark } from './avatars.js'
 import {
   AlertCircleIcon, ArrowDown01Icon, ArrowExpand01Icon, ArrowReloadHorizontalIcon, ArrowRight01Icon, ArrowShrink01Icon, ArrowUp02Icon,
-  AudioWave01Icon, Cancel01Icon, CancelCircleIcon, Attachment01Icon, CheckmarkCircle02Icon, Copy01Icon, Delete02Icon, File01Icon, Folder01Icon, FolderAddIcon as FolderAddShape, Idea01Icon, MoreHorizontalIcon, Search01Icon, StarIcon as StarShape, MessageQuestionIcon, Mic01Icon,
+  Call02Icon, Cancel01Icon, CancelCircleIcon, Attachment01Icon, CheckmarkCircle02Icon, Copy01Icon, Delete02Icon, File01Icon, Folder01Icon, FolderAddIcon as FolderAddShape, Idea01Icon, MoreHorizontalIcon, Search01Icon, StarIcon as StarShape, MessageQuestionIcon, Mic01Icon,
   PencilEdit02Icon, PlusSignIcon, QuoteDownIcon, SecurityWarningIcon, Settings02Icon, Shield01Icon, SquareLock02Icon, Tick02Icon, Upload02Icon, Wrench01Icon,
   ChatGptIcon, ClaudeIcon, DeepseekIcon, GoogleGeminiIcon, GrokIcon, KimiAiIcon, MetaIcon, MistralIcon, QwenIcon, Layers01Icon,
   Clock01Icon, Message01Icon, GridViewIcon, Key01Icon, Route01Icon,
@@ -22,7 +22,9 @@ export const SendIcon = icon(ArrowUp02Icon, 18)
 export const SteerIcon = icon(ArrowUp02Icon, 14)
 export const PlusIcon = icon(PlusSignIcon, 18)
 export const MicIcon = icon(Mic01Icon, 18)
-export const VoiceCallIcon = icon(AudioWave01Icon, 18)
+export const VoiceCallIcon = icon(Call02Icon, 18)
+// The handset put down: the library's own marks for it carry an arrow or a cross.
+export const EndCallIcon = icon(Call02Icon.map(([tag, shape]) => [tag, { ...shape, fill: 'currentColor', transform: 'rotate(135 12 12)' }]), 18)
 export const ExpandIcon = icon(ArrowExpand01Icon, 14)
 export const ShrinkIcon = icon(ArrowShrink01Icon, 14)
 export const CloseIcon = icon(Cancel01Icon, 14)

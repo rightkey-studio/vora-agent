@@ -1,5 +1,5 @@
 /** Vora Desktop. The primary main frame owns a single Host supervisor and workspace. */
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, powerMonitor, powerSaveBlocker, protocol, safeStorage, screen, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, powerMonitor, powerSaveBlocker, protocol, safeStorage, screen, session, shell, systemPreferences } from 'electron'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -27,8 +27,10 @@ import { installMenu, messages } from './menu.mjs'
 import { createRemote } from './remote/index.mjs'
 import { createLoginItem, findBattery } from './remote/power.mjs'
 import { bounds, entry, failure, isOpenLink, resource, updateMedia } from './security.mjs'
+import { installPermissions } from './permissions.mjs'
 import { createUpdateService, UPDATE_MEDIA_PATH } from './update-service.mjs'
 import { createDesktopUpdater, createUpdateLock } from './updater.mjs'
+import { isVoiceRequest, relayVoice } from './voice-relay.mjs'
 
 const testDirectory = process.env.VORA_DESKTOP_TEST
 const testMode = testDirectory !== undefined
@@ -323,13 +325,12 @@ const windowsOverlay = dark => ({
 function createWindow() {
   const state = loadState()
   const partition = session.fromPartition('persist:vora-ui')
-  // The copy buttons write to the clipboard. Reading it, and everything else, stays refused.
-  const permitted = permission => permission === 'clipboard-sanitized-write'
-  partition.setPermissionRequestHandler((_owner, permission, callback) => callback(permitted(permission)))
-  partition.setPermissionCheckHandler((_owner, permission) => permitted(permission))
-  partition.setDevicePermissionHandler(() => false)
+  installPermissions(partition, {
+    primary: () => window?.webContents,
+    ask: async () => process.platform !== 'darwin' || systemPreferences.askForMediaAccess('microphone'),
+  })
   partition.on('will-download', event => event.preventDefault())
-  partition.protocol.handle('vora-ui', request => new URL(request.url).pathname === UPDATE_MEDIA_PATH
+  partition.protocol.handle('vora-ui', request => isVoiceRequest(request) ? relayVoice(request) : new URL(request.url).pathname === UPDATE_MEDIA_PATH
     ? updateMedia(updates?.media(), request) : resource(client, workspace, request, { request: (operation, ...rest) =>
     operation.startsWith('canvas/') ? canvas(operation, ...rest) : supervisor.request(operation, ...rest) }))
   const winDark = nativeTheme.shouldUseDarkColors
