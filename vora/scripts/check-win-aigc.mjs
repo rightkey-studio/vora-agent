@@ -739,7 +739,7 @@ test('App 打开、保存设置、关闭再打开：工具登记与撤回、设�
   // Open #1 -> first launch does not start the core until a page operation asks for it
   const first = open()
   assert.equal(first.app.core.child, null, 'a first launch leaves the core stopped')
-  assert.equal(first.provided.owner, '本地生成')
+  assert.equal(first.provided.owner, '本地 AI 创作')
   assert.equal(first.provided.tools.length, 7)
   assert.equal(first.app.dataDir, path.join(pluginsRoot, 'win-aigc'))
   const status1 = await first.app.dispatch('status/get', {})
