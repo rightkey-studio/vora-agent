@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "recommendLead": 2,
+  "welcome": {
+    "bubble": { "zh": "你好，我是 Vora。先问几个简单的==问题==，为你匹配合适的==界面==和==默认设置==。", "en": "Hi, I’m Vora. A few quick ==questions== first, so I can pick the right ==layout== and ==defaults== for you." },
+    "startLabel": { "zh": "开始", "en": "Start" },
+    "moods": ["happy", "question"]
+  },
+  "privacy": {
+    "short": { "zh": "匿名填写，不关联账号", "en": "Anonymous. Not linked to your account" },
+    "helpLabel": { "zh": "这些回答的用途", "en": "What these answers are for" },
+    "detail": { "zh": "这些回答只做两件事：为你推荐更合适的起始界面，以及帮我们了解大家的使用场景、持续改进产品。渠道仅用于统计。", "en": "These answers do two things: suggest the better screen to start on, and help us see how people use Vora so we can improve it. Where you heard of us is only counted." }
+  },
+  "questions": [
+    {
+      "id": "job",
+      "title": { "zh": "你平时主要在哪个领域？", "en": "What field are you mostly in?" },
+      "multiple": false,
+      "columns": 3,
+      "showPrivacy": true,
+      "moods": ["question", "happy"],
+      "prompts": [
+        { "default": true, "text": { "zh": "先认识一下，你平时主要在==哪个领域==？", "en": "Let’s get to know each other. ==What field== are you mostly in?" } }
+      ],
+      "options": [
+        { "id": "design", "icon": "paint", "label": { "zh": "设计 / 美术", "en": "Design / art" }, "score": { "canvas": 2, "work": 0 } },
+        { "id": "film", "icon": "video", "label": { "zh": "影视 / 动画", "en": "Film / animation" }, "score": { "canvas": 2, "work": 0 } },
+        { "id": "media", "icon": "megaphone", "label": { "zh": "自媒体", "en": "Content creation" }, "score": { "canvas": 1, "work": 0 } },
+        { "id": "ecommerce", "icon": "shop", "label": { "zh": "电商 / 营销", "en": "E-commerce / marketing" }, "score": { "canvas": 1, "work": 0 } },
+        { "id": "product", "icon": "data", "label": { "zh": "产品 / 运营", "en": "Product / operations" }, "score": { "canvas": 0, "work": 1 } },
+        { "id": "dev", "icon": "code", "label": { "zh": "技术开发", "en": "Development" }, "score": { "canvas": 0, "work": 2 } },
+        { "id": "office", "icon": "briefcase", "label": { "zh": "商务办公", "en": "Business / office" }, "score": { "canvas": 0, "work": 2 } },
+        { "id": "edu", "icon": "book", "label": { "zh": "学生 / 教研", "en": "Study / research" }, "score": { "canvas": 0, "work": 1 } },
+        { "id": "other", "icon": "more", "label": { "zh": "其他", "en": "Other" }, "score": { "canvas": 0, "work": 0 } }
+      ]
+    },
+    {
+      "id": "want",
+      "title": { "zh": "最想先让我帮你做哪几件事？", "en": "What should I help you with first?" },
+      "multiple": true,
+      "columns": 2,
+      "moods": ["happy", "question"],
+      "prompts": [
+        { "fromQuestion": "job", "hasAny": ["design"], "text": { "zh": "设计工作对画面要求高，想先让我帮你==做哪几件事==？", "en": "Design asks a lot of every picture. ==What should I help with== first?" } },
+        { "fromQuestion": "job", "hasAny": ["film"], "text": { "zh": "影视创作流程长、素材也多，想先让我帮你==做哪几件事==？", "en": "Film takes many steps and a lot of footage. ==What should I help with== first?" } },
+        { "fromQuestion": "job", "hasAny": ["media"], "text": { "zh": "做内容既要追节奏也要保质量，想先让我帮你==做哪几件事==？", "en": "Content has to be both fast and good. ==What should I help with== first?" } },
+        { "fromQuestion": "job", "hasAny": ["ecommerce"], "text": { "zh": "电商和营销节奏很快，想先让我帮你==做哪几件事==？", "en": "E-commerce and marketing move fast. ==What should I help with== first?" } },
+        { "fromQuestion": "job", "hasAny": ["product"], "text": { "zh": "产品和运营平时头绪不少，想先让我帮你==分担哪几件事==？", "en": "Product and operations have many threads. ==What can I take over== first?" } },
+        { "fromQuestion": "job", "hasAny": ["dev"], "text": { "zh": "写代码和跑工具我们很合拍，想先让我帮你==做哪几件事==？", "en": "Code and tools suit us both. ==What should I help with== first?" } },
+        { "fromQuestion": "job", "hasAny": ["office"], "text": { "zh": "日常办公讲求条理和效率，想先让我帮你==分担哪几件事==？", "en": "Office work needs order and pace. ==What can I take over== first?" } },
+        { "fromQuestion": "job", "hasAny": ["edu"], "text": { "zh": "学习和研究常要整理大量资料，想先让我帮你==做哪几件事==？", "en": "Study and research come with a lot of reading. ==What should I help with== first?" } },
+        { "fromQuestion": "job", "hasAny": ["other"], "text": { "zh": "了解了。平时手头的事里，想先让我帮你==做哪几件==？", "en": "Got it. Of the things you do every day, ==what should I help with== first?" } },
+        { "default": true, "text": { "zh": "想先让我帮你==做哪几件事==？", "en": "==What should I help you with== first?" } }
+      ],
+      "options": [
+        { "id": "picture", "icon": "sparkles", "label": { "zh": "做图、做视频", "en": "Make images and videos" }, "score": { "canvas": 4, "work": 0 } },
+        { "id": "content", "icon": "edit", "label": { "zh": "写内容、做账号运营", "en": "Write content and run accounts" }, "score": { "canvas": 0, "work": 4 } },
+        { "id": "code", "icon": "code", "label": { "zh": "编程与软件、产品研发", "en": "Code and build products" }, "score": { "canvas": 0, "work": 4 } },
+        { "id": "docs", "icon": "book", "label": { "zh": "查资料、写文档方案", "en": "Research and write documents" }, "score": { "canvas": 0, "work": 4 } },
+        { "id": "auto", "icon": "schedule", "label": { "zh": "整理文件、跑定时任务", "en": "Sort files and run scheduled tasks" }, "score": { "canvas": 0, "work": 4 } },
+        { "id": "look", "icon": "eye", "label": { "zh": "随便看看", "en": "Just looking around" }, "exclusive": true, "score": { "canvas": 0, "work": 0 } }
+      ]
+    },
+    {
+      "id": "aiLevel",
+      "title": { "zh": "你平时用 AI 多吗？", "en": "How much do you use AI?" },
+      "multiple": false,
+      "columns": 1,
+      "moods": ["question", "acknowledge"],
+      "prompts": [
+        { "fromQuestion": "want", "hasAny": ["look"], "text": { "zh": "没关系，先进来看看再说。你平时==用 AI 多吗==？", "en": "That’s fine, have a look first. ==How much do you use AI==?" } },
+        { "fromQuestion": "want", "hasAny": ["picture"], "andAny": ["content", "code", "docs", "auto"], "text": { "zh": "创作和手头事务我都能配合。你平时==用 AI 多吗==？", "en": "I can help with both the creative work and the rest. ==How much do you use AI==?" } },
+        { "fromQuestion": "want", "hasAny": ["picture"], "text": { "zh": "视觉创作正好是我的强项。你平时==用 AI 多吗==？", "en": "Visual work is what I do best. ==How much do you use AI==?" } },
+        { "fromQuestion": "want", "hasAny": ["content", "code", "docs", "auto"], "text": { "zh": "这些事我都能在电脑上帮你处理。你平时==用 AI 多吗==？", "en": "I can do all of that on your computer. ==How much do you use AI==?" } },
+        { "default": true, "text": { "zh": "你平时==用 AI 多吗==？", "en": "==How much do you use AI==?" } }
+      ],
+      "options": [
+        { "id": "new", "icon": "smile", "label": { "zh": "刚接触，还没怎么用过", "en": "New to it, hardly used it" } },
+        { "id": "light", "icon": "chat", "label": { "zh": "偶尔用来聊天、查资料", "en": "Now and then, to chat or look things up" }, "sublabel": { "zh": "如 豆包、千问、DeepSeek 等", "en": "Such as Doubao, Qwen or DeepSeek" } },
+        { "id": "regular", "icon": "sparkles", "label": { "zh": "经常用来出图、写稿或辅助工作", "en": "Often, for images, writing or work" }, "sublabel": { "zh": "如 即梦、可灵、LibLibTV、TapNow 等", "en": "Such as Jimeng, Kling, LibLibTV or TapNow" } },
+        { "id": "advanced", "icon": "terminal", "label": { "zh": "熟悉编程工具或本地 Agent", "en": "At home with coding tools or local agents" }, "sublabel": { "zh": "如 WorkBuddy、Codex、Claude、Antigravity、DeepSeek Harness、OpenCode 等", "en": "Such as WorkBuddy, Codex, Claude, Antigravity, DeepSeek Harness or OpenCode" } }
+      ]
+    },
+    {
+      "id": "from",
+      "title": { "zh": "你是从哪里知道 Vora 的？", "en": "Where did you hear about Vora?" },
+      "multiple": false,
+      "columns": 2,
+      "moods": ["question", "happy"],
+      "prompts": [
+        { "fromQuestion": "aiLevel", "hasAny": ["new"], "text": { "zh": "没关系，上手并不难。最后一个问题，你是==从哪里知道 Vora== 的？", "en": "No problem, it is easy to pick up. Last question: ==where did you hear about Vora==?" } },
+        { "fromQuestion": "aiLevel", "hasAny": ["light"], "text": { "zh": "有基础就很好上手。最后一个问题，你是==从哪里知道 Vora== 的？", "en": "You will find your way quickly. Last question: ==where did you hear about Vora==?" } },
+        { "fromQuestion": "aiLevel", "hasAny": ["regular"], "text": { "zh": "那你很快就能用顺手。最后一个问题，你是==从哪里知道 Vora== 的？", "en": "Then this will feel familiar soon. Last question: ==where did you hear about Vora==?" } },
+        { "fromQuestion": "aiLevel", "hasAny": ["advanced"], "text": { "zh": "看来是熟手，配环境会很快。最后一个问题，你是==从哪里知道 Vora== 的？", "en": "You know your way around, so setup will be quick. Last question: ==where did you hear about Vora==?" } },
+        { "default": true, "text": { "zh": "最后一个问题，你是==从哪里知道 Vora== 的？", "en": "Last question: ==where did you hear about Vora==?" } }
+      ],
+      "options": [
+        { "id": "friend", "icon": "group", "label": { "zh": "朋友推荐", "en": "A friend" } },
+        { "id": "xhs", "icon": "brand:xhs", "label": { "zh": "小红书", "en": "Xiaohongshu" } },
+        { "id": "douyin", "icon": "brand:douyin", "label": { "zh": "抖音", "en": "Douyin" } },
+        { "id": "bili", "icon": "brand:bili", "label": { "zh": "哔哩哔哩", "en": "Bilibili" } },
+        { "id": "search", "icon": "search", "label": { "zh": "搜索引擎", "en": "Search engine" } },
+        { "id": "other", "icon": "more", "label": { "zh": "其他", "en": "Other" } }
+      ]
+    }
+  ],
+  "choose": {
+    "moods": ["happy", "question"],
+    "bubbles": {
+      "canvas": { "zh": "按你的习惯，建议先从==画布模式==开始。左上角==随时能切换==。", "en": "From your answers, I suggest starting in ==Canvas mode==. You can ==switch any time== at the top left." },
+      "work": { "zh": "按你的习惯，建议先从==全能模式==开始。左上角==随时能切换==。", "en": "From your answers, I suggest starting in ==General mode==. You can ==switch any time== at the top left." },
+      "tie": { "zh": "两边都适合你，想先从==哪个模式==开始？左上角==随时能切换==。", "en": "Both suit you. ==Which mode== do you want to start in? You can ==switch any time== at the top left." }
+    },
+    "modes": [
+      { "id": "canvas", "label": { "zh": "画布模式", "en": "Canvas mode" }, "description": { "zh": "在无限画布中专注影视、美术与艺术创作", "en": "Film, art and design on an endless canvas" } },
+      { "id": "work", "label": { "zh": "全能模式", "en": "General mode" }, "description": { "zh": "交代一件事，伙伴在你的电脑上做完", "en": "Hand over a task and a partner finishes it on your computer" } }
+    ]
+  }
+}

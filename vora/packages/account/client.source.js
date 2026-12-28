@@ -29,8 +29,8 @@ const consent = {
 }
 
 const signedIn = (state) => state.session?.status === 'signed-in'
-// Past the stage: signed in, or a guest who has not been asked to sign in for something.
-const admitted = (state) => signedIn(state) || (state.session?.guest === true && !state.prompting)
+// Past the stage: signed in, or a guest who has not been asked to sign in for something. The first pages come before it.
+const admitted = (state) => signedIn(state) || (!state.prompting && (state.wanted ? state.wanted === 'later' : state.session?.guest === true))
 
 function useSession(store) {
   return useSyncExternalStore(store.subscribe, store.getSnapshot)
@@ -117,24 +117,28 @@ const methodsOf = (state) => state.session?.methods ?? { email: true, providers:
 function SkipRow({ store, state }) {
   if (state.prompting) return null
   return h('div', { className: 'vora-stage-links', 'data-single': '' },
-    h('button', { type: 'button', className: 'vora-stage-link', 'data-quiet': '', 'aria-busy': state.busy === 'skip' || undefined, onClick: () => { if (!state.busy) store.skip() } }, '暂不登录'))
+    h('button', { type: 'button', className: 'vora-stage-link', 'data-quiet': '', 'aria-busy': state.busy === 'skip' || undefined, onClick: () => { if (!state.busy) store.skip() } }, state.wanted === 'canvas' ? '先用全能模式' : '暂不登录'))
 }
 
+// What the stage is up for: a new installation, a feature that needs the account, or the canvas mode just chosen.
+const askOf = (state) => state.wanted === 'canvas' ? ['登录 Vora 账号', '画布和出图需要 Vora 账号'] : state.prompting ? ['登录 Vora 账号', '这项功能需要 Vora 账号'] : ['欢迎使用 Vora Agent', null]
+
 function EmailView({ store, state, guard, draft }) {
+  const [title, why] = askOf(state)
   const [email, setEmail] = draft
   const methods = methodsOf(state)
   const send = () => guard(() => store.sendCode(email.trim()))
   if (!methods.email) {
     return h(Fragment, null,
-      h(Title, null, state.prompting ? '登录 Vora 账号' : '欢迎使用 Vora Agent'),
-      h(Sub, { state }, state.prompting ? '这项功能需要 Vora 账号' : '在浏览器里登录 Vora 账号'),
+      h(Title, null, title),
+      h(Sub, { state }, why ?? '在浏览器里登录 Vora 账号'),
       h('div', { className: 'vora-stage-actions' },
         h(PrimaryButton, { label: '在浏览器中登录', busy: state.busy === 'browser', onClick: () => guard(() => store.signInWithBrowser()) }),
         h(SkipRow, { store, state })))
   }
   return h(Fragment, null,
-    h(Title, null, state.prompting ? '登录 Vora 账号' : '欢迎使用 Vora Agent'),
-    h(Sub, { state }, state.session?.provider === 'mock' ? '模拟登录，不连接 Vora 服务器' : state.prompting ? '这项功能需要 Vora 账号' : '登录 Vora 账号，使用 Vora 的全部功能'),
+    h(Title, null, title),
+    h(Sub, { state }, state.session?.provider === 'mock' ? '模拟登录，不连接 Vora 服务器' : why ?? '登录 Vora 账号，使用 Vora 的全部功能'),
     h('div', { className: 'vora-stage-actions' },
       h(Field, {
         id: 'vora-stage-email', type: 'email', value: email, placeholder: '邮箱', autoComplete: 'email', autoFocus: true, 'aria-label': '邮箱',
@@ -294,10 +298,10 @@ function Stage({ store, state, entering, closing, onClosed }) {
 function Gate({ store }) {
   const state = useSession(store)
   const out = admitted(state)
-  const [phase, setPhase] = useState('still')
+  const [phase, setPhase] = useState(out ? 'gone' : 'still')
   // A prompt that is closed (or signed in on) fades out as the prompt it was, not as the first-run panel.
-  const prompted = useRef(false)
-  if (!out) prompted.current = state.prompting
+  const asked = useRef(null)
+  if (!out) asked.current = { prompting: state.prompting, wanted: state.wanted }
   useLayoutEffect(() => {
     window[GATE_LIVE_FLAG] = true
     document.getElementById(GATE_BOOT_ID)?.remove()
@@ -314,7 +318,7 @@ function Gate({ store }) {
     return () => clearTimeout(timer)
   }, [out])
   if (phase === 'gone') return null
-  return createPortal(h(Stage, { store, state: out ? { ...state, prompting: prompted.current } : state, entering: phase === 'open', closing: phase === 'closing', onClosed: () => setPhase('gone') }), document.body)
+  return createPortal(h(Stage, { store, state: out ? { ...state, ...asked.current } : state, entering: phase === 'open', closing: phase === 'closing', onClosed: () => setPhase('gone') }), document.body)
 }
 
 const icon = (glyph, size) => h(HugeiconsIcon, { icon: glyph, size, strokeWidth: 1.5, absoluteStrokeWidth: true, 'aria-hidden': true })

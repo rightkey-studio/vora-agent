@@ -113,9 +113,24 @@ export async function run({ window, tray, root, report, openLink, bridge, saveSt
   }
   await holdFocus()
   await check('account-guest', async () => {
-    await waitFor("!!document.querySelector('.vora-stage-link[data-quiet]')")
-    await run("document.querySelector('.vora-stage-link[data-quiet]').click()")
-    await waitFor("!document.querySelector('.vora-stage')")
+    // A new installation: the welcome, four questions, 全能模式 (no account needed) and the engines, left for later.
+    const press = async selector => {
+      const button = `document.querySelector(${JSON.stringify(selector)})`
+      await waitFor(`!!${button} && !${button}.hasAttribute('aria-disabled')`)
+      await run(`${button}.click()`)
+    }
+    const next = '.setup-foot > .vora-button:last-child'
+    await press('.setup-words:not(.setup-ghost) > .vora-button')
+    for (let question = 1; question <= 4; question++) {
+      await waitFor(`document.querySelectorAll('.setup-steps i[data-on]').length === ${question}`)
+      await press('.setup-page:not(.setup-ghost) .setup-option')
+      await press(next)
+    }
+    await press('.setup-page:not(.setup-ghost) .setup-mode:last-child')
+    await press(next)
+    await waitFor("document.querySelector('.setup-stage')?.dataset.page === 'engines'")
+    await press(next)
+    await waitFor("!document.querySelector('.setup') && !document.querySelector('.vora-stage')")
   })
   await check('keyboard-reference', async () => {
     await waitFor("!!document.getElementById('draft')")

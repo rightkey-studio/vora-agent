@@ -1,147 +1,123 @@
 /**
- * 接引擎, the page a new installation opens on after the login stage: Vora looks for the engines on this computer, helps
- * with the one that is the shortest way to a first model, and the default model is settled (docs/onboarding).
+ * What a new installation opens on (docs/onboarding): Vora asks four questions, suggests a mode, and connects an engine.
+ * Who starts on the canvas signs in in between, on the login stage.
  */
-import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { accountText } from 'vora-account:codex'
-import { AntigravityMark, CodexMark, OpencodeMark, PiMark } from '../../../packages/partners/ui/avatars.js'
-import { ModelLogo } from '../../../packages/partners/ui/icons.js'
-import { Button, Input, useToast } from '../../../packages/ui/index.jsx'
-import { SettingItem } from '../../../packages/ui/settings.jsx'
-import { still } from '../../../packages/ui/motion.mjs'
-import { modelSession } from '../account/index.jsx'
+import { Icon } from '../../../packages/icons/index.jsx'
+import { Button, Tooltip } from '../../../packages/ui/index.jsx'
+import { session } from '../account/index.jsx'
 import { useSeason } from '../appearance/index.jsx'
 import { SETUP_ATTRIBUTE, useAdmitted } from '../gate.mjs'
-import { DefaultModel } from '../models/index.jsx'
-import { Bubble, useWriting } from './Bubble.jsx'
-import { ENGINES, isRunning, isStuck, isUsable, lineOf, nameOf, recommended, rowOf, usableOf } from './engines.mjs'
+import { Bubble, Leaf, useWriting } from './Bubble.jsx'
+import { useEngines } from './Engines.jsx'
 import { labels } from './labels.mjs'
-import { createSetup } from './store.mjs'
+import { beginSetup, keepStep } from './progress.mjs'
+import { Modes, Question } from './Questions.jsx'
+import { MODES, QUESTIONS, START, VERSION, lineOf, moodsOf, recommend } from './survey.mjs'
 import { Vora } from './Vora.jsx'
 import './setup.css'
 
-const MARKS = { dsh: ModelLogo({ provider: 'deepseek', name: 'DeepSeek' }), chatgpt: <CodexMark />, opencode: <OpencodeMark />, antigravity: <AntigravityMark />, pi: <PiMark /> }
-const LOOK = 2000, GATHER = 720, CHECK = 520, LEAVE = 240
-// Where the marks stand while she looks: the built-in engine in the middle, the others around it. In pixels of the list, whose rows are `ROW` high.
-const ROW = 70, MIDDLE = 210, RADIUS = 120, ANGLES = [null, -90, 0, 90, 180]
-const placeOf = at => {
-  const angle = ANGLES[at] * Math.PI / 180, [x, y] = ANGLES[at] === null ? [0, 0] : [RADIUS * Math.cos(angle), RADIUS * Math.sin(angle)]
-  return { '--x': `calc(50cqw + ${x - 28}px)`, '--y': MIDDLE + y - at * ROW - 35 + 'px', '--at': at }
-}
-const MOODS = { looking: ['question', 'question'], glad: ['happy', 'happy'], calm: ['acknowledge', 'question'] }
+const LEAVE = 240
+const PAGES = ['welcome', ...QUESTIONS.keys(), 'choose', 'engines']
 
-/** The row being looked for: -1 while the light goes round, past the last one when all had their turn. Only the order is staged, the Host was asked about all of them at once. */
-function useReveal() {
-  const [at, setAt] = useState(-1)
-  useEffect(() => {
-    if (at >= ENGINES.length) return
-    if (still()) return void setAt(ENGINES.length)
-    const timer = setTimeout(() => setAt(at + 1), at < 0 ? LOOK : at === 0 ? GATHER : CHECK)
-    return () => clearTimeout(timer)
-  }, [at])
-  return at
-}
-
-/** A light that runs along the edge of a mark while its engine is looked for or worked on, and closes once when it is ready. */
-const Edge = ({ tone }) => <svg className="setup-edge" data-tone={tone} viewBox="0 0 38 38" aria-hidden="true"><rect x="1" y="1" width="36" height="36" rx="11" pathLength="100" /></svg>
-
-function KeyForm({ t, save }) {
-  const [key, setKey] = useState(''), [busy, setBusy] = useState(false)
-  async function submit(event) {
-    event.preventDefault()
-    if (busy || !key.trim()) return
-    setBusy(true)
-    if (!await save(key.trim())) setBusy(false)
+/** `begin` tells which mode was chosen, `leave` that the user goes on into the app. */
+function Pages({ lang, mode, season, engines: connecting, begin, leave }) {
+  const t = labels[lang], [asked, setPage] = useState('welcome'), page = connecting ? 'engines' : asked
+  const [answers, setAnswers] = useState({}), [picked, setPicked] = useState(null), [nods, setNods] = useState(0)
+  const question = QUESTIONS[page], place = PAGES.indexOf(page), chosen = picked ?? recommend(answers).mode
+  const engines = useEngines({ active: connecting, lang, mode })
+  const words = useWriting(connecting ? engines.line : lineOf(page, answers, lang), lang)
+  // Pages turn forwards or back, by their order.
+  const turned = useRef({ place, way: 1 })
+  if (turned.current.place !== place) turned.current = { place, way: place > turned.current.place ? 1 : -1 }
+  function answer(list) {
+    setAnswers(old => ({ ...old, [question.id]: list }))
+    setPicked(null)
+    if (list.length) setNods(old => old + 1)
   }
-  return <form className="setup-key" onSubmit={submit}>
-    <Input autoFocus type="password" value={key} aria-label={t.key} placeholder={t.keyHint} autoComplete="off" maxLength={4096} onChange={event => setKey(event.target.value)} />
-    <Button type="submit" busy={busy} disabled={!key.trim()}>{t.save}</Button>
-  </form>
-}
-
-function Engine({ id, at, reveal, view, setup, best, lang }) {
-  const t = labels[lang], engine = view.engines[id]
-  const [open, setOpen] = useState(false)
-  const phase = reveal < 0 ? 'around' : at > reveal ? 'waiting' : at === reveal && at > 0 || !engine ? 'looking' : 'known'
-  const known = phase === 'known'
-  const { sub, status, action } = known ? rowOf(id, view, lang) : { sub: t.looking, status: [t.states.looking, 'off'] }
-  const usable = known && isUsable(id, view)
-  return <SettingItem className="setting-item setup-engine" data-engine={id} data-phase={phase} data-best={best || undefined} style={placeOf(at)}
-    mark={<>{MARKS[id]}{phase === 'looking' || known && isRunning(engine) ? <Edge tone="busy" /> : usable && <Edge tone="done" />}</>}
-    name={<>{nameOf(id)}{id === 'dsh' && <i className="setting-badge">{t.builtin}</i>}{best && <i className="setting-badge">{t.best}</i>}</>}
-    sub={<span key={sub} className="setup-now">{sub}</span>} status={[<span key={status[0]} className="setup-now">{status[0]}</span>, status[1]]}
-    action={action && <Button variant={best ? 'primary' : 'secondary'} busy={view.stopping === id} onClick={() => { setOpen(false); void setup.run(id, action.task) }}>{action.label}</Button>}
-    open={open} onOpenChange={setOpen}>
-    {id === 'dsh' && known && engine.state === 'signed-out' ? <KeyForm t={t} save={key => setup.saveKey(key)} /> : null}
-  </SettingItem>
-}
-
-function Page({ lang, mode, season, leave }) {
-  const t = labels[lang], notify = useToast()
-  const say = useRef(null)
-  say.current = kind => notify(t[kind])
-  const [setup] = useState(() => createSetup({ request: window.vora.request, account: modelSession, accountText, notify: kind => say.current(kind) }))
-  const view = useSyncExternalStore(setup.subscribe, setup.getSnapshot)
-  const { catalog } = useSyncExternalStore(modelSession.subscribe, modelSession.getSnapshot)
-  const [choosing, setChoosing] = useState(false)
-  useEffect(() => { setup.start() }, [setup])
-  const reveal = useReveal(), usable = usableOf(view), ready = usable.length > 0 && Boolean(view.defaults?.current)
-  // One that takes long keeps only its own row waiting, once there is something to go on with.
-  const staged = reveal < ENGINES.length
-  const looking = staged || !ready && !view.last && ENGINES.some(([id]) => !view.engines[id])
-  const best = looking ? null : recommended(view)
-  const words = useWriting(lineOf({ ...view, looking, mode }, lang), lang)
-  return <>
+  const wait = question ? !answers[question.id]?.length && t.pickOne : page === 'choose' && !chosen && t.pickMode
+  const next = connecting ? <Button id="setup-done" variant={engines.ready ? 'primary' : 'secondary'} onClick={() => { engines.leave(); leave() }}>{engines.ready ? t.enter : t.later}</Button>
+    : <Tooltip label={wait || ''}><Button variant={wait ? 'secondary' : 'primary'} aria-disabled={Boolean(wait)} onClick={() => { if (!wait) question ? setPage(PAGES[place + 1]) : begin(chosen, answers) }}>
+      {question ? <>{t.next}<Icon name="chevronRight" size={16} /></> : chosen ? t.enterMode(MODES.find(({ id }) => id === chosen).label[lang]) : t.enterAny}</Button></Tooltip>
+  return <div className="setup-stage" data-page={page} style={{ '--way': turned.current.way }}>
     <section className="setup-left">
-      <Bubble {...words} />
-      <div className="setup-act"><div className="setup-list" aria-busy={looking}>
-        <div className="setup-around" data-gone={reveal >= 0 || undefined} style={{ left: `calc(50% - ${RADIUS}px)`, top: MIDDLE - RADIUS, width: RADIUS * 2, height: RADIUS * 2 }} aria-hidden="true" />
-        {ENGINES.map(([id], at) => <Engine key={id} {...{ id, at, reveal, view, setup, lang }} best={best === id} />)}
-        <div className="setup-default" data-shown={!staged || undefined}>
-          <DefaultModel lang={lang} view={!usable.length ? { sources: [] } : view.defaults?.current ? view.defaults : null} failed={isStuck(view)} entries={catalog?.entries ?? []} busy={choosing} words={t.model}
-            save={async (_method, route) => { setChoosing(true); try { await setup.choose(route) } finally { setChoosing(false) } }} />
-        </div>
-      </div></div>
-      <footer className="setup-foot"><Button id="setup-done" variant={ready && !staged ? 'primary' : 'secondary'} onClick={() => { setup.leave(); leave() }}>{ready && !staged ? t.enter : t.later}</Button></footer>
+      <Bubble {...words} page={page}>{page === 'welcome' && <Button variant="primary" onClick={() => setPage(0)}>{START[lang]}</Button>}</Bubble>
+      {page !== 'welcome' && <>
+        <div className="setup-act"><Leaf key={page} className="setup-page">
+          {question ? <Question question={question} chosen={answers[question.id] ?? []} onChange={answer} lang={lang} /> : page === 'choose' ? <Modes mode={chosen} onChange={setPicked} lang={lang} t={t} /> : engines.list}
+        </Leaf></div>
+        <footer className="setup-foot">
+          {!connecting && <Button onClick={() => setPage(PAGES[place - 1])}><Icon name="chevronLeft" size={16} />{t.back}</Button>}
+          {question && <span className="setup-steps" role="img" aria-label={t.place(page + 1, QUESTIONS.length)}>{QUESTIONS.map((_, at) => <i key={at} data-on={at <= page || undefined} />)}</span>}
+          {next}
+        </footer>
+      </>}
     </section>
-    <aside className="setup-right"><Vora label={t.vora} talking={words.writing} moods={looking ? MOODS.looking : ready ? MOODS.glad : MOODS.calm} nod={looking ? 0 : usable.length} season={season} /></aside>
-  </>
+    <aside className="setup-right"><Vora label={t.vora} talking={words.writing} moods={connecting ? engines.moods : moodsOf(page)} nod={nods + engines.connected} page={page} season={season} /></aside>
+  </div>
 }
 
-const DONE_KEY = 'vora.setup.v1'
+const SIZES = { open: 'small', login: 'roomy', engines: 'roomy', done: 'normal' }
 
 /**
  * @param {object} props
- * @param {boolean} props.first Whether the app never ran in this data folder. Left half-way, the page comes back next time.
- * @param {'work' | 'canvas'} props.mode What the user is going to start in.
+ * @param {ReturnType<typeof beginSetup>} props.start How far this installation has come.
+ * @param {{ mode: 'work' | 'canvas', enter: (mode: string) => void, change: (mode: string) => void }} props.desk The shell's modes.
  * @param {object} props.preferences The shell's own.
  */
-export function Setup({ first, lang, mode, preferences }) {
-  const [phase, setPhase] = useState(() => {
-    const kept = localStorage.getItem(DONE_KEY) ?? (first ? 'open' : 'done')
-    localStorage.setItem(DONE_KEY, kept)
-    return kept === 'open' ? 'open' : 'gone'
-  })
-  const admitted = useAdmitted(), season = useSeason(preferences)?.id
-  // It lies under the login stage from the start, so the app is not seen between the two.
-  const [begun, setBegun] = useState(false)
-  useEffect(() => { if (admitted) setBegun(true) }, [admitted])
+export function Setup({ start, lang, desk, preferences }) {
+  const [step, setStep] = useState(start), [closing, setClosing] = useState(false)
+  const admitted = useAdmitted(), season = useSeason(preferences)?.id, open = step !== 'done'
+  const go = next => { keepStep(next); setStep(next) }
+  // The pages stay under the login stage while it comes up; what follows it begins only once it has gone.
+  const [shown, setShown] = useState(false)
+  useEffect(() => { setShown(old => admitted || old && step === 'login') }, [admitted, step])
+  useEffect(() => { window.vora.request('desktop/window/size', { size: SIZES[step] }).catch(error => console.error('[setup] window:', error)) }, [step])
   useLayoutEffect(() => {
-    if (phase !== 'open') return
+    if (!open) return
     const root = document.documentElement, shell = document.querySelector('.app-shell')
     root.setAttribute(SETUP_ATTRIBUTE, '')
     shell.inert = true
     return () => { root.removeAttribute(SETUP_ATTRIBUTE); shell.inert = false }
-  }, [phase])
+  }, [open])
   useEffect(() => {
-    if (phase !== 'closing') return
-    const timer = setTimeout(() => setPhase('gone'), LEAVE)
+    if (!closing) return
+    const timer = setTimeout(() => setClosing(false), LEAVE)
     return () => clearTimeout(timer)
-  }, [phase])
-  if (phase === 'gone') return null
-  const closing = phase === 'closing'
+  }, [closing])
+  // Signed in, or on with 全能模式 after all: either way the stage no longer asks.
+  const { change, enter } = desk
+  useEffect(() => {
+    if (step !== 'login') return
+    let settled = false
+    function settle() {
+      const { wanted, session: now } = session.getSnapshot()
+      if (wanted || settled) return
+      settled = true
+      // An app opened again at this step already shows the canvas behind it.
+      if (now?.status !== 'signed-in') change('work')
+      go('engines')
+    }
+    settle()
+    return session.subscribe(settle)
+  }, [step])
+  if (!open && !closing) return null
+  function begin(mode, answers) {
+    window.vora.request('desktop/survey/submit', { version: VERSION, answers, lang }).catch(error => console.error('[setup] answers:', error))
+    enter(mode)
+    if (mode === 'canvas' && session.getSnapshot().session?.status !== 'signed-in') { session.requestFor('canvas'); go('login') }
+    else { void session.skip(); go('engines') }
+  }
+  function leave() {
+    setClosing(true)
+    go('done')
+    // Its page was not there to be opened when the mode was chosen.
+    if (desk.mode === 'canvas') change('canvas')
+  }
   return createPortal(<div className="setup" lang={lang} data-closing={closing || undefined} {...closing ? { inert: '' } : { role: 'dialog', 'aria-modal': 'true', 'aria-label': labels[lang].title }}>
-    <div className="setup-stage">{begun && <Page {...{ lang, mode, season }} leave={() => { localStorage.setItem(DONE_KEY, 'done'); setPhase('closing') }} />}</div>
+    {shown && <Pages {...{ lang, season, begin, leave }} mode={desk.mode} engines={step === 'engines' || step === 'done'} />}
   </div>, document.body)
 }
+
+export { beginSetup }

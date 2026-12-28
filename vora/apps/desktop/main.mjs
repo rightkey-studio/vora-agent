@@ -25,6 +25,7 @@ import { cleanStagedBundles, macAppBundle, macInstallBlocker, markLaunchHealthy,
 import { pageScheme } from './local-page.mjs'
 import { installMenu, messages } from './menu.mjs'
 import { createRemote } from './remote/index.mjs'
+import { FIRST_SIZES, createSurvey, grown } from './first-run.mjs'
 import { createLoginItem, findBattery } from './remote/power.mjs'
 import { bounds, entry, failure, isOpenLink, resource, updateMedia } from './security.mjs'
 import { installPermissions } from './permissions.mjs'
@@ -158,11 +159,25 @@ protocol.registerSchemesAsPrivileged(['vora-ui', pageScheme].map(scheme => ({ sc
   standard: true, secure: true, supportFetchAPI: true, stream: true,
 } })))
 
+/** False while a new installation still shows its first pages: the small window they take is not the user's. */
+let settled = testMode
+
 function saveState() {
-  if (!window || window.isDestroyed()) return
+  if (!settled || !window || window.isDestroyed()) return
   const state = { ...window.getNormalBounds(), maximized: window.isMaximized() }
   writeFileSync(stateFile + '.next', JSON.stringify(state), { mode: 0o600 })
   renameSync(stateFile + '.next', stateFile)
+}
+
+/** @returns {boolean} False for a size it does not know. */
+function resize(name) {
+  if (name !== 'normal' && !Object.hasOwn(FIRST_SIZES, name)) return false
+  if (settled) return true
+  settled = name === 'normal'
+  if (window.isMaximized() || window.isFullScreen()) return true
+  const area = screen.getDisplayMatching(window.getBounds()).workArea
+  window.setBounds(grown(window.getBounds(), FIRST_SIZES[name] ?? bounds({}, [area]), area), true)
+  return true
 }
 
 function loadState() {
@@ -324,6 +339,7 @@ const windowsOverlay = dark => ({
 
 function createWindow() {
   const state = loadState()
+  settled ||= Boolean(state.width)
   const partition = session.fromPartition('persist:vora-ui')
   installPermissions(partition, {
     primary: () => window?.webContents,
@@ -335,7 +351,7 @@ function createWindow() {
     operation.startsWith('canvas/') ? canvas(operation, ...rest) : supervisor.request(operation, ...rest) }))
   const winDark = nativeTheme.shouldUseDarkColors
   const primary = new BrowserWindow({
-    ...bounds(state, screen.getAllDisplays().map(display => display.workArea)),
+    ...settled ? bounds(state, screen.getAllDisplays().map(display => display.workArea)) : FIRST_SIZES.small,
     minWidth: 640, minHeight: 440, title: 'Vora Agent', icon, show: false,
     ...(process.platform === 'darwin' && {
       titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 18 },
@@ -440,8 +456,12 @@ async function start() {
     power: { monitor: powerMonitor, blocker: powerSaveBlocker, findBattery }, openExternal: url => shell.openExternal(url),
   })
   remote.start()
+  // An app started on a folder of its own is a development one, unless it was given a server to talk to.
+  const survey = createSurvey({ file: join(userData, 'survey.json'), origin: voraOrigin(), version: shellVersion,
+    enabled: !testMode && (!independentHomeOverride || Boolean(process.env.DSH_VORA_ORIGIN)) })
+  void survey.flush()
   const test = testMode ? await import('./self-test.mjs') : undefined
-  bridge = createBridge({ window, workspace, supervisor, canvas, sites, runtime, show, updates, relaunch, remote, companion,
+  bridge = createBridge({ window, workspace, supervisor, canvas, sites, runtime, show, updates, relaunch, remote, companion, resize, survey,
     openSettings: signal => openSettingsDocument(home, signal),
     choose: test ? test.picker(root) : dialog.showOpenDialog,
     saveAs: test ? async (_window, { defaultPath }) => ({ canceled: false, filePath: join(root, 'saved-' + defaultPath) }) : dialog.showSaveDialog })

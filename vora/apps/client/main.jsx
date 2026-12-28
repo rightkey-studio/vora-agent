@@ -4,11 +4,11 @@ import { GeneralProvider, generalSettings } from './general/index.jsx'
 import { Board } from './board/Board.jsx'
 import { WinAigc } from './win-aigc/index.jsx'
 import { SkillMap } from './skill-map/index.jsx'
-import { Login } from './account/index.jsx'
+import { Login, session } from './account/index.jsx'
 import { AccountButton } from './account/AccountButton.jsx'
 import { CallCard } from './call/CallCard.jsx'
 import { CallDetails } from './call/CallDetails.jsx'
-import { Setup } from './setup/index.jsx'
+import { Setup, beginSetup } from './setup/index.jsx'
 import { VoiceKey } from './voice/KeyDialog.jsx'
 import { VoiceModel } from './voice/ModelDialog.jsx'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -68,6 +68,7 @@ const winAigc = { companion: true, id: 'win-aigc', placement: 'more', icon: 'spa
 const skillMap = { companion: true, id: 'dsh-skill-map', placement: 'more', icon: 'maps', Page: SkillMap }
 const narrow = matchMedia('(max-width: 880px)')
 const request = window.vora.request
+const setupStart = beginSetup(firstRun, session)
 const storageKey = 'vora.shell.v1'
 // How a group stands where otherwise the ID of a chat does.
 const GROUP = 'group:'
@@ -829,7 +830,7 @@ function Shell() {
       openProviders={() => { setSettingsTab('providers'); setSettings(true) }} visible={visible} notify={notify} onVisit={visit} onOpenGroup={openGroup}
       onOpen={destination => typeof destination === 'string' ? enterChat(destination) : close()}
       preview={{ chatId, place, close, enter: enterChat, dock: canDock ? page => openBeside(chatId, page) : null, float: () => setFloating({ chatId }) }} /></Recover>} />
-    <Setup first={firstRun} lang={preferences.lang} mode={desk.mode} preferences={preferences} />
+    <Setup start={setupStart} lang={preferences.lang} desk={desk} preferences={preferences} />
     <Settings {...{ t, preferences, update, notify, refreshPlugins }} open={settings} setOpen={setSettings}
       tab={settingsTab} setTab={setSettingsTab} />
     <RequiredPage lang={preferences.lang} notify={notify} />

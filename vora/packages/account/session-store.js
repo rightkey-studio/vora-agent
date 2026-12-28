@@ -24,15 +24,17 @@ export function createCall(rpc) {
 // - `sent` is the address the last code went to, while the code step is open.
 // - `prompting`: a guest asked to sign in (something they opened needs a Vora account); the stage shows until they
 //   sign in or close it.
+// - `wanted` is what a new installation wants from the stage: `later` keeps it away while the first pages are up, any
+//   other reason (`canvas`) asks for an account and names what it is for; null is the stage's own rule.
 // One user request at a time; reads are skipped while one runs, and an answer older than the latest request is dropped.
 export function createSessionStore(call, { now = Date.now } = {}) {
-  let state = { session: null, busy: null, error: null, sent: null, prompting: false }
+  let state = { session: null, busy: null, error: null, sent: null, prompting: false, wanted: null }
   let action = null
   let latest = 0
   const listeners = new Set()
   const set = (patch) => { state = { ...state, ...patch }; for (const listener of listeners) listener() }
   // Once signed in there is nothing left to prompt for; a later sign-out starts from the stage, not from a prompt.
-  const withSession = (session) => (session?.status === 'signed-in' ? { session, prompting: false } : { session })
+  const withSession = (session) => (session?.status === 'signed-in' ? { session, prompting: false, wanted: null } : { session })
   const failure = (error) => (error instanceof RequestError ? { message: error.message, field: error.field } : { message: '连不上 Vora Agent 的本地服务，请重试', field: null })
 
   const read = async () => {
@@ -74,7 +76,9 @@ export function createSessionStore(call, { now = Date.now } = {}) {
     reopen: () => act('reopen', 'session/reopen', {}),
     cancel: () => act('cancel', 'session/cancel', {}),
     signOut: () => act('sign-out', 'session/sign-out', {}, (session) => ({ session, sent: null, prompting: false })),
-    skip: () => act('skip', 'session/skip', {}, (session) => ({ session, sent: null })),
+    skip: () => act('skip', 'session/skip', {}, (session) => ({ session, sent: null, wanted: null })),
+    hold: () => set({ wanted: 'later' }),
+    requestFor: (reason) => set({ wanted: reason, error: null }),
     // A guest reaching something that needs the account; closing the stage again leaves them a guest.
     requestSignIn: () => { if (state.session?.status !== 'signed-in' && !state.prompting) set({ prompting: true, error: null }) },
     // A browser sign-in still waiting is called off with it, so it cannot sign in behind the user's back.

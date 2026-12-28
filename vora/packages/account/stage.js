@@ -18,6 +18,7 @@ export const BOOT_MIN_MS = 800
 // one geometry), so the change of panel content is the whole transition.
 export const STAGE_CSS = `
 .vora-stage{position:fixed;inset:0;z-index:__GATE_LAYER__;display:grid;place-items:center;overflow:auto;padding:48px 24px;background:var(--vora-canvas,var(--dsw-alias-bg-base));color:var(--vora-ink,var(--dsw-alias-label-primary));font-size:13px;line-height:1.5}
+@media (max-height:740px){.vora-stage{padding-block:24px}}
 .vora-stage[data-entering]{animation:vora-stage-in var(--vora-panel-in,240ms ease-out)}
 .vora-stage[data-closing]{animation:vora-stage-out 240ms ease-in forwards;pointer-events:none}
 .vora-stage-column{display:flex;flex-direction:column;align-items:center;gap:32px;width:min(360px,100%)}

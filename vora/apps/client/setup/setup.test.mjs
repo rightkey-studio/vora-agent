@@ -1,5 +1,6 @@
-/** 接引擎 against a Host in memory: every state in words, the tasks the user starts, and the page from the light to the last button. */
+/** The first pages against a Host in memory: every state of an engine in words, the tasks the user starts, and both ways from the welcome into the app. */
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
@@ -8,6 +9,7 @@ import { appearanceClientPlugin } from '../appearance/build.mjs'
 import { preferencesClientPlugin } from '../preferences/build.mjs'
 import { harnessOf, lineOf, recommended, rowOf } from './engines.mjs'
 import { createSetup } from './store.mjs'
+import { MODES, QUESTIONS, lineOf as surveyLine, recommend } from './survey.mjs'
 
 const missing = { state: 'missing', command: 'install it', installable: true, failure: null }
 const none = { dsh: { state: 'signed-out', failure: null }, chatgpt: { state: 'missing', program: null }, opencode: missing, antigravity: missing, pi: missing }
@@ -172,72 +174,181 @@ test('ChatGPT is connected by itself once the user signed in there', async t => 
   assert.equal(setup.getSnapshot().engines.chatgpt.plan, 'Plus')
 })
 
-test('The page opens for a new installation only, covers the app, and ends with a model', async t => {
-  const result = await build({
-    stdin: { contents: `
-      import React from 'react'
-      import { createRoot } from 'react-dom/client'
-      import { UIProvider } from '../../../packages/ui/index.jsx'
-      import { Setup } from './index.jsx'
-      // As the login stage does: it marks itself while the first render is committed.
-      const Stage = () => { React.useLayoutEffect(() => { document.documentElement.setAttribute('data-vora-gate', '') }, []); return null }
-      window.show = props => {
-        const root = createRoot(document.querySelector('.app-shell'), { onUncaughtError: error => window.failures.push(error.message) })
-        root.render(<UIProvider>{props.gate && <Stage />}<Setup lang="zh" mode="work" preferences={{ seasonal: true, reduced: true }} {...props} /></UIProvider>)
-        return () => root.unmount()
+const page = () => build({
+  stdin: { contents: `
+    import React from 'react'
+    import { createRoot } from 'react-dom/client'
+    import { UIProvider } from '../../../packages/ui/index.jsx'
+    import { Login, session } from '../account/index.jsx'
+    import { Setup, beginSetup } from './index.jsx'
+    window.show = ({ first, lang = 'zh' }) => {
+      const root = createRoot(document.querySelector('.app-shell'), { onUncaughtError: error => window.failures.push(error.message) }), start = beginSetup(first, session)
+      function App() {
+        const [mode, setMode] = React.useState(localStorage.mode ?? 'work'), enter = next => { localStorage.mode = next; setMode(next) }
+        return <><Login /><Setup start={start} lang={lang} desk={{ mode, enter, change: next => { enter(next); window.opened.push(next) } }} preferences={{ seasonal: true, reduced: true }} /></>
       }
-    `, resolveDir: import.meta.dirname, loader: 'jsx' },
-    plugins: [accountClientPlugin, appearanceClientPlugin, preferencesClientPlugin].map(plugin => plugin(() => {})), jsx: 'automatic',
-    write: false, bundle: true, outdir: 'out', platform: 'browser', format: 'iife', loader: { '.ttf': 'file', '.woff2': 'file', '.svg': 'file', '.png': 'file', '.webp': 'file', '.mp4': 'file' },
-  })
+      root.render(<UIProvider><App /></UIProvider>)
+      window.leave = () => root.unmount()
+    }
+  `, resolveDir: import.meta.dirname, loader: 'jsx' },
+  plugins: [accountClientPlugin, appearanceClientPlugin, preferencesClientPlugin].map(plugin => plugin(() => {})), jsx: 'automatic',
+  write: false, bundle: true, outdir: 'out', platform: 'browser', format: 'iife', loader: { '.ttf': 'file', '.woff2': 'file', '.svg': 'file', '.png': 'file', '.webp': 'file', '.mp4': 'file' },
+})
+const bundled = page().then(result => result.outputFiles.find(file => file.path.endsWith('.js')).text)
+
+/** The pages in a window of their own. `account` is what the Host says about the Vora account. `restart` loads them again, with what the app kept. */
+async function open(t, { storage = {} } = {}) {
+  const script = await bundled
   const { window } = new JSDOM('<html lang="zh" data-motion="reduced"><body><div class="app-shell"></div></body></html>', { url: 'http://localhost/', pretendToBeVisual: true, runScripts: 'outside-only' })
-  t.after(() => window.close())
-  const state = host(none), { document } = window
-  state.answers['preferences/models'] = () => ({ status: 'signed-out', entries: [{ name: 'deepseek-official', label: 'DeepSeek', configured: false, models: [] }] })
-  Object.assign(window, { failures: [], matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), fetch: async () => { throw new Error('no art') }, ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+  t.after(() => { window.leave(); window.close() })
+  const state = host(none), { document } = window, account = { status: 'signed-out', methods: { email: true, providers: [] } }, sent = [], sizes = []
+  Object.assign(state.answers, {
+    'preferences/models': () => ({ status: 'signed-out', entries: [{ name: 'deepseek-official', label: 'DeepSeek', configured: false, models: [] }] }),
+    'account/session/get': () => ({ ok: true, value: { ...account } }), 'account/session/skip': () => ({ ok: true, value: Object.assign(account, { guest: true }) }),
+    'desktop/window/size': ({ size }) => { sizes.push(size); return true }, 'desktop/survey/submit': payload => { sent.push(JSON.parse(JSON.stringify(payload))); return true },
+  })
+  for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, value)
+  Object.assign(window, { failures: [], opened: [], matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), fetch: async () => { throw new Error('no art') }, ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
     vora: { request: state.request, subscribe: () => () => {} } })
   window.console.error = () => {}
-  window.eval(result.outputFiles.find(file => file.path.endsWith('.js')).text)
-  const text = () => document.querySelector('.setup')?.textContent ?? '', button = name => [...document.querySelectorAll('.setup button')].find(node => node.textContent === name)
+  window.eval(script)
+  const text = () => document.querySelector('.setup')?.textContent.replaceAll('\u00a0', ' ') ?? '', button = name => [...document.querySelectorAll('.setup button, .vora-stage button')].find(node => node.textContent.startsWith(name))
+  const press = async name => { await until(() => button(name) && !button(name).hasAttribute('aria-disabled'), name); button(name).click() }
+  return { window, document, state, account, sent, sizes, text, button, press, stage: () => document.querySelector('.vora-stage:not([data-closing])') }
+}
+async function answer({ press, text }, ...answers) {
+  await press('开始')
+  for (const [at, chosen] of answers.entries()) {
+    await until(() => text().includes(['哪个领域', '想先让我帮你', '用 AI 多吗', '从哪里知道'][at]))
+    for (const name of [chosen].flat()) await press(name)
+    await press('继续')
+  }
+}
 
-  const close = window.show({ first: false })
-  await new Promise(resolve => setTimeout(resolve, 30))
-  assert.equal(document.querySelector('.setup'), null, 'whoever used the app before is left alone')
-  close()
-  window.localStorage.clear()
+test('Whoever used the app before is left alone', async t => {
+  const { window, document, sizes, stage } = await open(t)
+  window.show({ first: false })
+  await until(() => stage())
+  assert.equal(document.querySelector('.setup'), null)
+  assert.deepEqual(sizes, ['normal'])
+  assert.deepEqual(window.failures, [])
+})
 
-  const leave = window.show({ first: true, gate: true })
-  await until(() => document.querySelector('.setup'))
-  await new Promise(resolve => setTimeout(resolve, 30))
+test('From the questions to an engine without an account', async t => {
+  const first = await open(t), { window, document, state, sent, sizes, text, button, press, stage } = first
+  window.show({ first: true })
+  await until(() => button('开始'))
+  assert.equal(stage(), null, 'nobody is asked to sign in first')
   assert.equal(document.querySelector('.app-shell').inert, true)
   assert.ok(document.documentElement.hasAttribute('data-setup'))
-  assert.equal(document.querySelector('.setup-list'), null, 'nothing begins under the login stage')
-  assert.equal(state.calls.length, 0)
-  document.documentElement.removeAttribute('data-vora-gate')
+  await press('开始')
+  await until(() => button('继续'))
+  assert.equal(button('继续').getAttribute('aria-disabled'), 'true')
+  button('继续').click()
+  await press('自媒体')
+  await press('继续')
+  await until(() => text().includes('做内容既要追节奏'))
+  await press('返回')
+  await until(() => document.querySelector('[role=radio][aria-checked=true]')?.textContent === '自媒体', 'the answer is kept')
+  await press('技术开发')
+  await press('继续')
+  await press('随便看看')
+  await press('编程与软件')
+  await until(() => document.querySelectorAll('[role=checkbox][aria-checked=true]').length === 1, 'looking around stands alone')
+  await press('继续')
+  await press('熟悉编程工具')
+  await press('继续')
+  await press('朋友推荐')
+  assert.equal(sent.length, 0)
+  await press('继续')
+  await until(() => text().includes('建议先从全能模式'))
+  assert.equal(state.calls.filter(call => call.startsWith('partners/')).length, 0, 'the engines are not looked for yet')
+  await press('进入全能模式')
   await until(() => text().includes('推荐先装'))
+  assert.deepEqual(sent, [{ version: 1, answers: { job: ['dev'], want: ['code'], aiLevel: ['advanced'], from: ['friend'] }, lang: 'zh' }])
+  assert.equal(stage(), null, 'and nobody is asked to sign in afterwards')
+  assert.ok(state.calls.includes('account/session/skip'))
   assert.equal(document.querySelectorAll('.setup-engine[data-phase=known]').length, 5)
   assert.equal(document.querySelector('[data-best]').dataset.engine, 'opencode')
   assert.ok(button('稍后设置'))
-  leave()
-
-  const again = window.show({ first: false })
-  await until(() => button('安装'), 'left half-way, it comes back')
   state.answers['partners/engines/opencode/start'] = () => state.engines.opencode = { ...missing, state: 'installing', step: '下载' }
-  button('安装').click()
+  await press('安装')
   await until(() => text().includes('下载…') && button('取消'))
   state.engines.opencode = connected
   state.defaults = withModel
   await until(() => button('开始使用'))
   assert.match(text(), /OpenCode.*接好了/u)
   assert.match(text(), /来自 OpenCode，以后可以在设置里换/u)
-  button('开始使用').click()
+  await press('开始使用')
   await until(() => !document.querySelector('.setup'))
   assert.notEqual(document.querySelector('.app-shell').inert, true)
   assert.ok(!document.documentElement.hasAttribute('data-setup'))
-  again()
-  const last = window.show({ first: false })
-  await new Promise(resolve => setTimeout(resolve, 30))
-  assert.equal(document.querySelector('.setup'), null)
-  last()
+  assert.deepEqual(sizes, ['small', 'roomy', 'normal'])
+  assert.deepEqual(window.opened, [])
+  assert.equal(window.localStorage.getItem('vora.setup.v1'), 'done')
   assert.deepEqual(window.failures, [])
+})
+
+test('The canvas asks for the account, and opens once an engine is settled', async t => {
+  const shown = await open(t), { window, document, state, account, sizes, text, press, stage } = shown
+  window.show({ first: true })
+  await answer(shown, '影视', ['做图'], '经常用来', '小红书')
+  await until(() => text().includes('建议先从画布模式'))
+  await press('进入画布模式')
+  await until(() => stage()?.textContent.includes('画布和出图需要 Vora 账号'))
+  assert.equal(state.calls.filter(call => call.startsWith('partners/')).length, 0, 'nothing begins under the login stage')
+  assert.equal(window.localStorage.getItem('vora.setup.v1'), 'login')
+  Object.assign(account, { status: 'signed-in', account: { email: 'a@b.c' } })
+  window.dispatchEvent(new window.Event('focus'))
+  await until(() => text().includes('推荐先装'))
+  await press('稍后设置')
+  await until(() => !document.querySelector('.setup'))
+  assert.deepEqual(sizes, ['small', 'roomy', 'roomy', 'normal'])
+  assert.deepEqual(window.opened, ['canvas'])
+  assert.deepEqual(window.failures, [])
+})
+
+test('Closed at the login stage, it asks again next time, and 全能模式 needs no account', async t => {
+  const shown = await open(t, { storage: { 'vora.setup.v1': 'login', mode: 'canvas' } }), { window, text, press, sent } = shown
+  window.show({ first: false })
+  await press('先用全能模式')
+  await until(() => text().includes('推荐先装'))
+  assert.deepEqual(window.opened, ['work'])
+  assert.equal(window.localStorage.getItem('vora.setup.v1'), 'engines')
+  assert.equal(sent.length, 0)
+  assert.deepEqual(window.failures, [])
+})
+
+test('Left at the engines, it comes back to them', async t => {
+  const { window, state, account, button } = await open(t, { storage: { 'vora.setup.v1': 'engines' } })
+  account.guest = true
+  window.show({ first: false })
+  await until(() => button('安装'))
+  assert.ok(!state.calls.includes('desktop/survey/submit'))
+})
+
+test('Every question has words, an icon and a line for every answer before it', () => {
+  const icons = readFileSync(new URL('../../../packages/icons/index.jsx', import.meta.url), 'utf8')
+  for (const lang of ['zh', 'en']) {
+    const words = value => assert.ok(typeof value?.[lang] === 'string' && value[lang], JSON.stringify(value))
+    for (const [at, question] of QUESTIONS.entries()) {
+      words(question.title)
+      for (const option of question.options) {
+        words(option.label)
+        if (option.sublabel) words(option.sublabel)
+        assert.ok(option.icon.startsWith('brand:') || new RegExp(`[ {]${option.icon}: `, 'u').test(icons), option.icon)
+      }
+      const before = QUESTIONS[at - 1]
+      for (const { id } of before?.options ?? [{ id: null }]) assert.match(surveyLine(at, before ? { [before.id]: [id] } : {}, lang), /==/u)
+    }
+    for (const place of ['welcome', 'choose']) assert.match(surveyLine(place, {}, lang), /==/u)
+    for (const mode of MODES) { words(mode.label); words(mode.description) }
+  }
+})
+
+test('The mode is suggested by a clear lead, and more choices give no advantage', () => {
+  assert.equal(recommend({ job: ['film'], want: ['picture'] }).mode, 'canvas')
+  assert.equal(recommend({ job: ['dev'], want: ['code', 'docs', 'auto'] }).work, 6)
+  assert.equal(recommend({ job: ['other'], want: ['picture', 'code'] }).mode, null)
+  assert.equal(recommend({ job: ['media'], want: ['look'] }).mode, null)
 })

@@ -12,26 +12,40 @@ const read = async file => {
   return response
 }
 
-/** @param {object} props `talking` while her words are written, then `moods` in turn. Every engine that starts to work (`nod`) pleases her once. `season` decides what she wears on her head. */
-export function Vora({ talking, moods, nod, season, label }) {
+const another = than => {
+  const others = catalog.outfits.filter(({ id }) => id !== than)
+  return others[Math.floor(Math.random() * others.length)].id
+}
+
+/** @param {object} props `talking` while her words are written, then `moods` in turn. Every answer and every engine that starts to work (`nod`) pleases her once. On each `page` she wears something else; `season` decides what is on her head. */
+export function Vora({ talking, moods, nod, page, season, label }) {
   const canvas = useRef(null), pleased = useRef(nod)
   const [figure, setFigure] = useState(null)
-  const [outfit] = useState(() => catalog.outfits[Math.floor(Math.random() * catalog.outfits.length)].id)
+  const worn = useRef({ page, outfit: another() })
+  if (worn.current.page !== page) worn.current = { page, outfit: another(worn.current.outfit) }
+  const { outfit } = worn.current
   const [plain, setPlain] = useState(false)
   useEffect(() => {
     let own = null, live = true
-    const give = error => { console.error('[setup] figure:', error); if (live) setPlain(true) }
-    const hat = catalog.accessories.find(row => row.season === season)?.id ?? null
     read('hats.json').then(response => response.json()).then(async hats => {
       if (!live) return
       own = createSmoothFigure({ canvas: canvas.current, load: async file => (await read(file)).blob(), hats, clips: CLIPS })
       if (!own) return setPlain(true)
       setFigure(own)
-      await own.dress(outfit, hat)
-      if (live) canvas.current.dataset.ready = ''
-    }).catch(give)
+    }).catch(error => { console.error('[setup] figure:', error); if (live) setPlain(true) })
     return () => { live = false; own?.dispose() }
   }, [])
+  useEffect(() => {
+    if (!figure) return
+    let live = true
+    const hat = catalog.accessories.find(row => row.season === season)?.id ?? null
+    figure.dress(outfit, hat).then(() => { if (canvas.current) canvas.current.dataset.ready = '' }, error => {
+      console.error('[setup] figure:', error)
+      // What she has on stays on; only without any clothes there is nothing to draw.
+      if (live && canvas.current?.dataset.ready === undefined) setPlain(true)
+    })
+    return () => { live = false }
+  }, [figure, outfit])
   useEffect(() => {
     if (!figure) return
     figure.rest(still())

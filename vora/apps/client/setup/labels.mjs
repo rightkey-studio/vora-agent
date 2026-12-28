@@ -1,7 +1,9 @@
-/** Copy of 接引擎. In a line of Vora's, ==this== is the part that is marked. */
+/** Copy of the first-run pages; the questions are in survey.json. In a line of Vora's, ==this== is the part that is marked. */
 export const labels = {
   zh: {
-    title: '接入引擎', vora: 'Vora', builtin: '内置', best: '推荐', later: '稍后设置', enter: '开始使用', join: '，',
+    title: '开始使用 Vora Agent', back: '返回', next: '继续', pickOne: '选一项才能继续', pickMode: '选一个模式才能进入', place: (at, all) => `第 ${at} 题，共 ${all} 题`,
+    modes: '从哪个模式开始', enterMode: name => '进入' + name, enterAny: '进入', sketch: { task: '把这些照片做成相册', file: '相册.html' },
+    vora: 'Vora', builtin: '内置', best: '推荐', later: '稍后设置', enter: '开始使用', join: '，',
     looking: '正在查找…', key: 'API 密钥', keyHint: '也可以填写 DeepSeek 的 API 密钥', save: '保存', keyFailed: '密钥没有保存，请重试', copied: '已复制', failed: '操作失败，请重试',
     states: {
       looking: '查找中', connected: '已连接', installed: '已安装', missing: '未安装', 'signed-out': '要登录', outdated: '要更新', installing: '安装中', updating: '更新中', 'signing-in': '登录中',
@@ -25,7 +27,7 @@ export const labels = {
     installFailed: reason => reason ? `安装失败：${reason}` : '安装失败，请重试', updateFailed: reason => reason ? `更新失败：${reason}` : '更新失败，请重试', loginFailed: reason => reason ?? '登录没有完成，请重试',
     model: { modelHint: '正在读取模型…', modelFailed: '还没有读到模型，正在重试', noEngine: '接好上面任意一个引擎后可选', modelFrom: name => `来自${/^[a-z]/iu.test(name) ? ' ' : ''}${name}，以后可以在设置里换` },
     lines: {
-      looking: { work: '我靠 AI 引擎来思考和动手，先看看这台电脑上==有没有现成的==。', canvas: '出图用 Vora 的模型，和我聊天要靠 AI 引擎。先看看电脑上==有没有现成的==。' },
+      looking: { work: '我要靠 AI 引擎来思考和动手，先看看这台电脑上==有没有现成的==。', canvas: '出图用 Vora 的模型，和我聊天要靠 AI 引擎。先看看电脑上==有没有现成的==。' },
       installing: (name, ready) => `正在安装 ${name}，${ready ? '==装好就能用==。' : '装好还要再设置一下。'}`, updating: name => `正在更新 ${name}，==更新完就能用==。`,
       signingIn: account => `去浏览器里登录 ${account} 账号，==登录好我就能用了==。`, waiting: 'ChatGPT 那边登录好就行，回来我会==自动接上==。',
       failed: (name, kind) => `${name} ${{ install: '没有装上', update: '没有更新好', login: '没有登录成功' }[kind]}。==再试一次==，或者换一个引擎。`,
@@ -36,7 +38,9 @@ export const labels = {
     },
   },
   en: {
-    title: 'Connect an engine', vora: 'Vora', builtin: 'Built in', best: 'Recommended', later: 'Set up later', enter: 'Get started', join: ', ',
+    title: 'Get started with Vora Agent', back: 'Back', next: 'Next', pickOne: 'Choose an answer to go on', pickMode: 'Choose a mode to go on', place: (at, all) => `Question ${at} of ${all}`,
+    modes: 'Mode to start in', enterMode: () => 'Go on', enterAny: 'Go on', sketch: { task: 'Make these photos an album', file: 'Album.html' },
+    vora: 'Vora', builtin: 'Built in', best: 'Recommended', later: 'Set up later', enter: 'Get started', join: ', ',
     looking: 'Looking…', key: 'API key', keyHint: 'A DeepSeek API key works too', save: 'Save', keyFailed: 'The key was not saved. Try again', copied: 'Copied', failed: 'Something went wrong. Try again',
     states: {
       looking: 'Looking', connected: 'Connected', installed: 'Installed', missing: 'Not installed', 'signed-out': 'Sign in', outdated: 'Outdated', installing: 'Installing', updating: 'Updating', 'signing-in': 'Signing in',
