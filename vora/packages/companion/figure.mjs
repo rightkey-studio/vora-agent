@@ -15,11 +15,14 @@ const KEPT_BYTES = 80 << 20
 const DIRECTIONS = { '-1,-1': 'up-left', '0,-1': 'up', '1,-1': 'up-right', '-1,0': 'left', '0,0': 'idle', '1,0': 'right', '-1,1': 'down-left', '0,1': 'down', '1,1': 'down-right' }
 const SOLID = 40
 const RETRY_MS = 5000
+/** Her resting pose as one small picture, there long before a sheet. */
+const POSTER = 'poster'
 
 /** Decoded sheets, the one used longest ago dropped first. */
 function createSheets(load, onLoad) {
   const kept = new Map()
   const pending = new Set()
+  /** Zero until the size of the canvas is known: nothing is read before, it could only be decoded at a wrong size. */
   let height = 0
   const bytes = () => [...kept.values()].reduce((sum, { image }) => sum + image.width * image.height * 4, 0)
   async function fetchSheet(name) {
@@ -30,7 +33,7 @@ function createSheets(load, onLoad) {
       const blob = await load(name)
       // Whole frames of 8 × 13, so that no frame bleeds into the next. What is worn is one small picture.
       const unit = Math.ceil(wanted / 13)
-      const image = await createImageBitmap(blob, wanted < CELL.height && name.includes('/') ? { resizeWidth: unit * 8 * 4, resizeHeight: unit * 13 * 4, resizeQuality: 'high' } : undefined)
+      const image = await createImageBitmap(blob, wanted < CELL.height && name.includes('/') && !name.includes(POSTER) ? { resizeWidth: unit * 8 * 4, resizeHeight: unit * 13 * 4, resizeQuality: 'high' } : undefined)
       kept.get(name)?.image.close()
       kept.delete(name)
       kept.set(name, { image, height: wanted })
@@ -50,6 +53,7 @@ function createSheets(load, onLoad) {
   return {
     /** @returns {ImageBitmap | null} The sheet, or null while it is on its way. */
     get(name) {
+      if (!height) return null
       const sheet = kept.get(name)
       if (!sheet || sheet.height !== height) void fetchSheet(name)
       if (!sheet) return null
@@ -70,8 +74,10 @@ function createSheets(load, onLoad) {
  * @param {HTMLCanvasElement} options.canvas Shown at the size of one frame.
  * @param {(file: string) => Promise<Blob>} options.load Reads a file of `art/`.
  * @param {Record<string, Record<string, number[][]>>} options.hats `art/hats.json`.
+ * @param {(stage: 'poster' | 'ready') => void} [options.onStage] What the canvas shows for the first time: a rough
+ *   picture of her while the first sheet is on its way, then herself. A sheet that is there at once skips the first.
  */
-export function createFigure({ canvas, load, hats }) {
+export function createFigure({ canvas, load, hats, onStage = () => {} }) {
   const context = canvas.getContext('2d', { willReadFrequently: true })
   const before = new OffscreenCanvas(1, 1)
   const next = new OffscreenCanvas(1, 1)
@@ -83,6 +89,8 @@ export function createFigure({ canvas, load, hats }) {
   let once = null
   let pointer = null
   let shown = null
+  let stage = null
+  let dressed = false
   let fade = null
   let last = 0
   let timer = 0
@@ -110,17 +118,26 @@ export function createFigure({ canvas, load, hats }) {
     return { sheet: DIRECTIONS[point.x + ',' + point.y], frame: still ? 0 : follow.frame }
   }
 
+  function enter(next) {
+    if (stage === next) return
+    stage = next
+    onStage(next)
+  }
+
+  /** @returns {boolean} Whether the frame was there to be drawn. */
   function compose(target, { sheet, frame }) {
+    const poster = sheet === POSTER
+    // Both are asked for at once, so she does not get her hat after she came.
     const image = sheetOf(look.outfit, sheet)
+    const hat = look.hat && sheets.get(look.hat + '.webp')
     if (!image) return false
     const { width, height } = target.canvas
-    const cell = { width: image.width / 4, height: image.height / 4 }
+    const cell = poster ? { width: image.width, height: image.height } : { width: image.width / 4, height: image.height / 4 }
     target.clearRect(0, 0, width, height)
     target.imageSmoothingQuality = 'high'
     target.drawImage(image, frame % 4 * cell.width, Math.floor(frame / 4) * cell.height, cell.width, cell.height, 0, 0, width, height)
-    const hat = look.hat && sheets.get(look.hat + '.webp')
     if (hat) {
-      const [x, y, w, h, angle] = hats[look.outfit.id][sheet][frame]
+      const [x, y, w, h, angle] = hats[look.outfit.id][poster ? 'idle' : sheet][frame]
       target.save()
       target.scale(width / CELL.width, height / CELL.height)
       target.translate(x, y)
@@ -171,7 +188,8 @@ export function createFigure({ canvas, load, hats }) {
       context.drawImage(next, 0, 0)
       context.globalAlpha = 1
       context.globalCompositeOperation = 'source-over'
-    }
+      enter('ready')
+    } else if (!shown && compose(context, { sheet: POSTER, frame: 0 })) enter('poster')
     if (fade !== null || follow.turn) request = requestAnimationFrame(draw)
     else if (!reduced.matches) timer = setTimeout(() => draw(performance.now()), CELL.ms - follow.phase % CELL.ms + 1)
     else if (once) timer = setTimeout(() => draw(performance.now()), 200)
@@ -193,8 +211,6 @@ export function createFigure({ canvas, load, hats }) {
     wake()
   }
   const observer = new ResizeObserver(resize)
-  observer.observe(canvas)
-  addEventListener('resize', resize)
   reduced.addEventListener('change', wake)
 
   return {
@@ -208,6 +224,13 @@ export function createFigure({ canvas, load, hats }) {
         follow = createFollow()
         follow.clock = clock
       }
+      if (!dressed) {
+        dressed = true
+        observer.observe(canvas)
+        addEventListener('resize', resize)
+      }
+      // The page may just have given the canvas its size: measured now, the first sheet is decoded for it.
+      resize()
       wake()
     },
     /** The clip she goes on with until told another one. */

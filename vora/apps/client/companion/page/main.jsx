@@ -76,7 +76,7 @@ const readArt = async file => {
   if (!response.ok) throw new Error('companion: ' + file + ' ' + response.status)
   return response
 }
-const figure = createFigure({ canvas, load: async file => (await readArt(file)).blob(), hats: await (await readArt('hats.json')).json() })
+const figure = createFigure({ canvas, load: async file => (await readArt(file)).blob(), hats: await (await readArt('hats.json')).json(), onStage: stage => { canvas.dataset.stage = stage } })
 
 let mind = null
 let lang = 'zh'

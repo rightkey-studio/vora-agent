@@ -1,7 +1,10 @@
 /* The window is clear: only she and her bubble are drawn. `--figure` is the height of a frame, `--head` how far down in it her head begins. */
 html, body { height: 100%; margin: 0; overflow: hidden; background: none; user-select: none; -webkit-user-select: none; }
 body { position: relative; }
-#figure { position: absolute; left: 50%; bottom: 0; height: var(--figure); aspect-ratio: 8 / 13; transform: translateX(-50%); }
+#figure { position: absolute; left: 50%; bottom: 0; height: var(--figure); aspect-ratio: 8 / 13; transform: translateX(-50%); opacity: 0; filter: blur(10px); transition: opacity 280ms var(--vora-ease-enter), filter 280ms var(--vora-ease-enter); }
+/* While her pictures are read she is a soft shape that breathes; then she comes into focus. */
+#figure[data-stage="poster"] { opacity: .7; filter: blur(5px); animation: cp-breathe 1.6s 280ms ease-in-out infinite alternate; }
+#figure[data-stage="ready"] { opacity: 1; filter: none; }
 /* On the root: it holds the pointer while a button is down, and shows its own cursor. */
 [data-under="figure"] { cursor: grab; }
 [data-under="bubble"] { cursor: pointer; }
@@ -41,11 +44,14 @@ body { position: relative; }
 [data-side="right"] .cp-bubble[data-kind="thinking"] .cp-tail i:first-child { left: -9px; top: -6px; }
 [data-side="right"] .cp-bubble[data-kind="thinking"] .cp-tail i:last-child { left: -14px; top: 0; }
 
+@keyframes cp-breathe { from { opacity: .7; } to { opacity: .35; } }
 @keyframes cp-in { from { opacity: 0; scale: .9; } }
 @keyframes cp-out { to { opacity: 0; scale: .95; } }
 @keyframes cp-text { from { opacity: 0; } }
 @keyframes cp-dot { 0%, 60%, 100% { opacity: .3; } 30% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
+  #figure { transition: none; }
+  #figure[data-stage="poster"] { animation: none; }
   .cp-doing b i { animation: none; opacity: .6; }
   @keyframes cp-in { from { opacity: 0; } }
   @keyframes cp-out { to { opacity: 0; } }
