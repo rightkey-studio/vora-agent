@@ -80,7 +80,7 @@ function resultText(call) {
 }
 
 /** A failed turn's error as the conductor records it (program-translator.js). */
-export const classifyAgyError = error => classifyFailure(error, { engine: 'antigravity', name: 'Antigravity', signedOut: error?.rpcCode === AcpError.authRequired })
+export const classifyAgyError = error => classifyFailure(error, { engine: 'antigravity', name: 'Antigravity CLI', signedOut: error?.rpcCode === AcpError.authRequired })
 
 // The pictures a reply links to that `agy` made for this session; its image
 // agent answers with a link into the session's own data, never with the bytes.

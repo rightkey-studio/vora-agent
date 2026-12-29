@@ -2,7 +2,7 @@ import { useGeneral } from './general/index.jsx'
 import { useGateClear } from './gate.mjs'
 import { nativeMenuShortcut, shortcutLabel } from './general/preferences.mjs'
 import { Examples, modelSession } from './account/index.jsx'
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Button, ClippedText, Composer, Menu, ScrollArea, Tooltip, WorkingLamp } from '../../packages/ui/index.jsx'
 import { Icon } from '../../packages/icons/index.jsx'
@@ -44,6 +44,9 @@ import { Greeting } from './greeting.mjs'
 import { TasksButton } from './schedules/Told.jsx'
 import { Quoted } from './talk/Quoted.jsx'
 import { Talk } from './talk/Talk.jsx'
+import { SetupNotice } from './setup/Notice.jsx'
+import { waitingLine } from './setup/engines.mjs'
+import { engineSetup } from './setup/session.mjs'
 import { useFirstTalk } from './talk/first.jsx'
 import { onScreen, useScreenStart } from './talk/screen.mjs'
 import './task.css'
@@ -53,7 +56,7 @@ const labels = {
   zh: {
     workspace: '打开工作区', finishDraft: '请先处理当前草稿', manage: '伙伴设置',
     renameUnavailable: '请先打开已有的对话。', rename: '重命名', archive: '归档', delete: '删除对话', deleteWarning: '这项操作将永久删除对话记录。', more: '更多操作',
-    configure: '设置模型', reload: '重新读取模型', noModel: { error: '没有读到模型', empty: '还没有可用的模型', choose: '这位伙伴还没有选模型' },
+    configure: '设置模型', reload: '重新读取模型', noModel: { error: '没有读到模型', choose: '这位伙伴还没有选模型' },
     copied: '已复制', preview: '预览', close: '关闭', previous: '上一个', next: '下一个', play: '播放', pause: '暂停', seek: '播放进度', turnFailed: '这一轮没有完成', missing: '找不到文件或消息，请检查项目和访问权限', unavailable: '暂时无法连接',
     clearChat: '清空聊天记录', clear: '清空', clearWarning: name => `聊天记录和上下文会删除，${name} 记住的事会保留。`, clearBusy: name => name + ' 正在做群里交办的工作，做完再清空',
     compacting: '正在压缩上下文', unchanged: '当前上下文无需压缩', paused: '伙伴已暂停', resume: '恢复',
@@ -80,7 +83,7 @@ const labels = {
     clearChat: 'Clear chat history', clear: 'Clear', clearWarning: name => `This deletes the chat history and its context. ${name} keeps what is in memory.`, clearBusy: name => name + ' is working for a group. Clear the chat once that is done.',
     compacting: 'Compacting context', unchanged: 'No compaction needed', paused: 'Partner paused', resume: 'Resume',
     older: 'Earlier messages', unread: 'Waiting to be read', opening: 'Opening the session', sending: 'Sending', queue: 'Queue message', edit: 'Editing a queued message', detached: 'No longer queued. Send as a new message.',
-    configure: 'Set up model', reload: 'Retry models', noModel: { error: 'Could not read the models', empty: 'No model is available yet', choose: 'This partner has no model yet' }, save: 'Save changes', retry: 'Retry', replying: 'Replying', reveal: reveal.en, download: 'Save as…', openWith: 'Open in default app',
+    configure: 'Set up model', reload: 'Retry models', noModel: { error: 'Could not read the models', choose: 'This partner has no model yet' }, save: 'Save changes', retry: 'Retry', replying: 'Replying', reveal: reveal.en, download: 'Save as…', openWith: 'Open in default app',
     openOutside: 'Open in default browser', copyLink: 'Copy link', fileGone: 'File no longer exists', fileBlocked: 'This file is protected and cannot be opened here', fileFailed: 'Could not open the file. Try again.',
     image: 'Image', binary: 'Text preview unavailable.', registered: 'The next message will use',
     confirmChange: 'Confirm change', cancel: 'Cancel', expand: 'Expand input', shrink: 'Collapse input',
@@ -247,7 +250,8 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const plan = chat ? openPlan(chat.messages, chat.queue.starting?.planId) : null
   const uncovered = useGateClear()
   useSight(id, visible && ready && uncovered && !settingsOpen)
-  const first = useFirstTalk({ chat, here: visible && uncovered && ready && !preview && !settingsOpen, ready: modelReady, lang, report: error => commands.current.report(error) })
+  const waiting = useSyncExternalStore(engineSetup.subscribe, () => waitingLine(engineSetup.getSnapshot(), lang))
+  const first = useFirstTalk({ chat, here: visible && uncovered && ready && !preview && !settingsOpen, ready: modelReady, waiting, lang, report: error => commands.current.report(error) })
   const start = useScreenStart(id)
   const seenChat = useMemo(() => talk ? onScreen(first.chat, start) : first.chat, [talk, first.chat, start])
   // What the user may say next, once the last round is answered and nothing is in the composer.
@@ -408,7 +412,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
     {phase === 'loading' ? t.connecting : phase === 'error' ? t.reload : phase === 'choose' ? t.model : t.configure}
   </Button>
   const modelControls = chat && <ModelControls key={[id, view.opened, modelsVersion].join(':')} call={window.vora.request}
-    unavailable={phase => !talk ? setUp(phase) : phase !== 'loading' && <div className="pc-composer-chip"><span>{t.noModel[phase]}</span>{setUp(phase)}</div>} picker={!talk} chatId={id} permission={talk ? null : Boolean(chat.task?.project)} onNotice={notify}
+    unavailable={phase => !talk ? setUp(phase) : phase === 'empty' ? <SetupNotice watching={visible && uncovered && !settingsOpen} lang={lang} openSettings={openProviders} /> : phase !== 'loading' && <div className="pc-composer-chip"><span>{t.noModel[phase]}</span>{setUp(phase)}</div>} picker={!talk} chatId={id} permission={talk ? null : Boolean(chat.task?.project)} onNotice={notify}
     onOpenEngines={openProviders} onSetup={openProviders}
     onModelReady={(ready, read) => setModelReady(ready ? read || null : false)} pickRequest={pickRequest}
     conversed={chat.messages.some(row => row.role === 'user')}

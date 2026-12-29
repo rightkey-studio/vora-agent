@@ -69,7 +69,7 @@
 .setup-engine { position:relative }
 .setup-engine::before { content:""; position:absolute; inset:0 0 -1px; border-radius:var(--vora-radius-input); background:var(--vora-hover); opacity:0; transition:opacity 300ms }
 .setup-engine[data-best]::before { opacity:1 }
-.setup-list .setting-item-row[data-expandable]::before,.setup-list button.setting-item-head::after { inset:0 }
+.setup-list .setting-item-row[data-expandable]::before,.setup-list .setting-item-toggle { inset:0 }
 .setup-list .setting-item-row,.setup-default .setting-row { box-sizing:border-box; min-height:calc(var(--row) - 1px); padding:8px 12px; transition:min-height 240ms var(--vora-ease-enter) }
 .setup-list:has(.setting-item[data-open]) :is(.setting-item-row,.setup-default .setting-row) { min-height:calc(var(--row) - 7px) }
 .setup-engine .setting-item-head small { white-space:normal }

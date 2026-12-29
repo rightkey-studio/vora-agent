@@ -44,7 +44,7 @@ try {
   // ── models ──
   const catalog = await engine.catalog()
   assert.deepEqual(catalog, {
-    sources: [{ id: 'antigravity', name: 'Antigravity', models: [{ id: 'gemini-4-neon', name: 'Gemini Neon' }, { id: 'gemini-4-hydrogen', name: 'Gemini Hydrogen' }, { id: 'claude-sonnet-5-5', name: 'Claude Sonnet' }] }],
+    sources: [{ id: 'antigravity', name: 'Antigravity CLI', models: [{ id: 'gemini-4-neon', name: 'Gemini Neon' }, { id: 'gemini-4-hydrogen', name: 'Gemini Hydrogen' }, { id: 'claude-sonnet-5-5', name: 'Claude Sonnet' }] }],
     fallback: { provider: 'antigravity', model: 'gemini-4-neon' }, failures: [],
   })
   assert.deepEqual(await engine.describeModel({ model: 'gemini-4-hydrogen' }), { efforts: ['low', 'medium', 'high'].map(id => ({ id, name: id })), defaultEffort: 'medium' })

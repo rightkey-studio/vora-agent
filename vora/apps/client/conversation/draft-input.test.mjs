@@ -71,7 +71,8 @@ for (const kind of ['task', 'partner']) test('typed and composing text survives 
   window.eval(script)
   const input = () => document.getElementById('draft')
   await until(() => input() && !input().disabled)
-  await until(() => document.getElementById('model-setup')?.textContent === '设置模型')
+  // A partner's chat tells how far a first model is; the Host says nothing about the engines here.
+  await until(() => kind === 'partner' ? document.querySelector('.pc-composer-chip')?.textContent === '还没有可用的模型设置模型' : document.getElementById('model-setup')?.textContent === '设置模型')
   // A conversation outside any project asks first and offers no other mode; a partner's modes are in its settings, which the heading opens.
   assert.equal(Boolean(document.getElementById('partner-settings')), kind === 'partner')
   assert.doesNotMatch(document.body.textContent, /请求批准/u)

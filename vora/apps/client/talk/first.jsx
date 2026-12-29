@@ -44,17 +44,18 @@ function comeOut() {
  * @param {object | null} props.chat As the Host tells it.
  * @param {boolean} props.here Whether the user looks at the chat, with nothing over it.
  * @param {boolean | null} props.ready Whether a model can answer; null until that is known.
+ * @param {string} props.waiting What she says until one can (setup/engines.mjs).
  * @param {(error: Error) => void} props.report
  * @returns {{ chat: object, writing: boolean, greeting: string[] | null }} The chat with the lines she has not come to left out;
  *   `greeting` is what she says while there is no model.
  */
-export function useFirstTalk({ chat, here, ready, lang, report }) {
+export function useFirstTalk({ chat, here, ready, waiting, lang, report }) {
   const touring = useSyncExternalStore(tour.subscribe, () => { const { shown, fresh } = tour.getSnapshot(); return shown || fresh })
   const waits = Boolean(chat?.first?.step === 'waiting' && here && !touring)
   const chatId = chat?.partner?.id
   const [said, setSaid] = useState(null), begun = useRef(null), greeted = useRef(false)
   useEffect(() => { if (waits) comeOut() }, [waits])
-  const greeting = waits && ready === false ? [WORDS[lang].hello, WORDS[lang].connect] : null
+  const greeting = waits && ready === false ? [WORDS[lang].hello, waiting] : null
   if (greeting) greeted.current = true
   useEffect(() => {
     if (!waits || !ready || begun.current === chatId) return

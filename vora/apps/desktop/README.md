@@ -25,6 +25,7 @@ Vora 在本机回环地址显示授权结果。DeepSeek 使用浏览器完成页
 | 操作 | 参数 | 返回 |
 | --- | --- | --- |
 | `desktop/openSettingsDocument` | `{}` | 系统文本编辑器接受请求后返回 `{opened:true}` |
+| `desktop/region` | `{}` | 网络出口所在地区的两位代码，如 `CN`；识别不到时为 `null` |
 | `desktop/pickDirectory` | `{}` | `{projectId}` 或取消时的 `null` |
 | `desktop/pickFiles` | `{}` | `{fileId,name,size}` 数组，取消时为空 |
 | `desktop/addProject` | `{}` | 由系统选择器授权后登记的项目。取消时返回 `null` |

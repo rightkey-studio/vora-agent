@@ -4,3 +4,10 @@
 .vora-guide-sketch { position: relative; overflow: hidden; aspect-ratio: 16 / 10; border-radius: var(--vora-radius-sm); background: var(--vora-surface); }
 .vora-guide-sketch svg { display: block; width: 100%; height: 100%; }
 .vora-guide-step { position: absolute; top: 8px; left: 8px; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--vora-radius-full); background: color-mix(in srgb, var(--vora-frame) 62%, transparent); color: var(--vora-on-media); font-size: var(--vora-micro); font-weight: 500; }
+/* Without a sketch: words, then facts and links in one line. */
+.vora-about { padding: 12px 8px 14px; }
+.vora-about > strong { margin-top: 0; }
+.vora-about > p + p { margin-top: 6px; }
+.vora-about > .vora-about-more { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; }
+.vora-about a { color: var(--vora-ink); text-decoration: underline; text-decoration-color: var(--vora-line-strong); text-underline-offset: 3px; }
+.vora-about a:hover { text-decoration-color: var(--vora-ink); }

@@ -1,8 +1,9 @@
 /**
  * What 接引擎 knows and does. It asks the Host about every engine at once, follows the tasks the user starts there, and
- * reads the default model again whenever an engine starts or stops being usable.
+ * reads the default model again whenever an engine starts or stops being usable. The page and the chats share one: what
+ * was begun there goes on in the app, and is told there.
  */
-import { harnessOf, isRunning, isStuck, usableOf } from './engines.mjs'
+import { harnessOf, isConnected, isReading, isRunning, usableOf } from './engines.mjs'
 
 const PROGRAMS = ['opencode', 'antigravity', 'pi']
 /** As often as the settings row asks a running task for its step. */
@@ -18,17 +19,16 @@ const TASKS = { install: 'installing', update: 'updating', login: 'signing-in' }
  * @param {(operation: string, payload: object) => Promise<any>} options.request
  * @param {ReturnType<typeof import('../models/account.mjs').modelAccount>} options.account The DeepSeek account and the user's keys.
  * @param {(account: object) => string} options.accountText A ChatGPT account in words.
- * @param {(kind: 'failed' | 'keyFailed' | 'copied') => void} options.notify
  */
-export function createSetup({ request, account, accountText, notify }) {
-  let view = { engines: { dsh: null, chatgpt: null, opencode: null, antigravity: null, pi: null }, defaults: null, unlisted: 0, last: null, waiting: false, stopping: null }
+export function createSetup({ request, account, accountText }) {
+  let view = { engines: { dsh: null, chatgpt: null, opencode: null, antigravity: null, pi: null }, defaults: null, unlisted: 0, last: null, waiting: null, stopping: null, region: null }
   const listeners = new Set()
   const timers = {}
   // An answer counts only while nothing newer was asked or started for that engine.
   const asked = {}
   // What the user does to one program goes to the Host in order: stopped before it has started, it would start after all.
   const queue = {}, pending = new Set()
-  let running = false, left = false, signingIn = false, following = null, usable = ''
+  let running = false, watchers = 0, signingIn = false, following = null, usable = '', told = '[[],null]', notify = () => {}
 
   function set(patch) {
     view = { ...view, ...patch }
@@ -48,25 +48,28 @@ export function createSetup({ request, account, accountText, notify }) {
     const waits = usableOf({ ...view, defaults }).length > 0 && !defaults?.current
     set({ defaults, unlisted: waits ? view.unlisted + 1 : 0 })
     if (waits) later('defaults', MODELS_MS, readDefaults)
+    const now = JSON.stringify([usableOf(view), defaults?.current ?? null])
+    if (now !== told) {
+      told = now
+      account.modelsChanged()
+    }
     settle()
   }
 
-  /** Once the user has gone on, an installation may still be running: the rest of the app learns of its models when it is done. */
+  /** With nobody looking it goes on only for what ends by itself: an installation, and the models it brings. */
   function settle() {
-    if (!left || PROGRAMS.some(id => isRunning(view.engines[id])) || usableOf(view).length && !view.defaults?.current && !isStuck(view)) return
-    stop()
-    account.modelsChanged()
+    if (!watchers && !PROGRAMS.some(id => isRunning(view.engines[id])) && !isReading(view)) stop()
   }
 
   function put(id, engine) {
     const before = view.engines[id]
     // Installed but not signed in to is another state than before: the user goes on from there.
-    const waiting = id === 'chatgpt' && view.waiting && engine.state === before?.state
-    set({ engines: { ...view.engines, [id]: engine }, ...(id === 'chatgpt' && { waiting }) })
+    const waiting = view.waiting === id && engine.state === before?.state && !engine.node?.ready
+    set({ engines: { ...view.engines, [id]: engine }, ...(view.waiting === id && !waiting && { waiting: null }) })
     if (isRunning(engine) && id !== 'dsh') later(id, TASK_MS, () => read(id))
-    else if (waiting) later(id, OUTSIDE_MS, () => read(id))
+    else if (waiting && id === 'chatgpt') later(id, OUTSIDE_MS, () => read(id))
     // Pi is asked for as installed: whether one of the keys runs on it is what the default models say.
-    const now = JSON.stringify(Object.entries(view.engines).filter(([, engine]) => engine?.state === 'connected').map(([id, { signedIn, keys, plan, names }]) => [id, signedIn, keys, plan, names]))
+    const now = JSON.stringify(Object.entries(view.engines).filter(([, engine]) => isConnected(engine)).map(([id, { signedIn, keys, plan, account, names }]) => [id, signedIn, keys, plan, account, names]))
     if (now === usable) return settle()
     usable = now
     set({ unlisted: 0 })
@@ -91,7 +94,14 @@ export function createSetup({ request, account, accountText, notify }) {
     const engine = harnessOf(account.getSnapshot(), signingIn)
     if (engine && JSON.stringify(engine) !== JSON.stringify(view.engines.dsh)) put('dsh', engine)
   }
+  /** Where the network comes out can change while the app is open. Not known is no reason to say anything. */
+  async function readRegion() {
+    const turn = asked.region = (asked.region ?? 0) + 1
+    const region = await request('desktop/region', {}).catch(() => null)
+    if (turn === asked.region) set({ region })
+  }
   function readAll() {
+    void readRegion()
     void account.refresh()
     for (const id of ['chatgpt', ...PROGRAMS]) void read(id)
   }
@@ -124,7 +134,7 @@ export function createSetup({ request, account, accountText, notify }) {
       if (task === 'download') await request('desktop/codex/download', {})
       else await request('partners/engines/codex/' + (task === 'open' ? 'open-app' : task), {})
     } catch { return notify('failed') }
-    set({ waiting: task !== 'restore' })
+    set({ waiting: task === 'restore' ? null : 'chatgpt' })
     void read('chatgpt')
   }
 
@@ -133,9 +143,24 @@ export function createSetup({ request, account, accountText, notify }) {
     try { await navigator.clipboard.writeText(id === 'chatgpt' ? engine.program.loginCommand : engine.command) }
     catch { return notify('failed') }
     notify('copied')
-    if (id === 'chatgpt') { set({ waiting: true }); void read(id) }
+    if (id === 'chatgpt') { set({ waiting: id }); void read(id) }
   }
 
+  /** Node.js is the user's own to install: they come back from its page, and Pi is looked at again. */
+  async function node(url) {
+    try { await request('desktop/openExternal', { url }) }
+    catch { return notify('failed') }
+    set({ waiting: 'pi' })
+  }
+
+  function begin() {
+    running = true
+    const offAccount = account.subscribe(readHarness)
+    const offHost = window.vora.subscribe(event => { if (event.type === 'host.status' && event.state === 'ready') readAll() })
+    window.addEventListener('focus', readAll)
+    following = () => { offAccount(); offHost(); window.removeEventListener('focus', readAll) }
+    readHarness()
+  }
   function stop() {
     running = false
     following?.()
@@ -146,32 +171,32 @@ export function createSetup({ request, account, accountText, notify }) {
   return {
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener) },
     getSnapshot: () => view,
-    /** Starts asking. The answers are shown when the page is ready for them. */
-    start() {
-      if (running) return
-      running = true
-      const offAccount = account.subscribe(readHarness)
-      const offHost = window.vora.subscribe(event => { if (event.type === 'host.status' && event.state === 'ready') readAll() })
-      window.addEventListener('focus', readAll)
-      following = () => { offAccount(); offHost(); window.removeEventListener('focus', readAll) }
-      readHarness()
+    /** @param {(kind: 'failed' | 'keyFailed' | 'copied') => void} listener Who tells the user what became of a step. */
+    tell(listener) { notify = listener },
+    /** Reads everything, and keeps up with it while somebody looks. @returns {() => void} Ends that. */
+    watch() {
+      watchers++
+      // Models may have come or gone while nobody asked.
+      usable = ''
+      if (!running) begin()
       readAll()
+      let looking = true
+      return () => {
+        if (!looking) return
+        looking = false
+        watchers--
+        settle()
+      }
     },
-    stop,
-    /** The user goes on into the app, with or without a model. */
-    leave() {
-      left = true
-      settle()
-      if (running) account.modelsChanged()
-    },
-    /** @param {string} id Engine. @param {string} task What its row offers (`rowOf`). */
-    run(id, task) {
+    /** @param {string} id Engine. @param {string} task What its row offers (`rowOf`). @param {string} [url] The page it opens. */
+    run(id, task, url) {
       if (task !== 'check') set({ last: task === 'cancel' ? null : id })
       if (task === 'copy') return copy(id)
       if (id === 'dsh') signingIn = task === 'login'
       if (id === 'dsh') return task === 'login' ? account.signIn() : task === 'cancel' ? account.cancel() : account.refresh()
       if (task === 'check') return read(id)
       if (id === 'chatgpt') return chatgpt(task)
+      if (task === 'node') return node(url)
       if (task === 'cancel' || task === 'restore') return program(id, task, {})
       return program(id, 'start', { task }, task)
     },

@@ -23,7 +23,7 @@ function identifier(id) {
  * @param {object} services Primary window, local grants, supervisor and native dialog.
  * @returns {object} IPC handlers and synchronous cancellation for window teardown.
  */
-export function createBridge({ window, workspace, supervisor, canvas, sites, runtime, choose, saveAs, show, openSettings, updates, relaunch, remote, companion, keychain, resize, survey }) {
+export function createBridge({ window, workspace, supervisor, canvas, sites, runtime, choose, saveAs, show, openSettings, updates, relaunch, remote, companion, keychain, resize, survey, region }) {
   const authorized = authorizationReturn(show)
   const pending = new Map()
   let closed = false
@@ -85,6 +85,9 @@ export function createBridge({ window, workspace, supervisor, canvas, sites, run
       case 'desktop/survey/submit':
         if (!survey.submit(payload)) reject('invalid-argument')
         return true
+      case 'desktop/region':
+        if (Object.keys(payload).length) reject('invalid-argument')
+        return region()
       case 'desktop/relaunch':
         if (Object.keys(payload).length) reject('invalid-argument')
         if (!await relaunch()) reject('busy')

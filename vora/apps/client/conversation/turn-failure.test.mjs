@@ -49,7 +49,7 @@ test('turnFailure classifies quota, rate-limit, credential and sign-in codes by 
   assert.deepEqual(codexSignIn?.action, { id: 'engines', label: '去登录' })
 
   const agyQuota = turnFailure({ kind: 'turn-failed', code: 'QUOTA' }, 'antigravity')
-  assert.equal(agyQuota?.title, 'Antigravity 额度已用完')
+  assert.equal(agyQuota?.title, 'Antigravity CLI 额度已用完')
   const opencodeSignIn = turnFailure({ kind: 'turn-failed', code: 'ACCOUNT_SIGN_IN_REQUIRED' }, 'opencode')
   assert.equal(opencodeSignIn?.title, 'OpenCode 登录已失效')
   assert.equal(opencodeSignIn?.action.id, 'engines')

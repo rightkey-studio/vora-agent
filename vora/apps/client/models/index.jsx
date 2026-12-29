@@ -22,7 +22,7 @@ const labels = {
     noEngine: '连接下面任意一个引擎后可选',
     engines: '引擎', keys: '密钥与积分', keysHint: '由 DeepSeek Harness 或 Pi 运行，更换只影响新对话', add: '添加',
     runBy: name => `${name} 由谁运行`, byDsh: '由 DeepSeek Harness 运行', byPi: '由 Pi 运行', byPiMissing: '由 Pi 运行（未安装）', piAway: '先安装 Pi，或换一个引擎', away: '不可用',
-    sources: { 'deepseek-account': 'DeepSeek 账号', 'deepseek-official': 'DeepSeek API', codex: 'ChatGPT', antigravity: 'Antigravity' },
+    sources: { 'deepseek-account': 'DeepSeek 账号', 'deepseek-official': 'DeepSeek API', codex: 'ChatGPT', antigravity: 'Antigravity CLI' },
     key: 'API 密钥', replace: '输入新密钥可替换', official: '官方 API', fill: '填写', remove: '移除',
     environment: '来自环境变量，请在环境变量中修改', file: text => `${text}，由配置文件管理`, count: n => `${n} 个模型`,
     missing: '未填写', removeRow: '移除密钥', removeHint: '从本机删除，之后需要重新填写', starFailed: '没有保存收藏，请重试', cancel: '取消', retry: '重新读取',
@@ -38,7 +38,7 @@ const labels = {
     noEngine: 'Connect any engine below to choose one',
     engines: 'Engines', keys: 'Keys and credits', keysHint: 'Run by DeepSeek Harness or Pi. A change applies to new chats', add: 'Add',
     runBy: name => `Engine for ${name}`, byDsh: 'Run by DeepSeek Harness', byPi: 'Run by Pi', byPiMissing: 'Run by Pi (not installed)', piAway: 'Install Pi or choose another engine', away: 'Unavailable',
-    sources: { 'deepseek-account': 'DeepSeek account', 'deepseek-official': 'DeepSeek API', codex: 'ChatGPT', antigravity: 'Antigravity' },
+    sources: { 'deepseek-account': 'DeepSeek account', 'deepseek-official': 'DeepSeek API', codex: 'ChatGPT', antigravity: 'Antigravity CLI' },
     key: 'API key', replace: 'Enter a new key to replace it', official: 'Official API', fill: 'Add key', remove: 'Remove',
     environment: 'Comes from an environment variable. Change it there', file: text => `${text}, managed by the configuration file`, count: n => n === 1 ? '1 model' : `${n} models`,
     missing: 'No key', removeRow: 'Remove key', removeHint: 'Deleted from this computer. You will need to enter it again', starFailed: 'The star was not saved. Try again', cancel: 'Cancel', retry: 'Reload',
@@ -260,10 +260,10 @@ export function Models({ lang, notify, onPluginsChange }) {
     </SettingAlert>}
     {catalog && <DefaultModel {...{ lang, view: defaults, failed, busy, save }} entries={keys} />}
     <SettingGroup title={t.engines} data-sources="engines">
+      <HarnessRow {...{ lang, notify, busy, onPluginsChange }} keys={keys.filter(entry => engineOf(entry) === 'dsh')} />
+      <OpencodeSource {...parts} SourceRow={OpencodeRow} call={call} />
       <CodexSource {...parts} SourceRow={ChatGPTRow} call={call} />
       <AntigravitySource {...parts} SourceRow={AntigravityRow} call={call} />
-      <OpencodeSource {...parts} SourceRow={OpencodeRow} call={call} />
-      <HarnessRow {...{ lang, notify, busy, onPluginsChange }} keys={keys.filter(entry => engineOf(entry) === 'dsh')} />
       <PiSource {...parts} SourceRow={PiRow} call={call} keys={keys.filter(entry => entry.engine === 'pi').length} />
     </SettingGroup>
     <SettingGroup title={t.keys} hint={t.keysHint} data-sources="keys"
