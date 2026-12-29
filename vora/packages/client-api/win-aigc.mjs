@@ -19,17 +19,13 @@ function json(value, depth = 0) {
   if (Array.isArray(value)) return value.length <= 64 && value.every(child => json(child, depth + 1))
   return value === null || text(4096)(value) || bool(value) || number(value)
 }
-const lora = shape({ name: text(260) }, { weight: number })
 const none = shape()
 const asset = shape({ id })
 const stream = shape({ streamId: value => typeof value === 'string' && /^[a-f0-9]{32}$/u.test(value) })
 const settings = shape({}, Object.fromEntries(['comfyuiUrl', 'comfyuiDir', 'telaBin', 'telaModelsDir', 'assetsDir'].map(key => [key, text(4096)])))
-const submit = shape({ request_id: text(128), kind: choice('image', 'video'), prompt: text(10000) }, {
-  count: optional(number), workflow_id: optional(id), width: optional(number), height: optional(number),
-  steps: optional(number), cfg: optional(number), sampler: optional(text(64)), scheduler: optional(text(64)),
-  loras: optional(value => Array.isArray(value) && value.length <= 16 && value.every(lora)),
-  frames: optional(number), shift: optional(text(32)), audio: optional(choice('generate', 'none')),
-  seed: optional(number), input_asset_id: optional(id),
+const submit = shape({ request_id: text(128), workflow_id: id }, {
+  prompt: text(10000), params: value => record(value) && json(value),
+  inputs: value => record(value) && json(value) && Object.values(value).every(id),
   source: optional(value => record(value) && json(value) && JSON.stringify(value).length <= 4096),
 })
 
@@ -40,6 +36,7 @@ export const winAigcOperations = {
   'win-aigc/settings/get': none,
   'win-aigc/settings/update': shape({ values: settings }),
   'win-aigc/jobs/submit': submit,
+  'win-aigc/batches/list': shape({}, { cursor: optional(text(512)), limit: optional(number) }),
   'win-aigc/jobs/list': shape({}, {
     since: optional(number), status: optional(value => text(128)(value) || (Array.isArray(value) && value.length <= 5 && value.every(text(16)))),
     batch_id: optional(id), limit: optional(number),
@@ -52,6 +49,8 @@ export const winAigcOperations = {
   'win-aigc/engines/release': shape({ id: value => typeof value === 'string' && /^[a-z0-9_-]{1,32}$/u.test(value) }),
   'win-aigc/assets/list': shape({}, {
     kind: optional(choice('', 'image', 'video')), q: optional(text(200)), since: optional(number), until: optional(number),
+    workflow_id: optional(id), lora: optional(text(512)), ratio: optional(text(64)),
+    source: optional(choice('me', 'vora')), origin: optional(choice('generated', 'imported')),
     deleted: optional(choice('exclude', 'include', 'only')), cursor: optional(text(512)), limit: optional(number),
   }),
   'win-aigc/assets/get': shape({ id }, { include_deleted: bool }),
@@ -71,7 +70,8 @@ const job = { id: 'job_1' }
 export const winAigcExamples = {
   'win-aigc/status/get': {}, 'win-aigc/doctor/run': {}, 'win-aigc/options/get': {}, 'win-aigc/settings/get': {},
   'win-aigc/settings/update': { values: { comfyuiUrl: 'http://127.0.0.1:8000', comfyuiDir: '', telaBin: '', telaModelsDir: '', assetsDir: '' } },
-  'win-aigc/jobs/submit': { request_id: 'ui_1', kind: 'image', prompt: '雨夜街头', count: 4, loras: [{ name: 'a.safetensors', weight: 0.8 }] },
+  'win-aigc/jobs/submit': { request_id: 'ui_1', workflow_id: 'krea2_turbo', prompt: '雨夜街头', params: { count: 4, loras: [{ name: 'a.safetensors', weight: 0.8 }] }, inputs: {}, source: { by: 'me' } },
+  'win-aigc/batches/list': { limit: 20 },
   'win-aigc/jobs/list': { limit: 60 }, 'win-aigc/jobs/get': job, 'win-aigc/jobs/cancel': job,
   'win-aigc/jobs/retry': { ...job, new_seed: true }, 'win-aigc/queue/pause': {}, 'win-aigc/queue/resume': {},
   'win-aigc/engines/release': { id: 'comfyui' }, 'win-aigc/assets/list': { kind: 'image', limit: 40 },

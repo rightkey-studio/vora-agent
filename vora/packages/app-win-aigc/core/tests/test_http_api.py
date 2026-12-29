@@ -77,15 +77,14 @@ def test_http_api_full_contract_range_import_trash_and_no_path_leak(tmp_path: pa
             r_opt = client.get("/v1/options")
             assert r_opt.status_code == 200
             _assert_no_local_paths(r_opt.text, forbidden)
-            assert any(w["id"] == "mock_image" for w in r_opt.json()["workflows"])
+            assert any(w["id"] == "krea2_turbo" for w in r_opt.json()["workflows"])
 
             # 2. Submit batch of 3 images + verify request_id idempotency
             payload = {
                 "request_id": "req-batch-001",
-                "kind": "image",
+                "workflow_id": "krea2_turbo",
                 "prompt": "雨夜街头的霓虹女孩",
-                "count": 3,
-                "seed": 100,
+                "params": {"count": 3, "seed": 100},
                 "source": {"plugin": "ideatree", "node_id": "n-42"},
             }
             r_sub1 = client.post("/v1/jobs", json=payload)
@@ -122,10 +121,10 @@ def test_http_api_full_contract_range_import_trash_and_no_path_leak(tmp_path: pa
                 "/v1/jobs",
                 json={
                     "request_id": "req-vid-001",
-                    "kind": "video",
+                    "workflow_id": "minimax_h3_i2v",
                     "prompt": "镜头缓慢推进，雨滴滑落",
-                    "input_asset_id": img_asset_id,
-                    "frames": 97,
+                    "inputs": {"frame": img_asset_id},
+                    "params": {"frames": "97"},
                 },
             )
             assert r_vid.status_code == 201
@@ -199,7 +198,7 @@ def test_http_api_full_contract_range_import_trash_and_no_path_leak(tmp_path: pa
             _assert_no_local_paths(r_detail.text, forbidden)
             detail = r_detail.json()
             assert detail["asset"]["id"] == vid_asset_id
-            assert detail["job"]["input_asset_id"] == img_asset_id
+            assert detail["job"]["inputs"]["frame"] == img_asset_id
 
             # 6. Range streaming (200, 206 start-end, 206 open-end, 206 suffix, 416, HEAD, thumb)
             r_full = client.get(f"/v1/assets/{vid_asset_id}/file")
@@ -264,11 +263,11 @@ def test_http_api_full_contract_range_import_trash_and_no_path_leak(tmp_path: pa
             assert client.get(f"/v1/assets/{img_asset_id}/file").status_code == 200
 
             # 8. Input validation errors stay structured and path-free
-            assert client.post("/v1/jobs", json={"kind": "image", "prompt": "x"}).status_code == 400
+            assert client.post("/v1/jobs", json={"workflow_id": "krea2_turbo", "prompt": "x"}).status_code == 400
             assert (
                 client.post(
                     "/v1/jobs",
-                    json={"request_id": "bad-count", "kind": "image", "prompt": "x", "count": 9},
+                    json={"request_id": "bad-count", "workflow_id": "krea2_turbo", "prompt": "x", "params": {"count": 9}},
                 ).status_code
                 == 400
             )
@@ -277,10 +276,10 @@ def test_http_api_full_contract_range_import_trash_and_no_path_leak(tmp_path: pa
                     "/v1/jobs",
                     json={
                         "request_id": "bad-vcount",
-                        "kind": "video",
+                        "workflow_id": "minimax_h3_i2v",
                         "prompt": "x",
-                        "count": 2,
-                        "input_asset_id": img_asset_id,
+                        "params": {"count": 2},
+                        "inputs": {"frame": img_asset_id},
                     },
                 ).status_code
                 == 400
@@ -294,7 +293,7 @@ def test_http_api_full_contract_range_import_trash_and_no_path_leak(tmp_path: pa
             r_unauth_post = client.post(
                 "/v1/jobs",
                 headers={"Authorization": "Bearer wrong-tok"},
-                json={"request_id": "req-unauth", "kind": "image", "prompt": "x"},
+                json={"request_id": "req-unauth", "workflow_id": "krea2_turbo", "prompt": "x"},
             )
             assert r_unauth_post.status_code == 401
             r_after_unauth = client.get("/v1/status")
@@ -306,7 +305,7 @@ def test_http_api_full_contract_range_import_trash_and_no_path_leak(tmp_path: pa
             def _submit_same(_i: int) -> tuple[int, dict[str, Any]]:
                 resp = client.post(
                     "/v1/jobs",
-                    json={"request_id": "req-race-same", "kind": "image", "prompt": "race", "count": 2},
+                    json={"request_id": "req-race-same", "workflow_id": "krea2_turbo", "prompt": "race", "params": {"count": 2}},
                 )
                 return resp.status_code, resp.json()
 
@@ -320,7 +319,7 @@ def test_http_api_full_contract_range_import_trash_and_no_path_leak(tmp_path: pa
         server.stop()
 
 
-def test_store_schema_v1_backup_and_upgrade_to_v2(tmp_path: pathlib.Path) -> None:
+def test_store_schema_v1_backup_and_upgrade_to_v3(tmp_path: pathlib.Path) -> None:
     db_path = tmp_path / "win-aigc.sqlite"
     assets_dir = tmp_path / "assets"
 

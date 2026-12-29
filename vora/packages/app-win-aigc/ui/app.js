@@ -479,27 +479,12 @@ export function createWinAigcApp({ call }) {
 
     const handleRerunNewSeed = useCallback(async (asset, job) => {
       if (!job) return
-      const params = job.params || {}
+      const params = { ...job.params }
+      delete params.seed
+      if ('count' in params) params.count = 1
       const payload = {
-        request_id: generateRequestId('rerun'),
-        kind: job.kind,
-        prompt: params.prompt || asset.prompt || '',
-        count: 1,
-        workflow_id: job.workflow_id || undefined,
-        width: params.width ?? asset.width,
-        height: params.height ?? asset.height,
-      }
-      if (job.kind === 'image') {
-        if (params.steps != null) payload.steps = params.steps
-        if (params.cfg != null) payload.cfg = params.cfg
-        if (params.sampler) payload.sampler = params.sampler
-        if (params.scheduler) payload.scheduler = params.scheduler
-        if (Array.isArray(params.loras) && params.loras.length) payload.loras = params.loras
-      } else {
-        payload.input_asset_id = job.input_asset_id || asset.input_asset_id
-        if (params.frames != null) payload.frames = params.frames
-        if (params.shift) payload.shift = params.shift
-        if (params.audio) payload.audio = params.audio
+        request_id: generateRequestId('rerun'), workflow_id: job.workflow_id,
+        prompt: job.prompt || asset.prompt || '', params, inputs: job.inputs || {}, source: { by: 'me' },
       }
       setViewerActing('rerun')
       try {
@@ -522,8 +507,8 @@ export function createWinAigcApp({ call }) {
       const wf = (options?.workflows ?? []).find((w) => w.id === job.workflow_id)
       const presets = sizePresetsForWorkflow(wf)
       let inputAsset = null
-      if (job.kind === 'video' && (job.input_asset_id || asset.input_asset_id)) {
-        const srcId = job.input_asset_id || asset.input_asset_id
+      if (job.kind === 'video' && (job.inputs?.frame || asset.inputs?.frame)) {
+        const srcId = job.inputs?.frame || asset.inputs?.frame
         inputAsset = assets.find((a) => a.id === srcId) || imagePickerAssets.find((a) => a.id === srcId) || null
         if (!inputAsset) {
           try {
@@ -536,17 +521,17 @@ export function createWinAigcApp({ call }) {
       closeViewer()
       patchDraft({
         kind: job.kind,
-        prompt: params.prompt || asset.prompt || '',
+        prompt: job.prompt || asset.prompt || '',
         workflowId: job.workflow_id || '',
-        sizeKey: findPresetKey(params.width ?? asset.width, params.height ?? asset.height, presets),
+        sizeKey: findPresetKey(asset.width, asset.height, presets),
         count: 1,
         steps: params.steps != null ? String(params.steps) : '',
         cfg: params.cfg != null ? String(params.cfg) : '',
         seed: params.seed != null ? String(params.seed) : '',
         loras: Array.isArray(params.loras) ? params.loras.map((l) => ({ name: l.name, weight: l.weight })) : [],
-        frames: params.frames ?? 97,
+        frames: Number(params.frames ?? 97),
         shift: params.shift ?? '7/3',
-        audio: params.audio ?? 'generate',
+        audio: params.audio === false ? 'none' : 'generate',
         inputAsset,
       })
       toast.show('已填入原参数与种子')

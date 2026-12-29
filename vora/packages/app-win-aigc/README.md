@@ -21,11 +21,40 @@ Vora Agent 内置 App。在装有 NVIDIA 显卡的 Windows x64 电脑上，用�
 
 ```sh
 uv run --project vora/packages/app-win-aigc/core win-aigc doctor
-uv run --project vora/packages/app-win-aigc/core win-aigc image --prompt "雨夜街头的女孩" --count 1
-uv run --project vora/packages/app-win-aigc/core win-aigc video --asset <asset_id> --prompt "镜头缓慢推进"
+uv run --project vora/packages/app-win-aigc/core win-aigc options --json
+uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow krea2_turbo --prompt "雨夜街头的女孩" --params '{"count":2,"ratio":"9:16"}' --json
+uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow minimax_h3_i2v --inputs '{"frame":"ast_1234"}' --prompt "镜头缓慢推进" --json
 ```
 
-没有显卡时设置 `WIN_AIGC_ENGINE=mock`，任何平台都能跑通完整流程。安装包把 `core/` 解包到 `app.asar.unpacked`，uv 直接读取其中的文件。
+没有显卡时设置 `WIN_AIGC_ENGINE=mock`。模拟引擎使用相同的声明、校验和数据库，生成占位 PNG 和供测试的 MP4 容器。`workflows/mock/` 只在模拟模式补齐缺少的工作流。安装包把 `core/` 解包到 `app.asar.unpacked`，uv 直接读取其中的文件。
+
+## 添加工作流
+
+在 [core/win_aigc/workflows](core/win_aigc/workflows/) 放入一份 ComfyUI 导出（API）的 JSON 和一份同目录的 `*.spec.json` 声明。参考 [Krea-2 Turbo](core/win_aigc/workflows/krea2_turbo.spec.json)。本机测试可以将两份文件放进 `<数据目录>/win-aigc/workflows/`，重开页面后查看 `options/get`。自带和用户目录分开读取。用户文件不能覆盖自带编号、引用其他目录、指定输出文件名或调用任意节点。可用的本地图片节点见 [USER_NODES](core/win_aigc/workflows/__init__.py)。
+
+- 顶层写唯一的 `id`、名称 `name`、简介 `about`、图标 `icon`、模型 `model: {id,name}`（通用工作流填 `null`）、`engine: "comfyui"`、`kind: "image"` 和图的文件名 `graph_file`。按图补全 `required_nodes`、`required_models` 和显存要求 `vram.min_free_mib`。Tela 的参数由适配器转成命令行参数，无需图。
+- `inputs` 是图片位数组。每项写 `key`、`label`、`type: "image"`、`required` 和指向 LoadImage 的 `bind`。没有图片就填 `[]`。`prompt` 写 `hint`、`required`、`bind`。不需要提示词就填 `null`。
+- `params` 是控件数组。每项写 `key`、`label`、`type`、`default`，可写 `short`（用 `{}` 插入值）、`help`、`unit` 和 `group`。默认显示在输入框，`more` 放入更多参数，`hidden` 固定使用默认值。`when: {"enabled":[true]}` 表示开启该开关后才接受这个值。多项条件必须全部成立。不满足时省略该键，节点保留图中的值。
+- 同一声明的输入和参数不能重名。`bind: ["23","cfg"]` 写节点编号和输入字段，多处绑定写 `[["23","cfg"],["26","cfg"]]`。字段必须存在且尚未连线。工作流加载失败只停用该项，原因见 `disabled` 和 `reason`。出现不认识的控件会提示「更新 Vora 后可用」。
+
+| 控件 | 写法 |
+| --- | --- |
+| `ratio` | `options: [["9:16",768,1344],["1:1",1024,1024]]`，`bind: {"width":["22","width"],"height":["22","height"]}`，提交比例名 |
+| `number` | `min`、`max`、`step`，步长从最小值起算 |
+| `choice` | `options: [["97","4 秒"],["121","5 秒"]]`，提交每对的第一项，保留原类型 |
+| `switch` | 表单和记录用布尔值，`words` 设开、关文案，`values: ["generate","none"]` 只在发给引擎时转换 |
+| `text` | 单行文字，可写 `hint` |
+| `seed` | 省略或留空即随机，记录实际种子。多张按起始种子递增 |
+| `count` | `min`、`max` 限制在 1 到 8。队列每张拆一项，不绑节点，图的 `batch_size` 保持 1 |
+| `loras` | `max` 指定上限，默认空数组，提交 `[{name,weight}]`。由 `lora_chain` 指定模型连线 |
+
+### 调用与历史
+
+`jobs/submit` 和 `POST /v1/jobs` 接受 `{request_id,workflow_id,prompt,params,inputs,source}`，类型来自声明。输入写成 `{"frame":"ast_1234"}`，来源用 `{"by":"me"}` 或 `{"by":"vora"}`。原来的顶层尺寸、参数、类型及单图字段均已移除。旧命令行的 `image` 和 `video` 统一改用上面的 `generate`。
+
+`batches/list` 对应 `GET /v1/batches`，传 `limit` 和 `cursor`，返回 `{batches:[{batch_id,jobs}],next_cursor}`。整批倒序，批内按提交顺序排列。运行中 `progress: null` 表示进度未知。`assets/list` 对应 `GET /v1/assets`，在分页前应用 `kind`、`workflow_id`、`lora`（文件名或 `none`）、`ratio`、`source`（`me` 或 `vora`）、`origin`（`generated` 或 `imported`）、`since`、`until`、`q` 和 `deleted` 筛选。时间为 Unix 秒。
+
+数据库 v3 在同一事务内保存批次、具名图片、已解析参数和按 `workflow_hash` 去重的声明及图。任务和生成的成品带当时的公开声明 `workflow`。重试单张使用历史快照，再次编辑按当前声明核对参数。v1/v2 升级前先备份到同目录的 `.v1.bak` 或 `.v2.bak`。旧库没有声明全文，根据已保存的工作流编号、参数和尺寸补建历史声明，原有自定义尺寸和采样器只加入对应的历史版本。
 
 ## 数据目录与设置
 

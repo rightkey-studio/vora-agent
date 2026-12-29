@@ -11,6 +11,7 @@ from typing import Any
 
 from PIL import Image
 
+from win_aigc.workflows import get_workflow
 from win_aigc.engines.base import GenerateRequest
 from win_aigc.engines.mock import build_minimal_mp4_bytes
 from win_aigc.engines.tela import TelaEngine
@@ -79,7 +80,7 @@ def test_tela_validate_missing_model_and_invalid_frames(tmp_path: pathlib.Path) 
         ),
     )
     v1 = eng.validate(
-        GenerateRequest(kind="video", prompt="gentle rain", output_dir=tmp_path, input_image_path=first)
+        GenerateRequest(get_workflow("minimax_h3_i2v"), prompt="gentle rain", output_dir=tmp_path, inputs={"frame": first})
     )
     assert not v1.ok
     assert isinstance(v1.error, CoreError)
@@ -87,7 +88,7 @@ def test_tela_validate_missing_model_and_invalid_frames(tmp_path: pathlib.Path) 
     assert "minimax-h3-fl2va-int4.safetensors" in v1.error.message
 
     v2 = eng.validate(
-        GenerateRequest(kind="video", prompt="gentle rain", output_dir=tmp_path, input_image_path=first, frames=50)
+        GenerateRequest(get_workflow("minimax_h3_i2v"), prompt="gentle rain", output_dir=tmp_path, inputs={"frame": first}, params={"frames": "50"})
     )
     assert not v2.ok
     assert v2.error.code == "invalid_params"
@@ -98,6 +99,9 @@ def test_tela_submit_poll_parses_stages_and_produces_mp4(tmp_path: pathlib.Path)
     mp4_hex = build_minimal_mp4_bytes(4200).hex()
 
     def fake_popen(cmd: list[str], **kwargs: Any) -> subprocess.Popen[str]:
+        assert cmd[cmd.index("--audio") + 1] == "none"
+        assert cmd[cmd.index("--frames") + 1] == "97"
+        assert cmd[cmd.index("--size") + 1] == "1344x768"
         out_idx = cmd.index("-o") + 1
         out_path = cmd[out_idx]
         script = (
@@ -122,13 +126,11 @@ def test_tela_submit_poll_parses_stages_and_produces_mp4(tmp_path: pathlib.Path)
     )
     ref = eng.submit(
         GenerateRequest(
-            kind="video",
+            get_workflow("minimax_h3_i2v"),
             prompt="camera slowly pans",
             output_dir=tmp_path,
-            input_image_path=first,
-            frames=97,
-            shift="7/3",
-            seed=7,
+            inputs={"frame": first},
+            params={"frames": "97", "shift": "7/3", "audio": False, "ratio": "16:9", "seed": 7},
         )
     )
     for _ in range(50):
@@ -159,7 +161,7 @@ def test_tela_cancel_stops_running_process(tmp_path: pathlib.Path) -> None:
         popen_fn=fake_popen,
     )
     ref = eng.submit(
-        GenerateRequest(kind="video", prompt="test", output_dir=tmp_path, input_image_path=first)
+        GenerateRequest(get_workflow("minimax_h3_i2v"), prompt="test", output_dir=tmp_path, inputs={"frame": first})
     )
     time.sleep(0.1)
     assert eng.poll(ref).status == "running"

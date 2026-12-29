@@ -12,6 +12,7 @@ from PIL import Image
 from win_aigc.cli import run_cli
 from win_aigc.config import CoreConfig
 from win_aigc.doctor import run_doctor
+from win_aigc.workflows import get_workflow
 from win_aigc.engines.base import (
     Engine,
     EngineJobRef,
@@ -126,18 +127,18 @@ def test_runner_switches_engines_and_enforces_vram_threshold(tmp_path: pathlib.P
             poll_interval_s=0.01,
         )
         # 1st image -> ComfyUI holds VRAM (free drops to 2700 MiB)
-        r1 = runner.run_one(GenerateRequest(kind="image", prompt="p1", output_dir=store.temp_dir))
+        r1 = runner.run_one(GenerateRequest(get_workflow("krea2_turbo"), prompt="p1", output_dir=store.temp_dir))
         assert img_eng.release_calls == 0
 
         # Consecutive same engine + same workflow reuses warm cache without releasing VRAM
-        r1b = runner.run_one(GenerateRequest(kind="image", prompt="p1b", output_dir=store.temp_dir))
+        r1b = runner.run_one(GenerateRequest(get_workflow("krea2_turbo"), prompt="p1b", output_dir=store.temp_dir))
         assert img_eng.release_calls == 0
         assert r1b.metrics["warm_cache_reuse"] is True
 
         # Switch to video -> runner MUST call img_eng.release() automatically!
         r2 = runner.run_one(
-            GenerateRequest(kind="video", prompt="v1", output_dir=store.temp_dir, input_image_path=r1.asset_path),
-            input_asset_id=r1.asset["id"],
+            GenerateRequest(get_workflow("minimax_h3_i2v"), prompt="v1", output_dir=store.temp_dir, inputs={"frame": r1.asset_path}),
+            inputs={"frame": r1.asset["id"]},
         )
         assert img_eng.release_calls == 1
         assert r2.asset["kind"] == "video"
@@ -153,7 +154,7 @@ def test_runner_switches_engines_and_enforces_vram_threshold(tmp_path: pathlib.P
         gpu_state["used_mib"] = 13100
 
         with pytest.raises(CoreError) as exc_info:
-            runner.run_one(GenerateRequest(kind="image", prompt="oom", output_dir=store.temp_dir))
+            runner.run_one(GenerateRequest(get_workflow("krea2_turbo"), prompt="oom", output_dir=store.temp_dir))
         assert exc_info.value.code == "insufficient_vram"
         assert "显存不足" in exc_info.value.message
     finally:
@@ -175,19 +176,19 @@ def test_cli_mock_end_to_end_image_and_video(tmp_path: pathlib.Path, capsys: pyt
     doc = json.loads(capsys.readouterr().out)
     assert doc["ok"] is True
 
-    assert run_cli([*base_args, "image", "--prompt", "雨夜街头的女孩", "--count", "2", "--seed", "10"]) == 0
+    assert run_cli([*base_args, "generate", "--workflow", "krea2_turbo", "--prompt", "雨夜街头的女孩", "--params", json.dumps({"count": 2, "seed": 10})]) == 0
     img_out = json.loads(capsys.readouterr().out)
     assert len(img_out["items"]) == 2
     first_asset_id = img_out["items"][0]["asset_id"]
     assert pathlib.Path(img_out["items"][0]["file"]).is_file()
 
-    assert run_cli([*base_args, "video", "--asset", first_asset_id, "--prompt", "微风吹动头发"]) == 0
-    vid_out = json.loads(capsys.readouterr().out)
-    assert vid_out["input_asset_id"] == first_asset_id
+    assert run_cli([*base_args, "generate", "--workflow", "minimax_h3_i2v", "--inputs", json.dumps({"frame": first_asset_id}), "--prompt", "微风吹动头发"]) == 0
+    vid_out = json.loads(capsys.readouterr().out)["items"][0]
+    assert vid_out["inputs"]["frame"] == first_asset_id
     assert pathlib.Path(vid_out["file"]).is_file()
     assert vid_out["asset"]["thumb_path"] is not None
 
     # Unknown asset_id fails cleanly with structured JSON error
-    assert run_cli([*base_args, "video", "--asset", "ast_missing", "--prompt", "test"]) == 1
+    assert run_cli([*base_args, "generate", "--workflow", "minimax_h3_i2v", "--inputs", json.dumps({"frame": "ast_missing"}), "--prompt", "test"]) == 1
     err_out = json.loads(capsys.readouterr().out)
     assert err_out["error"]["code"] == "asset_not_found"

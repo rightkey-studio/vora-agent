@@ -39,20 +39,12 @@ def test_compile_krea2_graph_with_params_and_loras() -> None:
     graph = compile_comfyui_graph(
         tpl,
         {
-            "prompt": "雨夜街头的女孩",
-            "width": 768,
-            "height": 1344,
-            "seed": 12345,
-            "steps": 8,
-            "cfg": 1.0,
-            "sampler": "euler",
-            "scheduler": "simple",
-            "filename_prefix": "test_prefix",
+            "ratio": "9:16", "seed": 12345, "steps": 8, "cfg": 1.0, "sampler": "euler", "scheduler": "simple",
+            "loras": [{"name": "a.safetensors", "weight": 0.6}, {"name": "b.safetensors", "weight": 0.4}],
         },
-        loras=[
-            {"name": "a.safetensors", "weight": 0.6},
-            {"name": "b.safetensors", "weight": 0.4},
-        ],
+        prompt="雨夜街头的女孩",
+        inputs={},
+        filename_prefix="test_prefix",
     )
     assert graph["20"]["inputs"]["text"] == "雨夜街头的女孩"
     assert graph["22"]["inputs"]["width"] == 768

@@ -5,13 +5,15 @@ from __future__ import annotations
 import io
 import json
 import pathlib
+import re
 from typing import Any
 
 import httpx
 import pytest
 from PIL import Image
 
-from win_aigc.engines.base import GenerateRequest, LoraItem
+from win_aigc.workflows import get_workflow, parse_template
+from win_aigc.engines.base import GenerateRequest
 from win_aigc.engines.comfyui import ComfyUIEngine
 from win_aigc.errors import CoreError
 from win_aigc.gpu import GpuInfo
@@ -112,7 +114,7 @@ def test_comfyui_unreachable_gives_clear_chinese_error() -> None:
 def test_comfyui_missing_model_reported_with_filename_and_folder(tmp_path: pathlib.Path) -> None:
     backend = FakeComfyBackend(missing_unet=True)
     engine = ComfyUIEngine("http://127.0.0.1:8000", transport=httpx.MockTransport(backend.handler))
-    res = engine.validate(GenerateRequest(kind="image", prompt="rainy street", output_dir=tmp_path))
+    res = engine.validate(GenerateRequest(get_workflow("krea2_turbo"), prompt="rainy street", output_dir=tmp_path))
     assert not res.ok
     assert isinstance(res.error, CoreError)
     assert res.error.code == "model_missing"
@@ -124,11 +126,10 @@ def test_comfyui_submit_poll_cancel_and_lora_normalization(tmp_path: pathlib.Pat
     backend = FakeComfyBackend()
     engine = ComfyUIEngine("http://127.0.0.1:8000", transport=httpx.MockTransport(backend.handler))
     req = GenerateRequest(
-        kind="image",
+        get_workflow("krea2_turbo"),
         prompt="雨夜街头的女孩",
         output_dir=tmp_path,
-        seed=99,
-        loras=(LoraItem(name="demo/sample.safetensors", weight=0.7),),
+        params={"seed": 99, "loras": [{"name": "demo/sample.safetensors", "weight": 0.7}]},
     )
     ref = engine.submit(req)
     assert ref.ref_id == "pid-1"
@@ -161,7 +162,7 @@ def test_comfyui_respects_external_queue_on_release_and_submit(tmp_path: pathlib
     assert backend.free_calls == 0
 
     with pytest.raises(CoreError) as exc_info:
-        engine.submit(GenerateRequest(kind="image", prompt="test", output_dir=tmp_path))
+        engine.submit(GenerateRequest(get_workflow("krea2_turbo"), prompt="test", output_dir=tmp_path))
     assert exc_info.value.code == "comfyui_busy_external"
 
 
@@ -207,7 +208,46 @@ def test_comfyui_poll_handles_delayed_history_commit_after_queue_pop(tmp_path: p
         transport=httpx.MockTransport(delayed_handler),
         sleep_fn=lambda _s: None,
     )
-    ref = engine.submit(GenerateRequest(kind="image", prompt="race test", output_dir=tmp_path))
+    ref = engine.submit(GenerateRequest(get_workflow("krea2_turbo"), prompt="race test", output_dir=tmp_path))
     poll = engine.poll(ref)
     assert poll.status == "succeeded"
     assert history_reads[0] == 2
+
+
+def test_upload_image_uses_owned_tag_without_reusing_embedded_filename(tmp_path):
+    backend = FakeComfyBackend()
+    uploaded = []
+
+    def handler(request):
+        if request.url.path == "/upload/image":
+            name = re.search(rb'filename="([^"]+)"', request.content)[1].decode()
+            uploaded.append(name)
+            assert b"false" in request.content
+            assert _sample_png_bytes() in request.content
+            return httpx.Response(200, json={"name": name})
+        if request.url.path == "/object_info/LoadImage":
+            return httpx.Response(200, json={"LoadImage": {}})
+        if request.url.path == "/object_info/LoraLoaderModelOnly":
+            return httpx.Response(200, json={"LoraLoaderModelOnly": {"input": {"required": {
+                "lora_name": ["COMBO", {"options": ["local.safetensors"]}]}}}})
+        return backend.handler(request)
+
+    engine = ComfyUIEngine(transport=httpx.MockTransport(handler))
+    assert engine.options().loras == ["local.safetensors"]
+    spec = {"id": "copy_image", "name": "保存", "engine": "comfyui", "kind": "image",
+            "inputs": [{"key": "photo", "label": "原图", "type": "image", "required": True, "bind": ["1", "image"]}],
+            "params": [], "prompt": None}
+    graph = {"1": {"class_type": "LoadImage", "inputs": {"image": "outside.png"}},
+             "2": {"class_type": "SaveImage", "inputs": {"images": ["1", 0], "filename_prefix": "../unsafe"}}}
+    path = tmp_path / "本地私有文件.png"
+    path.write_bytes(_sample_png_bytes())
+    req = GenerateRequest(parse_template(spec, graph, own=True), "", tmp_path, inputs={"photo": path},
+                          client_tag="job_abc")
+    engine.submit(req)
+    sent = backend.submitted_prompts[0]["prompt"]
+    assert sent["1"]["inputs"]["image"] == uploaded[0]
+    assert uploaded[0].startswith("win_aigc_job_abc_")
+    assert sent["2"]["inputs"]["filename_prefix"] == "win_aigc_job_abc"
+    denied = engine.validate(GenerateRequest(get_workflow("krea2_turbo"), "test", tmp_path,
+                                             params={"loras": [{"name": "missing.safetensors"}]}))
+    assert not denied.ok and denied.error.code == "model_missing"

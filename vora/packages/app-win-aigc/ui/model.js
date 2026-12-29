@@ -96,14 +96,11 @@ export function mergeJobs(prev, incoming) {
 }
 
 export function sizePresetsForWorkflow(workflow) {
-  const limW = workflow?.limits?.width
-  const limH = workflow?.limits?.height
-  const filtered = SIZE_PRESETS.filter((p) => {
-    if (limW && (p.width < limW.min || p.width > limW.max)) return false
-    if (limH && (p.height < limH.min || p.height > limH.max)) return false
-    return true
-  })
-  return filtered.length ? filtered : SIZE_PRESETS
+  const options = workflow?.params?.find(item => item.type === 'ratio')?.options
+  if (!options) return SIZE_PRESETS.map(p => ({ ...p, ratio: p.label.split(' ')[0] }))
+  return options.map(([ratio, width, height]) => ({
+    key: width + 'x' + height, label: ratio, detail: width + '×' + height, width, height, ratio,
+  }))
 }
 
 export function findPresetKey(width, height, presets = SIZE_PRESETS) {

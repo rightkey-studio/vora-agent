@@ -164,8 +164,8 @@ function makeFakeBackend() {
         kind: 'image',
         engine: 'comfyui',
         workflow_id: 'krea2_turbo',
-        params: { prompt: '失败重试测试图', width: 768, height: 1344, steps: 8, cfg: 1.0, seed: 42 },
-        input_asset_id: null,
+        prompt: '失败重试测试图', params: { ratio: '9:16', steps: 8, cfg: 1.0, seed: 42 },
+        inputs: {},
         source: null,
         status: 'failed',
         progress: 0,
@@ -194,7 +194,7 @@ function makeFakeBackend() {
         prompt: '雨夜街头的赛博女孩',
         workflow_id: 'krea2_turbo',
         engine: 'comfyui',
-        input_asset_id: null,
+        inputs: {},
         created_at: now - 120,
         deleted_at: null,
       },
@@ -211,7 +211,7 @@ function makeFakeBackend() {
         prompt: '雨滴缓慢落下，镜头推进',
         workflow_id: 'minimax_h3_i2v',
         engine: 'tela',
-        input_asset_id: 'ast_img_1',
+        inputs: { frame: 'ast_img_1' },
         created_at: now - 60,
         deleted_at: null,
       },
@@ -228,7 +228,7 @@ function makeFakeBackend() {
         prompt: '已删除的旧作品',
         workflow_id: 'krea2_turbo',
         engine: 'comfyui',
-        input_asset_id: null,
+        inputs: {},
         created_at: now - 300,
         deleted_at: now - 10,
       },
@@ -238,10 +238,9 @@ function makeFakeBackend() {
         id: 'job_done_1',
         kind: 'image',
         workflow_id: 'krea2_turbo',
+        prompt: '雨夜街头的赛博女孩',
         params: {
-          prompt: '雨夜街头的赛博女孩',
-          width: 768,
-          height: 1344,
+          ratio: '9:16',
           steps: 8,
           cfg: 1.0,
           seed: 987654,
@@ -254,14 +253,13 @@ function makeFakeBackend() {
         id: 'job_done_2',
         kind: 'video',
         workflow_id: 'minimax_h3_i2v',
-        input_asset_id: 'ast_img_1',
+        inputs: { frame: 'ast_img_1' },
+        prompt: '雨滴缓慢落下，镜头推进',
         params: {
-          prompt: '雨滴缓慢落下，镜头推进',
-          width: 768,
-          height: 1344,
-          frames: 97,
+          ratio: '9:16',
+          frames: '97',
           shift: '7/3',
-          audio: 'generate',
+          audio: true,
           seed: 555666,
         },
         started_at: now - 260,
@@ -281,7 +279,7 @@ function makeFakeBackend() {
       prompt: '第二页翻页作品',
       workflow_id: null,
       engine: null,
-      input_asset_id: null,
+      inputs: {},
       created_at: now - 500,
       deleted_at: null,
     },
@@ -417,8 +415,7 @@ function makeFakeBackend() {
                   engine: 'comfyui',
                   kind: 'image',
                   default: true,
-                  defaults: { width: 768, height: 1344, steps: 8, cfg: 1.0 },
-                  limits: { width: { min: 512, max: 1536 }, height: { min: 512, max: 1536 }, steps: { min: 4, max: 30 }, cfg: { min: 1, max: 10 }, max_loras: 4 },
+                  inputs: [], params: [{ key: 'steps', default: 8, min: 4, max: 30 }, { key: 'cfg', default: 1 }, { key: 'loras', max: 4 }],
                 },
                 {
                   id: 'z_image_turbo',
@@ -426,8 +423,7 @@ function makeFakeBackend() {
                   engine: 'comfyui',
                   kind: 'image',
                   default: false,
-                  defaults: { width: 768, height: 1344, steps: 8, cfg: 1.0 },
-                  limits: { width: { min: 512, max: 1536 }, height: { min: 512, max: 1536 }, steps: { min: 4, max: 30 }, cfg: { min: 1, max: 10 }, max_loras: 4 },
+                  inputs: [], params: [{ key: 'steps', default: 8, min: 4, max: 30 }, { key: 'cfg', default: 1 }, { key: 'loras', max: 4 }],
                 },
                 {
                   id: 'minimax_h3_i2v',
@@ -435,8 +431,7 @@ function makeFakeBackend() {
                   engine: 'tela',
                   kind: 'video',
                   default: true,
-                  defaults: { width: 768, height: 1344, frames: 97, shift: '7/3', audio: 'generate' },
-                  limits: { width: { min: 512, max: 1344 }, height: { min: 512, max: 1344 }, frames_choices: [97, 121], audio_choices: ['generate', 'none'] },
+                  inputs: [{ key: 'frame' }], params: [{ key: 'frames', options: [['97', '4 秒'], ['121', '5 秒']], default: '97' }, { key: 'audio', default: true }],
                 },
               ],
               models: {},
@@ -446,7 +441,7 @@ function makeFakeBackend() {
         case 'jobs/list':
           return { ok: true, value: { jobs: state.jobs, server_time: Math.floor(Date.now() / 1000) } }
         case 'jobs/submit': {
-          const count = payload.count || 1
+          const count = payload.params.count || 1
           const created = []
           for (let i = 0; i < count; i++) {
             const id = `job_new_${state.nextJobSeq++}`
@@ -454,23 +449,13 @@ function makeFakeBackend() {
               id,
               request_id: `${payload.request_id}:${i}`,
               batch_id: `batch_${state.nextJobSeq}`,
-              kind: payload.kind,
-              engine: payload.kind === 'video' ? 'tela' : 'comfyui',
-              workflow_id: payload.workflow_id || (payload.kind === 'video' ? 'minimax_h3_i2v' : 'krea2_turbo'),
-              params: {
-                prompt: payload.prompt,
-                width: payload.width || 768,
-                height: payload.height || 1344,
-                steps: payload.steps ?? 8,
-                cfg: payload.cfg ?? 1.0,
-                seed: payload.seed ?? (1000 + i),
-                loras: payload.loras ?? [],
-                frames: payload.frames,
-                shift: payload.shift,
-                audio: payload.audio,
-              },
-              input_asset_id: payload.input_asset_id ?? null,
-              source: null,
+              kind: payload.workflow_id === 'minimax_h3_i2v' ? 'video' : 'image',
+              engine: payload.workflow_id === 'minimax_h3_i2v' ? 'tela' : 'comfyui',
+              workflow_id: payload.workflow_id,
+              prompt: payload.prompt,
+              params: { ...payload.params, seed: payload.params.seed ?? (1000 + i) },
+              inputs: payload.inputs,
+              source: payload.source,
               status: i === 0 ? 'running' : 'queued',
               progress: i === 0 ? 42 : 0,
               engine_ref: null,
@@ -681,11 +666,11 @@ async function mountWithBackend(backend) {
   await click(find('button', '生成'))
   const submitCall = backend.state.calls.findLast((c) => c.endpoint === 'jobs/submit')
   assert.ok(submitCall)
-  assert.equal(submitCall.payload.kind, 'image')
+  assert.equal(submitCall.payload.workflow_id, 'krea2_turbo')
   assert.equal(submitCall.payload.prompt, '霓虹夜景中的古风屋檐')
-  assert.equal(submitCall.payload.steps, 12)
-  assert.equal(submitCall.payload.seed, 202612)
-  assert.deepEqual(submitCall.payload.loras, [{ name: 'anime_line.safetensors', weight: 1 }])
+  assert.equal(submitCall.payload.params.steps, 12)
+  assert.equal(submitCall.payload.params.seed, 202612)
+  assert.deepEqual(submitCall.payload.params.loras, [{ name: 'anime_line.safetensors', weight: 1 }])
   assert.ok(submitCall.payload.request_id.startsWith('ui_'))
 
   // Live running placeholder card appears with progress & cancel works
@@ -727,7 +712,7 @@ async function mountWithBackend(backend) {
   // Re-run with new seed (must NOT pass old seed)
   await click(find('button', /再来一次/, viewer))
   const rerunCall = backend.state.calls.findLast((c) => c.endpoint === 'jobs/submit')
-  assert.equal(rerunCall.payload.seed, undefined, '再来一次 must omit old seed so core picks a new one')
+  assert.equal(rerunCall.payload.params.seed, undefined, '再来一次 must omit old seed so core picks a new one')
   assert.ok(!document.querySelector('.wa-viewer'), 'viewer closes after rerun')
 
   // Open image again -> 用同样参数 populates composer with exact seed
@@ -783,8 +768,8 @@ async function mountWithBackend(backend) {
   await typeInto(byLabel('提示词'), '镜头缓缓推近，发丝微动')
   await click(find('button', '生成'))
   const videoSubmit = backend.state.calls.findLast((c) => c.endpoint === 'jobs/submit')
-  assert.equal(videoSubmit.payload.kind, 'video')
-  assert.match(videoSubmit.payload.input_asset_id, /^ast_imp_/)
+  assert.equal(videoSubmit.payload.workflow_id, 'minimax_h3_i2v')
+  assert.match(videoSubmit.payload.inputs.frame, /^ast_imp_/)
 
   // Environment capsule: pause, resume, release VRAM
   const capsule = document.querySelector('.wa-env-capsule')
@@ -832,7 +817,7 @@ async function mountWithBackend(backend) {
     prompt: '回归测试自动刷新成品',
     workflow_id: 'krea2_turbo',
     engine: 'comfyui',
-    input_asset_id: null,
+    inputs: {},
     created_at: Math.floor(Date.now() / 1000) + 1,
     deleted_at: null,
   })

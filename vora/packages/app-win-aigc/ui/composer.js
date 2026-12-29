@@ -75,15 +75,13 @@ function MoreParamsPopover({
 }) {
   const container = usePortalContainer()
   const [open, setOpen] = useState(false)
-  const limits = workflow?.limits || {}
-  const maxLoras = Number(limits.max_loras ?? 4)
-  const framesChoices = Array.isArray(limits.frames_choices) && limits.frames_choices.length
-    ? limits.frames_choices
-    : [97, 121]
+  const limits = Object.fromEntries((workflow?.params ?? []).map(item => [item.key, item]))
+  const maxLoras = limits.loras?.max ?? 4
+  const framesChoices = limits.frames?.options.map(([value]) => Number(value)) ?? [97, 121]
 
   const hasCustom = kind === 'image'
     ? Boolean(draft.loras.length || draft.seed.trim() || draft.steps !== '' || draft.cfg !== '')
-    : Boolean(draft.seed.trim() || draft.frames !== (workflow?.defaults?.frames ?? 97) || draft.audio !== (workflow?.defaults?.audio ?? 'generate') || (draft.shift && draft.shift !== (workflow?.defaults?.shift ?? '7/3')))
+    : Boolean(draft.seed.trim() || draft.frames !== (Number(limits.frames?.default ?? 97)) || draft.audio !== (limits.audio?.default === false ? 'none' : 'generate') || (draft.shift && draft.shift !== (limits.shift?.default ?? '7/3')))
 
   const addLora = () => {
     if (!availableLoras.length || draft.loras.length >= maxLoras) return
@@ -127,9 +125,9 @@ function MoreParamsPopover({
               cfg: '',
               seed: '',
               loras: [],
-              frames: workflow?.defaults?.frames ?? 97,
-              shift: workflow?.defaults?.shift ?? '7/3',
-              audio: workflow?.defaults?.audio ?? 'generate',
+              frames: Number(limits.frames?.default ?? 97),
+              shift: limits.shift?.default ?? '7/3',
+              audio: limits.audio?.default === false ? 'none' : 'generate',
             }),
           }, '恢复默认')
           : null),
@@ -144,7 +142,7 @@ function MoreParamsPopover({
                 type: 'text',
                 inputMode: 'numeric',
                 value: draft.steps,
-                placeholder: String(workflow?.defaults?.steps ?? 8),
+                placeholder: String(limits.steps?.default ?? 8),
                 'aria-label': '步数',
                 onChange: (e) => onPatch({ steps: e.target.value.replace(/[^\d]/g, '') }),
               })),
@@ -155,7 +153,7 @@ function MoreParamsPopover({
                 type: 'text',
                 inputMode: 'decimal',
                 value: draft.cfg,
-                placeholder: String(workflow?.defaults?.cfg ?? 1.0),
+                placeholder: String(limits.cfg?.default ?? 1.0),
                 'aria-label': 'CFG',
                 onChange: (e) => onPatch({ cfg: e.target.value.replace(/[^\d.]/g, '') }),
               }))),
@@ -274,7 +272,7 @@ export function Composer({
 
   const workflows = useMemo(() => {
     const all = options?.workflows ?? []
-    return all.filter((wf) => wf.kind === draft.kind)
+    return all.filter((wf) => !wf.disabled && wf.kind === draft.kind && (wf.kind === 'video' || !wf.inputs?.length))
   }, [options, draft.kind])
 
   const activeWorkflow = useMemo(() => {
@@ -287,14 +285,13 @@ export function Composer({
   useEffect(() => {
     if (activeWorkflow && activeWorkflow.id !== draft.workflowId) {
       const presets = sizePresetsForWorkflow(activeWorkflow)
-      const defW = activeWorkflow.defaults?.width ?? 768
-      const defH = activeWorkflow.defaults?.height ?? 1344
+      const controls = Object.fromEntries((activeWorkflow.params ?? []).map(item => [item.key, item]))
       onPatch({
         workflowId: activeWorkflow.id,
-        sizeKey: findPresetKey(defW, defH, presets),
-        frames: activeWorkflow.defaults?.frames ?? draft.frames,
-        shift: activeWorkflow.defaults?.shift ?? draft.shift,
-        audio: activeWorkflow.defaults?.audio ?? draft.audio,
+        sizeKey: presets.find(p => p.ratio === controls.ratio?.default)?.key ?? presets[0].key,
+        frames: Number(controls.frames?.default ?? draft.frames),
+        shift: controls.shift?.default ?? draft.shift,
+        audio: controls.audio?.default === false ? 'none' : 'generate',
       })
     }
   }, [activeWorkflow?.id])
@@ -332,21 +329,16 @@ export function Composer({
       setFieldError('图生视频需要先选择或导入一张首帧图片')
       return
     }
-    const payload = {
-      kind: draft.kind,
-      prompt,
-      count: draft.kind === 'image' ? draft.count : 1,
-      workflow_id: activeWorkflow?.id,
-      width: selectedSize.width,
-      height: selectedSize.height,
-    }
+    const params = { ratio: selectedSize.ratio }
+    const payload = { prompt, workflow_id: activeWorkflow?.id, params, inputs: {}, source: { by: 'me' } }
+    if (draft.kind === 'image') params.count = draft.count
     if (draft.seed.trim() !== '') {
       const parsedSeed = Number.parseInt(draft.seed.trim(), 10)
       if (!Number.isSafeInteger(parsedSeed) || parsedSeed < 0) {
         setFieldError('随机种子必须是非负整数')
         return
       }
-      payload.seed = parsedSeed
+      params.seed = parsedSeed
     }
     if (draft.kind === 'image') {
       if (draft.steps !== '') {
@@ -355,7 +347,7 @@ export function Composer({
           setFieldError('步数必须是 1 到 200 之间的整数')
           return
         }
-        payload.steps = steps
+        params.steps = steps
       }
       if (draft.cfg !== '') {
         const cfg = Number(draft.cfg)
@@ -363,7 +355,7 @@ export function Composer({
           setFieldError('CFG 数值无效')
           return
         }
-        payload.cfg = cfg
+        params.cfg = cfg
       }
       if (draft.loras.length) {
         const parsedLoras = []
@@ -375,13 +367,13 @@ export function Composer({
           }
           parsedLoras.push({ name: item.name, weight })
         }
-        payload.loras = parsedLoras
+        params.loras = parsedLoras
       }
     } else {
-      payload.input_asset_id = draft.inputAsset.id
-      payload.frames = Number(draft.frames) || 97
-      if (draft.shift.trim()) payload.shift = draft.shift.trim()
-      payload.audio = draft.audio === 'none' ? 'none' : 'generate'
+      payload.inputs.frame = draft.inputAsset.id
+      params.frames = String(draft.frames)
+      if (draft.shift.trim()) params.shift = draft.shift.trim()
+      params.audio = draft.audio !== 'none'
     }
     setFieldError('')
     onSubmit(payload)

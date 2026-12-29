@@ -55,10 +55,10 @@ export function AssetViewer({
   const thumbUrl = mediaUrl(currentAsset.id, currentAsset.has_thumb ? 'thumb' : 'file', { includeDeleted: isTrash })
   const workflowId = job?.workflow_id || currentAsset.workflow_id || ''
   const workflowName = workflows?.find((w) => w.id === workflowId)?.name || workflowId
-  const promptText = params.prompt || currentAsset.prompt || ''
+  const promptText = job?.prompt || currentAsset.prompt || ''
   const elapsed = formatElapsed(job?.started_at, job?.finished_at)
   const loras = Array.isArray(params.loras) ? params.loras : []
-  const inputAssetId = job?.input_asset_id || currentAsset.input_asset_id || null
+  const inputAssetId = job?.inputs?.frame || currentAsset.inputs?.frame || null
 
   // U-030: Compact multi-column spec cells (omit empty values).
   const specs = []
@@ -81,8 +81,8 @@ export function AssetViewer({
   if (params.shift) {
     specs.push({ label: 'Shift', value: String(params.shift) })
   }
-  if (isVideo && params.audio) {
-    specs.push({ label: '音频', value: params.audio === 'none' ? '静音' : '内置音频' })
+  if (isVideo && typeof params.audio === 'boolean') {
+    specs.push({ label: '音频', value: !params.audio ? '静音' : '内置音频' })
   }
   if (params.seed !== undefined && params.seed !== null) {
     specs.push({ label: '种子', value: String(params.seed) })

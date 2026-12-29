@@ -123,86 +123,25 @@ export function createAssistantTools(core) {
       },
     ),
 
-    makeTool(
-      'win_aigc_generate_image',
-      '提交本地文字生图任务（一次 1–8 张）。提交后立即返回 batch_id 和各任务的 job_id，不阻塞等待生成完成；之后可用 win_aigc_jobs 查询或短时等待进度。',
+    ...['image', 'video'].map(kind => makeTool(
+      'win_aigc_generate_' + kind,
+      '先用 win_aigc_options 查询工作流，再按声明提交本地' + (kind === 'image' ? '图片' : '视频') + '生成任务。用 win_aigc_jobs 查询结果。',
       {
-        prompt: { type: 'string', description: '生图提示词' },
-        count: { type: 'integer', minimum: 1, maximum: 8, description: '生成张数（1–8，默认 1）' },
-        workflow_id: { type: 'string', description: '可选工作流编号（可先用 win_aigc_options 查询）' },
-        width: { type: 'integer', minimum: 64, maximum: 4096, description: '可选图片宽度' },
-        height: { type: 'integer', minimum: 64, maximum: 4096, description: '可选图片高度' },
-        steps: { type: 'integer', minimum: 1, maximum: 200, description: '可选采样步数' },
-        cfg: { type: 'number', minimum: 0, maximum: 50, description: '可选 CFG 强度' },
-        seed: { type: 'integer', minimum: 0, description: '可选起始随机种子（多张时依次 +1）' },
-        loras: {
-          type: 'array',
-          maxItems: 16,
-          description: '可选 LoRA 列表，每项为 { name, weight }',
-          items: {
-            type: 'object',
-            properties: {
-              name: { type: 'string', description: 'LoRA 文件名' },
-              weight: { type: 'number', minimum: -4, maximum: 4, description: '权重，默认 1.0' },
-            },
-            required: ['name'],
-            additionalProperties: false,
-          },
-        },
-        request_id: { type: 'string', description: '可选幂等请求编号；相同 request_id 重复提交会返回原任务而不重复生成' },
-        source: { type: 'object', description: '可选来源标记对象，原样保存' },
+        workflow_id: { type: 'string', description: '工作流编号' },
+        prompt: { type: 'string', description: '按声明填写提示词' },
+        params: { type: 'object', description: '工作流参数，未填写的使用声明默认值' },
+        inputs: { type: 'object', additionalProperties: { type: 'string' }, description: '输入名称到图片成品编号的映射' },
+        request_id: { type: 'string', description: '相同请求编号只生成一次' },
       },
-      ['prompt'],
+      ['workflow_id'],
       async (args, signal) => {
-        const requestId = typeof args.request_id === 'string' && args.request_id.trim()
-          ? args.request_id.trim()
-          : `req_${randomUUID().replaceAll('-', '').slice(0, 16)}`
-        const payload = validateJobSubmitPayload({
-          ...args,
-          request_id: requestId,
-          kind: 'image',
-          count: args.count ?? 1,
+        const body = validateJobSubmitPayload({
+          ...args, request_id: args.request_id ?? randomUUID(), source: { by: 'vora' },
         })
-        return core.callJson('/v1/jobs', { method: 'POST', json: payload, signal })
+        const res = await core.callJson('/v1/jobs', { method: 'POST', json: body, signal })
+        return kind === 'video' ? { ...res, job: res.jobs[0] } : res
       },
-    ),
-
-    makeTool(
-      'win_aigc_generate_video',
-      '基于成品库里的一张图片提交本地图生视频任务（每次 1 段）。提交后立即返回 batch_id 和 job_id，不阻塞等待渲染完成；之后用 win_aigc_jobs 查询进度。',
-      {
-        input_asset_id: { type: 'string', description: '首帧图片成品编号（来自生图任务或 win_aigc_assets）' },
-        prompt: { type: 'string', description: '视频画面动作与音频提示词' },
-        workflow_id: { type: 'string', description: '可选视频工作流编号（默认 minimax_h3_i2v）' },
-        width: { type: 'integer', minimum: 64, maximum: 4096, description: '可选视频宽度（默认 768）' },
-        height: { type: 'integer', minimum: 64, maximum: 4096, description: '可选视频高度（默认 1344）' },
-        frames: { type: 'integer', minimum: 1, maximum: 512, description: '可选总帧数（推荐 97 或 121）' },
-        shift: { type: 'string', description: '可选时间偏移参数（默认 7/3）' },
-        audio: { type: 'string', enum: ['generate', 'none'], description: '音频模式：generate（默认带音频）或 none' },
-        seed: { type: 'integer', minimum: 0, description: '可选随机种子' },
-        request_id: { type: 'string', description: '可选幂等请求编号' },
-        source: { type: 'object', description: '可选来源标记对象，原样保存' },
-      },
-      ['input_asset_id', 'prompt'],
-      async (args, signal) => {
-        const requestId = typeof args.request_id === 'string' && args.request_id.trim()
-          ? args.request_id.trim()
-          : `req_${randomUUID().replaceAll('-', '').slice(0, 16)}`
-        const payload = validateJobSubmitPayload({
-          ...args,
-          request_id: requestId,
-          kind: 'video',
-          count: 1,
-        })
-        const res = await core.callJson('/v1/jobs', { method: 'POST', json: payload, signal })
-        return {
-          batch_id: res.batch_id,
-          deduplicated: res.deduplicated,
-          job: res.jobs?.[0] ?? null,
-          jobs: res.jobs ?? [],
-        }
-      },
-    ),
+    )),
 
     makeTool(
       'win_aigc_jobs',

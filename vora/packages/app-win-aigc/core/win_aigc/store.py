@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import copy
 import datetime
 import hashlib
 import json
@@ -20,8 +21,10 @@ from PIL import Image
 
 from win_aigc.errors import CoreError
 from win_aigc.gpu import retry_win_fs
+from win_aigc.workflows import WorkflowTemplate, canonical_json_hash, load_workflows, parse_template
+from win_aigc.workflows.parameters import safe_key
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 _UNSET: Any = object()
 
 _FORMAT_TO_EXT = {
@@ -43,6 +46,12 @@ CREATE TABLE IF NOT EXISTS job_requests (
     created_at REAL NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS workflow_snapshots (
+    workflow_hash TEXT PRIMARY KEY,
+    declaration TEXT NOT NULL,
+    template TEXT
+);
+
 CREATE TABLE IF NOT EXISTS jobs (
     id TEXT PRIMARY KEY,
     request_id TEXT NOT NULL UNIQUE,
@@ -51,7 +60,10 @@ CREATE TABLE IF NOT EXISTS jobs (
     engine TEXT NOT NULL,
     workflow_id TEXT NOT NULL,
     params TEXT NOT NULL,
-    input_asset_id TEXT,
+    inputs TEXT NOT NULL,
+    prompt TEXT NOT NULL,
+    workflow_hash TEXT,
+    engine_version TEXT,
     source TEXT,
     status TEXT NOT NULL,
     progress INTEGER NOT NULL DEFAULT 0,
@@ -186,6 +198,13 @@ def _decode_cursor(cursor: str) -> tuple[float, str]:
         raise CoreError("invalid_cursor", "分页游标格式无效", {"cursor": cursor}) from exc
 
 
+def _nearest_ratio(width: int, height: int) -> str | None:
+    if width <= 0 or height <= 0:
+        return None
+    ratios = {"9:16": 9/16, "16:9": 16/9, "1:1": 1, "3:4": 3/4, "4:3": 4/3}
+    return min(ratios, key=lambda key: abs(width / height - ratios[key]))
+
+
 def _escape_like(term: str) -> str:
     return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
@@ -214,11 +233,16 @@ class CoreStore:
             check_same_thread=False,
         )
         self._conn.row_factory = sqlite3.Row
+        self._conn.create_function("asset_ratio", 2, _nearest_ratio, deterministic=True)
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA busy_timeout=30000")
         self._conn.execute("PRAGMA foreign_keys=ON")
-        self._init_schema()
-        self.cleanup_temp_files()
+        try:
+            self._init_schema()
+            self.cleanup_temp_files()
+        except Exception:
+            self._conn.close()
+            raise
 
     def _next_ts(self) -> float:
         now = time.time()
@@ -244,22 +268,122 @@ class CoreStore:
                 )
             if 0 < current_version < SCHEMA_VERSION and self.db_path.is_file():
                 backup_path = self.db_path.with_name(f"{self.db_path.name}.v{current_version}.bak")
+                if backup_path.exists() or backup_path.is_symlink():
+                    backup_path = backup_path.with_name(f"{backup_path.name}.{uuid.uuid4().hex}")
                 bconn = sqlite3.connect(str(backup_path))
                 try:
                     self._conn.backup(bconn)
                 finally:
                     bconn.close()
 
-            cur.executescript(_SCHEMA_SQL)
-            # Upgrade existing v1 `jobs` tables that predate `asset_id` / `queue_reason`.
-            cols = {str(r[1]) for r in cur.execute("PRAGMA table_info(jobs)").fetchall()}
-            if "asset_id" not in cols:
-                cur.execute("ALTER TABLE jobs ADD COLUMN asset_id TEXT")
-            if "queue_reason" not in cols:
-                cur.execute("ALTER TABLE jobs ADD COLUMN queue_reason TEXT")
-            cur.execute("CREATE INDEX IF NOT EXISTS idx_jobs_updated ON jobs(updated_at)")
-            cur.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
-            self._conn.commit()
+            with self._conn:
+                cur.executescript("BEGIN IMMEDIATE;\n" + _SCHEMA_SQL)
+                cols = {str(r[1]) for r in cur.execute("PRAGMA table_info(jobs)")}
+                for column in ("asset_id", "queue_reason"):
+                    if column not in cols:
+                        cur.execute(f"ALTER TABLE jobs ADD COLUMN {column} TEXT")
+                if "input_asset_id" in cols:
+                    try:
+                        self._upgrade_legacy_jobs(cur)
+                    except (sqlite3.Error, ValueError, TypeError, AttributeError, KeyError, CoreError) as exc:
+                        raise CoreError("migration_failed", "旧任务升级失败，已保留原数据库和备份") from exc
+                cur.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+
+    def _save_snapshot(self, template: WorkflowTemplate) -> None:
+        self._conn.execute(
+            "INSERT OR IGNORE INTO workflow_snapshots VALUES (?, ?, ?)",
+            (template.content_hash, json.dumps(template.to_option_dict(), ensure_ascii=False),
+             json.dumps(template.snapshot(), ensure_ascii=False)),
+        )
+
+    def _upgrade_legacy_jobs(self, cur: sqlite3.Cursor) -> None:
+        """Convert each v1/v2 submission once, including video frames and typed switch values."""
+        cur.execute("ALTER TABLE jobs ADD COLUMN inputs TEXT NOT NULL DEFAULT '{}'")
+        cur.execute("ALTER TABLE jobs ADD COLUMN prompt TEXT NOT NULL DEFAULT ''")
+        cur.execute("ALTER TABLE jobs ADD COLUMN workflow_hash TEXT")
+        cur.execute("ALTER TABLE jobs ADD COLUMN engine_version TEXT")
+        templates = {t.id: t for t in load_workflows() if not t.reason}
+        aliases = {"mock_image": "krea2_turbo", "mock_video": "minimax_h3_i2v"}
+        for row in self._conn.execute("SELECT *, COUNT(*) OVER (PARTITION BY batch_id) AS qty FROM jobs"):
+            raw = json.loads(row["params"])
+            workflow_id = aliases.get(row["workflow_id"], row["workflow_id"])
+            tpl = templates.get(workflow_id)
+            prompt = raw.pop("prompt", "")
+            version = raw.pop("engine_version", "")
+            inputs = {"frame": row["input_asset_id"]} if row["input_asset_id"] else {}
+            if tpl:
+                # v2 accepted custom dimensions and sampler names. Extend only this snapshot.
+                spec = copy.deepcopy(tpl.spec)
+                params = {}
+                for item in spec["params"]:
+                    key = item["key"]
+                    if item["type"] == "ratio":
+                        size = [raw.get("width"), raw.get("height")]
+                        params[key] = next((r[0] for r in item["options"] if r[1:] == size),
+                                           f"{size[0]}×{size[1]}" if all(size) else item["default"])
+                        if all(size) and params[key] not in [r[0] for r in item["options"]]:
+                            item["options"].append([params[key], *size])
+                    elif item["type"] == "count":
+                        params[key] = row["qty"]
+                    elif key in raw:
+                        value = raw[key]
+                        if item["type"] == "switch":
+                            value = value == item["values"][0]
+                        elif item["type"] == "choice":
+                            value = str(value)
+                            if value not in [option[0] for option in item["options"]]:
+                                item["options"].append([value, value])
+                        params[key] = value
+                legacy = parse_template(spec, tpl.graph)
+                self._save_snapshot(legacy)
+                digest = legacy.content_hash
+            else:
+                digest = raw.pop("workflow_hash", None) or canonical_json_hash({"legacy": workflow_id})
+                params = raw
+                declaration = {"id": workflow_id, "name": workflow_id, "kind": row["kind"],
+                               "inputs": [], "prompt": {"hint": ""}, "params": [
+                                   {"key": k, "label": k, "type": "text"} for k in params if safe_key(k)]}
+                cur.execute("INSERT OR IGNORE INTO workflow_snapshots VALUES (?, ?, NULL)",
+                            (digest, json.dumps(declaration, ensure_ascii=False)))
+            cur.execute("""UPDATE jobs SET workflow_id=?, workflow_hash=?, engine_version=?, prompt=?,
+                           params=?, inputs=? WHERE id=?""",
+                        (workflow_id, digest, version, prompt, json.dumps(params, ensure_ascii=False),
+                         json.dumps(inputs), row["id"]))
+        cur.execute("ALTER TABLE jobs DROP COLUMN input_asset_id")
+
+    def _declaration(self, digest: str | None) -> dict[str, Any] | None:
+        row = self._conn.execute("SELECT declaration FROM workflow_snapshots WHERE workflow_hash=?", (digest,)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def job_template(self, job: dict[str, Any]) -> WorkflowTemplate:
+        """Only the enqueue-time graph may run, even if its source file was replaced."""
+        with self._lock:
+            row = self._conn.execute("SELECT template FROM workflow_snapshots WHERE workflow_hash=?",
+                                     (job["workflow_hash"],)).fetchone()
+        if not row or not row[0]:
+            raise CoreError("workflow_not_found", "找不到提交任务时的工作流，请重新编辑")
+        snapshot = json.loads(row[0])
+        template = parse_template(snapshot["spec"], snapshot["graph"], own=snapshot["own"])
+        if template.content_hash != job["workflow_hash"] or template.id != job["workflow_id"]:
+            raise CoreError("invalid_workflow", "任务的工作流记录已损坏")
+        return template
+
+    def input_paths(self, template: WorkflowTemplate, inputs: dict[str, str]) -> dict[str, pathlib.Path]:
+        paths = {}
+        for slot in template.spec["inputs"]:
+            key, label = slot["key"], slot["label"]
+            if key not in inputs:
+                continue
+            asset_id = inputs[key]
+            if not safe_key(asset_id):
+                raise CoreError("invalid_params", f"{label}成品编号无效")
+            asset = self.get_asset(asset_id)
+            if not asset:
+                raise CoreError("asset_not_found", f"找不到{label}，请重新选择")
+            if asset["kind"] != "image":
+                raise CoreError("invalid_params", f"{label}必须是图片")
+            paths[key] = self.resolve_asset_path(asset)
+        return paths
 
     def cleanup_temp_files(self) -> int:
         """Remove stale temporary files inside the assets temp directory."""
@@ -294,8 +418,7 @@ class CoreStore:
             self._conn.execute("DELETE FROM meta WHERE key = ?", (key,))
             self._conn.commit()
 
-    @staticmethod
-    def _row_to_job(row: sqlite3.Row) -> dict[str, Any]:
+    def _row_to_job(self, row: sqlite3.Row) -> dict[str, Any]:
         return {
             "id": row["id"],
             "request_id": row["request_id"],
@@ -304,10 +427,14 @@ class CoreStore:
             "engine": row["engine"],
             "workflow_id": row["workflow_id"],
             "params": json.loads(row["params"]),
-            "input_asset_id": row["input_asset_id"],
+            "inputs": json.loads(row["inputs"]),
+            "prompt": row["prompt"],
+            "workflow_hash": row["workflow_hash"],
+            "workflow": self._declaration(row["workflow_hash"]),
+            "engine_version": row["engine_version"],
             "source": json.loads(row["source"]) if row["source"] else None,
             "status": row["status"],
-            "progress": row["progress"],
+            "progress": None if row["progress"] < 0 else row["progress"],
             "engine_ref": row["engine_ref"],
             "asset_id": row["asset_id"],
             "queue_reason": row["queue_reason"],
@@ -329,7 +456,9 @@ class CoreStore:
         engine: str,
         workflow_id: str,
         params: dict[str, Any],
-        input_asset_id: str | None = None,
+        inputs: dict[str, str] | None = None,
+        prompt: str = "",
+        template: WorkflowTemplate | None = None,
         source: dict[str, Any] | None = None,
         status: str = "queued",
     ) -> dict[str, Any]:
@@ -339,12 +468,14 @@ class CoreStore:
             req_id = request_id or f"req_{uuid.uuid4().hex[:12]}"
             bid = batch_id or f"bat_{uuid.uuid4().hex[:10]}"
             with self._conn:
+                if template:
+                    self._save_snapshot(template)
                 self._conn.execute(
                     """
                     INSERT INTO jobs (
                         id, request_id, batch_id, kind, engine, workflow_id, params,
-                        input_asset_id, source, status, progress, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+                        inputs, prompt, workflow_hash, source, status, progress, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
                     """,
                     (
                         jid,
@@ -354,7 +485,9 @@ class CoreStore:
                         engine,
                         workflow_id,
                         json.dumps(params, ensure_ascii=False),
-                        input_asset_id,
+                        json.dumps(inputs or {}),
+                        prompt,
+                        template.content_hash if template else None,
                         json.dumps(source, ensure_ascii=False) if source is not None else None,
                         status,
                         now,
@@ -395,6 +528,7 @@ class CoreStore:
         request_id: str,
         batch_id: str | None = None,
         items: list[dict[str, Any]],
+        template: WorkflowTemplate,
     ) -> tuple[str, list[dict[str, Any]], bool]:
         """Atomically enqueue 1..N jobs under one idempotent request_id.
 
@@ -409,6 +543,7 @@ class CoreStore:
             bid = batch_id or f"bat_{uuid.uuid4().hex[:10]}"
             created_ids: list[str] = []
             with self._conn:
+                self._save_snapshot(template)
                 req_ts = self._next_ts()
                 self._conn.execute(
                     "INSERT INTO job_requests (request_id, batch_id, created_at) VALUES (?, ?, ?)",
@@ -422,8 +557,8 @@ class CoreStore:
                         """
                         INSERT INTO jobs (
                             id, request_id, batch_id, kind, engine, workflow_id, params,
-                            input_asset_id, source, status, progress, created_at, updated_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', 0, ?, ?)
+                            inputs, prompt, workflow_hash, source, status, progress, created_at, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', 0, ?, ?)
                         """,
                         (
                             jid,
@@ -433,7 +568,9 @@ class CoreStore:
                             str(item["engine"]),
                             str(item["workflow_id"]),
                             json.dumps(item["params"], ensure_ascii=False),
-                            item.get("input_asset_id"),
+                            json.dumps(item["inputs"]),
+                            item["prompt"],
+                            template.content_hash,
                             json.dumps(item["source"], ensure_ascii=False)
                             if item.get("source") is not None
                             else None,
@@ -450,7 +587,8 @@ class CoreStore:
         job_id: str,
         *,
         status: str | None = None,
-        progress: int | None = None,
+        progress: Any = _UNSET,
+        engine_version: str | None = None,
         engine_ref: Any = _UNSET,
         asset_id: Any = _UNSET,
         queue_reason: Any = _UNSET,
@@ -466,9 +604,12 @@ class CoreStore:
             if status is not None:
                 fields.append("status = ?")
                 values.append(status)
-            if progress is not None:
+            if engine_version is not None:
+                fields.append("engine_version = ?")
+                values.append(engine_version)
+            if progress is not _UNSET:
                 fields.append("progress = ?")
-                values.append(int(progress))
+                values.append(-1 if progress is None else int(progress))
             if engine_ref is not _UNSET:
                 fields.append("engine_ref = ?")
                 values.append(engine_ref)
@@ -549,6 +690,26 @@ class CoreStore:
                 args,
             ).fetchall()
             return [self._row_to_job(r) for r in rows]
+
+    def list_batches(self, *, cursor: str | None = None, limit: int = 20) -> dict[str, Any]:
+        """Page entire batches newest first, retaining submission order within each batch."""
+        limit = min(100, max(1, limit))
+        having, args = "", []
+        if cursor:
+            stamp, batch_id = _decode_cursor(cursor)
+            having = "HAVING (MIN(created_at), batch_id) < (?, ?)"
+            args.extend([stamp, batch_id])
+        with self._lock:
+            rows = self._conn.execute(
+                f"""SELECT batch_id, MIN(created_at) AS t FROM jobs GROUP BY batch_id
+                    {having} ORDER BY t DESC, batch_id DESC LIMIT ?""", [*args, limit + 1]).fetchall()
+            batches = []
+            for row in rows[:limit]:
+                jobs = self._conn.execute(
+                    "SELECT * FROM jobs WHERE batch_id=? ORDER BY created_at, rowid", (row["batch_id"],))
+                batches.append({"batch_id": row["batch_id"], "jobs": [self._row_to_job(job) for job in jobs]})
+            next_cursor = _encode_cursor(rows[limit-1]["t"], rows[limit-1]["batch_id"]) if len(rows) > limit else None
+            return {"batches": batches, "next_cursor": next_cursor}
 
     def count_jobs_by_status(self) -> dict[str, int]:
         with self._lock:
@@ -752,13 +913,26 @@ class CoreStore:
             row = self._conn.execute(query, (asset_id,)).fetchone()
             if not row:
                 return None
-            return self._row_to_asset(row)
+            return self._asset_metadata(row)
+
+    def _asset_metadata(self, row: sqlite3.Row) -> dict[str, Any]:
+        asset = self._row_to_asset(row)
+        job = self.get_job(row["job_id"]) if row["job_id"] else None
+        if job:
+            for key in ("prompt", "workflow_id", "workflow_hash", "workflow", "params", "inputs", "engine", "source", "batch_id"):
+                asset[key] = job[key]
+        return asset
 
     def list_assets(
         self,
         *,
         kind: str | None = None,
         query: str | None = None,
+        workflow_id: str | None = None,
+        lora: str | None = None,
+        ratio: str | None = None,
+        source: str | None = None,
+        origin: str | None = None,
         created_after: float | None = None,
         created_before: float | None = None,
         deleted: str = "exclude",
@@ -781,6 +955,33 @@ class CoreStore:
                     raise CoreError("invalid_params", f"无效的成品类型：{kind}")
                 clauses.append("a.kind = ?")
                 args.append(kind)
+            if origin:
+                if origin not in ("imported", "generated"):
+                    raise CoreError("invalid_params", "成品来源无效")
+                clauses.append("a.origin = ?")
+                args.append(origin)
+            if workflow_id:
+                clauses.append("j.workflow_id = ?")
+                args.append(workflow_id)
+            if source:
+                if source not in ("me", "vora"):
+                    raise CoreError("invalid_params", "提交来源无效")
+                clauses.append("COALESCE(json_extract(j.source, '$.by'), 'me') = ?")
+                args.append(source)
+            if lora:
+                lo = """SELECT 1 FROM json_each(w.declaration, '$.params') AS p,
+                         json_each(j.params, '$."' || json_extract(p.value, '$.key') || '"') AS l
+                         WHERE json_extract(p.value, '$.type') = 'loras'"""
+                if lora == "none":
+                    clauses.append(f"NOT EXISTS ({lo})")
+                else:
+                    clauses.append(f"EXISTS ({lo} AND json_extract(l.value, '$.name') = ?)")
+                    args.append(lora)
+            if ratio:
+                clauses.append("""COALESCE((SELECT json_extract(j.params, '$."' || json_extract(p.value, '$.key') || '"')
+                    FROM json_each(w.declaration, '$.params') p WHERE json_extract(p.value, '$.type')='ratio'),
+                    asset_ratio(a.width, a.height)) = ?""")
+                args.append(ratio)
             if created_after is not None:
                 clauses.append("a.created_at >= ?")
                 args.append(float(created_after))
@@ -789,7 +990,7 @@ class CoreStore:
                 args.append(float(created_before))
             if query is not None and query.strip():
                 escaped = f"%{_escape_like(query.strip())}%"
-                clauses.append("(j.params LIKE ? ESCAPE '\\' OR j.workflow_id LIKE ? ESCAPE '\\')")
+                clauses.append("(j.prompt LIKE ? ESCAPE '\\' OR j.workflow_id LIKE ? ESCAPE '\\')")
                 args.extend([escaped, escaped])
             if cursor:
                 c_ts, c_id = _decode_cursor(cursor)
@@ -801,11 +1002,9 @@ class CoreStore:
             args.append(clamped + 1)
             rows = self._conn.execute(
                 f"""
-                SELECT a.*, j.params AS job_params, j.workflow_id AS job_workflow_id,
-                       j.engine AS job_engine, j.input_asset_id AS job_input_asset_id,
-                       j.source AS job_source
-                FROM assets a
+                SELECT a.* FROM assets a
                 LEFT JOIN jobs j ON a.job_id = j.id
+                LEFT JOIN workflow_snapshots w ON w.workflow_hash = j.workflow_hash
                 {where}
                 ORDER BY a.created_at DESC, a.id DESC
                 LIMIT ?
@@ -815,23 +1014,7 @@ class CoreStore:
 
             has_more = len(rows) > clamped
             page_rows = rows[:clamped]
-            items: list[dict[str, Any]] = []
-            for row in page_rows:
-                asset = self._row_to_asset(row)
-                if row["job_params"]:
-                    jparams = json.loads(row["job_params"])
-                    asset["prompt"] = str(jparams.get("prompt", ""))
-                    asset["workflow_id"] = row["job_workflow_id"]
-                    asset["engine"] = row["job_engine"]
-                    asset["input_asset_id"] = row["job_input_asset_id"]
-                    asset["source"] = json.loads(row["job_source"]) if row["job_source"] else None
-                else:
-                    asset["prompt"] = ""
-                    asset["workflow_id"] = None
-                    asset["engine"] = None
-                    asset["input_asset_id"] = None
-                    asset["source"] = None
-                items.append(asset)
+            items = [self._asset_metadata(row) for row in page_rows]
 
             next_cursor = (
                 _encode_cursor(float(page_rows[-1]["created_at"]), str(page_rows[-1]["id"]))

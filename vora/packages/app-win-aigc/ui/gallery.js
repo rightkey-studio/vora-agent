@@ -23,7 +23,7 @@ function LiveJobCard({ job, width, height, busyId, onCancel, onRetry, onDismissF
   const status = job.status
   const pct = Math.max(0, Math.min(100, Math.round(Number(job.progress) || 0)))
   const params = job.params || {}
-  const dims = params.width && params.height ? `${params.width}×${params.height}` : ''
+  const dims = params.ratio || ''
   const isRunning = status === 'running'
   const isQueued = status === 'queued'
   const isFailed = status === 'failed'
@@ -41,7 +41,7 @@ function LiveJobCard({ job, width, height, busyId, onCancel, onRetry, onDismissF
     'data-status': status,
     'data-vora-orbit': isRunning ? 'on' : undefined,
     style: { width: `${Math.round(width)}px`, height: `${Math.round(height)}px` },
-    'aria-label': `${statusText}：${params.prompt || ''}`,
+    'aria-label': `${statusText}：${job.prompt || ''}`,
   },
   h('div', { className: 'wa-job-head' },
     h('span', { className: 'wa-job-state', 'data-status': status },
@@ -68,8 +68,8 @@ function LiveJobCard({ job, width, height, busyId, onCancel, onRetry, onDismissF
     isFailed
       ? h('p', { className: 'wa-job-error' }, job.error_detail || '生成未完成，请重试')
       : null,
-    params.prompt
-      ? h('p', { className: 'wa-job-prompt' }, params.prompt)
+    job.prompt
+      ? h('p', { className: 'wa-job-prompt' }, job.prompt)
       : null),
 
   h('div', { className: 'wa-job-foot' },

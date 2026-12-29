@@ -1,0 +1,36 @@
+{
+  "id": "upscale",
+  "name": "高清放大",
+  "about": "只补清晰度，不改内容",
+  "model": null,
+  "engine": "mock",
+  "kind": "image",
+  "icon": "hd",
+  "inputs": [
+    {
+      "key": "source",
+      "label": "原图",
+      "type": "image",
+      "required": true
+    }
+  ],
+  "prompt": null,
+  "params": [
+    {
+      "key": "scale",
+      "label": "放大倍数",
+      "type": "choice",
+      "options": [
+        [
+          "2",
+          "2 倍"
+        ],
+        [
+          "4",
+          "4 倍"
+        ]
+      ],
+      "default": "2"
+    }
+  ]
+}

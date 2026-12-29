@@ -132,17 +132,17 @@ def _redact_path_strings(value: str) -> str:
     return out
 
 
-def _strip_paths(obj: Any) -> Any:
+def _strip_paths(obj: Any, *, details: bool = True) -> Any:
     if isinstance(obj, str):
         return _redact_path_strings(obj)
     if isinstance(obj, list):
-        return [_strip_paths(item) for item in obj]
+        return [_strip_paths(item, details=details) for item in obj]
     if isinstance(obj, dict):
         cleaned: dict[str, Any] = {}
         for key, val in obj.items():
-            if key in _REDACTED_DETAIL_KEYS:
+            if details and key in _REDACTED_DETAIL_KEYS:
                 continue
-            cleaned[key] = _strip_paths(val)
+            cleaned[key] = _strip_paths(val, details=details)
         return cleaned
     return obj
 
@@ -184,9 +184,13 @@ def _serialize_job(job: dict[str, Any]) -> dict[str, Any]:
         "kind": job["kind"],
         "engine": job["engine"],
         "workflow_id": job["workflow_id"],
-        "params": _strip_paths(job["params"]),
-        "input_asset_id": job["input_asset_id"],
-        "source": job["source"],
+        "params": _strip_paths(job["params"], details=False),
+        "inputs": job["inputs"],
+        "prompt": _redact_path_strings(job["prompt"]),
+        "workflow": _strip_paths(job["workflow"], details=False),
+        "workflow_hash": job["workflow_hash"],
+        "engine_version": job["engine_version"],
+        "source": _strip_paths(job["source"]),
         "status": job["status"],
         "progress": job["progress"],
         "engine_ref": job["engine_ref"],
@@ -220,9 +224,9 @@ def _serialize_asset(asset: dict[str, Any]) -> dict[str, Any]:
         "created_at": asset["created_at"],
         "deleted_at": asset["deleted_at"],
     }
-    for opt_key in ("prompt", "workflow_id", "engine", "input_asset_id", "source"):
+    for opt_key in ("prompt", "workflow_id", "engine", "inputs", "params", "source", "workflow", "workflow_hash", "batch_id"):
         if opt_key in asset:
-            out[opt_key] = asset[opt_key]
+            out[opt_key] = _strip_paths(asset[opt_key], details=False)
     return out
 
 
@@ -557,7 +561,7 @@ class CoreServer:
         loras: list[str] = []
         for eid, eng in self.engines.items():
             opt = eng.options().to_dict()
-            per_engine[eid] = _strip_paths(opt)
+            per_engine[eid] = _strip_paths(opt, details=False)
             workflows.extend(opt["workflows"])
             for k, v in opt["models"].items():
                 models[f"{eid}.{k}"] = list(v)
@@ -567,9 +571,9 @@ class CoreServer:
         return {
             "api_version": API_VERSION,
             "engines": per_engine,
-            "workflows": workflows,
-            "models": models,
-            "loras": loras,
+            "workflows": _strip_paths(workflows, details=False),
+            "models": _strip_paths(models, details=False),
+            "loras": _strip_paths(loras),
         }
 
     def _make_handler_class(self) -> type[http.server.BaseHTTPRequestHandler]:
@@ -680,6 +684,8 @@ class CoreServer:
                     raise CoreError("invalid_params", "请求体不能为空")
                 try:
                     parsed = json.loads(raw.decode("utf-8"))
+                    # Also reject non-finite numbers and unpaired UTF-16 surrogates before SQLite.
+                    json.dumps(parsed, ensure_ascii=False, allow_nan=False).encode("utf-8")
                 except Exception as exc:
                     raise CoreError("invalid_params", "请求体不是有效的 JSON") from exc
                 if not isinstance(parsed, dict):
@@ -839,29 +845,29 @@ class CoreServer:
                     self._send_json(200, _strip_paths(result))
                     return
 
+                if path == "/v1/batches":
+                    if method not in ("GET", "HEAD"):
+                        raise CoreError("method_not_allowed", "该接口仅支持 GET 请求")
+                    page = core.store.list_batches(cursor=query.get("cursor", [None])[0],
+                                                   limit=self._query_int(query, "limit", 20))
+                    for batch in page["batches"]:
+                        batch["jobs"] = [_serialize_job(job) for job in batch["jobs"]]
+                    self._send_json(200, page)
+                    return
+
                 # --- Jobs ---
                 if path == "/v1/jobs":
                     if method == "POST":
                         body = self._read_json(allow_empty=False)
+                        extra = body.keys() - {"request_id", "workflow_id", "prompt", "params", "inputs", "source"}
+                        if extra:
+                            raise CoreError("invalid_params", f"不支持的提交字段：{next(iter(extra))}")
+                        if not isinstance(body.get("params", {}), dict) or not isinstance(body.get("inputs", {}), dict):
+                            raise CoreError("invalid_params", "参数和输入图必须是对象")
                         result = core.queue.submit_jobs(
-                            request_id=str(body.get("request_id") or ""),
-                            kind=str(body.get("kind") or ""),
-                            prompt=str(body.get("prompt") or ""),
-                            count=body.get("count", 1),
-                            workflow_id=body.get("workflow_id"),
-                            width=body.get("width"),
-                            height=body.get("height"),
-                            steps=body.get("steps"),
-                            cfg=body.get("cfg"),
-                            sampler=body.get("sampler"),
-                            scheduler=body.get("scheduler"),
-                            loras=body.get("loras"),
-                            frames=body.get("frames"),
-                            shift=body.get("shift"),
-                            audio=body.get("audio"),
-                            seed=body.get("seed"),
-                            input_asset_id=body.get("input_asset_id"),
-                            source=body.get("source"),
+                            request_id=body.get("request_id"), workflow_id=body.get("workflow_id"),
+                            prompt=body.get("prompt", ""), params=body.get("params", {}),
+                            inputs=body.get("inputs", {}), source=body.get("source"),
                         )
                         status_code = 200 if result["deduplicated"] else 201
                         self._send_json(
@@ -911,10 +917,12 @@ class CoreServer:
                         self._send_json(200, {"job": _serialize_job(job)})
                         return
                     body = self._read_json(allow_empty=True)
+                    if body.keys() - {"request_id", "new_seed"}:
+                        raise CoreError("invalid_params", "重试只接受请求编号和重置种子选项")
                     result = core.queue.retry_job(
                         job_id,
                         request_id=body.get("request_id"),
-                        new_seed=bool(body.get("new_seed", False)),
+                        new_seed=body.get("new_seed", False),
                     )
                     status_code = 200 if result["deduplicated"] else 201
                     self._send_json(
@@ -972,6 +980,11 @@ class CoreServer:
                     page = core.store.list_assets(
                         kind=kind,
                         query=q_text,
+                        workflow_id=query.get("workflow_id", [None])[0],
+                        lora=query.get("lora", [None])[0],
+                        ratio=query.get("ratio", [None])[0],
+                        source=query.get("source", [None])[0],
+                        origin=query.get("origin", [None])[0],
                         created_after=since,
                         created_before=until,
                         deleted=deleted,

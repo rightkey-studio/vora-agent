@@ -1,87 +1,31 @@
 {
   "id": "z_image_turbo",
-  "name": "Z-Image Turbo 文生图",
+  "name": "文生图",
+  "about": "出图更快，能写中文字",
+  "model": {"id": "z_image_turbo", "name": "Z-Image Turbo"},
   "engine": "comfyui",
   "kind": "image",
+  "icon": "makeImage",
   "default": false,
   "graph_file": "z_image_turbo.json",
-  "defaults": {
-    "width": 768,
-    "height": 1344,
-    "steps": 8,
-    "cfg": 1.0,
-    "sampler": "res_multistep",
-    "scheduler": "simple"
-  },
-  "limits": {
-    "width": { "min": 512, "max": 1536, "multiple_of": 16 },
-    "height": { "min": 512, "max": 1536, "multiple_of": 16 },
-    "steps": { "min": 4, "max": 30 },
-    "cfg": { "min": 1.0, "max": 10.0 },
-    "max_loras": 4
-  },
-  "bindings": {
-    "prompt": ["20", "text"],
-    "width": ["22", "width"],
-    "height": ["22", "height"],
-    "seed": ["23", "seed"],
-    "steps": ["23", "steps"],
-    "cfg": ["23", "cfg"],
-    "sampler": ["23", "sampler_name"],
-    "scheduler": ["23", "scheduler"],
-    "filename_prefix": ["25", "filename_prefix"]
-  },
-  "lora_chain": {
-    "loader_class": "LoraLoaderModelOnly",
-    "model_source": ["1", 0],
-    "target_node": "4",
-    "target_field": "model",
-    "start_node_id": 100
-  },
-  "required_nodes": [
-    "UNETLoader",
-    "CLIPLoader",
-    "VAELoader",
-    "ModelSamplingAuraFlow",
-    "CLIPTextEncode",
-    "ConditioningZeroOut",
-    "EmptyLatentImage",
-    "KSampler",
-    "VAEDecode",
-    "SaveImage"
+  "inputs": [],
+  "prompt": {"hint": "想要什么画面", "required": true, "bind": ["20", "text"]},
+  "params": [
+    {"key": "ratio", "label": "比例", "type": "ratio", "options": [["9:16", 768, 1344], ["16:9", 1344, 768], ["1:1", 1024, 1024], ["3:4", 896, 1152], ["4:3", 1152, 896]], "default": "9:16", "bind": {"width": ["22", "width"], "height": ["22", "height"]}},
+    {"key": "count", "label": "数量", "type": "count", "min": 1, "max": 8, "default": 1, "short": "{}张"},
+    {"key": "loras", "label": "LoRA", "type": "loras", "max": 4},
+    {"key": "steps", "label": "步数", "type": "number", "min": 4, "max": 30, "step": 1, "default": 8, "group": "more", "bind": ["23", "steps"]},
+    {"key": "cfg", "label": "提示词强度", "type": "number", "min": 1, "max": 10, "step": 0.1, "default": 1, "group": "more", "bind": ["23", "cfg"]},
+    {"key": "sampler", "label": "采样器", "type": "choice", "options": [["euler", "Euler"], ["res_multistep", "RES 多步"], ["dpmpp_2m", "DPM++ 2M"]], "default": "res_multistep", "group": "more", "bind": ["23", "sampler_name"]},
+    {"key": "scheduler", "label": "调度器", "type": "choice", "options": [["simple", "Simple"], ["normal", "Normal"], ["karras", "Karras"]], "default": "simple", "group": "more", "bind": ["23", "scheduler"]},
+    {"key": "seed", "label": "随机种子", "type": "seed", "group": "more", "bind": ["23", "seed"]}
   ],
+  "lora_chain": {"loader_class": "LoraLoaderModelOnly", "model_source": ["1", 0], "target_node": "4", "target_field": "model", "start_node_id": 100},
+  "required_nodes": ["UNETLoader", "CLIPLoader", "VAELoader", "ModelSamplingAuraFlow", "CLIPTextEncode", "ConditioningZeroOut", "EmptyLatentImage", "KSampler", "VAEDecode", "SaveImage"],
   "required_models": [
-    {
-      "role": "unet",
-      "node_type": "UNETLoader",
-      "input_field": "unet_name",
-      "filename": "z_image_turbo_bf16.safetensors",
-      "target_dir": "models/diffusion_models"
-    },
-    {
-      "role": "clip",
-      "node_type": "CLIPLoader",
-      "input_field": "clip_name",
-      "filename": "qwen_3_4b.safetensors",
-      "target_dir": "models/text_encoders"
-    },
-    {
-      "role": "vae",
-      "node_type": "VAELoader",
-      "input_field": "vae_name",
-      "filename": "ae.safetensors",
-      "target_dir": "models/vae"
-    }
+    {"role": "unet", "node_type": "UNETLoader", "input_field": "unet_name", "filename": "z_image_turbo_bf16.safetensors", "target_dir": "models/diffusion_models"},
+    {"role": "clip", "node_type": "CLIPLoader", "input_field": "clip_name", "filename": "qwen_3_4b.safetensors", "target_dir": "models/text_encoders"},
+    {"role": "vae", "node_type": "VAELoader", "input_field": "vae_name", "filename": "ae.safetensors", "target_dir": "models/vae"}
   ],
-  "vram": {
-    "min_free_mib": 10240,
-    "measured": {
-      "gpu": "NVIDIA GeForce RTX 4060 Ti 16GB",
-      "resolution": "768x1344",
-      "steps": 8,
-      "peak_used_mib": 15287,
-      "after_release_free_mib": 13946,
-      "elapsed_s": 27.9
-    }
-  }
+  "vram": {"min_free_mib": 10240, "measured": {"gpu": "NVIDIA GeForce RTX 4060 Ti 16GB", "resolution": "768x1344", "steps": 8, "peak_used_mib": 15287, "after_release_free_mib": 13946, "elapsed_s": 27.9}}
 }

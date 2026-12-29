@@ -14,11 +14,13 @@ from typing import Any, Sequence
 
 from win_aigc.config import CoreConfig
 from win_aigc.doctor import run_doctor
-from win_aigc.engines.base import GenerateRequest, LoraItem
+from win_aigc.engines.base import GenerateRequest
 from win_aigc.errors import CoreError
 from win_aigc.runner import CoreRunner, build_engines
 from win_aigc.server import API_VERSION, CoreServer
 from win_aigc.store import CoreStore
+from win_aigc.workflows import get_workflow
+from win_aigc.workflows.parameters import resolve, split_batch
 
 
 def _configure_stdio_utf8() -> None:
@@ -29,20 +31,6 @@ def _configure_stdio_utf8() -> None:
                 reconfigure(encoding="utf-8", errors="replace")
             except Exception:
                 pass
-
-
-def _parse_lora_arg(raw: str) -> LoraItem:
-    if ":" in raw:
-        name, raw_weight = raw.rsplit(":", 1)
-        try:
-            weight = float(raw_weight)
-        except ValueError as exc:
-            raise CoreError(
-                "invalid_params",
-                f"LoRA 权重格式错误：{raw}（应为 文件名:权重，例如 style.safetensors:0.8）",
-            ) from exc
-        return LoraItem(name=name.strip(), weight=weight)
-    return LoraItem(name=raw.strip(), weight=1.0)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -70,29 +58,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p_opt = sub.add_parser("options", help="查看当前可用的工作流、模型与 LoRA 清单")
     p_opt.add_argument("--json", action="store_true", dest="as_json", default=argparse.SUPPRESS, help="以 JSON 格式输出")
 
-    p_img = sub.add_parser("image", help="文字生图")
-    p_img.add_argument("--prompt", required=True, help="生图提示词")
-    p_img.add_argument("--count", type=int, default=1, help="生成张数（1–8，默认 1）")
-    p_img.add_argument("--workflow", help="工作流编号（默认 krea2_turbo）")
-    p_img.add_argument("--width", type=int, help="图片宽度")
-    p_img.add_argument("--height", type=int, help="图片高度")
-    p_img.add_argument("--steps", type=int, help="采样步数")
-    p_img.add_argument("--cfg", type=float, help="CFG 强度")
-    p_img.add_argument("--seed", type=int, help="起始随机种子（多张时依次 +1）")
-    p_img.add_argument("--lora", action="append", default=[], help="挂载 LoRA（格式：文件名:权重，可重复）")
-    p_img.add_argument("--json", action="store_true", dest="as_json", default=argparse.SUPPRESS, help="以 JSON 格式输出")
-
-    p_vid = sub.add_parser("video", help="基于成品图生成视频")
-    p_vid.add_argument("--asset", required=True, help="首帧成品编号（asset_id）")
-    p_vid.add_argument("--prompt", required=True, help="视频动作与音频提示词")
-    p_vid.add_argument("--workflow", help="视频工作流编号（默认 minimax_h3_i2v）")
-    p_vid.add_argument("--width", type=int, help="视频宽度（默认 768）")
-    p_vid.add_argument("--height", type=int, help="视频高度（默认 1344）")
-    p_vid.add_argument("--frames", type=int, help="总帧数（97 或 121，默认 97）")
-    p_vid.add_argument("--shift", help="视频/音频时间偏移（默认 7/3）")
-    p_vid.add_argument("--audio", choices=["generate", "none"], help="音频模式（默认 generate）")
-    p_vid.add_argument("--seed", type=int, help="随机种子")
-    p_vid.add_argument("--json", action="store_true", dest="as_json", default=argparse.SUPPRESS, help="以 JSON 格式输出")
+    generate = sub.add_parser("generate", help="按工作流声明生成")
+    generate.add_argument("--workflow", required=True, help="工作流编号")
+    generate.add_argument("--prompt", default="", help="提示词")
+    generate.add_argument("--inputs", default="{}", help="输入名到成品编号的 JSON 对象")
+    generate.add_argument("--params", default="{}", help="工作流参数 JSON 对象")
+    generate.add_argument("--json", action="store_true", dest="as_json", default=argparse.SUPPRESS)
 
     p_imp = sub.add_parser("import", help="导入本地图片为成品，供图生视频引用")
     p_imp.add_argument("path", help="本地图片路径")
@@ -278,111 +249,36 @@ def run_cli(argv: Sequence[str] | None = None) -> int:
                     print(f"已导入图片：{asset['id']} ({asset['width']}x{asset['height']}) -> {out['file']}")
                 return 0
 
-            if args.command == "image":
-                count = int(args.count)
-                if count < 1 or count > 8:
-                    raise CoreError("invalid_params", f"单次生图张数须在 1–8 之间，当前为 {count}")
-                loras = tuple(_parse_lora_arg(raw) for raw in args.lora)
+            if args.command == "generate":
+                template = get_workflow(args.workflow, user_dir=config.data_dir / "workflows",
+                                        mock=config.engine_mode == "mock")
+                try:
+                    params, inputs = json.loads(args.params), json.loads(args.inputs)
+                except ValueError as exc:
+                    raise CoreError("invalid_params", "请用 JSON 对象填写参数和输入图") from exc
+                resolved = resolve(template.spec, args.prompt, params, inputs)
+                paths = store.input_paths(template, inputs)
                 batch_id = f"bat_{uuid.uuid4().hex[:10]}"
-                results: list[dict[str, Any]] = []
+                results = []
 
-                for idx in range(count):
-                    seed = (int(args.seed) + idx) if args.seed is not None else None
-                    req = GenerateRequest(
-                        kind="image",
-                        prompt=args.prompt,
-                        output_dir=store.temp_dir,
-                        workflow_id=args.workflow,
-                        seed=seed,
-                        width=args.width,
-                        height=args.height,
-                        steps=args.steps,
-                        cfg=args.cfg,
-                        loras=loras,
-                    )
+                def on_progress(progress: int | None, stage: str) -> None:
+                    if not as_json:
+                        prefix = f"{progress}% " if progress is not None else ""
+                        print(prefix + stage, file=sys.stderr, flush=True)
 
-                    def _log_prog(pct: int, stage: str, _i: int = idx) -> None:
-                        if not as_json:
-                            print(f"  [图 {_i + 1}/{count}] {pct:3d}% {stage}", file=sys.stderr, flush=True)
-
-                    res = runner.run_one(req, batch_id=batch_id, on_progress=_log_prog)
-                    results.append(
-                        {
-                            "job_id": res.job_id,
-                            "asset_id": res.asset["id"],
-                            "asset": res.asset,
-                            "file": str(res.asset_path),
-                            "engine": res.engine_id,
-                            "workflow_id": res.workflow_id,
-                            "metrics": res.metrics,
-                        }
-                    )
-
+                for item in split_batch(template.spec, resolved):
+                    req = GenerateRequest(template, args.prompt, store.temp_dir, item, paths)
+                    result = runner.run_one(req, inputs=inputs, batch_id=batch_id, on_progress=on_progress)
+                    results.append({
+                        "job_id": result.job_id, "asset_id": result.asset["id"],
+                        "asset": result.asset, "file": str(result.asset_path), "engine": result.engine_id,
+                        "workflow_id": result.workflow_id, "metrics": result.metrics, "inputs": inputs, "params": item,
+                    })
                 if as_json:
                     _print_json({"batch_id": batch_id, "items": results})
                 else:
-                    for item in results:
-                        m = item["metrics"]
-                        peak = f" 峰值显存={m['peak_used_mib']}MiB" if m.get("peak_used_mib") else ""
-                        print(
-                            f"生图完成: asset_id={item['asset_id']} ({item['asset']['width']}x{item['asset']['height']}) "
-                            f"耗时={m['elapsed_s']}s{peak}\n  文件: {item['file']}"
-                        )
-                return 0
-
-            if args.command == "video":
-                asset = store.get_asset(args.asset)
-                if asset is None:
-                    raise CoreError(
-                        "asset_not_found",
-                        f"找不到首帧成品：{args.asset}",
-                        {"asset_id": args.asset},
-                    )
-                if asset["kind"] != "image":
-                    raise CoreError(
-                        "invalid_params",
-                        f"图生视频的首帧必须是图片成品，{args.asset} 的类型为 {asset['kind']}",
-                    )
-                first_frame = store.resolve_asset_path(asset)
-                req = GenerateRequest(
-                    kind="video",
-                    prompt=args.prompt,
-                    output_dir=store.temp_dir,
-                    workflow_id=args.workflow,
-                    seed=args.seed,
-                    width=args.width,
-                    height=args.height,
-                    frames=args.frames,
-                    shift=args.shift,
-                    audio=args.audio,
-                    input_image_path=first_frame,
-                )
-
-                def _log_vprog(pct: int, stage: str) -> None:
-                    if not as_json:
-                        print(f"  [视频] {pct:3d}% {stage}", file=sys.stderr, flush=True)
-
-                res = runner.run_one(req, input_asset_id=asset["id"], on_progress=_log_vprog)
-                payload = {
-                    "job_id": res.job_id,
-                    "asset_id": res.asset["id"],
-                    "input_asset_id": asset["id"],
-                    "asset": res.asset,
-                    "file": str(res.asset_path),
-                    "engine": res.engine_id,
-                    "workflow_id": res.workflow_id,
-                    "metrics": res.metrics,
-                }
-                if as_json:
-                    _print_json(payload)
-                else:
-                    m = res.metrics
-                    peak = f" 峰值显存={m['peak_used_mib']}MiB" if m.get("peak_used_mib") else ""
-                    dur = f" 时长={res.asset['duration_ms'] / 1000:.2f}s" if res.asset.get("duration_ms") else ""
-                    print(
-                        f"视频完成: asset_id={res.asset['id']} ({res.asset['width']}x{res.asset['height']}{dur}) "
-                        f"耗时={m['elapsed_s']}s{peak}\n  文件: {res.asset_path}"
-                    )
+                    for output in results:
+                        print(f"生成完成：{output['asset_id']} 耗时 {output['metrics']['elapsed_s']} 秒 {output['file']}")
                 return 0
         finally:
             store.close()

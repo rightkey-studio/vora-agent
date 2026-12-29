@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pathlib
-import random
 import time
 import uuid
 from typing import Any, Callable
@@ -23,7 +22,7 @@ from win_aigc.engines.base import (
 )
 from win_aigc.errors import CoreError
 from win_aigc.gpu import GpuInfo, query_gpu, wait_for_vram_release
-from win_aigc.workflows import WorkflowTemplate, compile_comfyui_graph, get_workflow, load_workflows
+from win_aigc.workflows import MODEL_FIELDS, WorkflowTemplate, compile_comfyui_graph
 
 
 def _norm_model_name(name: str) -> str:
@@ -32,7 +31,10 @@ def _norm_model_name(name: str) -> str:
 
 def _extract_choice_list(node_info: dict[str, Any], field_name: str) -> list[str]:
     required = (node_info.get("input") or {}).get("required") or {}
-    spec = required.get(field_name)
+    spec = required.get(field_name) or (node_info.get("input", {}).get("optional") or {}).get(field_name)
+    if isinstance(spec, list) and len(spec) > 1 and spec[0] == "COMBO" and isinstance(spec[1], dict):
+        options = spec[1].get("options")
+        return [str(item) for item in options] if isinstance(options, list) else []
     if isinstance(spec, list) and spec and isinstance(spec[0], list):
         return [str(item) for item in spec[0]]
     return []
@@ -294,10 +296,20 @@ class ComfyUIEngine(Engine):
                         "message": f"缺少模型文件 {filename}（应放到 ComfyUI 的 {target_dir} 目录）",
                     }
                 )
+        if template.own:
+            for node in template.graph.values():
+                node_type = node["class_type"]
+                if node_type not in node_map:
+                    continue
+                for field, value in node["inputs"].items():
+                    if field in MODEL_FIELDS and value not in _extract_choice_list(node_map[node_type], field):
+                        if not any(item["name"] == value for item in missing):
+                            missing.append({"type": "model", "name": value, "workflow_id": template.id,
+                                            "message": f"缺少模型文件 {value}"})
         return missing
 
     def options(self) -> EngineOptions:
-        workflows = [tpl.to_option_dict() for tpl in load_workflows(engine=self.engine_id)]
+        workflows = [tpl.to_option_dict() for tpl in self.workflows()]
         models: dict[str, list[str]] = {}
         loras: list[str] = []
         try:
@@ -321,68 +333,6 @@ class ComfyUIEngine(Engine):
             loras=loras,
         )
 
-    def _resolve_params(self, template: WorkflowTemplate, request: GenerateRequest) -> dict[str, Any]:
-        defaults = template.defaults
-        limits = template.limits
-        prompt = request.prompt.strip()
-        if not prompt:
-            raise CoreError("invalid_params", "提示词不能为空")
-
-        width = int(request.width if request.width is not None else defaults["width"])
-        height = int(request.height if request.height is not None else defaults["height"])
-        steps = int(request.steps if request.steps is not None else defaults["steps"])
-        cfg = float(request.cfg if request.cfg is not None else defaults["cfg"])
-        sampler = str(request.sampler if request.sampler is not None else defaults["sampler"])
-        scheduler = str(request.scheduler if request.scheduler is not None else defaults["scheduler"])
-        seed = int(request.seed) if request.seed is not None else random.randint(1, 2**31 - 1)
-
-        for key, value in (("width", width), ("height", height)):
-            lim = limits.get(key) or {}
-            if value < int(lim.get("min", 64)) or value > int(lim.get("max", 4096)):
-                raise CoreError(
-                    "invalid_params",
-                    f"{key} 超出允许范围（{lim.get('min')}–{lim.get('max')}）：{value}",
-                    {"field": key, "value": value, "limits": lim},
-                )
-            mult = int(lim.get("multiple_of", 1))
-            if mult > 1 and value % mult != 0:
-                raise CoreError(
-                    "invalid_params",
-                    f"{key} 必须是 {mult} 的整数倍：{value}",
-                    {"field": key, "value": value, "multiple_of": mult},
-                )
-
-        step_lim = limits.get("steps") or {}
-        if steps < int(step_lim.get("min", 1)) or steps > int(step_lim.get("max", 100)):
-            raise CoreError(
-                "invalid_params",
-                f"步数 steps 超出允许范围（{step_lim.get('min')}–{step_lim.get('max')}）：{steps}",
-                {"field": "steps", "value": steps},
-            )
-
-        max_loras = int(limits.get("max_loras", 4))
-        if len(request.loras) > max_loras:
-            raise CoreError(
-                "invalid_params",
-                f"最多同时挂载 {max_loras} 个 LoRA，当前传入 {len(request.loras)} 个",
-                {"max_loras": max_loras, "count": len(request.loras)},
-            )
-
-        return {
-            "prompt": prompt,
-            "width": width,
-            "height": height,
-            "steps": steps,
-            "cfg": cfg,
-            "sampler": sampler,
-            "scheduler": scheduler,
-            "seed": seed,
-            "loras": [item.to_dict() for item in request.loras],
-            "models": {
-                str(m["role"]): str(m["filename"]) for m in template.required_models
-            },
-        }
-
     def validate(self, request: GenerateRequest) -> ValidationResult:
         if request.kind != "image":
             return ValidationResult(
@@ -390,8 +340,8 @@ class ComfyUIEngine(Engine):
                 error=CoreError("unsupported_kind", f"ComfyUI 引擎当前仅支持生图，不支持 {request.kind}"),
             )
         try:
-            template = get_workflow(request.workflow_id, engine=self.engine_id, kind="image")
-            resolved = self._resolve_params(template, request)
+            template = request.template
+            resolved = request.resolved()
         except CoreError as exc:
             return ValidationResult(ok=False, error=exc)
 
@@ -419,7 +369,8 @@ class ComfyUIEngine(Engine):
                     error=CoreError(code, summary, {"missing": missing}),
                 )
 
-            if request.loras:
+            lora_key = next((item["key"] for item in template.spec["params"] if item["type"] == "loras"), None)
+            if lora_key and resolved.get(lora_key):
                 lora_info = self._fetch_node_info(["LoraLoaderModelOnly"])
                 if "LoraLoaderModelOnly" not in lora_info:
                     return ValidationResult(
@@ -430,11 +381,12 @@ class ComfyUIEngine(Engine):
                         error=CoreError("node_missing", "缺少 ComfyUI 节点 LoraLoaderModelOnly"),
                     )
                 available_loras = _extract_choice_list(lora_info["LoraLoaderModelOnly"], "lora_name")
-                norm_map = {_norm_model_name(name): name for name in available_loras}
                 canonical_loras: list[dict[str, Any]] = []
-                for item in request.loras:
-                    matched = norm_map.get(_norm_model_name(item.name))
+                names = {_norm_model_name(name): name for name in available_loras}
+                for item in resolved[lora_key]:
+                    matched = names.get(_norm_model_name(item["name"]))
                     if matched is None:
+                        matched = item["name"]
                         return ValidationResult(
                             ok=False,
                             workflow_id=template.id,
@@ -442,12 +394,12 @@ class ComfyUIEngine(Engine):
                             min_free_vram_mib=template.min_free_vram_mib,
                             error=CoreError(
                                 "model_missing",
-                                f"缺少 LoRA 文件：{item.name}（应放到 ComfyUI 的 models/loras 目录）",
-                                {"lora": item.name, "target_dir": "models/loras"},
+                                f"缺少 LoRA 文件：{matched}（应放到 ComfyUI 的 models/loras 目录）",
+                                {"lora": matched, "target_dir": "models/loras"},
                             ),
                         )
-                    canonical_loras.append({"name": matched, "weight": float(item.weight)})
-                resolved["loras"] = canonical_loras
+                    canonical_loras.append({"name": matched, "weight": float(item["weight"])})
+                resolved[lora_key] = canonical_loras
         except CoreError as exc:
             return ValidationResult(ok=False, error=exc)
 
@@ -476,17 +428,25 @@ class ComfyUIEngine(Engine):
                 )
             self._sleep_fn(1.0)
 
-        template = get_workflow(validation.workflow_id, engine=self.engine_id, kind="image")
-        resolved = dict(validation.resolved_params)
+        template = request.template
+        resolved = validation.resolved_params
         probe = self.probe()
-        prefix = f"win_aigc_{uuid.uuid4().hex[:8]}"
-        compile_params = dict(resolved)
-        compile_params["filename_prefix"] = prefix
-        graph = compile_comfyui_graph(
-            template,
-            compile_params,
-            loras=resolved.get("loras") or [],
-        )
+        prefix = f"win_aigc_{request.client_tag or uuid.uuid4().hex}"
+        uploaded = {}
+        for idx, (key, path) in enumerate(request.inputs.items()):
+            name = f"{prefix}_{idx}_{uuid.uuid4().hex[:8]}{path.suffix}"
+            try:
+                with self._client(timeout_s=60) as client, path.open("rb") as image:
+                    response = client.post("/upload/image", files={"image": (name, image)}, data={"overwrite": "false"})
+                    response.raise_for_status()
+                    uploaded_name = response.json().get("name")
+                    if uploaded_name != name:
+                        raise CoreError("invalid_params", "ComfyUI 未确认接收输入图片")
+                    uploaded[key] = uploaded_name
+            except (OSError, httpx.HTTPError, ValueError, AttributeError) as exc:
+                raise CoreError("comfyui_submit_failed", "上传输入图片到 ComfyUI 失败") from exc
+        graph = compile_comfyui_graph(template, resolved, prompt=request.prompt,
+                                      inputs=uploaded, filename_prefix=prefix)
 
         extra_data: dict[str, Any] = {"win_aigc_client_id": self._client_id}
         if request.client_tag:
@@ -588,10 +548,14 @@ class ComfyUIEngine(Engine):
         for node_out in outputs.values():
             images = node_out.get("images") or []
             if images:
-                img = images[0]
+                img = next((i for i in images if i.get("type", "output") == "output"), None)
+                if img is None:
+                    continue
                 out_dir = pathlib.Path(str(ref.extra["output_dir"]))
                 ext = pathlib.Path(str(img["filename"])).suffix or ".png"
-                tmp_path = out_dir / f".tmp_comfy_{prompt_id}{ext}"
+                if ext.lower() not in {".png", ".jpg", ".jpeg", ".webp", ".bmp"}:
+                    raise CoreError("output_missing", "ComfyUI 未返回支持的图片文件")
+                tmp_path = out_dir / f".tmp_comfy_{uuid.uuid4().hex}{ext}"
                 saved = self._download_output_image(
                     filename=str(img["filename"]),
                     subfolder=str(img.get("subfolder", "")),
@@ -623,9 +587,9 @@ class ComfyUIEngine(Engine):
         prompt_id = ref.ref_id
         running, pending = self._get_queue_summary()
         if any(isinstance(item, list) and len(item) > 1 and str(item[1]) == prompt_id for item in running):
-            return PollResult(status="running", progress=55, stage="rendering")
+            return PollResult(status="running", progress=None, stage="rendering")
         if any(isinstance(item, list) and len(item) > 1 and str(item[1]) == prompt_id for item in pending):
-            return PollResult(status="running", progress=15, stage="queued")
+            return PollResult(status="running", progress=None, stage="queued")
 
         history = self._get_json(f"/history/{prompt_id}", timeout_s=10.0)
         if prompt_id in history:

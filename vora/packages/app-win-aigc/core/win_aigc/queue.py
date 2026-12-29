@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import pathlib
-import random
+import json
 import threading
 import time
 import uuid
 from typing import Any, Callable
 
-from win_aigc.engines.base import Engine, EngineJobRef, GenerateRequest, JobKind, LoraItem
+from win_aigc.engines.base import Engine, EngineJobRef, GenerateRequest
 from win_aigc.errors import CoreError
 from win_aigc.gpu import GpuInfo, query_gpu
 from win_aigc.runner import (
@@ -19,54 +18,10 @@ from win_aigc.runner import (
     prepare_gpu_for,
 )
 from win_aigc.store import CoreStore
+from win_aigc.workflows import WorkflowTemplate, get_workflow
+from win_aigc.workflows.parameters import check, resolve, safe_key, split_batch
 
 META_QUEUE_PAUSED = "queue_paused"
-
-
-def _parse_loras(raw_loras: Any) -> tuple[LoraItem, ...]:
-    if not raw_loras:
-        return ()
-    if not isinstance(raw_loras, list):
-        raise CoreError("invalid_params", "loras 参数必须是数组")
-    items: list[LoraItem] = []
-    for entry in raw_loras:
-        if not isinstance(entry, dict) or not str(entry.get("name", "")).strip():
-            raise CoreError("invalid_params", "LoRA 项必须包含非空的 name 字段")
-        try:
-            weight = float(entry.get("weight", 1.0))
-        except (TypeError, ValueError) as exc:
-            raise CoreError("invalid_params", f"LoRA 权重无效：{entry.get('weight')}") from exc
-        items.append(LoraItem(name=str(entry["name"]).strip(), weight=weight))
-    return tuple(items)
-
-
-def _request_from_job(
-    job: dict[str, Any],
-    *,
-    output_dir: pathlib.Path,
-    input_image_path: pathlib.Path | None,
-) -> GenerateRequest:
-    params = dict(job["params"])
-    loras = _parse_loras(params.get("loras"))
-    return GenerateRequest(
-        kind=job["kind"],
-        prompt=str(params.get("prompt", "")),
-        output_dir=output_dir,
-        workflow_id=job["workflow_id"],
-        seed=int(params["seed"]) if params.get("seed") is not None else None,
-        width=int(params["width"]) if params.get("width") is not None else None,
-        height=int(params["height"]) if params.get("height") is not None else None,
-        steps=int(params["steps"]) if params.get("steps") is not None else None,
-        cfg=float(params["cfg"]) if params.get("cfg") is not None else None,
-        sampler=str(params["sampler"]) if params.get("sampler") is not None else None,
-        scheduler=str(params["scheduler"]) if params.get("scheduler") is not None else None,
-        loras=loras,
-        frames=int(params["frames"]) if params.get("frames") is not None else None,
-        shift=str(params["shift"]) if params.get("shift") is not None else None,
-        audio=str(params["audio"]) if params.get("audio") is not None else None,
-        input_image_path=input_image_path,
-        client_tag=str(job["id"]),
-    )
 
 
 class JobQueue:
@@ -114,12 +69,6 @@ class JobQueue:
     def active_job_id(self) -> str | None:
         with self._state_lock:
             return self._active_job_id
-
-    def select_engine(self, kind: JobKind) -> Engine:
-        for engine in self.engines.values():
-            if kind in engine.supported_kinds:
-                return engine
-        raise CoreError("engine_not_found", f"没有支持 {kind} 的已注册引擎", {"kind": kind})
 
     def start(self) -> None:
         """Reconcile any crashed running jobs, then launch the background FIFO worker."""
@@ -319,135 +268,49 @@ class JobQueue:
         self,
         *,
         request_id: str,
-        kind: str,
-        prompt: str,
-        count: int = 1,
-        workflow_id: str | None = None,
-        width: int | None = None,
-        height: int | None = None,
-        steps: int | None = None,
-        cfg: float | None = None,
-        sampler: str | None = None,
-        scheduler: str | None = None,
-        loras: Any = None,
-        frames: int | None = None,
-        shift: str | None = None,
-        audio: str | None = None,
-        seed: int | None = None,
-        input_asset_id: str | None = None,
+        workflow_id: str,
+        prompt: str = "",
+        params: dict[str, Any] | None = None,
+        inputs: dict[str, str] | None = None,
         source: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Validate and idempotently enqueue 1..N generation jobs."""
-        req_id = str(request_id or "").strip()
-        if not req_id:
-            raise CoreError("invalid_params", "提交任务必须提供非空的 request_id")
-
+        """Resolve declarations before enqueue. Replays do not depend on a still-installed workflow."""
+        check(isinstance(request_id, str) and 0 < len(request_id.strip()) <= 128 and "\0" not in request_id and "#" not in request_id,
+              "请提供有效的请求编号")
+        req_id = request_id.strip()
         existing = self.store.find_jobs_by_request_id(req_id)
-        if existing is not None:
-            return {
-                "batch_id": existing[0],
-                "jobs": existing[1],
-                "deduplicated": True,
-            }
+        if existing:
+            return {"batch_id": existing[0], "jobs": existing[1], "deduplicated": True}
+        check(safe_key(workflow_id), "工作流编号无效")
+        template = get_workflow(workflow_id, user_dir=self.store.db_path.parent / "workflows",
+                                mock=any(e.simulates_all for e in self.engines.values()))
+        return self._enqueue(req_id, template, prompt, {} if params is None else params,
+                             {} if inputs is None else inputs, source)
 
-        if kind not in ("image", "video"):
-            raise CoreError("invalid_params", f"不支持的任务类型：{kind}（仅支持 image 或 video）")
-        job_kind: JobKind = kind  # type: ignore[assignment]
-
-        try:
-            n_count = int(count)
-        except (TypeError, ValueError) as exc:
-            raise CoreError("invalid_params", f"生成数量无效：{count}") from exc
-
-        if job_kind == "image":
-            if n_count < 1 or n_count > 8:
-                raise CoreError("invalid_params", f"单次生图张数须在 1–8 之间，当前为 {n_count}")
-        elif n_count != 1:
-            raise CoreError("invalid_params", f"单次图生视频仅支持提交 1 段，当前为 {n_count}")
-
-        if source is not None and not isinstance(source, dict):
-            raise CoreError("invalid_params", "source 字段必须是 JSON 对象")
-
-        parsed_loras = _parse_loras(loras)
-        input_image_path: pathlib.Path | None = None
-        if job_kind == "video":
-            if not input_asset_id or not str(input_asset_id).strip():
-                raise CoreError("invalid_params", "图生视频必须提供首帧成品编号 input_asset_id")
-            asset = self.store.get_asset(str(input_asset_id).strip())
-            if asset is None:
-                raise CoreError(
-                    "asset_not_found",
-                    f"找不到首帧成品：{input_asset_id}",
-                    {"asset_id": str(input_asset_id)},
-                )
-            if asset["kind"] != "image":
-                raise CoreError(
-                    "invalid_params",
-                    f"图生视频的首帧必须是图片成品，{input_asset_id} 的类型为 {asset['kind']}",
-                )
-            input_image_path = self.store.resolve_asset_path(asset)
-            input_asset_id = str(asset["id"])
-        else:
-            input_asset_id = None
-
-        engine = self.select_engine(job_kind)
-
-        # Fix concrete seeds at submission time so every persisted job records exact execution params.
-        base_seed = int(seed) if seed is not None else random.randint(1, 2**31 - 1 - n_count)
-        first_req = GenerateRequest(
-            kind=job_kind,
-            prompt=str(prompt or ""),
-            output_dir=self.store.temp_dir,
-            workflow_id=workflow_id,
-            seed=base_seed,
-            width=width,
-            height=height,
-            steps=steps,
-            cfg=cfg,
-            sampler=sampler,
-            scheduler=scheduler,
-            loras=parsed_loras,
-            frames=frames,
-            shift=shift,
-            audio=audio,
-            input_image_path=input_image_path,
-        )
-        validation = engine.validate(first_req)
+    def _enqueue(self, request_id: str, template: WorkflowTemplate, prompt: str, params: dict[str, Any],
+                 inputs: dict[str, str], source: dict[str, Any] | None, *, single: bool = False) -> dict[str, Any]:
+        check(source is None or (isinstance(source, dict) and source.get("by", "me") in ("me", "vora")
+                                 and len(json.dumps(source, ensure_ascii=False).encode()) <= 8192), "提交来源无效")
+        values = resolve(template.spec, prompt, params, inputs)
+        paths = self.store.input_paths(template, inputs)
+        engine = next((e for e in self.engines.values() if e.simulates_all or e.engine_id == template.engine), None)
+        if engine is None:
+            raise CoreError("engine_not_found", f"找不到工作流需要的引擎：{template.engine}")
+        validation = engine.validate(GenerateRequest(template, prompt, self.store.temp_dir, values, paths))
         if not validation.ok:
-            assert isinstance(validation.error, CoreError)
             raise validation.error
-
-        items: list[dict[str, Any]] = []
-        for idx in range(n_count):
-            item_seed = base_seed + idx if seed is not None else random.randint(1, 2**31 - 1)
-            if idx == 0:
-                item_seed = int(validation.resolved_params.get("seed", base_seed))
-            item_params = dict(validation.resolved_params)
-            item_params["seed"] = item_seed
-            item_params["workflow_hash"] = validation.workflow_hash
-            item_params["min_free_vram_mib"] = validation.min_free_vram_mib
-            items.append(
-                {
-                    "kind": job_kind,
-                    "engine": engine.engine_id,
-                    "workflow_id": validation.workflow_id,
-                    "params": item_params,
-                    "input_asset_id": input_asset_id,
-                    "source": source,
-                }
-            )
-
+        batch = [validation.resolved_params] if single else split_batch(template.spec, validation.resolved_params)
+        items = [
+            {"kind": template.kind, "engine": engine.engine_id, "workflow_id": template.id,
+             "params": item, "prompt": prompt, "inputs": inputs, "source": source}
+            for item in batch
+        ]
         batch_id, jobs, deduplicated = self.store.create_job_batch(
-            request_id=req_id,
-            items=items,
+            request_id=request_id, items=items, template=template,
         )
         if not deduplicated:
             self._wakeup.set()
-        return {
-            "batch_id": batch_id,
-            "jobs": jobs,
-            "deduplicated": deduplicated,
-        }
+        return {"batch_id": batch_id, "jobs": jobs, "deduplicated": deduplicated}
 
     def retry_job(
         self,
@@ -456,39 +319,27 @@ class JobQueue:
         request_id: str | None = None,
         new_seed: bool = False,
     ) -> dict[str, Any]:
-        """Create a brand-new queued job from an existing job's parameters; original stays intact."""
+        """Retry a single output with its original graph, inputs and resolved settings."""
         original = self.store.get_job(job_id)
         if original is None:
             raise CoreError("job_not_found", f"找不到任务：{job_id}", {"job_id": job_id})
-
+        check(request_id is None or (isinstance(request_id, str) and 0 < len(request_id.strip()) <= 128 and "#" not in request_id),
+              "请求编号无效")
+        check(type(new_seed) is bool, "重新生成种子的设置无效")
+        req_id = request_id.strip() if request_id else f"retry_{job_id}_{uuid.uuid4().hex[:8]}"
+        existing = self.store.find_jobs_by_request_id(req_id)
+        if existing:
+            return {"batch_id": existing[0], "job": existing[1][0], "jobs": existing[1], "deduplicated": True}
+        template = self.store.job_template(original)
         params = dict(original["params"])
-        req_id = (request_id or "").strip() or f"retry_{job_id}_{uuid.uuid4().hex[:8]}"
-        res = self.submit_jobs(
-            request_id=req_id,
-            kind=str(original["kind"]),
-            prompt=str(params.get("prompt", "")),
-            count=1,
-            workflow_id=str(original["workflow_id"]),
-            width=params.get("width"),
-            height=params.get("height"),
-            steps=params.get("steps"),
-            cfg=params.get("cfg"),
-            sampler=params.get("sampler"),
-            scheduler=params.get("scheduler"),
-            loras=params.get("loras"),
-            frames=params.get("frames"),
-            shift=params.get("shift"),
-            audio=params.get("audio"),
-            seed=None if new_seed else params.get("seed"),
-            input_asset_id=original.get("input_asset_id"),
-            source=original.get("source"),
-        )
-        return {
-            "batch_id": res["batch_id"],
-            "job": res["jobs"][0],
-            "jobs": res["jobs"],
-            "deduplicated": res["deduplicated"],
-        }
+        for item in template.spec["params"]:
+            key = item["key"]
+            if item["type"] == "count" and key in params and item["min"] == 1 and item.get("group") != "hidden":
+                params[key] = 1
+            if item["type"] == "seed" and new_seed:
+                params.pop(key, None)
+        result = self._enqueue(req_id, template, original["prompt"], params, original["inputs"], original["source"], single=True)
+        return {**result, "job": result["jobs"][0]}
 
     def cancel_job(self, job_id: str) -> dict[str, Any]:
         """Cancel a queued or running job and wait for engine confirmation when active."""
@@ -579,7 +430,10 @@ class JobQueue:
 
     def _set_queue_reason_if_changed(self, job: dict[str, Any], reason: str) -> None:
         if job.get("queue_reason") != reason:
-            self.store.update_job(str(job["id"]), queue_reason=reason)
+            with self._state_lock:
+                fresh = self.store.get_job(job["id"])
+                if fresh and fresh["status"] == "queued":
+                    self.store.update_job(job["id"], queue_reason=reason)
 
     def _attempt_start_job(self, job: dict[str, Any]) -> float:
         """Prepare GPU, transition queued -> running, submit, and poll to completion.
@@ -600,35 +454,10 @@ class JobQueue:
             )
             return 0.0
 
-        input_image_path: pathlib.Path | None = None
-        if job["kind"] == "video":
-            input_id = job.get("input_asset_id")
-            asset = self.store.get_asset(str(input_id)) if input_id else None
-            if asset is None:
-                self.store.update_job(
-                    job_id,
-                    status="failed",
-                    queue_reason=None,
-                    error_code="asset_not_found",
-                    error_detail=f"首帧图片已不存在或已被删除：{input_id}",
-                    finished_at=time.time(),
-                )
-                return 0.0
-            try:
-                input_image_path = self.store.resolve_asset_path(asset)
-            except CoreError as exc:
-                self.store.update_job(
-                    job_id,
-                    status="failed",
-                    queue_reason=None,
-                    error_code=exc.code,
-                    error_detail=exc.message,
-                    finished_at=time.time(),
-                )
-                return 0.0
-
-        min_free_mib = int(job["params"].get("min_free_vram_mib", 0))
         try:
+            template = self.store.job_template(job)
+            paths = self.store.input_paths(template, job["inputs"])
+            min_free_mib = template.min_free_vram_mib
             prepare_gpu_for(
                 self.store,
                 self.engines,
@@ -644,14 +473,11 @@ class JobQueue:
             if exc.code in ("engine_busy_external", "comfyui_busy_external"):
                 self._set_queue_reason_if_changed(job, exc.message)
                 return self._external_retry_interval_s
-            self.store.update_job(
-                job_id,
-                status="failed",
-                queue_reason=None,
-                error_code=exc.code,
-                error_detail=exc.message,
-                finished_at=time.time(),
-            )
+            with self._state_lock:
+                fresh = self.store.get_job(job_id)
+                if fresh and fresh["status"] == "queued":
+                    self.store.update_job(job_id, status="failed", queue_reason=None, error_code=exc.code,
+                                          error_detail=exc.message, finished_at=time.time())
             return 0.0
 
         # Re-verify state right before committing queued -> running.
@@ -665,6 +491,7 @@ class JobQueue:
             self.store.update_job(
                 job_id,
                 status="running",
+                progress=None,
                 queue_reason=None,
                 started_at=started_ts,
             )
@@ -677,25 +504,19 @@ class JobQueue:
             self.store.set_meta(META_LAST_GPU_ENGINE, engine.engine_id)
             self.store.set_meta(META_LAST_GPU_WORKFLOW, str(job["workflow_id"]))
 
-        req = _request_from_job(
-            job,
-            output_dir=self.store.temp_dir,
-            input_image_path=input_image_path,
-        )
+        req = GenerateRequest(template, job["prompt"], self.store.temp_dir, job["params"], paths, job_id)
 
         ref: EngineJobRef | None = None
         try:
             ref = engine.submit(req)
         except CoreError as exc:
             if exc.code in ("comfyui_busy_external", "engine_busy_external"):
-                # External task slipped in right before submit; keep queued cleanly.
-                self.store.update_job(
-                    job_id,
-                    status="queued",
-                    started_at=None,
-                    queue_reason=exc.message,
-                )
-                self._clear_active()
+                with self._state_lock:
+                    if job_id in self._cancel_requested:
+                        self.store.update_job(job_id, status="canceled", finished_at=time.time())
+                    else:
+                        self.store.update_job(job_id, status="queued", started_at=None, queue_reason=exc.message)
+                    self._clear_active()
                 return self._external_retry_interval_s
 
             # Ambiguous submit: check whether the engine actually received our tagged request.
@@ -728,11 +549,7 @@ class JobQueue:
             self._clear_active()
             return 0.0
 
-        updated_params = dict(job["params"])
-        updated_params.update(ref.resolved_params)
-        updated_params["workflow_hash"] = ref.workflow_hash or updated_params.get("workflow_hash", "")
-        updated_params["engine_version"] = ref.engine_version or updated_params.get("engine_version", "")
-        self.store.update_job(job_id, engine_ref=ref.ref_id, params=updated_params)
+        self.store.update_job(job_id, engine_ref=ref.ref_id, engine_version=ref.engine_version)
 
         with self._state_lock:
             self._active_ref = ref
@@ -776,8 +593,8 @@ class JobQueue:
             return
 
         thumb_source: pathlib.Path | None = None
-        if job["kind"] == "video" and job.get("input_asset_id"):
-            in_asset = self.store.get_asset(str(job["input_asset_id"]), include_deleted=True)
+        if job["kind"] == "video" and job["inputs"]:
+            in_asset = self.store.get_asset(next(iter(job["inputs"].values())), include_deleted=True)
             if in_asset is not None:
                 try:
                     thumb_source = self.store.resolve_asset_path(in_asset)
@@ -785,14 +602,15 @@ class JobQueue:
                     thumb_source = None
 
         try:
+            width, height = self.store.job_template(job).dimensions(job["params"]) if job.get("workflow_hash") else (0, 0)
             self.store.ingest_asset(
                 poll_res.output_path,
                 kind=str(job["kind"]),
                 origin="generated",
                 job_id=job_id,
                 move_source=True,
-                fallback_width=int(job["params"].get("width", 0)),
-                fallback_height=int(job["params"].get("height", 0)),
+                fallback_width=int(poll_res.media_info.get("width", width)),
+                fallback_height=int(poll_res.media_info.get("height", height)),
                 fallback_duration_ms=poll_res.media_info.get("duration_ms"),
                 thumb_source_path=thumb_source,
                 complete_job=True,
@@ -817,7 +635,7 @@ class JobQueue:
 
     def _run_poll_phase(self, job: dict[str, Any], engine: Engine, ref: EngineJobRef) -> None:
         job_id = str(job["id"])
-        last_progress = int(job.get("progress", 0))
+        last_progress = job["progress"]
         try:
             while not self._stop_event.is_set():
                 try:

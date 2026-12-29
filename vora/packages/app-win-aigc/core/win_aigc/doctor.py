@@ -250,10 +250,12 @@ def run_doctor(
                 details=comfy_probe.details,
             )
         )
-        comfy_workflows = load_workflows(engine="comfyui")
+        comfy_workflows = load_workflows(engine="comfyui", user_dir=config.data_dir / "workflows")
         ready_wf_ids: list[str] = []
         missing_all: list[dict[str, Any]] = []
         for wf in comfy_workflows:
+            if wf.reason:
+                continue
             missing = comfy.check_workflow_dependencies(wf)
             if not missing:
                 ready_wf_ids.append(wf.id)
@@ -335,6 +337,8 @@ def run_doctor(
         missing_tela: list[dict[str, Any]] = []
         ready_tela_ids: list[str] = []
         for wf in tela_workflows:
+            if wf.reason:
+                continue
             missing = tela.check_workflow_dependencies(wf, tela_doctor_data)
             if not missing:
                 ready_tela_ids.append(wf.id)

@@ -7,42 +7,38 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from win_aigc.workflows import WorkflowTemplate, load_workflows
+from win_aigc.workflows.parameters import check, resolve, split_batch
+
 JobKind = Literal["image", "video"]
 PollStatus = Literal["running", "succeeded", "failed", "canceled"]
 
 
 @dataclass(frozen=True)
-class LoraItem:
-    """LoRA weight binding: filename plus numeric strength only."""
-
-    name: str
-    weight: float = 1.0
-
-    def to_dict(self) -> dict[str, Any]:
-        return {"name": self.name, "weight": self.weight}
-
-
-@dataclass(frozen=True)
 class GenerateRequest:
-    """Normalized request passed to an engine's validate() and submit() methods."""
+    """One request with validated workflow metadata and app-resolved input paths."""
 
-    kind: JobKind
+    template: WorkflowTemplate
     prompt: str
     output_dir: pathlib.Path
-    workflow_id: str | None = None
-    seed: int | None = None
-    width: int | None = None
-    height: int | None = None
-    steps: int | None = None
-    cfg: float | None = None
-    sampler: str | None = None
-    scheduler: str | None = None
-    loras: tuple[LoraItem, ...] = ()
-    frames: int | None = None
-    shift: str | None = None
-    audio: str | None = None
-    input_image_path: pathlib.Path | None = None
+    params: dict[str, Any] = field(default_factory=dict)
+    inputs: dict[str, pathlib.Path] = field(default_factory=dict)
     client_tag: str | None = None
+
+    @property
+    def kind(self) -> JobKind:
+        return self.template.kind
+
+    def resolved(self) -> dict[str, Any]:
+        values = resolve(self.template.spec, self.prompt, self.params, self.inputs)
+        for slot in self.template.spec["inputs"]:
+            path = self.inputs.get(slot["key"])
+            if path is not None:
+                check(path.is_file(), f"找不到{slot['label']}文件")
+        if any(item["type"] == "seed" and values.get(item["key"]) in ("", None)
+               for item in self.template.spec["params"]):
+            return split_batch(self.template.spec, values)[0]
+        return values
 
 
 @dataclass(frozen=True)
@@ -117,7 +113,7 @@ class PollResult:
     """Point-in-time status of an active or completed engine job."""
 
     status: PollStatus
-    progress: int
+    progress: int | None
     stage: str = ""
     output_path: pathlib.Path | None = None
     media_info: dict[str, Any] = field(default_factory=dict)
@@ -150,6 +146,12 @@ class Engine(ABC):
     engine_id: str
     supported_kinds: tuple[JobKind, ...]
     uses_gpu: bool = True
+    user_dir: pathlib.Path | None = None
+    simulates_all: bool = False
+
+    def workflows(self) -> list[WorkflowTemplate]:
+        return load_workflows(engine=None if self.simulates_all else self.engine_id,
+                              user_dir=self.user_dir, mock=self.simulates_all)
 
     @abstractmethod
     def probe(self) -> EngineProbe:
@@ -196,8 +198,8 @@ class Engine(ABC):
             engine_id=self.engine_id,
             ref_id=ref_id,
             workflow_id=workflow_id,
-            workflow_hash=str(params.get("workflow_hash", "")),
-            engine_version=str(params.get("engine_version", "")),
+            workflow_hash="",
+            engine_version="",
             resolved_params=dict(params),
             extra={"output_dir": str(output_dir)},
         )

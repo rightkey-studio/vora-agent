@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import pathlib
-import random
 import re
 import subprocess
 import threading
@@ -34,7 +33,7 @@ from win_aigc.gpu import (
     retry_win_fs,
     subprocess_creationflags,
 )
-from win_aigc.workflows import WorkflowTemplate, get_workflow, load_workflows
+from win_aigc.workflows import WorkflowTemplate
 
 _PERF_PEAK_RE = re.compile(r"peak_vram=([0-9.]+)GiB")
 _PERF_TOTAL_RE = re.compile(r"total=([0-9.]+)s")
@@ -283,7 +282,7 @@ class TelaEngine(Engine):
         )
 
     def options(self) -> EngineOptions:
-        workflows = [tpl.to_option_dict() for tpl in load_workflows(engine=self.engine_id)]
+        workflows = [tpl.to_option_dict() for tpl in self.workflows()]
         models: dict[str, list[str]] = {}
         loras: list[str] = []
         try:
@@ -304,73 +303,6 @@ class TelaEngine(Engine):
             loras=loras,
         )
 
-    def _resolve_params(self, template: WorkflowTemplate, request: GenerateRequest) -> dict[str, Any]:
-        defaults = template.defaults
-        limits = template.limits
-
-        prompt = request.prompt.strip()
-        if not prompt:
-            raise CoreError("invalid_params", "视频提示词不能为空")
-        if request.input_image_path is None or not request.input_image_path.is_file():
-            raise CoreError(
-                "asset_not_found",
-                "找不到作为首帧的图片文件",
-                {"input_image_path": str(request.input_image_path or "")},
-            )
-
-        width = int(request.width if request.width is not None else defaults["width"])
-        height = int(request.height if request.height is not None else defaults["height"])
-        frames = int(request.frames if request.frames is not None else defaults["frames"])
-        shift = str(request.shift if request.shift is not None else defaults["shift"])
-        audio = str(request.audio if request.audio is not None else defaults["audio"])
-        seed = int(request.seed) if request.seed is not None else random.randint(1, 2**31 - 1)
-
-        for key, value in (("width", width), ("height", height)):
-            lim = limits.get(key) or {}
-            if value < int(lim.get("min", 256)) or value > int(lim.get("max", 2048)):
-                raise CoreError(
-                    "invalid_params",
-                    f"{key} 超出允许范围（{lim.get('min')}–{lim.get('max')}）：{value}",
-                    {"field": key, "value": value},
-                )
-            mult = int(lim.get("multiple_of", 1))
-            if mult > 1 and value % mult != 0:
-                raise CoreError(
-                    "invalid_params",
-                    f"{key} 必须是 {mult} 的整数倍：{value}",
-                    {"field": key, "value": value, "multiple_of": mult},
-                )
-
-        allowed_frames = [int(x) for x in (limits.get("frames_choices") or [97, 121])]
-        if frames not in allowed_frames:
-            raise CoreError(
-                "invalid_params",
-                f"帧数仅支持 {', '.join(str(x) for x in allowed_frames)}，当前传入 {frames}",
-                {"frames": frames, "allowed": allowed_frames},
-            )
-
-        allowed_audio = list(limits.get("audio_choices") or ["generate", "none"])
-        if audio not in allowed_audio:
-            raise CoreError(
-                "invalid_params",
-                f"音频模式仅支持 {', '.join(allowed_audio)}，当前传入 {audio}",
-                {"audio": audio, "allowed": allowed_audio},
-            )
-
-        return {
-            "prompt": prompt,
-            "width": width,
-            "height": height,
-            "frames": frames,
-            "shift": shift,
-            "audio": audio,
-            "seed": seed,
-            "checkpoint": str(defaults["checkpoint"]),
-            "text_encoder": str(defaults["text_encoder"]),
-            "lora": str(defaults.get("lora", "")),
-            "knots": str(defaults.get("knots", "")),
-        }
-
     def validate(self, request: GenerateRequest) -> ValidationResult:
         if request.kind != "video":
             return ValidationResult(
@@ -378,8 +310,8 @@ class TelaEngine(Engine):
                 error=CoreError("unsupported_kind", f"Tela 引擎当前仅支持图生视频，不支持 {request.kind}"),
             )
         try:
-            template = get_workflow(request.workflow_id, engine=self.engine_id, kind="video")
-            resolved = self._resolve_params(template, request)
+            template = request.template
+            resolved = request.resolved()
         except CoreError as exc:
             return ValidationResult(ok=False, error=exc)
 
@@ -468,9 +400,10 @@ class TelaEngine(Engine):
             assert isinstance(validation.error, CoreError)
             raise validation.error
 
-        assert request.input_image_path is not None
-        template = get_workflow(validation.workflow_id, engine=self.engine_id, kind="video")
-        resolved = dict(validation.resolved_params)
+        template = request.template
+        width, height = template.dimensions(validation.resolved_params)
+        resolved = {**template.spec["tela"], **template.engine_values(validation.resolved_params),
+                    "width": width, "height": height, "prompt": request.prompt}
         doctor_data = self.run_tela_doctor()
         version = str(doctor_data.get("version") or "unknown")
 
@@ -479,7 +412,7 @@ class TelaEngine(Engine):
         out_path = request.output_dir / f".tmp_{ref_id}.mp4"
         cmd = self.build_render_command(
             resolved,
-            input_image_path=request.input_image_path,
+            input_image_path=request.inputs["frame"],
             output_path=out_path,
         )
 
@@ -534,7 +467,7 @@ class TelaEngine(Engine):
             workflow_id=template.id,
             workflow_hash=template.content_hash,
             engine_version=version,
-            resolved_params=resolved,
+            resolved_params=validation.resolved_params,
             extra={"output_path": str(out_path)},
         )
 

@@ -22,7 +22,6 @@ from win_aigc.engines.base import (
     ValidationResult,
 )
 from win_aigc.errors import CoreError
-from win_aigc.workflows import canonical_json_hash
 
 
 def _box(box_type: bytes, payload: bytes) -> bytes:
@@ -53,6 +52,7 @@ class MockEngine(Engine):
     engine_id = "mock"
     supported_kinds: tuple[JobKind, ...] = ("image", "video")
     uses_gpu = False
+    simulates_all = True
 
     def __init__(self) -> None:
         self._jobs: dict[str, dict[str, Any]] = {}
@@ -70,67 +70,20 @@ class MockEngine(Engine):
     def options(self) -> EngineOptions:
         return EngineOptions(
             engine_id=self.engine_id,
-            workflows=[
-                {
-                    "id": "mock_image",
-                    "name": "Mock 文生图",
-                    "engine": "mock",
-                    "kind": "image",
-                    "default": True,
-                    "defaults": {"width": 768, "height": 1344, "steps": 8, "cfg": 1.0},
-                    "vram": {"min_free_mib": 0},
-                    "content_hash": canonical_json_hash({"id": "mock_image", "v": 1}),
-                },
-                {
-                    "id": "mock_video",
-                    "name": "Mock 图生视频",
-                    "engine": "mock",
-                    "kind": "video",
-                    "default": True,
-                    "defaults": {"width": 768, "height": 1344, "frames": 97, "shift": "7/3", "audio": "none"},
-                    "vram": {"min_free_mib": 0},
-                    "content_hash": canonical_json_hash({"id": "mock_video", "v": 1}),
-                },
-            ],
+            workflows=[tpl.to_option_dict() for tpl in self.workflows()],
             models={"mock": ["mock-model.safetensors"]},
-            loras=[],
+            loras=["demo.safetensors", "styles\\portrait.safetensors"],
         )
 
     def validate(self, request: GenerateRequest) -> ValidationResult:
-        if not request.prompt.strip():
-            return ValidationResult(ok=False, error=CoreError("invalid_params", "提示词不能为空"))
-        if request.kind == "video":
-            if request.input_image_path is None or not request.input_image_path.is_file():
-                return ValidationResult(
-                    ok=False,
-                    error=CoreError("asset_not_found", "找不到作为首帧的图片文件"),
-                )
-            wf_id = request.workflow_id or "mock_video"
-            resolved = {
-                "prompt": request.prompt.strip(),
-                "width": int(request.width or 768),
-                "height": int(request.height or 1344),
-                "frames": int(request.frames or 97),
-                "shift": str(request.shift or "7/3"),
-                "audio": str(request.audio or "none"),
-                "seed": int(request.seed if request.seed is not None else random.randint(1, 2**31 - 1)),
-            }
-        else:
-            wf_id = request.workflow_id or "mock_image"
-            resolved = {
-                "prompt": request.prompt.strip(),
-                "width": int(request.width or 768),
-                "height": int(request.height or 1344),
-                "steps": int(request.steps or 8),
-                "cfg": float(request.cfg or 1.0),
-                "seed": int(request.seed if request.seed is not None else random.randint(1, 2**31 - 1)),
-                "loras": [item.to_dict() for item in request.loras],
-            }
+        try:
+            resolved = request.resolved()
+        except CoreError as exc:
+            return ValidationResult(ok=False, error=exc)
         return ValidationResult(
             ok=True,
-            workflow_id=wf_id,
-            workflow_hash=canonical_json_hash({"id": wf_id, "v": 1}),
-            min_free_vram_mib=0,
+            workflow_id=request.template.id,
+            workflow_hash=request.template.content_hash,
             resolved_params=resolved,
         )
 
@@ -144,10 +97,18 @@ class MockEngine(Engine):
         request.output_dir.mkdir(parents=True, exist_ok=True)
         resolved = dict(validation.resolved_params)
 
+        w, h = request.template.dimensions(resolved)
+        if not w and request.inputs:
+            with Image.open(next(iter(request.inputs.values()))) as source:
+                factor = int(resolved.get("scale", 1))
+                w, h = source.width * factor, source.height * factor
+        if not w:
+            w, h = 768, 1344
+        if w * h > 40_000_000:
+            raise CoreError("invalid_params", "模拟生成的图片尺寸过大")
         if request.kind == "image":
             out_path = request.output_dir / f".tmp_{ref_id}.png"
-            w, h = int(resolved["width"]), int(resolved["height"])
-            rng = random.Random(int(resolved["seed"]))
+            rng = random.Random(resolved.get("seed", 0))
             bg = (rng.randint(24, 96), rng.randint(24, 96), rng.randint(40, 120))
             img = Image.new("RGB", (w, h), color=bg)
             draw = ImageDraw.Draw(img)
@@ -160,8 +121,8 @@ class MockEngine(Engine):
             duration_ms = int(round(frames * 1000 / 24.0))
             out_path.write_bytes(build_minimal_mp4_bytes(duration_ms=duration_ms))
             media_info = {
-                "width": int(resolved["width"]),
-                "height": int(resolved["height"]),
+                "width": w,
+                "height": h,
                 "duration_ms": duration_ms,
             }
 

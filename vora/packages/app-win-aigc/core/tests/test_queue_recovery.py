@@ -185,7 +185,7 @@ def test_crash_recovery_reattach_running_ingest_completed_and_mark_lost(tmp_path
     eng1 = ComfyUIEngine("http://127.0.0.1:8000", transport=httpx.MockTransport(backend.handler), gpu_query_fn=_gpu, external_queue_wait_s=0.0)
     q1 = JobQueue(store1, {"comfyui": eng1}, gpu_query_fn=_gpu, poll_interval_s=0.03)
     q1.start()
-    sub = q1.submit_jobs(request_id="req-rec-1", kind="image", prompt="crash running test")
+    sub = q1.submit_jobs(request_id="req-rec-1", workflow_id="krea2_turbo", prompt="crash running test")
     job1_id = sub["jobs"][0]["id"]
     _wait_until(lambda: (store1.get_job(job1_id) or {}).get("engine_ref") == "comfy-pid-1")
     # Simulate core restart (stop leaves ComfyUI running and DB status='running')
@@ -218,7 +218,7 @@ def test_crash_recovery_reattach_running_ingest_completed_and_mark_lost(tmp_path
     eng3 = ComfyUIEngine("http://127.0.0.1:8000", transport=httpx.MockTransport(backend.handler), gpu_query_fn=_gpu, external_queue_wait_s=0.0)
     q3 = JobQueue(store3, {"comfyui": eng3}, gpu_query_fn=_gpu, poll_interval_s=0.03)
     q3.start()
-    job2_id = q3.submit_jobs(request_id="req-rec-2", kind="image", prompt="finished offline")["jobs"][0]["id"]
+    job2_id = q3.submit_jobs(request_id="req-rec-2", workflow_id="krea2_turbo", prompt="finished offline")["jobs"][0]["id"]
     _wait_until(lambda: (store3.get_job(job2_id) or {}).get("engine_ref") == "comfy-pid-2")
     q3.stop()
     store3.close()
@@ -244,7 +244,7 @@ def test_crash_recovery_reattach_running_ingest_completed_and_mark_lost(tmp_path
     eng5 = ComfyUIEngine("http://127.0.0.1:8000", transport=httpx.MockTransport(backend.handler), gpu_query_fn=_gpu, external_queue_wait_s=0.0)
     q5 = JobQueue(store5, {"comfyui": eng5}, gpu_query_fn=_gpu, poll_interval_s=0.03)
     q5.start()
-    job3_id = q5.submit_jobs(request_id="req-rec-3", kind="image", prompt="lost job")["jobs"][0]["id"]
+    job3_id = q5.submit_jobs(request_id="req-rec-3", workflow_id="krea2_turbo", prompt="lost job")["jobs"][0]["id"]
     _wait_until(lambda: (store5.get_job(job3_id) or {}).get("engine_ref") == "comfy-pid-3")
     q5.stop()
     store5.close()
@@ -283,7 +283,7 @@ def test_ambiguous_submit_recovered_by_tag_without_duplicate(tmp_path: pathlib.P
     queue = JobQueue(store, {"comfyui": eng}, gpu_query_fn=_gpu, poll_interval_s=0.03)
     queue.start()
     try:
-        job_id = queue.submit_jobs(request_id="req-ambig", kind="image", prompt="ambiguous")["jobs"][0]["id"]
+        job_id = queue.submit_jobs(request_id="req-ambig", workflow_id="krea2_turbo", prompt="ambiguous")["jobs"][0]["id"]
         _wait_until(lambda: (store.get_job(job_id) or {}).get("engine_ref") == "comfy-pid-1")
         assert backend.submit_count == 1
         backend.finish_prompt("comfy-pid-1")
@@ -301,7 +301,7 @@ def test_corrupt_output_rejected_and_leaves_no_bad_asset(tmp_path: pathlib.Path)
     queue = JobQueue(store, {"comfyui": eng}, gpu_query_fn=_gpu, poll_interval_s=0.03)
     queue.start()
     try:
-        job_id = queue.submit_jobs(request_id="req-corrupt", kind="image", prompt="corrupt")["jobs"][0]["id"]
+        job_id = queue.submit_jobs(request_id="req-corrupt", workflow_id="krea2_turbo", prompt="corrupt")["jobs"][0]["id"]
         _wait_until(lambda: (store.get_job(job_id) or {}).get("engine_ref") == "comfy-pid-1")
         backend.finish_prompt("comfy-pid-1", corrupt=True)
         _wait_until(lambda: (store.get_job(job_id) or {}).get("status") == "failed")
@@ -337,7 +337,7 @@ def test_pause_resume_cancel_and_reject_release_while_running(tmp_path: pathlib.
             # Submit 3 jobs: j1 starts running, j2 & j3 stay queued
             r_sub = client.post(
                 "/v1/jobs",
-                json={"request_id": "req-ctl-1", "kind": "image", "prompt": "control test", "count": 3},
+                json={"request_id": "req-ctl-1", "workflow_id": "krea2_turbo", "prompt": "control test", "params": {"count": 3}},
             )
             assert r_sub.status_code == 201
             j1, j2, j3 = [j["id"] for j in r_sub.json()["jobs"]]
@@ -399,7 +399,7 @@ def test_external_comfyui_queue_waits_without_interrupt_or_free(tmp_path: pathli
     )
     queue.start()
     try:
-        job_id = queue.submit_jobs(request_id="req-ext", kind="image", prompt="wait external")["jobs"][0]["id"]
+        job_id = queue.submit_jobs(request_id="req-ext", workflow_id="krea2_turbo", prompt="wait external")["jobs"][0]["id"]
         _wait_until(lambda: bool((store.get_job(job_id) or {}).get("queue_reason")))
         job = store.get_job(job_id)
         assert job is not None
@@ -443,7 +443,7 @@ def test_insufficient_vram_keeps_job_queued_with_reason_and_resumes_when_freed(t
     )
     queue.start()
     try:
-        job_id = queue.submit_jobs(request_id="req-vram", kind="image", prompt="vram wait")["jobs"][0]["id"]
+        job_id = queue.submit_jobs(request_id="req-vram", workflow_id="krea2_turbo", prompt="vram wait")["jobs"][0]["id"]
         _wait_until(lambda: "显存不足" in ((store.get_job(job_id) or {}).get("queue_reason") or ""))
         job = store.get_job(job_id)
         assert job is not None

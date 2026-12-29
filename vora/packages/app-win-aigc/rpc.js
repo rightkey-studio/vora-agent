@@ -54,83 +54,44 @@ function optionalFiniteNumber(value, label, min, max) {
   return value
 }
 
-function optionalLoras(value) {
-  if (value === undefined || value === null) return undefined
-  if (!Array.isArray(value) || value.length > 16) bad('LoRA 列表无效，最多 16 项')
-  return value.map((item) => {
-    if (!isPlainObject(item)) bad('LoRA 项必须是对象')
-    const extra = Object.keys(item).find((key) => key !== 'name' && key !== 'weight')
-    if (extra !== undefined) bad(`LoRA 项不接受参数 ${extra}`)
-    const name = requireText(item.name, 'LoRA 文件名', 260).trim()
-    if (name.includes('/') || name.includes('\\') || name.includes('..')) bad('LoRA 文件名不能包含路径分隔符')
-    const weight = item.weight === undefined ? 1.0 : optionalFiniteNumber(item.weight, 'LoRA 权重', -4, 4)
-    return { name, weight }
-  })
+function checkJson(value, depth = 0) {
+  if (depth > 6) bad('参数嵌套层级过多')
+  if (isPlainObject(value)) {
+    if (Object.keys(value).length > 64) bad('参数过多')
+    for (const [key, item] of Object.entries(value)) {
+      if (['constructor', 'prototype', '__proto__'].includes(key)) bad('参数名称无效')
+      checkJson(item, depth + 1)
+    }
+  } else if (Array.isArray(value)) {
+    if (value.length > 64) bad('参数列表过长')
+    value.forEach(item => checkJson(item, depth + 1))
+  } else if (typeof value === 'string') {
+    if (value.length > 4096 || value.includes('\0')) bad('文字参数无效')
+  } else if (value !== null && typeof value !== 'boolean' && !Number.isFinite(value)) bad('参数值无效')
 }
 
 function optionalSource(value) {
   if (value === undefined || value === null) return undefined
   if (!isPlainObject(value)) bad('source 必须是对象')
+  checkJson(value)
   const serialized = JSON.stringify(value)
   if (serialized.length > MAX_SOURCE_JSON_BYTES) bad('source 内容过大')
   return value
 }
 
 export function validateJobSubmitPayload(raw) {
-  const allowed = [
-    'request_id', 'kind', 'prompt', 'count', 'workflow_id',
-    'width', 'height', 'steps', 'cfg', 'sampler', 'scheduler',
-    'loras', 'frames', 'shift', 'audio', 'seed', 'input_asset_id', 'source',
-  ]
-  const p = checkFields(raw, 'jobs/submit', allowed)
-  const requestId = requireText(p.request_id, 'request_id', 128).trim()
-  const kind = p.kind
-  if (kind !== 'image' && kind !== 'video') bad('任务类型必须是 image 或 video')
-  const prompt = requireText(p.prompt, '提示词', 10000)
-  const maxCount = kind === 'image' ? 8 : 1
-  const count = optionalInt(p.count, '生成数量', 1, maxCount) ?? 1
-
-  const body = {
-    request_id: requestId,
-    kind,
-    prompt,
-    count,
+  const p = checkFields(raw, 'jobs/submit', ['request_id', 'workflow_id', 'prompt', 'params', 'inputs', 'source'])
+  const { params = {}, inputs = {}, prompt = '' } = p
+  if (!isPlainObject(params) || !isPlainObject(inputs)) bad('参数和输入图必须是对象')
+  if (typeof prompt !== 'string' || prompt.length > 10000 || prompt.includes('\0')) bad('提示词无效')
+  checkJson(params)
+  checkJson(inputs)
+  for (const id of Object.values(inputs)) requireSafeId(id, '输入成品编号')
+  return {
+    request_id: requireText(p.request_id, '请求编号', 128).trim(),
+    workflow_id: requireSafeId(p.workflow_id, '工作流编号'),
+    prompt, params, inputs, source: optionalSource(p.source) ?? { by: 'me' },
   }
-  const workflowId = optionalSafeId(p.workflow_id, '工作流编号')
-  if (workflowId !== undefined) body.workflow_id = workflowId
-  const width = optionalInt(p.width, '宽度', 64, 4096)
-  if (width !== undefined) body.width = width
-  const height = optionalInt(p.height, '高度', 64, 4096)
-  if (height !== undefined) body.height = height
-  const steps = optionalInt(p.steps, '步数', 1, 200)
-  if (steps !== undefined) body.steps = steps
-  const cfg = optionalFiniteNumber(p.cfg, 'CFG', 0, 50)
-  if (cfg !== undefined) body.cfg = cfg
-  const sampler = optionalText(p.sampler, '采样器', 64)
-  if (sampler !== undefined) body.sampler = sampler
-  const scheduler = optionalText(p.scheduler, '调度器', 64)
-  if (scheduler !== undefined) body.scheduler = scheduler
-  const loras = optionalLoras(p.loras)
-  if (loras !== undefined) body.loras = loras
-  const frames = optionalInt(p.frames, '帧数', 1, 512)
-  if (frames !== undefined) body.frames = frames
-  const shift = optionalText(p.shift, 'shift', 32)
-  if (shift !== undefined) body.shift = shift
-  if (p.audio !== undefined && p.audio !== null) {
-    if (p.audio !== 'generate' && p.audio !== 'none') bad('audio 参数必须是 generate 或 none')
-    body.audio = p.audio
-  }
-  const seed = optionalInt(p.seed, '随机种子', 0, Number.MAX_SAFE_INTEGER)
-  if (seed !== undefined) body.seed = seed
-
-  if (kind === 'video') {
-    body.input_asset_id = requireSafeId(p.input_asset_id, '首帧成品编号')
-  } else if (p.input_asset_id !== undefined && p.input_asset_id !== null) {
-    body.input_asset_id = requireSafeId(p.input_asset_id, '输入成品编号')
-  }
-  const source = optionalSource(p.source)
-  if (source !== undefined) body.source = source
-  return body
 }
 
 function buildQuery(params) {
@@ -174,6 +135,13 @@ export function createRpcHandler(core, settings) {
       case 'jobs/submit': {
         const body = validateJobSubmitPayload(raw)
         return core.callJson('/v1/jobs', { method: 'POST', json: body, signal })
+      }
+
+      case 'batches/list': {
+        const p = checkFields(raw, endpoint, ['cursor', 'limit'])
+        const cursor = optionalText(p.cursor, '分页游标', 512)
+        const limit = optionalInt(p.limit, '每页批次', 1, 100)
+        return core.callJson('/v1/batches' + buildQuery({ cursor, limit }), { signal })
       }
 
       case 'jobs/list': {
@@ -235,10 +203,15 @@ export function createRpcHandler(core, settings) {
       }
 
       case 'assets/list': {
-        const p = checkFields(raw, endpoint, ['kind', 'q', 'since', 'until', 'deleted', 'cursor', 'limit'])
+        const p = checkFields(raw, endpoint, ['kind', 'q', 'since', 'until', 'deleted', 'cursor', 'limit', 'workflow_id', 'lora', 'ratio', 'source', 'origin'])
         if (p.kind !== undefined && p.kind !== null && p.kind !== '' && p.kind !== 'image' && p.kind !== 'video') {
           bad('成品类型必须是 image 或 video')
         }
+        const workflow_id = optionalSafeId(p.workflow_id, '工作流编号')
+        const lora = optionalText(p.lora, 'LoRA 名称', 512)
+        const ratio = optionalText(p.ratio, '比例', 64)
+        const source = optionalText(p.source, '提交来源', 16)
+        const origin = optionalText(p.origin, '成品来源', 16)
         const q = optionalText(p.q, '搜索词', 200)
         const since = optionalFiniteNumber(p.since, 'since', 0, 1e13)
         const until = optionalFiniteNumber(p.until, 'until', 0, 1e13)
@@ -248,7 +221,7 @@ export function createRpcHandler(core, settings) {
         const cursor = optionalText(p.cursor, '分页游标', 512)
         const limit = optionalInt(p.limit, 'limit', 1, 100)
         return core.callJson(
-          '/v1/assets' + buildQuery({ kind: p.kind || undefined, q, since, until, deleted: p.deleted, cursor, limit }),
+          '/v1/assets' + buildQuery({ kind: p.kind || undefined, q, since, until, deleted: p.deleted, cursor, limit, workflow_id, lora, ratio, source, origin }),
           { signal },
         )
       }

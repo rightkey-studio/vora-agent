@@ -44,6 +44,7 @@ def build_engines(
     """Instantiate the engine registry for the configured mode."""
     if config.engine_mode == "mock":
         mock = MockEngine()
+        mock.user_dir = config.data_dir / "workflows"
         return {mock.engine_id: mock}
     comfy = ComfyUIEngine(
         config.comfyui_url,
@@ -55,6 +56,7 @@ def build_engines(
         models_dir=config.tela_models_dir,
         gpu_query_fn=gpu_query_fn,
     )
+    comfy.user_dir = config.data_dir / "workflows"
     return {comfy.engine_id: comfy, tela.engine_id: tela}
 
 
@@ -218,10 +220,10 @@ class CoreRunner:
         self,
         request: GenerateRequest,
         *,
-        input_asset_id: str | None = None,
+        inputs: dict[str, str] | None = None,
         batch_id: str | None = None,
         request_id: str | None = None,
-        on_progress: Callable[[int, str], None] | None = None,
+        on_progress: Callable[[int | None, str], None] | None = None,
     ) -> RunResult:
         """Validate, prepare VRAM, execute, poll, and atomically ingest one asset."""
         engine = self.select_engine(request.kind)
@@ -240,11 +242,10 @@ class CoreRunner:
             kind=request.kind,
             engine=engine.engine_id,
             workflow_id=validation.workflow_id,
-            params={
-                **validation.resolved_params,
-                "workflow_hash": validation.workflow_hash,
-            },
-            input_asset_id=input_asset_id,
+            params=validation.resolved_params,
+            prompt=request.prompt,
+            inputs=inputs,
+            template=request.template,
             status="running",
         )
         job_id = str(job["id"])
@@ -268,15 +269,10 @@ class CoreRunner:
             )
             raise
 
-        full_params = {
-            **ref.resolved_params,
-            "workflow_hash": ref.workflow_hash,
-            "engine_version": ref.engine_version,
-        }
         self.store.update_job(
             job_id,
             engine_ref=ref.ref_id,
-            params=full_params,
+            engine_version=ref.engine_version,
             started_at=started_ts,
         )
 
@@ -341,16 +337,17 @@ class CoreRunner:
                     )
                     raise err
 
+                width, height = request.template.dimensions(validation.resolved_params)
                 asset = self.store.ingest_asset(
                     poll_res.output_path,
                     kind=request.kind,
                     origin="generated",
                     job_id=job_id,
                     move_source=True,
-                    fallback_width=int(ref.resolved_params.get("width", 0)),
-                    fallback_height=int(ref.resolved_params.get("height", 0)),
+                    fallback_width=int(poll_res.media_info.get("width", width)),
+                    fallback_height=int(poll_res.media_info.get("height", height)),
                     fallback_duration_ms=poll_res.media_info.get("duration_ms"),
-                    thumb_source_path=request.input_image_path if request.kind == "video" else None,
+                    thumb_source_path=next(iter(request.inputs.values()), None) if request.kind == "video" else None,
                     complete_job=True,
                 )
                 elapsed_s = round(self._clock_fn() - t0, 2)
