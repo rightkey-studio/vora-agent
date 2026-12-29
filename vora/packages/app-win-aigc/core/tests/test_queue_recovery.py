@@ -7,6 +7,7 @@ import json
 import pathlib
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import httpx
@@ -380,6 +381,100 @@ def test_pause_resume_cancel_and_reject_release_while_running(tmp_path: pathlib.
             assert backend.submit_count == 2  # j1 + j3 only (j2 never submitted)
     finally:
         server.stop()
+        store.close()
+
+
+def test_cancel_during_preparation_does_not_send_a_prompt(tmp_path, monkeypatch):
+    backend = StatefulFakeComfy()
+    entered, resume = threading.Event(), threading.Event()
+    store = CoreStore(tmp_path / "db.sqlite", tmp_path / "assets")
+    engine = ComfyUIEngine(transport=httpx.MockTransport(backend.handler), gpu_query_fn=_gpu)
+    queue = JobQueue(store, {"comfyui": engine}, gpu_query_fn=_gpu)
+    submit = engine.submit
+
+    def preparing(request):
+        entered.set()
+        assert resume.wait(4)
+        return submit(request)
+
+    monkeypatch.setattr(engine, "submit", preparing)
+    queue.start()
+    try:
+        job = queue.submit_jobs(request_id="prepare", workflow_id="krea2_turbo", prompt="云")["jobs"][0]
+        assert entered.wait(3)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            result = pool.submit(queue.cancel_job, job["id"])
+            _wait_until(lambda: job["id"] in queue._cancel_requested)
+            resume.set()
+            assert result.result(timeout=4)["status"] == "canceled"
+        assert backend.submit_count == 0 and not backend.interrupts
+    finally:
+        resume.set()
+        queue.stop()
+        store.close()
+
+
+def test_cancel_is_serial_with_poll_and_retries_a_refused_interrupt(tmp_path):
+    backend = StatefulFakeComfy()
+    polling = threading.Event()
+    resume = threading.Event()
+    calls = []
+
+    def handle(request):
+        if request.url.path == "/queue" and request.method == "GET" and backend.running:
+            polling.set()
+            assert resume.wait(4)
+        if request.url.path == "/interrupt":
+            calls.append((threading.current_thread(), resume.is_set()))
+            if len(calls) == 1:
+                return httpx.Response(503)
+        return backend.handler(request)
+
+    store = CoreStore(tmp_path / "db.sqlite", tmp_path / "assets")
+    engine = ComfyUIEngine(transport=httpx.MockTransport(handle), gpu_query_fn=_gpu)
+    queue = JobQueue(store, {"comfyui": engine}, gpu_query_fn=_gpu, poll_interval_s=0.01)
+    queue.start()
+    try:
+        job = queue.submit_jobs(request_id="cancel", workflow_id="krea2_turbo", prompt="云")["jobs"][0]
+        assert polling.wait(3)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            responses = [pool.submit(queue.cancel_job, job["id"]) for _ in range(2)]
+            _wait_until(lambda: job["id"] in queue._cancel_requested)
+            resume.set()
+            assert all(f.result(timeout=4)["status"] == "canceled" for f in responses)
+        assert calls == [(queue._worker, True), (queue._worker, True)]
+        assert backend.interrupts == ["comfy-pid-1"]
+    finally:
+        resume.set()
+        queue.stop()
+        store.close()
+
+
+def test_release_uses_committed_completion_before_worker_teardown(tmp_path, monkeypatch):
+    backend = StatefulFakeComfy()
+    backend.complete_on_submit = True
+    store = CoreStore(tmp_path / "db.sqlite", tmp_path / "assets")
+    engine = ComfyUIEngine(transport=httpx.MockTransport(backend.handler), gpu_query_fn=_gpu, sleep_fn=lambda _: None)
+    queue = JobQueue(store, {"comfyui": engine}, gpu_query_fn=_gpu)
+    committed, resume = threading.Event(), threading.Event()
+    clear = queue._clear_active
+
+    def before_clear():
+        committed.set()
+        assert resume.wait(4)
+        clear()
+
+    monkeypatch.setattr(queue, "_clear_active", before_clear)
+    queue.start()
+    try:
+        job = queue.submit_jobs(request_id="release", workflow_id="krea2_turbo", prompt="云")["jobs"][0]
+        assert committed.wait(3)
+        assert store.get_job(job["id"])["status"] == "succeeded"
+        assert queue.queue_summary()["active_job_id"] is None
+        assert queue.release_engine("comfyui")["released"]
+    finally:
+        resume.set()
+        queue.stop()
         store.close()
 
 

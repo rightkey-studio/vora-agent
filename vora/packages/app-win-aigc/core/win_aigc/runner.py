@@ -257,7 +257,7 @@ class CoreRunner:
             self.store.set_meta(META_LAST_GPU_WORKFLOW, validation.workflow_id)
 
         try:
-            ref = engine.submit(replace(request, client_tag=job_id))
+            ref = engine.submit(replace(request, params=validation.resolved_params, client_tag=job_id))
         except CoreError as exc:
             self.store.update_job(
                 job_id,

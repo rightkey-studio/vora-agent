@@ -775,6 +775,7 @@ class CoreStore:
         complete_job: bool = False,
     ) -> dict[str, Any]:
         """Validate a media file, move it into assets/YYYY/MM/, and commit DB row atomically."""
+        self._check_temp_dir()
         src = source_path.resolve()
         if not src.is_file():
             raise CoreError("output_missing", f"待入库文件不存在：{src.name}", {"path": str(src)})
@@ -803,12 +804,16 @@ class CoreStore:
         thumb_rel: str | None = None
 
         try:
+            dt = datetime.datetime.now()
+            rel_dir = pathlib.Path(f"{dt.year:04d}") / f"{dt.month:02d}"
+            target_dir = self.temp_dir if temporary else self._safe_under(self.assets_dir, rel_dir.as_posix())
+            thumb_dir = self.temp_dir if temporary else self._safe_under(self.assets_dir, "thumbs")
             if kind == "image":
-                with Image.open(staged_path) as im:
+                with Image.open(staged_path, formats=tuple(_FORMAT_TO_EXT)) as im:
                     im.verify()
                 with Image.open(staged_path) as im:
                     width, height = im.size
-                thumb_file = self.temp_dir / f"{asset_id}.thumb.webp" if temporary else self.thumbs_dir / f"{asset_id}.webp"
+                thumb_file = thumb_dir / (f"{asset_id}.thumb.webp" if temporary else f"{asset_id}.webp")
                 _generate_thumbnail(staged_path, thumb_file)
                 thumb_rel = thumb_file.relative_to(self.assets_dir).as_posix()
             elif kind == "video":
@@ -822,7 +827,7 @@ class CoreStore:
                 if duration_ms is None:
                     duration_ms = parsed_ms
                 if thumb_source_path is not None and thumb_source_path.is_file():
-                    thumb_file = self.thumbs_dir / f"{asset_id}.webp"
+                    thumb_file = thumb_dir / f"{asset_id}.webp"
                     _generate_thumbnail(thumb_source_path, thumb_file)
                     thumb_rel = thumb_file.relative_to(self.assets_dir).as_posix()
             else:
@@ -831,9 +836,6 @@ class CoreStore:
             sha256 = _sha256_file(staged_path)
             with self._lock:
                 now = self._next_ts()
-                dt = datetime.datetime.fromtimestamp(now)
-                rel_dir = pathlib.Path(f"{dt.year:04d}") / f"{dt.month:02d}"
-                target_dir = self.temp_dir if temporary else self.assets_dir / rel_dir
                 target_dir.mkdir(parents=True, exist_ok=True)
                 final_path = target_dir / f"{asset_id}{ext}"
                 retry_win_fs(lambda: os.replace(staged_path, final_path))
@@ -913,7 +915,7 @@ class CoreStore:
         probe_path = self.temp_dir / f".upload_{uuid.uuid4().hex[:12]}.bin"
         probe_path.write_bytes(data)
         try:
-            with Image.open(probe_path) as im:
+            with Image.open(probe_path, formats=tuple(_FORMAT_TO_EXT)) as im:
                 fmt = (im.format or "").upper()
                 im.verify()
         except Exception as exc:
@@ -923,11 +925,11 @@ class CoreStore:
                 pass
             raise CoreError(
                 "corrupt_output",
-                "上传的文件不是有效的图片格式（支持 PNG / JPEG / WebP）",
+                "上传的文件不是有效的图片格式（支持 PNG / JPEG / WebP / BMP）",
                 {"error": str(exc)},
             ) from exc
 
-        ext = _FORMAT_TO_EXT.get(fmt, ".png")
+        ext = _FORMAT_TO_EXT[fmt]
         staged = self.temp_dir / f".import_{uuid.uuid4().hex[:12]}{ext}"
         retry_win_fs(lambda: os.replace(probe_path, staged))
         return self.ingest_asset(staged, kind="image", origin=origin, move_source=True)

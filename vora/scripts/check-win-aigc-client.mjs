@@ -828,6 +828,9 @@ const openWork = async id => {
     { key: 'z', type: 'text', default: 'fixed', group: 'hidden' },
   ] }
   assert.deepEqual(submission(conditional, { params: { z: 'wrong' } }).params, { use: false })
+  const fixed = { ...conditional, params: [{ type: 'seed', key: 'noise', default: 0 }] }
+  assert.deepEqual(submission(fixed, { params: {} }).params, { noise: 0 })
+  assert.deepEqual(submission(fixed, { params: { noise: '' } }).params, { noise: '' })
 }
 {
   const pair = { id: 'pair', name: '两张图', engine: 'comfyui', kind: 'image', own: true, prompt: null,

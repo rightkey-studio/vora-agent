@@ -92,7 +92,8 @@ def test_conditional_controls_bind_many_fields_and_keep_hidden_default(tmp_path)
     assert "bind" not in json.dumps(template.to_option_dict())
 
 
-@pytest.mark.parametrize("fault", ["node", "field", "control", "cycle", "file", "path", "external", "invalid", "model", "image"])
+@pytest.mark.parametrize("fault", ["node", "field", "control", "cycle", "file", "path", "external",
+                                   "invalid", "model", "image", "preview", "batch"])
 def test_isolate_bad_workflow_and_disallow_unsafe_nodes(tmp_path, fault):
     spec, graph = _custom_workflow(tmp_path)
     if fault == "node":
@@ -115,6 +116,10 @@ def test_isolate_bad_workflow_and_disallow_unsafe_nodes(tmp_path, fault):
         graph["8"] = {"class_type": "UNETLoader", "inputs": {"unet_name": "C:\\secret"}}
     elif fault == "image":
         spec["inputs"].pop()
+    elif fault == "preview":
+        graph["8"] = {"class_type": "PreviewImage", "inputs": {"images": ["3", 0], "filename_prefix": "../a"}}
+    elif fault == "batch":
+        graph["8"] = {"class_type": "EmptyLatentImage", "inputs": {"batch_size": 3}}
     elif fault == "invalid":
         spec["params"] = [{}]
     (tmp_path / "custom.json").write_text(json.dumps(graph))
@@ -235,6 +240,38 @@ def test_v2_backup_upgrade_and_rollback(tmp_path, bad):
         assert conn.execute("SELECT input_asset_id FROM jobs WHERE id='three'").fetchone()[0] == "ast_old"
         assert conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 3
         conn.close()
+
+
+def test_v2_interrupted_migration_keeps_old_backup_and_all_versions(tmp_path, monkeypatch):
+    db = tmp_path / "db"
+    _v2_fixture(db)
+    old = tmp_path / "db.v2.bak"
+    old.write_bytes(b"previous backup")
+    upgrade = CoreStore._upgrade_legacy_jobs
+
+    def interrupted(store, cursor):
+        upgrade(store, cursor)
+        raise sqlite3.OperationalError("disk full")
+
+    with monkeypatch.context() as m:
+        m.setattr(CoreStore, "_upgrade_legacy_jobs", interrupted)
+        with pytest.raises(CoreError, match="旧任务升级失败"):
+            CoreStore(db, tmp_path / "assets")
+    backup, = tmp_path.glob("db.v2.bak.*")
+    for path in (db, backup):
+        conn = sqlite3.connect(path)
+        try:
+            assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+            assert conn.execute("SELECT input_asset_id FROM jobs WHERE id='three'").fetchone()[0] == "ast_old"
+            assert not conn.execute("SELECT 1 FROM sqlite_master WHERE name='workflow_snapshots'").fetchone()
+        finally:
+            conn.close()
+    store = CoreStore(db, tmp_path / "assets")
+    try:
+        assert store.get_job("three")["inputs"] == {"frame": "ast_old"}
+        assert old.read_bytes() == b"previous backup"
+    finally:
+        store.close()
 
 
 def test_mock_filtered_assets_page_whole_batches_and_validate_wire_data(tmp_path):

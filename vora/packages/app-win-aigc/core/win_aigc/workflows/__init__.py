@@ -59,6 +59,10 @@ def _validate_graph(spec: dict[str, Any], graph: dict[str, Any], own: bool) -> N
             for name, value in node["inputs"].items():
                 if name in MODEL_FIELDS:
                     check(relative_name(value), "模型文件名无效")
+                if name == "batch_size":
+                    check(type(value) is int and value == 1, "节点批量大小必须为 1，请用数量参数分批生成")
+                if name == "filename_prefix":
+                    check(node_type == "SaveImage", "只能由保存图片节点设置文件名前缀")
                 if type(value) is list:
                     check(len(value) == 2 and value[0] in graph and type(value[1]) is int, "节点连线无效")
                 else:

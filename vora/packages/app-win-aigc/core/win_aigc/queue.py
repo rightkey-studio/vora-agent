@@ -48,7 +48,6 @@ class JobQueue:
         self._clock_fn = clock_fn
 
         self._state_lock = threading.RLock()
-        self._cancel_lock = threading.Lock()
         self._wakeup = threading.Event()
         self._stop_event = threading.Event()
         self._worker: threading.Thread | None = None
@@ -56,8 +55,6 @@ class JobQueue:
         self._paused: bool = self.store.get_meta(META_QUEUE_PAUSED, "0") == "1"
         self._releasing: bool = False
         self._active_job_id: str | None = None
-        self._active_engine: Engine | None = None
-        self._active_ref: EngineJobRef | None = None
         self._cancel_requested: set[str] = set()
         self._discard: dict[str, str] = {}
         self._recovered_active: list[tuple[dict[str, Any], Engine, EngineJobRef]] = []
@@ -88,31 +85,23 @@ class JobQueue:
             )
             self._worker.start()
 
-    def stop(self, timeout_s: float = 5.0) -> None:
+    def stop(self) -> None:
         """Stop the worker thread and shut down core-owned local child processes."""
         with self._state_lock:
             self._stop_event.set()
             trial = self._active_job_id and self._active_job_id.startswith("trial_")
             if trial:
                 self._cancel_requested.add(self._active_job_id)
-            engine, ref = self._active_engine, self._active_ref
-        if trial and engine and ref:
-            with self._cancel_lock:
-                try:
-                    engine.cancel(ref)
-                except CoreError as exc:
-                    logging.getLogger(__name__).warning("无法停止试跑：%s", exc.message)
         self._wakeup.set()
         worker = self._worker
         if worker is not None and worker.is_alive():
-            worker.join(timeout=timeout_s)
+            worker.join()
         for engine in self.engines.values():
             try:
                 engine.shutdown()
             except Exception:
                 pass
-        if worker is None or not worker.is_alive():
-            self.store.discard_trials()
+        self.store.discard_trials()
 
     def recover_on_startup(self) -> list[dict[str, Any]]:
         """Inspect persisted `running` jobs from a previous run without ever auto-restarting them.
@@ -188,8 +177,6 @@ class JobQueue:
                     self._recovered_active.append((job, engine, ref))
                     if self._active_job_id is None:
                         self._active_job_id = job_id
-                        self._active_engine = engine
-                        self._active_ref = ref
                 self.store.update_job(job_id, progress=poll_res.progress)
                 outcomes.append({"job_id": job_id, "action": "reattached"})
             elif poll_res.status == "succeeded":
@@ -233,10 +220,10 @@ class JobQueue:
         return False
 
     def queue_summary(self) -> dict[str, Any]:
-        counts = self.store.count_jobs_by_status()
         with self._state_lock:
+            counts = self.store.count_jobs_by_status()
             paused = self._paused
-            active_id = self._active_job_id
+            active_id = self._active_job_id if counts.get("running") else None
         return {
             "paused": paused,
             "active_job_id": active_id,
@@ -255,12 +242,11 @@ class JobQueue:
 
         with self._state_lock:
             running = self.store.list_jobs_by_status("running")
-            active_id = self._active_job_id or (str(running[0]["id"]) if running else None)
-            if active_id is not None:
+            if running:
                 raise CoreError(
                     "engine_busy",
                     "当前有任务正在生成，无法释放显存，请等待完成或先取消任务",
-                    {"active_job_id": active_id},
+                    {"active_job_id": running[0]["id"]},
                 )
             if self._releasing:
                 raise CoreError("engine_busy", "正在释放显存，请稍候", {"engine_id": engine_id})
@@ -369,16 +355,13 @@ class JobQueue:
             key = item["key"]
             if item["type"] == "count" and key in params and item["min"] == 1 and item.get("group") != "hidden":
                 params[key] = 1
-            if item["type"] == "seed" and new_seed:
-                params.pop(key, None)
+            if item["type"] == "seed" and new_seed and key in params and item.get("group") != "hidden":
+                params[key] = ""
         result = self._enqueue(req_id, template, original["prompt"], params, original["inputs"], original["source"], single=True)
         return {**result, "job": result["jobs"][0]}
 
     def cancel_job(self, job_id: str) -> dict[str, Any]:
         """Cancel a queued or running job and wait for engine confirmation when active."""
-        engine_to_cancel: Engine | None = None
-        ref_to_cancel: EngineJobRef | None = None
-
         with self._state_lock:
             job = self.store.get_job(job_id)
             if job is None:
@@ -403,15 +386,8 @@ class JobQueue:
                 assert updated is not None
                 return updated
 
-            # Running job
+            # Only the worker may cancel an engine, between polls and before the next job.
             self._cancel_requested.add(job_id)
-            if self._active_job_id == job_id:
-                engine_to_cancel = self._active_engine
-                ref_to_cancel = self._active_ref
-
-        if engine_to_cancel is not None and ref_to_cancel is not None:
-            with self._cancel_lock:
-                engine_to_cancel.cancel(ref_to_cancel)
 
         self._wakeup.set()
 
@@ -434,6 +410,7 @@ class JobQueue:
             with self._state_lock:
                 if self._recovered_active:
                     recovered_item = self._recovered_active.pop(0)
+                    self._active_job_id = recovered_item[0]["id"]
             if recovered_item is not None:
                 job, engine, ref = recovered_item
                 self._run_poll_phase(job, engine, ref)
@@ -530,26 +507,29 @@ class JobQueue:
                 started_at=started_ts,
             )
             self._active_job_id = job_id
-            self._active_engine = engine
-            self._active_ref = None
             self._cancel_requested.discard(job_id)
 
         if engine.uses_gpu:
             self.store.set_meta(META_LAST_GPU_ENGINE, engine.engine_id)
             self.store.set_meta(META_LAST_GPU_WORKFLOW, str(job["workflow_id"]))
 
-        req = GenerateRequest(template, job["prompt"], self.store.temp_dir, job["params"], paths, job_id)
+        def interrupted() -> bool:
+            with self._state_lock:
+                return self._stop_event.is_set() or job_id in self._cancel_requested
+
+        req = GenerateRequest(template, job["prompt"], self.store.temp_dir, job["params"], paths, job_id, interrupted)
 
         ref: EngineJobRef | None = None
         try:
             ref = engine.submit(req)
         except CoreError as exc:
-            if exc.code in ("comfyui_busy_external", "engine_busy_external"):
+            if exc.code in ("comfyui_busy_external", "engine_busy_external", "submit_interrupted"):
                 with self._state_lock:
                     if job_id in self._cancel_requested:
                         self.store.update_job(job_id, status="canceled", finished_at=time.time())
                     else:
-                        self.store.update_job(job_id, status="queued", started_at=None, queue_reason=exc.message)
+                        reason = None if exc.code == "submit_interrupted" else exc.message
+                        self.store.update_job(job_id, status="queued", started_at=None, queue_reason=reason)
                     self._clear_active()
                 return self._external_retry_interval_s
 
@@ -585,16 +565,6 @@ class JobQueue:
 
         self.store.update_job(job_id, engine_ref=ref.ref_id, engine_version=ref.engine_version)
 
-        with self._state_lock:
-            self._active_ref = ref
-            cancel_now = job_id in self._cancel_requested
-        if cancel_now:
-            with self._cancel_lock:
-                try:
-                    engine.cancel(ref)
-                except CoreError:
-                    pass
-
         latest_job = self.store.get_job(job_id) or job
         self._run_poll_phase(latest_job, engine, ref)
         return 0.0
@@ -605,8 +575,6 @@ class JobQueue:
             if self._active_job_id is not None:
                 self._cancel_requested.discard(self._active_job_id)
             self._active_job_id = None
-            self._active_engine = None
-            self._active_ref = None
         if discard:
             try:
                 self.store.discard_trials(discard)
@@ -642,6 +610,13 @@ class JobQueue:
                 except CoreError:
                     thumb_source = None
 
+        # Publish the cache reading before the completed job makes manual release available.
+        if engine.uses_gpu:
+            try:
+                after_gpu = self._gpu_query_fn()
+                self.store.set_meta(META_LAST_GPU_AFTER_FREE_MIB, str(after_gpu.free_mib))
+            except CoreError:
+                pass
         try:
             width, height = self.store.job_template(job).dimensions(job["params"]) if job.get("workflow_hash") else (0, 0)
             self.store.ingest_asset(
@@ -665,20 +640,24 @@ class JobQueue:
                 error_detail=exc.message,
                 finished_at=time.time(),
             )
-            return
-
-        if engine.uses_gpu:
-            try:
-                after_gpu = self._gpu_query_fn()
-                self.store.set_meta(META_LAST_GPU_AFTER_FREE_MIB, str(after_gpu.free_mib))
-            except CoreError:
-                pass
 
     def _run_poll_phase(self, job: dict[str, Any], engine: Engine, ref: EngineJobRef) -> None:
         job_id = str(job["id"])
         last_progress = job["progress"]
+        cancel_sent = False
         try:
-            while not self._stop_event.is_set():
+            while True:
+                with self._state_lock:
+                    canceled = job_id in self._cancel_requested
+                    stopping = self._stop_event.is_set()
+                if canceled and not cancel_sent:
+                    try:
+                        engine.cancel(ref)
+                        cancel_sent = True
+                    except CoreError as exc:
+                        logging.getLogger(__name__).warning("通知引擎停止任务失败：%s", exc.message)
+                if stopping and not canceled:
+                    return
                 try:
                     poll_res = engine.poll(ref)
                 except CoreError as exc:
@@ -698,14 +677,8 @@ class JobQueue:
                     if poll_res.progress != last_progress:
                         last_progress = poll_res.progress
                         self.store.update_job(job_id, progress=poll_res.progress)
-                    with self._state_lock:
-                        canceled = job_id in self._cancel_requested
-                    if canceled:
-                        with self._cancel_lock:
-                            try:
-                                engine.cancel(ref)
-                            except CoreError:
-                                pass
+                    if stopping:
+                        return
                     self._wait(self._poll_interval_s)
                     continue
 

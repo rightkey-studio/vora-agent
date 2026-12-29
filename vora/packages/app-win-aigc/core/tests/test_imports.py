@@ -1,5 +1,6 @@
 """API exports, closed import sessions, path ownership and trial scheduling."""
 
+import datetime
 import io
 import json
 import os
@@ -245,3 +246,61 @@ def test_only_managed_unlinked_files_can_be_edited(service, tmp_path):
     with pytest.raises(CoreError):
         service.handle("edit", {"id": template.id, "hash": template.content_hash})
     assert outside.read_bytes() == raw.read_bytes()
+
+
+@pytest.mark.parametrize("folder", ["thumbs", "year", "workflows"])
+def test_refuse_redirected_subdirectories(service, tmp_path, folder):
+    store = service.queue.store
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    link = {"thumbs": store.thumbs_dir, "year": store.assets_dir / str(datetime.date.today().year),
+            "workflows": service.root}[folder]
+    if link.exists():
+        link.rmdir()
+    if os.name == "nt":
+        import _winapi
+
+        _winapi.CreateJunction(str(outside), str(link))
+    else:
+        link.symlink_to(outside, target_is_directory=True)
+    try:
+        if folder == "workflows":
+            template, _ = inspect_graph(graph(), "测试", CATALOG)
+            with pytest.raises(CoreError, match="工作流目录"):
+                service._install(template)
+        else:
+            data = io.BytesIO()
+            Image.new("RGB", (8, 8)).save(data, format="PNG")
+            with pytest.raises(CoreError, match="成品路径"):
+                store.ingest_image_bytes(data.getvalue())
+        assert not list(outside.iterdir())
+        assert not list(store.temp_dir.iterdir())
+    finally:
+        if os.name == "nt":
+            link.rmdir()
+        else:
+            link.unlink()
+
+
+def test_import_does_not_disguise_unsupported_image_as_png(service):
+    data = io.BytesIO()
+    Image.new("RGB", (8, 8)).save(data, format="GIF")
+    with pytest.raises(CoreError, match="图片格式"):
+        service.queue.store.ingest_image_bytes(data.getvalue())
+    assert not list(service.queue.store.temp_dir.iterdir())
+
+
+def test_retry_can_override_an_imported_seed_default_without_changing_other_fields(service, monkeypatch):
+    raw = {**graph(), "5": node("KSampler", seed=3)}
+    template, _ = inspect_graph(raw, "图", CATALOG)
+    service._install(template)
+    queue = service.queue
+    data = io.BytesIO()
+    Image.new("RGB", (8, 8)).save(data, format="PNG")
+    asset = queue.store.ingest_image_bytes(data.getvalue())
+    job = queue.submit_jobs(workflow_id=template.id, inputs={"image_1": asset["id"]}, request_id="a")["jobs"][0]
+    assert job["params"]["seed"] == 3
+    monkeypatch.setattr("win_aigc.workflows.parameters.random.randint", lambda lo, hi: 99)
+    retry = queue.retry_job(job["id"], new_seed=True)["job"]
+    assert retry["params"] == {**job["params"], "seed": 99}
+    assert queue.retry_job(job["id"])["job"]["params"] == job["params"]

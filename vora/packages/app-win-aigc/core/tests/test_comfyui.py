@@ -175,6 +175,20 @@ def test_lora_metadata_and_catalog_are_checked_independently(tmp_path):
     assert not engine.lora_info([name])
 
 
+@pytest.mark.parametrize("filename,folder", [
+    ("../file.png", ""), ("out.png", r"..\elsewhere"), ("out.png", r"Z:\images"),
+    ("out.png", "folder/../outside"), ("file:alternate.png", ""), ("NUL.png", ""),
+])
+def test_reject_untrusted_history_paths_before_downloading(tmp_path, filename, folder):
+    backend = FakeComfyBackend()
+    engine = ComfyUIEngine(transport=httpx.MockTransport(backend.handler))
+    ref = engine.submit(GenerateRequest(get_workflow("krea2_turbo"), "云海", tmp_path))
+    backend.history[ref.ref_id]["outputs"]["25"]["images"][0].update(filename=filename, subfolder=folder)
+    with pytest.raises(CoreError, match="图片路径无效"):
+        engine.poll(ref)
+    assert not list(tmp_path.iterdir())
+
+
 def test_comfyui_respects_external_queue_on_release_and_submit(tmp_path: pathlib.Path) -> None:
     backend = FakeComfyBackend(external_queue=True)
     now = [0.0]

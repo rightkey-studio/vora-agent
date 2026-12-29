@@ -388,6 +388,8 @@ class TelaEngine(Engine):
                 str(resolved["audio"]),
                 "--preview",
                 "off",
+                "--metadata",
+                "none",
                 "-o",
                 str(output_path),
             ]
@@ -416,6 +418,7 @@ class TelaEngine(Engine):
             output_path=out_path,
         )
 
+        request.check_pending()
         guard = ProcessJobGuard()
         try:
             proc = self._popen_fn(

@@ -138,11 +138,21 @@ class ComfyUIEngine(Engine):
                 f"ComfyUI 接口返回异常（HTTP {resp.status_code}）",
                 {"url": self.base_url, "path": path, "status_code": resp.status_code},
             )
-        return dict(resp.json())
+        try:
+            payload = resp.json()
+            if not isinstance(payload, dict):
+                raise ValueError("expected a JSON object")
+        except (ValueError, RecursionError) as exc:
+            raise CoreError("comfyui_http_error", "ComfyUI 返回了无效的响应，请检查连接") from exc
+        return payload
 
     def _get_queue_summary(self) -> tuple[list[Any], list[Any]]:
         data = self._get_json("/queue", timeout_s=5.0)
-        return list(data.get("queue_running") or []), list(data.get("queue_pending") or [])
+        running = data.get("queue_running")
+        pending = data.get("queue_pending")
+        if not isinstance(running, list) or not isinstance(pending, list):
+            raise CoreError("comfyui_http_error", "ComfyUI 队列状态无效，请检查连接")
+        return running, pending
 
     def has_external_tasks(self) -> bool:
         """Return True when ComfyUI has running or pending tasks not submitted by us."""
@@ -463,6 +473,7 @@ class ComfyUIEngine(Engine):
         # Respect external tasks queued directly in ComfyUI by the user.
         deadline = self._clock_fn() + self._external_queue_wait_s
         while self.has_external_tasks():
+            request.check_pending()
             if self._clock_fn() >= deadline:
                 raise CoreError(
                     "comfyui_busy_external",
@@ -479,6 +490,7 @@ class ComfyUIEngine(Engine):
         destination = "temp" if trial else "input"
         uploaded = {}
         for idx, slot in enumerate(template.spec["inputs"]):
+            request.check_pending()
             key = slot["key"]
             path = request.inputs.get(key)
             name = f"{prefix}_{idx}_{uuid.uuid4().hex[:8]}{path.suffix if path else '.png'}"
@@ -516,6 +528,7 @@ class ComfyUIEngine(Engine):
             "client_id": self._client_id,
             "extra_data": extra_data,
         }
+        request.check_pending()
         if self._transport is None:
             self._progress.open(self.base_url, self._client_id)
         try:
@@ -625,13 +638,17 @@ class ComfyUIEngine(Engine):
                 if img is None:
                     continue
                 out_dir = pathlib.Path(str(ref.extra["output_dir"]))
-                ext = pathlib.Path(str(img["filename"])).suffix or ".png"
+                filename, subfolder = img.get("filename"), img.get("subfolder", "")
+                if (not relative_name(filename) or "/" in filename or "\\" in filename
+                        or (subfolder != "" and not relative_name(subfolder))):
+                    raise CoreError("output_missing", "ComfyUI 返回的图片路径无效")
+                ext = pathlib.Path(filename).suffix or ".png"
                 if ext.lower() not in {".png", ".jpg", ".jpeg", ".webp", ".bmp"}:
                     raise CoreError("output_missing", "ComfyUI 未返回支持的图片文件")
                 tmp_path = out_dir / f".tmp_comfy_{uuid.uuid4().hex}{ext}"
                 saved = self._download_output_image(
-                    filename=str(img["filename"]),
-                    subfolder=str(img.get("subfolder", "")),
+                    filename=filename,
+                    subfolder=subfolder,
                     file_type=str(img.get("type", "output")),
                     dest_path=tmp_path,
                 )
@@ -695,8 +712,8 @@ class ComfyUIEngine(Engine):
         prompt_id = ref.ref_id
         try:
             with self._client(timeout_s=10.0) as client:
-                client.post("/queue", json={"delete": [prompt_id]})
-                client.post("/interrupt", json={"prompt_id": prompt_id})
+                client.post("/queue", json={"delete": [prompt_id]}).raise_for_status()
+                client.post("/interrupt", json={"prompt_id": prompt_id}).raise_for_status()
         except httpx.HTTPError as exc:
             raise CoreError(
                 "comfyui_cancel_failed",

@@ -35,7 +35,8 @@ export const shownIn = (flow, params, group) => flow.params.filter(spec => place
 export function submission(flow, { params, inputs, prompt }) {
   return {
     workflow_id: flow.id, prompt: flow.prompt ? prompt.trim() : '', source: { by: 'me' },
-    params: Object.fromEntries(flow.params.filter(spec => placeOf(spec) !== 'hidden' && applies(flow, spec, params) && !(spec.type === 'seed' && valueOf(spec, params) === ''))
+    params: Object.fromEntries(flow.params.filter(spec => placeOf(spec) !== 'hidden' && applies(flow, spec, params)
+      && !(spec.type === 'seed' && spec.default == null && valueOf(spec, params) === ''))
       .map(spec => [spec.key, valueOf(spec, params)])),
     inputs: Object.fromEntries(flow.inputs.filter(input => inputs[input.key]).map(({ key }) => [key, inputs[key].id])),
   }

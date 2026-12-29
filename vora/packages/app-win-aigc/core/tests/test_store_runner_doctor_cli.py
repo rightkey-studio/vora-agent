@@ -24,7 +24,7 @@ from win_aigc.engines.base import (
     ReleaseResult,
     ValidationResult,
 )
-from win_aigc.engines.mock import build_minimal_mp4_bytes
+from win_aigc.engines.mock import MockEngine, build_minimal_mp4_bytes
 from win_aigc.errors import CoreError
 from win_aigc.gpu import GpuInfo
 from win_aigc.runner import CoreRunner
@@ -109,6 +109,26 @@ def test_store_rejects_corrupt_image_and_mp4(tmp_path: pathlib.Path) -> None:
             store.ingest_asset(bad_mp4, kind="video")
         assert exc2.value.code == "corrupt_output"
         assert not bad_mp4.exists()
+    finally:
+        store.close()
+
+
+def test_runner_passes_the_recorded_random_seed_to_submit(tmp_path, monkeypatch):
+    store = CoreStore(tmp_path / "db.sqlite", tmp_path / "assets")
+    try:
+        engine = MockEngine()
+        seeds = iter([120, 121])
+        monkeypatch.setattr("win_aigc.workflows.parameters.random.randint", lambda lo, hi: next(seeds))
+        submit = engine.submit
+
+        def check_seed(request):
+            ref = submit(request)
+            assert ref.resolved_params == store.get_job(request.client_tag)["params"]
+            return ref
+
+        monkeypatch.setattr(engine, "submit", check_seed)
+        runner = CoreRunner(store, {"mock": engine})
+        runner.run_one(GenerateRequest(get_workflow("krea2_turbo"), "天空", store.temp_dir))
     finally:
         store.close()
 

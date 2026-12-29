@@ -5,8 +5,9 @@ from __future__ import annotations
 import pathlib
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 
+from win_aigc.errors import CoreError
 from win_aigc.workflows import WorkflowTemplate, load_workflows
 from win_aigc.workflows.parameters import check, resolve, split_batch
 
@@ -24,6 +25,12 @@ class GenerateRequest:
     params: dict[str, Any] = field(default_factory=dict)
     inputs: dict[str, pathlib.Path] = field(default_factory=dict)
     client_tag: str | None = None
+    interrupted: Callable[[], bool] | None = None
+
+    def check_pending(self) -> None:
+        """Abort preparation only while the engine has not received a job yet."""
+        if self.interrupted and self.interrupted():
+            raise CoreError("submit_interrupted", "任务提交前已停止")
 
     @property
     def kind(self) -> JobKind:

@@ -3132,6 +3132,9 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 
 - 导入试跑（Windows，ComfyUI 0.48.0）：`POST /upload/image` 表单传 `type=temp` 时，`LoadImage.image` 需要文件名加空格和 `[temp]`。把试跑图的 `SaveImage` 换成 `PreviewImage` 并去掉文件前缀，按原保存节点编号和 `type=temp` 从历史记录取结果，可以避开图中其他预览节点。实机从 ComfyUI 前端导出双图混合与缩放的 API 图，试跑时 Vora 的任务和作品列表均为空，关闭后两份上传、结果和三张缩略图全部清除。ComfyUI 的临时目录保留自己的缓存，正式输出目录只有正常生成的图。
 
+- Windows 上的 Tela 0.5.21 默认把生成命令写进 MP4 的 `comment` 标签，其中含模型和首帧的本机绝对路径。用 `tela render --metadata none` 生成后，`ffprobe -show_format -show_streams` 验证没有该标签。MiniMax-H3 以 `17k + 5` 帧对齐，两档 `--frames 97`、`--frames 121` 实测分别为 107 帧（4.458 秒）和 124 帧（5.167 秒），均为 24 帧/秒。应保留请求值，成品读容器时长。
+- 视频入库后立即释放显存会遇到短暂的 `engine_busy`。任务已写成成功，工作线程还在查询显存，内存里的活动编号尚未清除。缓存读数应先于完成状态写入，手动释放以数据库里的运行状态为准。回归时在清除活动编号前暂停工作线程，确认已成功的任务可以立即释放显存。
+
 ## KB-318：桌面中文输入、授权返回与 Codex 启动验证
 
 - 输入框的同步刷新可能在 Base UI 读取合成文字前恢复旧草稿。直接设置 `textarea.value` 的用例会漏掉这个问题。[桌面自检](../../../apps/desktop/self-test.mjs)通过键盘事件输入英文，再用 `Input.imeSetComposition` 检查每个候选阶段，确认后回读 Host 草稿。

@@ -134,6 +134,8 @@ def validate_controls(spec: dict[str, Any]) -> None:
                       and (field == "values" or all(isinstance(v, str) for v in pair)), f"{label}开关选项无效")
         elif kind == "loras":
             check(type(item["max"]) is int and 1 <= item["max"] <= 16 and "bind" not in item, f"{label}上限无效")
+        elif kind == "seed" and item.get("group") == "hidden":
+            check(type(item.get("default")) is int, f"隐藏{label}时需要固定的默认值")
         if kind not in ("loras", "seed") or "default" in item or item.get("group") == "hidden":
             validate_value(item, item["default"])
 
@@ -210,7 +212,7 @@ def split_batch(spec: dict[str, Any], params: dict[str, Any]) -> list[dict[str, 
             seed = params[key]
             if seed is None or seed == "":
                 seed = random.randint(1, 2**31 - count)
-            check(seed + count - 1 <= MAX_SEED, f"{control['label']}超出范围")
+            check(control.get("group") == "hidden" or seed + count - 1 <= MAX_SEED, f"{control['label']}超出范围")
             for index, item in enumerate(items):
                 item[key] = seed if control.get("group") == "hidden" else seed + index
     return items

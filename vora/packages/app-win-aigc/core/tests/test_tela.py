@@ -101,6 +101,7 @@ def test_tela_submit_poll_parses_stages_and_produces_mp4(tmp_path: pathlib.Path)
     def fake_popen(cmd: list[str], **kwargs: Any) -> subprocess.Popen[str]:
         assert cmd[cmd.index("--audio") + 1] == "none"
         assert cmd[cmd.index("--frames") + 1] == "97"
+        assert cmd[cmd.index("--metadata") + 1] == "none"
         assert cmd[cmd.index("--size") + 1] == "1344x768"
         out_idx = cmd.index("-o") + 1
         out_path = cmd[out_idx]
