@@ -35,7 +35,8 @@ export async function runVoice({ check, run, waitFor, type }) {
       await run("document.getElementById('nav-partners').click()")
       await waitFor(`localStorage.activeChat !== ${JSON.stringify(ordinary)} && !!document.getElementById('voice-call')`)
       await run("document.getElementById('voice-call').click()")
-      await waitFor("!!document.querySelector('.call-card [role=status]')?.textContent.includes('还没有填写 MOSS 密钥')")
+      // A new installation speaks the system's language.
+      await waitFor("/还没有填写 MOSS 密钥|Add your MOSS key first/u.test(document.querySelector('.call-card [role=status]')?.textContent ?? '')")
       await run("document.querySelector('.call-card button').click()")
       await waitFor("!document.querySelector('.call-card')")
       await offersModel()
