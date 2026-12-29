@@ -6,6 +6,8 @@ import { reorderEdges } from './model/edges.mjs'
 import { isToolType, nodeId } from './model/nodes.mjs'
 import { isUploading } from './model/state.mjs'
 import { pixelScale } from './model/scale.mjs'
+import { isVideoFile } from './model/tasks.mjs'
+import { swapFrames } from './model/video.mjs'
 import { admit, edgeOf } from './links.mjs'
 
 export const NODE_WIDTH = 320
@@ -48,9 +50,12 @@ export function createActions({ document, view, preferences, center, reveal, nam
     setTimeout(() => view.set(({ flashes }) => ({ flashes: Object.fromEntries(Object.entries(flashes).filter(([, flash]) => flash.key !== key)) })), SWING)
   }
 
-  /** @param {string} [felt] The node that already answered while the link was dragged over it. */
-  function connect({ source, target }, felt) {
-    const made = admit(document.node(source), document.node(target), board())
+  /**
+   * @param {string} [felt] The node that already answered while the link was dragged over it.
+   * @param {string} [slot] The place of a video node it is meant for: `first`, `last` or `source`.
+   */
+  function connect({ source, target }, felt, slot) {
+    const made = admit(document.node(source), document.node(target), { ...board(), slot })
     if (made.refusal) { say(made.refusal, made.values); return false }
     document.add({ edges: [edgeOf(source, target, made)], keepSelection: true })
     swing({ ...(felt !== source && { [source]: 'source' }), ...(felt !== target && { [target]: 'target' }) })
@@ -91,7 +96,7 @@ export function createActions({ document, view, preferences, center, reveal, nam
   /**
    * Puts new nodes on the board: beside a node and linked to it, at a point, or at the free spot nearest `near` or the middle.
    * @param {object[]} created Nodes without a position.
-   * @param {{ nodeId?: string, side?: 'left' | 'right', position?: { x: number, y: number }, near?: { x: number, y: number }, sources?: string[] }} [link]
+   * @param {{ nodeId?: string, side?: 'left' | 'right', position?: { x: number, y: number }, near?: { x: number, y: number }, sources?: string[], slot?: string }} [link] `slot`: the place of a video node that files on its left are meant for.
    */
   function place(created, link = null) {
     // Several on the left stand in a row away from the node, wherever the line was let go.
@@ -118,7 +123,7 @@ export function createActions({ document, view, preferences, center, reveal, nam
     let refused = null
     const added = []
     const link1 = (source, target) => {
-      const made = admit(source, target, { nodes: [...nodes, ...placed], edges, settings })
+      const made = admit(source, target, { nodes: [...nodes, ...placed], edges, settings, slot: link.side === 'left' ? link.slot : '' })
       if (made.refusal) { refused ??= made; return }
       const edge = edgeOf(source.id, target.id, made)
       added.push(edge)
@@ -234,16 +239,17 @@ export function createActions({ document, view, preferences, center, reveal, nam
     canPaste: () => held !== null,
     canLink: (source, target) => !admit(document.node(source), document.node(target), board()).refusal,
     addNode: (kind, link) => place([fresh[kind]()], link)[0],
-    /** One picture of a generation as a node of its own, below the node that made it. The selection stays, so that several can be taken. */
+    /** One result of a generation as a node of its own, below the node that made it. The selection stays, so that several can be taken. */
     takeOut(id, asset, image) {
       const node = document.node(id)
       const at = absolute(document.nodes).get(id)
-      const picture = { id: nodeId('n'), type: 'media', data: { title: node.data.title || '', asset, width: image.width, height: image.height, ...(image.content_type === 'image/gif' && { gif: true }) } }
+      const picture = { id: nodeId('n'), type: 'media', data: { title: node.data.title || '', asset, width: image.width, height: image.height, ...(image.content_type === 'image/gif' && { gif: true }), ...(isVideoFile(image) && { video: true, ...(image.duration_ms > 0 && { duration_ms: image.duration_ms }) }) } }
       const height = image.width > 0 && image.height > 0 ? Math.round(NODE_WIDTH * image.height / image.width) : NODE_WIDTH
       const position = freeSpot({ x: at.x, y: at.y + sizeOf(node).h + BESIDE }, { width: NODE_WIDTH, height }, document.nodes.filter(item => !item.parentId && present(item)), { width: NODE_WIDTH })
       document.add({ nodes: [{ ...picture, position }], keepSelection: true })
       say('takenOut')
     },
+    swapFrames: id => document.setEdges(edges => swapFrames(edges, id)),
     /** Sets the order a node reads its references in. */
     orderReferences: ids => document.setEdges(edges => reorderEdges(edges, ids)),
     /** A setting tied to an option of the group: the other nodes tied to it follow. */

@@ -49,8 +49,8 @@ export const text = {
     'canvas.video.noVideos': '这个模型不接受参考视频', 'canvas.video.limitAudios': ({ count }) => `参考音频最多 ${count} 个`, 'canvas.video.noAudios': '这个模型不接受参考音频',
     'fail.upstream': '上游连接中断', 'fail.moderation': '内容未通过审核', 'fail.upstreamModeration': '模型服务方的内容审核未通过，请修改描述或参考文件后重试', 'fail.contentCheck': '内容审核暂时不可用，请稍后重试',
     'fail.promptBlocked': '输入内容未通过安全审核，请修改描述或参考文件后重试', 'fail.service': '生成服务暂不可用，请换个模型或稍后重试', 'fail.copyright': '生成结果可能涉及版权内容，请调整提示词或参考文件后重试',
-    'fail.likeness': '参考文件涉及真人或公众人物，请更换后重试', 'fail.imageSize': '参考图的边长超出模型允许的范围，请换一张重试', 'fail.busy': '模型暂时无法完成这次生成，请几分钟后重试', 'fail.interrupted': '生成被中断', 'fail.reference': '参考图不可用',
-    'fail.input': '生成参数无效', 'fail.rejected': '参数不被接受，请调整后重试', 'fail.noImage': '模型没有出图', 'fail.save': '结果保存失败', 'fail.model': '模型暂时不可用', 'fail.unknown': '上游生成失败', 'fail.tool': '处理失败',
+    'fail.likeness': '参考文件涉及真人或公众人物，请更换后重试', 'fail.imageSize': '参考图的边长超出模型允许的范围，请换一张重试', 'fail.busy': '模型暂时无法完成这次生成，请几分钟后重试', 'fail.interrupted': '生成被中断', 'fail.reference': '参考文件不可用',
+    'fail.input': '生成参数无效', 'fail.rejected': '参数不被接受，请调整后重试', 'fail.noImage': '模型没有返回结果', 'fail.save': '结果保存失败', 'fail.model': '模型暂时不可用', 'fail.unknown': '上游生成失败', 'fail.tool': '处理失败',
   },
   en: {
     ...generating.en,
@@ -93,8 +93,8 @@ export const text = {
     'canvas.video.noVideos': 'This model takes no reference videos', 'canvas.video.limitAudios': ({ count }) => `At most ${count} reference audio files`, 'canvas.video.noAudios': 'This model takes no reference audio',
     'fail.upstream': 'Upstream connection dropped', 'fail.moderation': 'Blocked by content moderation', 'fail.upstreamModeration': 'The model provider’s content review blocked it. Edit the prompt or reference files and try again', 'fail.contentCheck': 'Content checks are unavailable right now. Try again later',
     'fail.promptBlocked': 'The input did not pass the content check. Edit the prompt or reference files and try again', 'fail.service': 'Generation service unavailable. Try another model or try again later', 'fail.copyright': 'The result may involve copyrighted content. Edit the prompt or reference files and try again',
-    'fail.likeness': 'The reference files show a real person or public figure. Replace them and try again', 'fail.imageSize': 'A reference image is outside the side lengths the model takes. Try another one', 'fail.busy': 'The model could not complete this right now. Try again in a few minutes', 'fail.interrupted': 'Generation was interrupted', 'fail.reference': 'A reference image is unavailable',
-    'fail.input': 'Invalid generation settings', 'fail.rejected': 'These settings were not accepted. Adjust them and try again', 'fail.noImage': 'The model returned no image', 'fail.save': 'Could not save the result', 'fail.model': 'The model is unavailable right now', 'fail.unknown': 'Upstream generation failed', 'fail.tool': 'It failed',
+    'fail.likeness': 'The reference files show a real person or public figure. Replace them and try again', 'fail.imageSize': 'A reference image is outside the side lengths the model takes. Try another one', 'fail.busy': 'The model could not complete this right now. Try again in a few minutes', 'fail.interrupted': 'Generation was interrupted', 'fail.reference': 'A reference file is unavailable',
+    'fail.input': 'Invalid generation settings', 'fail.rejected': 'These settings were not accepted. Adjust them and try again', 'fail.noImage': 'The model returned nothing', 'fail.save': 'Could not save the result', 'fail.model': 'The model is unavailable right now', 'fail.unknown': 'Upstream generation failed', 'fail.tool': 'It failed',
   },
 }
 

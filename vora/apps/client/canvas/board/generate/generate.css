@@ -29,6 +29,11 @@
 .board-problem { position:absolute; right:-4px; bottom:-4px; z-index:1; display:grid; place-items:center; width:16px; height:16px; border-radius:50%; background:var(--vora-error); color:var(--vora-on-media); font-size:11px; font-weight:600; line-height:1 }
 .board-reference-add { display:grid; place-items:center; width:44px; height:44px; padding:0; border:1px dashed var(--vora-line-strong); border-radius:var(--vora-radius-button); background:none; color:var(--vora-muted) }
 .board-reference-add:is(:hover,[aria-expanded=true]) { background:var(--vora-hover); color:var(--vora-ink) }
+/* A place of its own: a frame, or the video to edit. */
+.board-reference-add[data-named] { align-content:center; gap:2px; width:auto; min-width:44px; padding:0 8px; font-size:var(--vora-micro); line-height:1.3; white-space:nowrap }
+.board-reference-tag { position:absolute; right:3px; bottom:3px; left:3px; z-index:1; overflow:hidden; border-radius:var(--vora-radius-xs); background:rgb(0 0 0/.55); color:var(--vora-on-media); font-size:10px; line-height:14px; text-align:center; white-space:nowrap; pointer-events:none }
+/* Leaves the tag its line under a mark that is no picture. */
+.board-reference[data-tagged] > svg { translate:0 -7px }
 .board-editor-size { align-self:flex-start; margin-left:auto }
 :is(.board-look,.board-issue) { position:absolute; left:0; z-index:5; box-sizing:border-box; visibility:hidden; opacity:0; border-radius:var(--vora-radius-card); background:var(--vora-raised); box-shadow:inset 0 0 0 1px var(--vora-edge-card),var(--vora-shadow); color:var(--vora-ink); cursor:default; transition:opacity .15s,visibility .15s }
 .board-look { bottom:calc(100% + 8px); display:grid; place-items:center; width:280px; height:240px; padding:8px }
@@ -90,6 +95,10 @@
 .board-sheet[data-side=top] { bottom:calc(100% + 8px) }
 .board-sheet[data-side=bottom] { top:calc(100% + 8px) }
 .board-params { display:grid; gap:14px; width:440px; padding:14px }
+/* The slider of the settings page, as wide as this card. */
+.board-params-length { width:300px }
+.board-param > .setting-slider { width:100% }
+.board-modes { width:300px; padding:4px }
 .board-params-more { gap:8px; width:320px }
 .board-params-more > .board-chip { justify-self:start; margin-left:-10px; color:var(--vora-muted) }
 .board-param > p { display:flex; justify-content:space-between; margin:0 0 6px; color:var(--vora-muted); font-size:var(--vora-caption) }
@@ -125,6 +134,8 @@
 .board-pricing > header > b { min-width:0; overflow:hidden; font-weight:500; text-overflow:ellipsis; white-space:nowrap }
 .board-pricing > ul { display:grid; gap:2px; margin:0 -6px 10px; padding:0 0 10px; border-bottom:1px solid var(--vora-edge-inner); list-style:none }
 .board-pricing li { display:grid; grid-template-columns:72px minmax(0,1fr) auto; align-items:center; gap:8px; min-height:26px; padding:0 6px; border-radius:var(--vora-radius-sm); color:var(--vora-muted); font-size:var(--vora-caption); font-variant-numeric:tabular-nums }
+/* Prices that name a reference video need the room for it. */
+.board-pricing > [data-wide] > li { grid-template-columns:minmax(72px,auto) minmax(0,1fr) auto }
 .board-pricing li[aria-current] { background:var(--vora-selected); color:var(--vora-ink) }
 .board-pricing li > i { height:4px; border-radius:var(--vora-radius-full); background:var(--vora-hover) }
 .board-pricing li > i > i { display:block; height:100%; border-radius:inherit; background:var(--vora-faint) }

@@ -12,7 +12,7 @@ function setup(answer) {
   const fetch = async (address, { method, body }) => { sent.push([method, String(address).slice(origin.length), body && JSON.parse(body)]); return answer() }
   return { sent, call: createCanvas({ account, origin, fetch, retries: [1, 1], emit() {} }) }
 }
-const press = { canvasId: 'c', projectId: 'p', nodeId: 'n', clientToken: 'token-1', model: 'image-1', prompt: '一只猫', parameters: { n: '1' }, images: [{ kind: 'generation', id: 'f', generationId: 'g' }, { kind: 'upload', id: 'u' }] }
+const press = { canvasId: 'c', projectId: 'p', nodeId: 'n', clientToken: 'token-1', model: 'image-1', prompt: '一只猫', parameters: { n: '1' }, inputs: [{ kind: 'generation', id: 'f', generationId: 'g' }, { kind: 'upload', id: 'u' }] }
 
 test('A generation carries the token of its press and where it was made', async () => {
   const world = setup(() => answers(200, 0, '', { generation: { generation_id: 'g1', status: 'queued', input: { prompt: '一只猫' }, charged: 5 } }))
@@ -24,7 +24,7 @@ test('A generation carries the token of its press and where it was made', async 
   }]])
   await world.call('canvas/board/retry', { generationId: 'g1', slot: 2, clientToken: 'token-2' })
   assert.deepEqual(world.sent[1], ['POST', '/api/v1/vora/generations/g1/retry', { client_token: 'token-2', slot: 2 }])
-  for (const wrong of [{ clientToken: '' }, { images: [{ kind: 'upload', id: '../x' }] }, { parameters: { n: 1 } }]) await assert.rejects(world.call('canvas/board/generate', { ...press, ...wrong }), { code: 'invalid-argument' })
+  for (const wrong of [{ clientToken: '' }, { inputs: [{ kind: 'upload', id: '../x' }] }, { inputs: [{ kind: 'upload', id: 'x', role: 'other' }] }, { mode: 'other' }, { parameters: { n: 1 } }]) await assert.rejects(world.call('canvas/board/generate', { ...press, ...wrong }), { code: 'invalid-argument' })
   assert.equal(world.sent.length, 2)
 })
 
@@ -48,6 +48,8 @@ test('Every refusal is named without the words of the service', () => {
     [{ status: 403, code: 1, message: 'prompt_review' }, { reason: 'promptReview' }],
     [{ status: 503, code: 1, message: 'content_check_unavailable' }, { reason: 'contentCheck' }],
     [{ status: 503, code: 1, message: 'model_unavailable' }, { reason: 'model' }],
+    [{ status: 400, code: 23012, message: '{"index":2,"kind":"video","reason":"duration_unreadable"}' }, { reason: 'input', index: 2, issue: 'unreadable', limit: 0, type: '' }],
+    [{ status: 400, code: 23012, message: '{"reason":"too_long","duration_ms":31000,"limit_ms":30000}' }, { reason: 'videosTooLong', limit: 30 }],
     [{ status: 507 }, { reason: 'storage' }], [{ status: 404 }, { reason: 'reference' }], [{ status: 400, code: 23009 }, { reason: 'reference' }],
     [{ status: 400, code: 1, message: 'parameters.size: not allowed' }, { reason: 'settings' }], [{ status: 409, code: 23002 }, { reason: 'refused' }], [{ status: 503 }, null],
   ]
@@ -67,4 +69,21 @@ test('A price comes with how it is made up', async () => {
 test('Facts of files leave out their addresses and the files that cannot be read', async () => {
   const world = setup(() => answers(200, 0, '', { files: [{ kind: 'upload', id: 'a', size_bytes: 7, content_type: 'image/png', url: 'https://storage.test/a' }, { kind: 'upload', id: 'b' }] }))
   assert.deepEqual(await world.call('canvas/board/facts', { files: [{ kind: 'upload', id: 'a' }, { kind: 'upload', id: 'b' }] }), { files: [{ kind: 'upload', id: 'a', size: 7, type: 'image/png' }] })
+})
+
+test('A video goes out with its mode and what each file is, and is priced by the videos it is given', async () => {
+  let reply = answers(200, 0, '', { generation: { generation_id: 'g1', status: 'running', progress: [{ slot: 0, progress: 40, upstream: 'x' }] } })
+  const world = setup(() => reply)
+  const inputs = [{ kind: 'upload', id: 'v', role: 'edit_video' }]
+  const { generation } = await world.call('canvas/board/generate', { ...press, mode: 'edit', inputs })
+  assert.deepEqual(generation.progress, [{ slot: 0, progress: 40 }])
+  assert.deepEqual([world.sent[0][2].mode, world.sent[0][2].image_inputs], ['edit', inputs])
+  reply = answers(200, 0, '', { amount: 30, list_amount: 30, breakdown: { unit: 'second', unit_amount: 3, unit_list: 3, count: 1, seconds: 5, reference_seconds: 5, prices: [] } })
+  const quote = await world.call('canvas/board/quote', { model: 'v', parameters: {}, mode: 'edit', inputs })
+  assert.deepEqual([quote.breakdown.unit, quote.breakdown.seconds, quote.breakdown.referenceSeconds], ['second', 5, 5])
+  assert.deepEqual(world.sent[1][2], { model: 'v', parameters: {}, mode: 'edit', reference_inputs: inputs })
+  reply = answers(400, 23012, '{"index":1,"kind":"video","reason":"duration_unreadable"}')
+  assert.equal((await world.call('canvas/board/quote', { model: 'v', parameters: {}, mode: 'edit', inputs })).refusal.issue, 'unreadable')
+  reply = answers(400, 1, 'bad')
+  await assert.rejects(world.call('canvas/board/quote', { model: 'v', parameters: {}, mode: 'edit', inputs }))
 })

@@ -12,7 +12,7 @@ const signOf = segments => JSON.stringify(segmentsOut(segments ?? []))
  * @param {Map<string, string>} props.titles The group's parameters, by key.
  * @param {(close: (refocus?: boolean) => void, pick: (id: string, item: object) => void) => React.ReactNode} props.panel What @ opens.
  */
-export function Prompt({ segments, cited, titles, atEnd, onChange, panel }) {
+export function Prompt({ placeholder, segments, cited, titles, atEnd, onChange, panel }) {
   const { say } = useBoard()
   const root = useRef(null)
   const known = { cited, titles, missing: say('brokenCitation') }
@@ -110,7 +110,7 @@ export function Prompt({ segments, cited, titles, atEnd, onChange, panel }) {
     document.execCommand('insertText', false, slotOf(getSelection().anchorNode, root.current) ? words.replace(/\s*\n\s*/gu, ' ') : words)
   }
   return <div className="board-prompt">
-    <div ref={root} className={'board-prompt-words' + (scrolls ? ' nowheel' : '')} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label={say('prompt')} data-placeholder={say('promptPlaceholder')}
+    <div ref={root} className={'board-prompt-words' + (scrolls ? ' nowheel' : '')} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label={say('prompt')} data-placeholder={placeholder}
       onInput={input} onPaste={paste} onKeyUp={remember} onPointerUp={remember} onBlur={remember} onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false; input() }}
       onKeyDown={event => {
         if (event.key !== 'Tab' || event.nativeEvent.isComposing || event.metaKey || event.ctrlKey || event.altKey || !slotsIn(root.current).length) return

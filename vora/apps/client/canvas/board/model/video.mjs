@@ -1,6 +1,7 @@
 /** Generation modes of a video node and the links each mode takes. */
 import { resolveModel, VIDEO } from './models.mjs'
 import { asPicture, isToolType } from './nodes.mjs'
+import { applies, offeredParams, valueOf } from './params.mjs'
 import { isVideoFile } from './tasks.mjs'
 
 /*
@@ -141,7 +142,7 @@ function referenceLink(limits, kind, media, count = media.length) {
   return { mode: 'reference' }
 }
 // The kinds a reference-mode node sends as files.
-const MEDIA = ['image', 'video', 'audio']
+export const MEDIA = ['image', 'video', 'audio']
 // The frames a model's 首尾帧 has: both, or the first alone.
 export const frameNames = limits => limits?.images === 1 || limits?.last === 'unsupported' ? ['first'] : ['first', 'last']
 // A video's shape as height over width: its own size, else the ratio it was asked for, else 16:9.
@@ -149,3 +150,90 @@ export function videoAspect(file, asked) {
   if (file?.width > 0 && file?.height > 0) return file.height / file.width
   return asked || 9 / 16
 }
+
+/** Changes the mode of a draft. Each mode keeps its own prompt: the one left is put away, the one kept for the mode entered comes back. */
+export function switchMode(draft, from, to) {
+  if (from === to) return { ...draft, mode: to }
+  const { mode_segments: { [to]: next = [], ...held } = {}, ...rest } = draft
+  const kept = draft.segments?.length ? { ...held, [from]: draft.segments } : held
+  return { ...rest, mode: to, segments: next, ...(Object.keys(kept).length && { mode_segments: kept }) }
+}
+/** The frames of a node change places; one alone moves to the other place. */
+export const swapFrames = (edges, target) => edges.map(edge => edge.target === target && edge.mode === 'frames' && edge.slot ? { ...edge, slot: edge.slot === 'first' ? 'last' : 'first' } : edge)
+
+// What a model calls the files of a request, counted by kind. A prompt has to use these words in every language.
+const NAMES = { image: '图', video: '视频', audio: '音频' }
+/** The files a mode sends, in the order it sends them: a first frame before a last one, the video to edit before everything else. */
+export function sentFiles(mode, references) {
+  const files = references.filter(item => MEDIA.includes(item.kind))
+  const at = slot => files.filter(item => item.slot === slot)
+  if (mode === 'frames') return [...at('first'), ...at('last')]
+  return mode === 'edit' ? [...at('source'), ...files.filter(item => item.slot !== 'source')] : files
+}
+/** @returns {Map<string, string>} The name of each file sent, by link. */
+export function fileNames(mode, references) {
+  const seen = {}
+  return new Map(sentFiles(mode, references).map(({ edge, kind }) => [edge, NAMES[kind] + (seen[kind] = (seen[kind] ?? 0) + 1)]))
+}
+const SLOT_ROLES = { first: 'first_frame', last: 'last_frame', source: 'edit_video' }
+/** What a request calls a file: a frame or the video to edit by its place, any other by its kind. */
+export const roleOf = ({ slot, kind }) => SLOT_ROLES[slot] ?? 'reference_' + kind
+
+const together = files => files.reduce((sum, { kind, ms }) => sum + (kind === 'video' && ms || 0), 0)
+/** Why these files cannot go out in this mode: a phrase of the canvas and its values, or null. */
+export function filesRefusal(mode, limits, references) {
+  const files = sentFiles(mode, references)
+  const refuse = (reason, values) => ({ reason: 'canvas.video.' + reason, ...values })
+  if (mode === 'frames') {
+    // Without a frame this would come out as text to video.
+    if (!files.length) return refuse('framesNeeded')
+    if (files.some(item => item.kind !== 'image')) return refuse('framesImageOnly')
+    if (files.at(-1).slot === 'last' && frameNames(limits).length === 1) return refuse('firstFrameOnly')
+    return files[0].slot !== 'first' && limits.first === 'required' ? refuse('firstFrameRequired') : null
+  }
+  const source = mode === 'edit' ? files.find(item => item.slot === 'source') : null
+  if (mode === 'edit') {
+    if (!source) return refuse('editSourceNeeded')
+    if (source.kind !== 'video') return refuse('editSourceVideoOnly')
+    if (limits.seconds > 0 && together(files) > limits.seconds * 1000) return refuse('editTooLong', { limit: limits.seconds })
+  }
+  const counted = kind => files.filter(item => item.kind === kind && item !== source).length
+  if (counted('image') > limits.images) return refuse('limitImages', { count: limits.images })
+  if (counted('video') > limits.videos) return refuse(limits.videos ? 'limitVideos' : 'noVideos', { count: limits.videos })
+  if (counted('audio') > limits.audios) return refuse(limits.audios ? 'limitAudios' : 'noAudios', { count: limits.audios })
+  return files.length > limits.total ? refuse('limitTotal', { count: limits.total }) : null
+}
+/** The kinds a node can still take, besides what stands in a place of its own. */
+export function openKinds(mode, limits, references) {
+  if (mode === 'frames') return []
+  const files = sentFiles(mode, references)
+  if (files.length >= limits.total) return []
+  return MEDIA.filter(kind => files.filter(item => item.kind === kind && item.slot !== 'source').length < limits[kind + 's'])
+}
+
+export const videoOperation = entry => entry?.operations?.[VIDEO] ?? null
+const modeOperations = new WeakMap()
+/** The operation as a mode declares it: its parameters replace those of the same name. An edited video keeps its length, so none is chosen. */
+export function modeOperation(entry, mode) {
+  const operation = videoOperation(entry)
+  const declared = modesOf(entry).find(item => item.mode === mode)
+  if (!operation || !declared || mode !== 'edit' && !declared.parameters) return operation
+  if (!modeOperations.has(declared)) {
+    const parameters = { ...operation.parameters, ...declared.parameters }
+    if (mode === 'edit') for (const name of ['seconds', 'duration']) delete parameters[name]
+    modeOperations.set(declared, { ...operation, parameters })
+  }
+  return modeOperations.get(declared)
+}
+/** The settings a video is made with. Whatever else a model declares is neither offered nor sent. */
+export function videoLayout(op, parameters) {
+  const offered = offeredParams(op).filter(spec => applies(op, parameters, spec.name))
+  const find = name => offered.find(spec => spec.name === name) ?? null
+  return { ratio: find('aspect_ratio'), resolution: find('resolution'), seconds: find('seconds'), audio: find('audio'), count: find('n') }
+}
+/** Sound is on until it is turned off. */
+export const audioOn = (op, parameters) => valueOf(op, parameters, 'audio') !== 'false'
+
+/** @returns {number[]} How far each video of a running generation is, in percent, as far as Vora says. */
+export const progressOf = task => task?.status === 'running' && Array.isArray(task.progress)
+  ? task.progress.toSorted((a, b) => a.slot - b.slot).map(item => Math.round(Number(item.progress))).filter(value => value >= 0 && value <= 100) : []

@@ -59,12 +59,22 @@ function List({ models, value, onPick, close }) {
   </div>
 }
 
-/** @param {{ models: object[], entry: object | null, model: string, onPick: (model: string) => void }} props `entry` is missing when the node's model is no longer offered. */
-export function ModelChip({ models, entry, model, reading, onPick }) {
+/** How a video node uses what is linked into it. A model with one way only has no such choice. */
+export function ModeChip({ modes, mode, onPick }) {
+  const { say } = useBoard()
+  if (modes.length < 2) return null
+  const name = say('mode.' + mode)
+  return <Popup label={say('mode')} value={name} rows sheet="board-modes" face={<><span className="board-summary"><span>{name}</span></span><Icon name="chevronDown" size={14} /></>}>
+    {close => <div role="radiogroup" aria-label={say('mode')}>{modes.map(item => <button key={item} type="button" role="radio" className="board-model" data-menu-row="" aria-checked={item === mode} onClick={() => { close(); onPick(item) }}>
+      <span><b><span>{say('mode.' + item)}</span></b><small>{say('mode.' + item + '.hint')}</small></span>{item === mode && <Icon name="check" size={14} />}</button>)}</div>}</Popup>
+}
+
+/** @param {{ models: object[], entry: object | null, model: string, onPick: (model: string) => void }} props `entry` is missing when the node's model is no longer offered; `none` says that no model is. */
+export function ModelChip({ models, entry, model, reading, none, onPick }) {
   const { say } = useBoard()
   const access = entry && modelAccess(entry)
   const off = offOf(say, entry)
-  const name = reading ? model || say('modelsReading') : models.length ? entry?.display_name || model || say('pickModel') : say('noImageModels')
+  const name = reading ? model || say('modelsReading') : models.length ? entry?.display_name || model || say('pickModel') : none
   return <Popup label={say('model')} value={name} disabled={!models.length} rows sheet="board-models"
     face={<><Icon name="model" size={14} /><span className="board-summary"><span>{name}</span></span>{access && <span className="board-member"><Icon name="star" size={12} /></span>}{off && <em>{off}</em>}<Icon name="chevronDown" size={14} /></>}>
     {close => <List {...{ models, onPick, close }} value={model} />}</Popup>

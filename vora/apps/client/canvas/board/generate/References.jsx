@@ -77,11 +77,50 @@ function Issue({ issue, name, model, onRemove }) {
   const { say } = useBoard()
   const large = issue.reason === 'too_large'
   const format = formatOf(issue.type)
+  const remove = <Button size="sm" onClick={onRemove}>{say('take')}</Button>
+  if (issue.reason === 'unreadable') return <div className="board-issue" onPointerDown={event => event.stopPropagation()}><b>{say('inputUnreadable', { name })}</b><p>{say('inputUnreadableHint')}</p>{remove}</div>
   return <div className="board-issue" onPointerDown={event => event.stopPropagation()}>
     <b>{large ? say('inputTooLarge', { name, model }) : say('inputType', { name, type: format })}</b>
     {large ? <>{issue.size > 0 && issue.limit > 0 && <i aria-hidden="true"><i style={{ width: issue.limit / issue.size * 100 + '%' }} /></i>}
       <p>{issue.size > 0 && <span>{megabytes(issue.size)} MB {format}</span>}{issue.limit > 0 && <span>{say('inputLimit', { size: megabytes(issue.limit) })}</span>}</p></> : <p>{say('inputTypeHint', { model })}</p>}
-    <Button size="sm" onClick={onRemove}>{say('take')}</Button>
+    {remove}
+  </div>
+}
+
+/** One reference: its picture, what it is, and what is wrong with it. `at` is its place in the row; without one it cannot be moved. */
+function Thumb({ item, at, reorder, issue, pinned, model, hint }) {
+  const { document, view, say } = useBoard()
+  const remove = () => document.remove([], [item.edge])
+  const moves = at !== undefined
+  // A video in the card over its thumb is read, and plays, only while the card is looked at.
+  const [looked, setLooked] = useState(false)
+  // A prompt speaks of a video's files by these names, so they stand on them.
+  const name = item.tag ? item.tag + ' ' + item.label : item.label
+  return <div className="board-reference" data-key={moves ? item.edge : undefined} data-kind={item.kind} data-tagged={item.tag ? '' : undefined} data-issue={issue ? '' : undefined} data-pinned={issue && pinned ? '' : undefined} data-held={moves && reorder.drag?.key === item.edge ? '' : undefined}
+    style={moves && reorder.drag ? { transform: `translateX(${reorder.slide(at)}px)` } : undefined} tabIndex={0} role="group" aria-label={name} aria-description={hint}
+    onPointerEnter={() => setLooked(true)} onPointerLeave={() => setLooked(false)} onFocus={() => setLooked(true)} onBlur={() => setLooked(false)}
+    onPointerDown={moves ? event => reorder.press(event, at) : undefined} onKeyDown={moves ? event => reorder.nudge(event, at) : undefined}>
+    <Still item={item} />
+    {item.tag && <span className="board-reference-tag" aria-hidden="true">{item.slotName ?? item.tag}</span>}
+    <button type="button" className="board-reference-off" aria-label={say('takeReference', { name: item.label })} onClick={remove}><Icon name="close" size={10} /></button>
+    {issue && <span className="board-problem" role="img" aria-label={say('inputProblem')}>!</span>}
+    {issue && <Issue {...{ issue, model }} name={item.tag ?? item.label} onRemove={remove} />}
+    <div className="board-look" data-kind={item.kind}>
+      {item.kind === 'text' ? <><b>{item.label}</b><p>{item.text.trim() || say('textEmpty')}</p></> : item.pending ? <p>{say('pendingReference')}</p> : item.kind === 'audio' ? <p>{item.label}</p>
+        : item.kind === 'video' ? looked && <Picture asset={fileOf(item.asset, true)} autoPlay={!still()} loop fallback={<Icon name="alert" size={18} />} /> : <Still item={item} size={1024} />}
+      <Tooltip label={say('locate')}><button type="button" aria-label={say('locate')} onClick={() => view.get().ready.reveal([item.id])}><Icon name="locate" size={16} /></button></Tooltip>
+    </div>
+  </div>
+}
+/**
+ * The button that adds a reference, and the list it opens.
+ * @param {{ label: string, name?: string, others: () => object[], onPick: (item: object) => void, onUpload?: () => void, none?: string }} props `name` stands on the button where it is for one place.
+ */
+export function Adder({ label, name, others, onPick, onUpload, none }) {
+  const [open, setOpen] = useState(false)
+  return <div className="board-anchor">
+    <Tooltip label={name ? undefined : label}><button type="button" className="board-reference-add" data-named={name ? '' : undefined} aria-label={label} aria-haspopup="dialog" aria-expanded={open} onPointerDown={event => { if (open) event.stopPropagation() }} onClick={() => setOpen(!open)}><Icon name="plus" size={name ? 14 : 18} />{name && <span aria-hidden="true">{name}</span>}</button></Tooltip>
+    {open && <ReferenceList {...{ label, none }} references={[]} others={others()} close={() => setOpen(false)} onPick={item => { setOpen(false); onPick(item) }} onUpload={onUpload && (() => { setOpen(false); onUpload() })} />}
   </div>
 }
 
@@ -90,28 +129,24 @@ function Issue({ issue, name, model, onRemove }) {
  * @param {object[]} props.references With `label`, the name each is shown under.
  * @param {Map<string, object>} props.issues What is wrong, by link.
  * @param {string} props.pinned The link whose problem held a press back: its card stays open.
+ * @param {{ slot: string, name: string, add: React.ReactNode }[]} [props.places] Places of their own at the head of the row, each with what stands in it while it is empty.
+ * @param {() => void} [props.onSwap] Two places change what they hold.
  */
-export function References({ references, issues, pinned, model, children }) {
-  const { document, actions, view, say } = useBoard()
+export function References({ references, issues, pinned, model, places = [], onSwap, children }) {
+  const { actions, say } = useBoard()
   const bar = useRef(null)
-  const reorder = useReorder(bar, references.map(item => item.edge), actions.orderReferences)
+  const free = references.filter(item => !item.slot)
+  const reorder = useReorder(bar, free.map(item => item.edge), actions.orderReferences)
+  const shared = item => ({ item, reorder, model, issue: issues.get(item.edge), pinned: pinned === item.edge })
   return <div ref={bar} className="board-references" data-dragging={reorder.drag ? '' : undefined}>
-    {references.map((item, at) => {
-      const issue = issues.get(item.edge)
-      const remove = () => document.remove([], [item.edge])
-      return <div key={item.edge} className="board-reference" data-key={item.edge} data-kind={item.kind} data-issue={issue ? '' : undefined} data-pinned={issue && pinned === item.edge ? '' : undefined} data-held={reorder.drag?.key === item.edge ? '' : undefined}
-        style={reorder.drag ? { transform: `translateX(${reorder.slide(at)}px)` } : undefined} tabIndex={0} role="group" aria-label={item.label} aria-description={references.length > 1 ? say('reorderHint') : undefined}
-        onPointerDown={event => reorder.press(event, at)} onKeyDown={event => reorder.nudge(event, at)}>
-        <Still item={item} />
-        <button type="button" className="board-reference-off" aria-label={say('takeReference', { name: item.label })} onClick={remove}><Icon name="close" size={10} /></button>
-        {issue && <span className="board-problem" role="img" aria-label={say('inputProblem')}>!</span>}
-        {issue && <Issue {...{ issue, model }} name={item.label} onRemove={remove} />}
-        <div className="board-look" data-kind={item.kind}>
-          {item.kind === 'text' ? <><b>{item.label}</b><p>{item.text.trim() || say('textEmpty')}</p></> : item.pending ? <p>{say('pendingReference')}</p> : item.kind === 'audio' ? <p>{item.label}</p> : <Still item={item} size={1024} />}
-          <Tooltip label={say('locate')}><button type="button" aria-label={say('locate')} onClick={() => view.get().ready.reveal([item.id])}><Icon name="locate" size={16} /></button></Tooltip>
-        </div>
-      </div>
+    {places.map(({ slot, name, add }, index) => {
+      const item = references.find(one => one.slot === slot)
+      return <React.Fragment key={slot}>
+        {index > 0 && <Tooltip label={say('swapFrames')}><button type="button" className="board-chip board-chip-icon" aria-label={say('swapFrames')} disabled={!references.some(one => one.slot)} onClick={onSwap}><Icon name="convert" size={16} /></button></Tooltip>}
+        {item ? <Thumb key={item.edge} {...shared({ ...item, slotName: name })} /> : add}
+      </React.Fragment>
     })}
+    {free.map((item, at) => <Thumb key={item.edge} {...shared(item)} at={at} hint={free.length > 1 ? say('reorderHint') : undefined} />)}
     {children}
   </div>
 }
@@ -122,9 +157,10 @@ export function References({ references, issues, pinned, model, children }) {
  * @param {object[]} props.references What is linked already.
  * @param {object[]} props.others Nodes of the canvas that could be linked, drawn like references.
  * @param {(item: object) => void} props.onPick
- * @param {() => void} [props.onUpload] Adds pictures of this computer.
+ * @param {() => void} [props.onUpload] Adds files of this computer.
+ * @param {string} [props.none] Why there is nothing to add.
  */
-export function ReferenceList({ references, others, onPick, onUpload, close, label }) {
+export function ReferenceList({ references, others, onPick, onUpload, close, label, none }) {
   const { say } = useBoard()
   const [query, setQuery] = useState('')
   const root = useRef(null)
@@ -132,7 +168,7 @@ export function ReferenceList({ references, others, onPick, onUpload, close, lab
   useOutside(root, true, () => close(false))
   useEffect(() => { search.current.focus({ preventScroll: true }) }, [])
   const words = query.trim().toLowerCase()
-  const fits = (item, number) => !words || item.label.toLowerCase().includes(words) || String(number) === words || item.kind === 'text' && item.text.toLowerCase().includes(words)
+  const fits = (item, number) => !words || item.label.toLowerCase().includes(words) || item.tag?.includes(words) || String(number) === words || item.kind === 'text' && item.text.toLowerCase().includes(words)
   const linked = references.map((item, index) => ({ item, number: index + 1 })).filter(({ item, number }) => fits(item, number))
   const free = others.filter(item => fits(item, 0))
   function key(event) {
@@ -146,14 +182,14 @@ export function ReferenceList({ references, others, onPick, onUpload, close, lab
     } else if (event.key === 'Enter' && event.target === search.current && !event.nativeEvent.isComposing) { event.preventDefault(); rows[0]?.click() }
   }
   const row = (item, number) => <button key={item.id} type="button" className="board-row" data-menu-row="" onClick={() => onPick(item)}>
-    <span className="board-row-still"><Still item={item} /></span><span>{item.label}</span>{number && <small>{number}</small>}</button>
+    <span className="board-row-still"><Still item={item} /></span><span>{item.label}</span>{number && <small>{item.tag ?? number}</small>}</button>
   return <span ref={root} className="board-list-host" onKeyDown={key}><Sheet label={label} className="board-reference-list" rows>
     <label className="board-search"><Icon name="search" size={16} /><input ref={search} value={query} placeholder={say(references.length ? 'pickReference' : 'searchNodes')} aria-label={say('searchNodes')} onChange={event => setQuery(event.target.value)} /></label>
     <div className="board-list">
       {onUpload && !words && <button type="button" className="board-row" data-menu-row="" onClick={onUpload}><span className="board-row-still"><Icon name="upload" size={16} /></span><span>{say('upload')}</span></button>}
       {linked.length > 0 && <p className="vora-menu-label">{say('linkedReferences')}</p>}{linked.map(({ item, number }) => row(item, number))}
       {free.length > 0 && <p className="vora-menu-label">{say('onCanvas')}</p>}{free.map(item => row(item))}
-      {!linked.length && !free.length && (words || !onUpload) && <p className="board-none">{say(words ? 'referenceNone' : 'nothingToAdd')}</p>}
+      {!linked.length && !free.length && (words || !onUpload) && <p className="board-none">{words ? say('referenceNone') : none ?? say('nothingToAdd')}</p>}
     </div>
   </Sheet></span>
 }

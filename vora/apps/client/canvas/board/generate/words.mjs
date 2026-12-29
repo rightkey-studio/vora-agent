@@ -1,5 +1,5 @@
 /** Names of what a model declares, and how prices and memberships are said. */
-const PARAMS = { size: 'size', aspect_ratio: 'ratio', image_size: 'resolution', resolution: 'resolution', quality: 'quality', complexity: 'complexity', n: 'count', parent_model: 'parentModel',
+const PARAMS = { size: 'size', aspect_ratio: 'ratio', image_size: 'resolution', resolution: 'resolution', quality: 'quality', complexity: 'complexity', n: 'count', seconds: 'seconds', audio: 'audio', parent_model: 'parentModel',
   background: 'background', output_format: 'format', thinking_level: 'thinking', output_compression: 'compression', style: 'style', reasoning_effort: 'effort', moderation: 'moderation', input_fidelity: 'fidelity' }
 const VALUES = new Set(['auto', 'low', 'none', 'xhigh', 'max', 'ultra', 'medium', 'high', 'opaque', 'transparent', 'minimal', 'adaptive', 'custom'])
 const FILES = new Set(['png', 'jpeg', 'jpg'])
@@ -18,6 +18,6 @@ export const lockedOf = (say, need, model) => need === 'paid' ? say('lockedPaid'
 /** Where to get it. */
 export const placeFor = need => need === 'paid' ? 'credits' : 'plans'
 
-const FORMATS = { 'image/png': 'PNG', 'image/jpeg': 'JPEG', 'image/webp': 'WebP', 'image/gif': 'GIF', 'image/bmp': 'BMP', 'image/tiff': 'TIFF', 'image/heic': 'HEIC', 'image/heif': 'HEIF', 'image/avif': 'AVIF' }
+const FORMATS = { 'image/png': 'PNG', 'image/jpeg': 'JPEG', 'image/webp': 'WebP', 'image/gif': 'GIF', 'image/bmp': 'BMP', 'image/tiff': 'TIFF', 'image/heic': 'HEIC', 'image/heif': 'HEIF', 'image/avif': 'AVIF', 'video/mp4': 'MP4', 'video/quicktime': 'MOV', 'video/webm': 'WebM', 'audio/mpeg': 'MP3', 'audio/wav': 'WAV' }
 export const formatOf = type => FORMATS[type] ?? ''
 export const megabytes = bytes => { const size = bytes / (1 << 20); return size >= 10 ? String(Math.round(size)) : String(Math.round(size * 10) / 10) }

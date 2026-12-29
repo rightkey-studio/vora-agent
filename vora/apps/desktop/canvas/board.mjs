@@ -14,6 +14,7 @@ const generation = dto => ({
   input: pick(dto.input, 'n', 'mode', 'parameters', 'prompt'),
   images: list(dto.images).map(image => pick(image, 'file_id', 'content_type', 'width', 'height', 'slot', 'duration_ms', 'size_bytes')),
   failures: list(dto.failures).map(failure => pick(failure, 'slot', 'error_code')),
+  ...(Array.isArray(dto.progress) && { progress: dto.progress.map(part => pick(part, 'slot', 'progress')) }),
 })
 const task = dto => ({
   ...pick(dto, 'id', 'tool', 'status', 'stage', 'error_code', 'output_width', 'output_height', 'created_at', 'completed_at', 'parameters'),

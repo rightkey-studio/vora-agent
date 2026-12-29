@@ -25,6 +25,7 @@ Board.jsx（页面、画布名、询问） -> Flow.jsx（React Flow：拖动、�
 - [document.mjs](board/document.mjs) 不依赖 React。拖动中只调用 `show`，松手才用 `setNodes` 记录并排队保存；打开时编组自动贴合这类调整用 `adjust`，会保存，但不算用户的一步。
 - [model/](board/model/) 是从网页版搬来的计算，连同测试。改了存储格式或提交规则时，两边都要改。
 - 生成：[generate/Panel.jsx](board/generate/Panel.jsx)（输入面板）-> [generator.mjs](board/generator.mjs)（发出、重试、余额、报价） -> `canvas/board/generate`。能不能发由 [submission.mjs](board/model/submission.mjs) 先在页面里判断，后端再判断一次。
+- 视频的规则在 [video.mjs](board/model/video.mjs)：每种模式收哪些素材、各能放几个、参数怎么收窄。连线上存 `mode` 和 `slot`，只有当前模式的连线会发出去，其他模式的留着不删。没改过的参数不发给后端，由后端用默认值，和网页版一致。
 - 一次点击只算一次生成：`generator.mjs` 按「节点 + 内容」记住 `clientToken`，存在 localStorage 里一天。结果不明（断网、超时）时沿用同一个，明确拒绝或成功后才换。改这里时必须保住这一条，否则会重复扣积分。
 - 余额由外层 `index.jsx` 从账号会话读（`session.refreshCredits`），不走画布的接口：界面令牌读余额会被拒绝。
 - 提示词编辑器 [generate/prompt.mjs](board/generate/prompt.mjs) 直接读写 `contenteditable`；引用是不可编辑的小块，对应一条连线，删掉连线后显示「已断开的引用」。
@@ -35,6 +36,7 @@ Board.jsx（页面、画布名、询问） -> Flow.jsx（React Flow：拖动、�
 - 复制单张图片时，先写节点名称，再由主进程把图片补进剪贴板，别的应用可以直接粘贴图片。粘贴时先认画布自己的内容，再认文件，最后是文字。
 - 界面自己的状态（工具、菜单、正在改名的节点）放在 [store.mjs](board/store.mjs)，组件只订阅用到的部分。节点内容只在数据、选中和尺寸变化时重画。
 - [near.mjs](board/near.mjs) 只让视野附近的连线进入 React Flow。每一步拖动都会通知所有画出来的连线，1,428 条全画时拖动约 50 帧，这样之后约 80 帧。
+- 画布里不用 `:has()` 判断节点或端口的状态，改成在 `.board-frame` 或组件上打标记，否则拖动的每一步都会重算全部端口的样式（[KB-403](../../../docs/Knowledge/development/knowledge-base.md)）。
 - 连线的端点由端口位置直接推算（`PORT_REACH`），改端口的命中范围时要一起改。
 
 ## 验证

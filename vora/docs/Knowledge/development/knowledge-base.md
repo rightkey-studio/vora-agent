@@ -3819,3 +3819,11 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 根因：「正在上传的数量」在字节发完时就减掉了，之后 Vora 还要核对文件，本机后端实测 2 秒以上。
 - 做法：`uploads.mjs` 到 `complete` 成功才算结束；`complete` 暂时失败、等用户重试的不算，免得一直拦着退出和更新。
 - 回归验证：`node --test vora/apps/desktop/canvas/files.test.mjs`。
+
+## KB-403：画布里的 `:has()` 会让拖动变慢，性能要用客户端的全部样式量
+
+- 现象：500 个节点的画布，拖动时 p95 从 17 毫秒升到 40 毫秒以上，看全图拖动从约 55 帧降到约 43 帧。JavaScript 的耗时没有变化。
+- 根因：`.react-flow:has(.board-shared) .react-flow__handle.board-port` 用来在多选时隐藏端口。拖动的每一步都改动 `.react-flow` 里的元素，浏览器要重新判断这条规则，并重算所有端口的样式。
+- 为什么 2A、2B 没发现：测试页只打包了画布自己的样式。客户端实际只有一份 `app.css`，要拿打包后的这一份来量。
+- 做法：由出现的组件在 `.board-frame` 上加 `data-sharing`，消失时去掉。只去掉其他文件里带 `:hover` 的 `:has()` 没有效果，不必为此改它们。
+- 找法：从 `app.css` 里分组删掉 `:has()` 规则，各量一次拖动，几次就能定位到具体一条。

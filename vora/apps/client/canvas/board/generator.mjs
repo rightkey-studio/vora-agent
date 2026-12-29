@@ -87,7 +87,7 @@ export function createGenerator({ document, request, balance: readBalance, label
   }
   /** Reads size and type of the references the board knows neither of, each file once. */
   function learn(references) {
-    const files = references.filter(({ kind, size, asset }) => kind === 'image' && !size && (asset?.kind === 'upload' || asset?.kind === 'generation') && !asked.has(keyOf(asset))).map(({ asset }) => ({ kind: asset.kind, id: asset.id }))
+    const files = references.filter(({ kind, size, asset }) => kind !== 'text' && !size && (asset?.kind === 'upload' || asset?.kind === 'generation') && !asked.has(keyOf(asset))).map(({ asset }) => ({ kind: asset.kind, id: asset.id }))
     if (!files.length) return
     for (const file of files) asked.add(keyOf(file))
     request('canvas/board/facts', { files: files.slice(0, 100) }).then(({ files: known }) => {
@@ -97,12 +97,12 @@ export function createGenerator({ document, request, balance: readBalance, label
   const factOf = ({ asset }) => asset && store.get().facts[keyOf(asset)]
 
   /** Vora's word on a reference is about its place among those sent, from 1. */
-  function located(refusal, pictures, model) {
+  function located(refusal, sent, model) {
     if (refusal.reason !== 'input') return refusal
-    const picture = pictures[refusal.index - 1]
+    const item = sent[refusal.index - 1]
     const issue = { reason: refusal.issue, limit: refusal.limit, type: refusal.type }
-    if (picture) put('said', picture.edge, { model, issue })
-    return { reason: 'input', edge: picture?.edge, issue }
+    if (item) put('said', item.edge, { model, issue })
+    return { reason: 'input', edge: item?.edge, issue }
   }
 
   /**
@@ -129,7 +129,7 @@ export function createGenerator({ document, request, balance: readBalance, label
       if (refusal) {
         if (refusal.reason === 'model' || refusal.reason === 'plan') void document.readModels(0)
         const has = refusal.reason === 'credits' ? await credits() : null
-        notice(id, { ...located(refusal, made.pictures, made.request.model), ...(has !== null && { need: price?.amount, has }), at: now() })
+        notice(id, { ...located(refusal, made.sent, made.request.model), ...(has !== null && { need: price?.amount, has }), at: now() })
         return false
       }
       document.adopt(id, generation)
@@ -142,7 +142,7 @@ export function createGenerator({ document, request, balance: readBalance, label
       return false
     } finally { put('sending', id) }
   }
-  /** Makes one failed picture of a generation again, as a generation of its own. */
+  /** Makes one failed result of a generation again, as a generation of its own. */
   async function retry(id, generationId, slot) {
     const key = generationId + ':' + slot
     if (store.get().retrying[key] || !document.node(id)) return false
@@ -161,6 +161,8 @@ export function createGenerator({ document, request, balance: readBalance, label
     get: store.get, subscribe: store.subscribe, credits, quote, learn,
     generate: (...press) => track(generate(...press)),
     retry: (...press) => track(retry(...press)),
+    /** Says why a press was not sent. */
+    hold: (id, why) => notice(id, { ...why, at: now() }),
     dismiss: id => notice(id),
     /** Prices differ after a top-up or a new membership. */
     forgetPrices() { prices.clear(); store.set(({ round }) => ({ round: round + 1 })) },

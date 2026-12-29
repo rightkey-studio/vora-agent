@@ -3,8 +3,10 @@ import React, { useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from '../../../../../packages/icons/index.jsx'
 import { Input, Segmented, Select, Tooltip } from '../../../../../packages/ui/index.jsx'
 import { still } from '../../../../../packages/ui/motion.mjs'
+import { Slider } from '../../../../../packages/ui/settings.jsx'
 import { useBoard } from '../context.jsx'
 import { paramsLayout, ratioValue, valueAllowed, valueOf } from '../model/params.mjs'
+import { audioOn, videoLayout } from '../model/video.mjs'
 import { Popup } from './Popup.jsx'
 import { nameOfParam, wordOfValue } from './words.mjs'
 
@@ -90,6 +92,32 @@ export function BasicParams({ op, parameters, onChange }) {
   const row = (spec, tiles) => spec && <Param key={spec.name} {...{ op, parameters, spec, tiles, onChange }} basic />
   return <Popup label={say('basicParams')} value={summary.join(' ')} sheet="board-params" face={<>{ratio ? <RatioIcon value={shape} /> : <Icon name="image" size={14} />}<span className="board-summary">{summary.map((word, index) => <span key={index}>{word}</span>)}</span></>}>
     {() => <>{row(ratio, true)}{row(resolution)}{row(thinking)}{row(quality)}{row(count)}</>}</Popup>
+}
+
+/** What a video is made with: its shape, sharpness, sound and count on one chip, its length on another. */
+export function VideoParams({ op, parameters, onChange }) {
+  const { say } = useBoard()
+  const layout = videoLayout(op, parameters)
+  // One value is no choice.
+  const open = spec => spec?.type === 'enum' && spec.values?.length === 1 ? null : spec
+  const [ratio, resolution, seconds] = [layout.ratio, layout.resolution, layout.seconds].map(open)
+  const { audio, count } = layout
+  const at = spec => valueOf(op, parameters, spec.name)
+  const sound = audio && audioOn(op, parameters)
+  const summary = [ratio && wordOfValue(say, at(ratio)), resolution && wordOfValue(say, at(resolution)), count && Number(at(count)) > 1 && say('videoCount', { count: at(count) })].filter(Boolean)
+  const row = (spec, tiles) => spec && <Param key={spec.name} {...{ op, parameters, spec, tiles, onChange }} basic />
+  const length = seconds && at(seconds)
+  const range = seconds?.type === 'integer' && seconds.max > seconds.min
+  return <>
+    {(ratio || resolution || audio || count) && <Popup label={say('videoParams')} value={[...summary, audio && say(sound ? 'withSound' : 'silent')].filter(Boolean).join(' ')} sheet="board-params"
+      face={<>{ratio ? <RatioIcon value={at(ratio)} /> : <Icon name="video" size={14} />}<span className="board-summary">{summary.map((word, index) => <span key={index}>{word}</span>)}</span>{audio && <Icon name={sound ? 'sound' : 'soundOff'} size={14} />}</>}>
+      {() => <>{row(ratio, true)}{row(resolution)}
+        {audio && <div className="board-param"><p>{say('param.audio')}</p><Segmented label={say('param.audio')} value={String(sound)} onValueChange={value => onChange(audio.name, value)} options={[{ value: 'true', label: say('withSound') }, { value: 'false', label: say('silent') }]} /></div>}
+        {row(count)}</>}</Popup>}
+    {seconds && <Popup label={say('param.seconds')} value={say('secondsValue', { count: length })} sheet="board-params board-params-length" face={<span className="board-summary"><span>{say('secondsValue', { count: length })}</span></span>}>
+      {() => range ? <div className="board-param"><p>{say('param.seconds')}<span>{say('secondsRange', { min: seconds.min, max: seconds.max })}</span></p>
+        <Slider label={say('param.seconds')} unit={say('secondsUnit')} value={Number(length) || seconds.min} min={seconds.min} max={seconds.max} onChange={value => onChange(seconds.name, String(value))} /></div> : row(seconds)}</Popup>}
+  </>
 }
 
 /** Everything else the model declares. */

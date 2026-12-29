@@ -2,10 +2,13 @@
 import { elapsed } from '../failures.mjs'
 import { draftParameters } from '../model/models.mjs'
 import { modelLabel } from '../model/params.mjs'
-import { activeStatuses, openFailures } from '../model/tasks.mjs'
+import { activeStatuses, isVideoFile, openFailures } from '../model/tasks.mjs'
 import { wordOfValue } from './words.mjs'
 
 const MOST_BLANK = 4
+
+/** Whether a generation makes video. */
+export const isFilm = task => Boolean(task.input?.mode) || (task.images ?? []).some(isVideoFile)
 
 /** @returns {{ model: string, chips: string[], prompt: string }} */
 export function factsOf(task, settings, { say, minutes }) {
@@ -16,7 +19,7 @@ export function factsOf(task, settings, { say, minutes }) {
   const took = activeStatuses.has(task.status) ? 0 : elapsed(task)
   return {
     model: task.model ? modelLabel(settings, task.model, task.input?.mode ? 'video' : 'image') : '',
-    chips: [ratio && ratio !== 'auto' && wordOfValue(say, ratio), resolution && resolution !== 'auto' && wordOfValue(say, resolution), params.quality && say('qualityValue', { value: wordOfValue(say, params.quality) }), took > 0 && say('took', { time: minutes(took) })].filter(Boolean),
+    chips: [ratio && ratio !== 'auto' && wordOfValue(say, ratio), resolution && resolution !== 'auto' && wordOfValue(say, resolution), Number(params.seconds) > 0 && say('secondsValue', { count: params.seconds }), params.quality && say('qualityValue', { value: wordOfValue(say, params.quality) }), took > 0 && say('took', { time: minutes(took) })].filter(Boolean),
     prompt: task.input?.prompt ?? '',
   }
 }

@@ -13,7 +13,7 @@ import { activeStatuses, isVideoFile, mainResult } from '../model/tasks.mjs'
 import { Busy } from '../nodes.jsx'
 import { Picture } from '../../Picture.jsx'
 import { fileOf } from '../media.jsx'
-import { askedOf, factsOf, madeAt, slidesOf } from './records.mjs'
+import { askedOf, factsOf, isFilm, madeAt, slidesOf } from './records.mjs'
 import { thumbSize } from './References.jsx'
 
 const GAP = 24
@@ -52,7 +52,7 @@ function Tools({ node, task, image, main }) {
   return <span className="board-record-tools">
     {icon('expand', 'view', () => view.set({ look: { id: node, key: image.file_id } }))}
     {icon('download', 'download', () => void transfers.download([{ ...recordFile(task, image), name: nameOf(document.node(node)) }], ''))}
-    <Tooltip label={say('takeOut')}><button type="button" className="board-record-tool" aria-label={say('takeOut')} onClick={() => actions.takeOut(node, assetOf(task, image), image)}><Icon name="duplicate" size={16} /></button></Tooltip>
+    {icon('duplicate', isVideoFile(image) ? 'takeOutVideo' : 'takeOut', () => actions.takeOut(node, assetOf(task, image), image))}
     {main ? <span className="board-record-tool">{say('isMain')}</span> : <button type="button" className="board-record-tool" onClick={() => document.updateData(node, { selected: image.file_id })}>{say('setMain')}</button>}
   </span>
 }
@@ -61,7 +61,7 @@ function Facts({ task, facts, count, children }) {
   const at = madeAt(task)
   const today = new Date(at).toDateString() === new Date().toDateString()
   return <div className="board-record-facts">
-    <p><b>{facts.model || '—'}</b>{count > 0 && <span>{say('picturesMade', { count })}</span>}{at > 0 && <time>{new Date(at).toLocaleString(lang, { hour: '2-digit', minute: '2-digit', hour12: false, ...(!today && { month: 'numeric', day: 'numeric' }) })}</time>}</p>
+    <p><b>{facts.model || '—'}</b>{count > 0 && <span>{say(isFilm(task) ? 'videosMade' : 'picturesMade', { count })}</span>}{at > 0 && <time>{new Date(at).toLocaleString(lang, { hour: '2-digit', minute: '2-digit', hour12: false, ...(!today && { month: 'numeric', day: 'numeric' }) })}</time>}</p>
     {children}
     <div>{facts.chips.map(chip => <span key={chip}>{chip}</span>)}{facts.prompt && <button type="button" onClick={() => copyWords(facts.prompt)}><Icon name="copy" size={12} />{say('copyPrompt')}</button>}</div>
   </div>
@@ -79,8 +79,8 @@ function Card({ node, task, tasks, facts, main }) {
     <div className="board-record-frame" data-main={slide && slide.key === main ? '' : undefined}>
       {slide?.image ? <Shot key={slide.key} task={task} image={slide.image} size={1024} /> : slide ? <Lost {...{ node, task }} failure={slide.failure} /> : <State task={task} />}
       {slides.length > 1 && <><span className="board-record-count" aria-live="polite">{index + 1}/{slides.length}</span>
-        <button type="button" className="board-record-tool board-record-step" aria-label={say('previousPicture')} onClick={() => go(-1)}><Icon name="chevronLeft" size={16} /></button>
-        <button type="button" className="board-record-tool board-record-step" data-next="" aria-label={say('nextPicture')} onClick={() => go(1)}><Icon name="chevronRight" size={16} /></button></>}
+        <button type="button" className="board-record-tool board-record-step" aria-label={say(isFilm(task) ? 'previousVideo' : 'previousPicture')} onClick={() => go(-1)}><Icon name="chevronLeft" size={16} /></button>
+        <button type="button" className="board-record-tool board-record-step" data-next="" aria-label={say(isFilm(task) ? 'nextVideo' : 'nextPicture')} onClick={() => go(1)}><Icon name="chevronRight" size={16} /></button></>}
       {slide?.image && <Tools {...{ node, task }} image={slide.image} main={slide.key === main} />}
     </div>
     <Facts {...{ task, facts }} count={task.images?.length ?? 0}>{activeStatuses.has(task.status) && <Busy task={task} />}</Facts>
@@ -108,7 +108,7 @@ function Row({ node, task, tasks, facts, main, onLook, onAway }) {
       {slides.length ? slides.map((slide, index) => {
         const depth = index === top ? 0 : index < top ? index + 1 : index
         return <button key={slide.key} type="button" className="board-record-thumb" data-main={slide.key === main ? '' : undefined} data-failed={slide.failure ? '' : undefined} tabIndex={live || !depth ? 0 : -1}
-          aria-label={slide.image ? say('setMainOf', { n: index + 1 }) : say('pictureFailed', { n: slide.failure.slot + 1 })}
+          aria-label={slide.image ? say(isFilm(task) ? 'setMainVideo' : 'setMainOf', { n: index + 1 }) : say(isFilm(task) ? 'videoFailed' : 'pictureFailed', { n: slide.failure.slot + 1 })}
           style={open ? { transform: `translateX(${index * (CARD + CARD_GAP)}px)`, zIndex: 10 - depth } : { ...laid(Math.min(depth, 3)), ...(depth > 3 && { opacity: 0 }) }}
           onPointerEnter={() => { if (live) onLook(stack.current, index, task, slide) }} onPointerLeave={onAway}
           onClick={() => { if (!live) setOpen(true); else if (slide.image) document.updateData(node, { selected: slide.key }) }}>

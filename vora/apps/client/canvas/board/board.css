@@ -71,6 +71,7 @@
 .board-mark[data-mark=ng]::before { background:var(--vora-error) }
 :is(.board-author,.board-note) { display:grid; flex:none }
 .board-busy { display:flex; gap:6px; font-family:var(--vora-font) }
+.board-busy b { font-weight:500; font-variant-numeric:tabular-nums }
 .board-busy time { font-family:var(--vora-font-mono) }
 .board-failed { color:var(--vora-error); font-family:var(--vora-font) }
 
@@ -126,7 +127,7 @@
 .react-flow__node:is(:hover,.selected) .board-port > .board-port-face, .board-port.connectingfrom > .board-port-face { translate:0 0; transition:transform .18s cubic-bezier(.22,1,.36,1),translate .18s cubic-bezier(.22,1,.36,1) }
 @media (hover:none) { .react-flow__handle.board-port:not(.board-port-end) { opacity:1; pointer-events:auto } }
 /* Several nodes share one handle; their own step aside. */
-.react-flow:has(.board-shared) .react-flow__handle.board-port { opacity:0; pointer-events:none }
+.board-frame[data-sharing] .react-flow__handle.board-port { opacity:0; pointer-events:none }
 .board-shared { position:absolute; top:-40px; left:-14px; z-index:1003; display:grid; place-items:center; width:80px; height:80px; padding:0; border:0; background:none; cursor:crosshair; pointer-events:all; touch-action:none }
 .board-shared[data-dragging] { opacity:.4 }
 .board-line-count { position:absolute; z-index:1003; margin-top:-36px; padding:4px 10px; border-radius:var(--vora-radius-full); background:var(--vora-ink); color:var(--vora-canvas); font-size:12px; white-space:nowrap; translate:-50% 0; pointer-events:none }

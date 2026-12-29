@@ -14,7 +14,7 @@ import { Flow } from './Flow.jsx'
 import { createGenerator } from './generator.mjs'
 import { createMaterials } from './materials.mjs'
 import { fileOf } from './media.jsx'
-import { ACCEPT, ACCEPT_STILL, nodesWithFiles, shownFile } from './model/files.mjs'
+import { acceptOf, nodesWithFiles, shownFile } from './model/files.mjs'
 import { isGroup } from './model/groups.mjs'
 import { generationNodeName, isToolType } from './model/nodes.mjs'
 import { isVideoGen } from './model/video.mjs'
@@ -88,10 +88,10 @@ function createBoard({ canvasId, lang, notify, balance }) {
     minutes(ms) { const seconds = Math.floor(ms / 1000); return text[lang].minutes(Math.floor(seconds / 60), seconds % 60) },
     copyWords: words => navigator.clipboard.writeText(words).then(() => say('copied'), () => say('copyFailed')),
     copyNodes() { const names = actions.copy(); if (names) navigator.clipboard.writeText(names).then(() => copyPicture(names), () => say('copyFailed')) },
-    /** Files chosen in the system's own window. `still`: pictures only. */
-    pick(link = null, still = false) {
+    /** Files chosen in the system's own window, of these kinds only if any are named. A place of its own takes one. */
+    pick(link = null, kinds) {
       const to = link ?? { near: center() }
-      const input = Object.assign(window.document.createElement('input'), { type: 'file', multiple: true, accept: still ? ACCEPT_STILL : ACCEPT })
+      const input = Object.assign(window.document.createElement('input'), { type: 'file', multiple: !link?.slot, accept: acceptOf(kinds) })
       input.addEventListener('change', () => void uploads.take([...input.files], to))
       input.click()
     },

@@ -221,8 +221,8 @@ export function Flow({ visible, canvasId }) {
   const records = usePart(view, state => state.records)
   const reading = records !== null && single?.id === records
   useEffect(() => { if (records && !reading) view.set({ records: null }) }, [records, reading, view])
-  const below = !single || reading || tool !== 'select' ? null : single.type === 'generate' && !isVideoGen(single) ? <Panel key={single.id} id={single.id} />
-    : (single.type === 'generate' || isToolType(single.type)) && !(single.data.generation_ids ?? single.data.task_ids)?.length ? <p className="board-later">{say(isToolType(single.type) ? 'toolLater' : 'videoLater')}</p> : null
+  const below = !single || reading || tool !== 'select' ? null : single.type === 'generate' ? <Panel key={single.id} id={single.id} />
+    : isToolType(single.type) && !single.data.task_ids?.length ? <p className="board-later">{say('toolLater')}</p> : null
 
   // --- Looking around ---
 

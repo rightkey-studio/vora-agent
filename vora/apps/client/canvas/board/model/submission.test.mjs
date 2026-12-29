@@ -28,7 +28,7 @@ test('A press sends what the model takes, with the pictures in the order of thei
   const node = maker({ model: 'image-1', parameters: { resolution: '2K' }, segments: ['画 ', { ref: 'b' }, ' 和 ', { ref: 'a' }, '，', { ref: 't' }] })
   const { request } = press(node, [picture('a'), picture('b'), words('t', '夜里'), words('more', '下雨')], into('a', 't', 'b', 'more'))
   assert.equal(request.prompt, '画 图2 和 图1，夜里\n\n下雨')
-  assert.deepEqual(request.images, [{ kind: 'upload', id: 'u-a' }, { kind: 'upload', id: 'u-b' }])
+  assert.deepEqual(request.inputs, [{ kind: 'upload', id: 'u-a' }, { kind: 'upload', id: 'u-b' }])
   // What takes no effect at 2K is left out, and so is what Vora sets itself.
   assert.deepEqual(Object.keys(request.parameters).filter(name => ['fidelity', 'stream'].includes(name)), [])
   assert.equal(request.parameters.resolution, '2K')
@@ -37,7 +37,7 @@ test('A press sends what the model takes, with the pictures in the order of thei
 test('A made picture is sent as the result its node shows', () => {
   const task = { generation_id: 'g', status: 'succeeded', images: [{ file_id: 'f1', content_type: 'image/png', size_bytes: 9 }, { file_id: 'f2', content_type: 'image/png', size_bytes: 9 }] }
   const source = { id: 'a', type: 'generate', data: { tasks: [task], selected: 'f2' } }
-  assert.deepEqual(press(maker({ segments: ['x'] }), [source], into('a')).request.images, [{ kind: 'generation', id: 'f2', generationId: 'g' }])
+  assert.deepEqual(press(maker({ segments: ['x'] }), [source], into('a')).request.inputs, [{ kind: 'generation', id: 'f2', generationId: 'g' }])
 })
 
 test('Each thing that holds a press back is named, and a reference by its link', () => {
@@ -89,4 +89,60 @@ test('The button says the price of one picture, or the sum when references are c
   assert.deepEqual(priceOf({ amount: 8, list: 10, breakdown }), { shown: 4, was: 5, each: true })
   assert.deepEqual(priceOf({ amount: 8, list: 8, breakdown: { ...breakdown, referenceAmount: 1 } }), { shown: 8, was: null, each: false })
   assert.deepEqual(pricesOf(breakdown).map(row => [row.now, row.current]), [[3, false], [4, true], [9, false]])
+})
+
+const VIDEO = '/v1/videos'
+const film = {
+  model: 'film', display_name: 'Film', input_max_bytes: { video: 100 },
+  modes: [{ mode: 'reference', max_images: 2, max_videos: 1, max_audios: 1, max_total: 3 }, { mode: 'frames', first_frame: 'required', max_images: 2 }, { mode: 'edit', max_images: 1, max_videos: 2, max_total: 3, max_video_seconds: 10, parameters: { aspect_ratio: enumOf(['adaptive'], { default: 'adaptive' }) } }],
+  operations: { [VIDEO]: { parameters: { aspect_ratio: enumOf(['16:9', '9:16'], { default: '16:9' }), resolution: enumOf(['720p'], { default: '720p' }), seconds: { type: 'integer', min: 4, max: 12, default: 5 }, audio: { type: 'boolean', default: true }, n: { type: 'integer', min: 1, max: 4, default: 1 }, seed: { type: 'integer' } } } },
+}
+const films = settingsOf(model('image-1'), film)
+const clip = (id, ms, more = {}) => ({ id, type: 'media', position: { x: 0, y: 0 }, data: { title: id, asset: { kind: 'upload', id: 'u-' + id }, video: true, duration_ms: ms, ...more } })
+const sound = id => ({ id, type: 'media', position: { x: 0, y: 0 }, data: { title: id, asset: { kind: 'upload', id: 'u-' + id }, audio: true } })
+const filming = (mode, nodes = [], links = [], draft = {}, more = {}) => {
+  const node = maker({ output: 'video', model: 'film', mode, segments: ['跑'], ...draft })
+  return submissionOf({ node, nodes: [node, ...nodes], edges: links.map(([source, slot, of = mode]) => ({ id: 'e-' + source, source, target: 'n', mode: of, ...(slot && { slot }) })), settings: films, label, ...more })
+}
+
+test('A video says its mode, what each file is there, and only the settings a video has', () => {
+  const { request, sent } = filming('reference', [picture('a'), clip('v', 3000), sound('s')], [['v'], ['a'], ['s']], { segments: [{ ref: 'a' }, '跟着', { ref: 'v' }, '和', { ref: 's' }], parameters: { seconds: '8', seed: '7' } })
+  assert.deepEqual([request.mode, request.prompt], ['reference', '图1跟着视频1和音频1'])
+  assert.deepEqual(request.inputs.map(item => [item.id, item.role]), [['u-v', 'reference_video'], ['u-a', 'reference_image'], ['u-s', 'reference_audio']])
+  // What is left at its default is left to Vora.
+  assert.deepEqual(request.parameters, { seconds: '8' })
+  assert.deepEqual(sent.map(item => item.edge), ['e-v', 'e-a', 'e-s'])
+  assert.equal('mode' in press(maker({ segments: ['x'] })).request, false)
+})
+
+test('Frames go first before last, whatever was linked first, and links of other modes stay behind', () => {
+  const { request } = filming('frames', [picture('a'), picture('b'), clip('v', 1000)], [['b', 'last'], ['a', 'first'], ['v', '', 'reference']])
+  assert.deepEqual(request.inputs.map(item => [item.id, item.role]), [['u-a', 'first_frame'], ['u-b', 'last_frame']])
+})
+
+test('An edit sends its video first, with no length and the shape the mode takes, and keeps what was chosen for the others', () => {
+  const made = filming('edit', [clip('v', 4000), clip('w', 3000), picture('a')], [['w'], ['a'], ['v', 'source']], { segments: [{ ref: 'v' }, '里换成', { ref: 'a' }, '，像', { ref: 'w' }], parameters: { aspect_ratio: '9:16', seconds: '8' } })
+  assert.deepEqual(made.request.inputs.map(item => [item.id, item.role]), [['u-v', 'edit_video'], ['u-w', 'reference_video'], ['u-a', 'reference_image']])
+  assert.equal(made.request.prompt, '视频1里换成图1，像视频2')
+  assert.deepEqual(made.request.parameters, {})
+  const draft = draftOf({ draft: { output: 'video', model: 'film', mode: 'edit', parameters: { aspect_ratio: '9:16', resolution: '8K' } } }, films)
+  assert.deepEqual([draft.stored.parameters.aspect_ratio, draft.unsupported], ['9:16', ['resolution']])
+})
+
+test('A video is held back for what its mode is short of', () => {
+  const why = (...rest) => filming(...rest).refusal
+  assert.equal(why('frames').reason, 'canvas.video.framesNeeded')
+  assert.equal(why('frames', [picture('a')], [['a', 'last']]).reason, 'canvas.video.firstFrameRequired')
+  assert.equal(why('edit', [picture('a')], [['a']]).reason, 'canvas.video.editSourceNeeded')
+  assert.deepEqual(why('edit', [clip('v', 7000), clip('w', 4000)], [['v', 'source'], ['w']]), { reason: 'canvas.video.editTooLong', limit: 10 })
+  assert.equal(why('reference', [clip('v', 1), clip('w', 1)], [['v'], ['w']]).reason, 'canvas.video.limitVideos')
+  assert.equal(why('reference', [{ id: 'v', type: 'generate', data: { draft: { output: 'video' } } }], [['v']]).reason, 'pendingReference')
+  assert.deepEqual(why('reference', [clip('v', 1)], [['v']], {}, { factOf: () => ({ size: 200, type: 'video/mp4' }) }).issue, { reason: 'too_large', size: 200, limit: 100, type: 'video/mp4' })
+})
+
+test('A video node without a model starts on one that makes video, never on the one for pictures', () => {
+  assert.equal(draftOf({ draft: { output: 'video' } }, films).model, 'film')
+  assert.equal(draftOf({ draft: { output: 'video', model: 'image-1' } }, films).model, 'film')
+  const none = draftOf({ draft: { output: 'video' } }, settings)
+  assert.deepEqual([none.model, none.entry, none.mode], ['', null, 'reference'])
 })

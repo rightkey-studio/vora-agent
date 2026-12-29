@@ -30,9 +30,12 @@ export type CanvasRun = { status: string; [field: string]: any }
 /** `leaving`: the app is about to quit; the page writes what is due and answers with `canvas/board/settled`. */
 export type CanvasBoardMessage = { type: 'canvas.board'; kind: 'leaving' } | { type: 'canvas.board'; canvasId: string } & (
   { kind: 'event'; event: CanvasBoardEvent & { actor: { kind: string; id: string } | null } } | { kind: 'presence'; presence: Record<string, any> } | { kind: 'ended'; code: string })
-/** `amount` is what is held, `list` what it would be without a discount. */
+/** A file of a generation. For a video `role` says what it is there. */
+export type CanvasInput = { kind: 'upload' | 'generation'; id: string; generationId?: string; role?: 'first_frame' | 'last_frame' | 'edit_video' | 'reference_image' | 'reference_video' | 'reference_audio' }
+export type CanvasVideoMode = 'reference' | 'frames' | 'edit'
+/** `amount` is what is held, `list` what it would be without a discount. A video's unit is a second: `seconds` are those made, `referenceSeconds` those of the videos given. */
 export type CanvasQuote = { amount: number; list: number; breakdown: { unit: string; unitAmount: number; unitList: number; rate: number | null; count: number; conditions: Record<string, string>
-  references: number; referenceAmount: number; prices: { conditions: Record<string, string>; amount: number; rate: number | null; referenceAmount: number }[] } | null }
+  references: number; referenceAmount: number; seconds: number; referenceSeconds: number; prices: { conditions: Record<string, string>; amount: number; rate: number | null; referenceAmount: number }[] } | null }
 /** A refusal is certain: nothing was made or charged. A failed call says neither; sending the same token again is safe. */
 export type CanvasSubmission = { generation: CanvasRun; refusal?: undefined } | { generation?: undefined; refusal: { reason: string; [field: string]: any } }
 /** How far a download is: bytes of one file, with `total` null while unknown, or files of an archive. */
@@ -58,8 +61,9 @@ export interface CanvasCalls {
   'canvas/board/follow': [{ canvasId: string; after: number }, Empty]
   'canvas/board/unfollow': [{ canvasId: string }, Empty]
   'canvas/board/settled': [Empty, Empty]
-  'canvas/board/quote': [{ model: string; parameters: Record<string, string>; references: number }, CanvasQuote]
-  'canvas/board/generate': [{ canvasId: string; projectId: string; nodeId: string; clientToken: string; model: string; prompt: string; parameters: Record<string, string>; images: { kind: 'upload' | 'generation'; id: string; generationId?: string }[] }, CanvasSubmission]
+  /** For a picture `references` counts the pictures given; for a video `mode` is needed, and `inputs` are the videos given. A refusal says why these videos have no price. */
+  'canvas/board/quote': [{ model: string; parameters: Record<string, string>; references?: number; mode?: CanvasVideoMode; inputs?: CanvasInput[] }, (CanvasQuote & { refusal?: undefined }) | { refusal: { reason: string; [field: string]: any } }]
+  'canvas/board/generate': [{ canvasId: string; projectId: string; nodeId: string; clientToken: string; model: string; prompt: string; parameters: Record<string, string>; inputs: CanvasInput[]; mode?: CanvasVideoMode }, CanvasSubmission]
   'canvas/board/retry': [{ generationId: string; slot: number; clientToken: string }, CanvasSubmission]
   'canvas/board/facts': [{ files: { kind: 'upload' | 'generation'; id: string }[] }, { files: { kind: string; id: string; size: number; type: string }[] }]
   'canvas/uploads/start': [{ name: string; type: string; size: number; width?: number; height?: number; durationMs?: number }, { uploadId: string }]

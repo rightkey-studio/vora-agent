@@ -9,9 +9,14 @@ import { isVideoFile, mainResult, toolResult } from './tasks.mjs'
 const aliases = { 'audio/x-wav': 'audio/wav', 'audio/wave': 'audio/wav', 'audio/vnd.wave': 'audio/wav', 'audio/mp3': 'audio/mpeg', 'audio/x-m4a': 'audio/mp4', 'audio/m4a': 'audio/mp4', 'audio/x-aac': 'audio/aac', 'audio/x-flac': 'audio/flac', 'image/jpg': 'image/jpeg' }
 const extensions = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac', ogg: 'audio/ogg', mov: 'video/quicktime', mp4: 'video/mp4', webm: 'video/webm' }
 
-/** For a file picker; the extensions are for files a system knows by another type. */
-export const ACCEPT = [...Object.keys(mediaKinds), ...Object.keys(extensions).map(extension => '.' + extension)].join(',')
-export const ACCEPT_STILL = Object.keys(mediaKinds).filter(type => mediaKinds[type] === 'image').join(',')
+/**
+ * What a file picker offers; the extensions are for files a system knows by another type.
+ * @param {string[]} [kinds] Of `image`, `gif`, `video` and `audio`. Everything a canvas takes without them.
+ */
+export const acceptOf = kinds => {
+  const fits = type => !kinds || kinds.includes(mediaKinds[type])
+  return [...Object.keys(mediaKinds).filter(fits), ...Object.keys(extensions).filter(extension => fits(extensions[extension])).map(extension => '.' + extension)].join(',')
+}
 
 /** @returns {string} The type storage keeps a file under, or '' for one it does not take. */
 export function typeOf({ type = '', name = '' }) {

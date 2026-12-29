@@ -13,7 +13,7 @@ import {
   Key01Icon, SquareLock02Icon, FoldersIcon, FrameIcon, GridViewIcon, LaptopIcon, Layers01Icon, LinkSquare02Icon, PictureInPictureOnIcon, SmartPhone01Icon, StackStarIcon,
   AiContentGenerator02Icon, AiHdResolutionIcon, AiImage01Icon, AiImageIcon, AiVideo01Icon, ArrowDataTransferHorizontalIcon, ArrowShrink02Icon, ArrowTurnForwardIcon, BendToolIcon, Cursor01Icon, DashboardSquare01Icon,
   DashedLine02Icon, Delete02Icon, Heading01Icon, Heading02Icon, Heading03Icon, HierarchySquare02Icon, Hold03Icon, Image01Icon, ImageUpload01Icon, LeftToRightListBulletIcon, LeftToRightListNumberIcon, MagnetIcon,
-  MinusSignIcon, Note01Icon, ParagraphIcon, ScissorIcon, SolidLine01Icon, TextBoldIcon, TextIcon, TextItalicIcon,
+  VolumeHighIcon, VolumeMute02Icon, MinusSignIcon, Note01Icon, ParagraphIcon, ScissorIcon, SolidLine01Icon, TextBoldIcon, TextIcon, TextItalicIcon,
 } from '@hugeicons/core-free-icons'
 import { PauseSolid, PlaySolid } from './solid.mjs'
 
@@ -45,6 +45,7 @@ const glyphs = {
   words: TextIcon, frame: DashedLine02Icon, ungroup: UngroupItemsIcon, duplicate: CopyPlusIcon, app: DashboardSquare01Icon, note: Note01Icon, cursor: Cursor01Icon, hand: Hold03Icon, redo: ArrowTurnForwardIcon, magnet: MagnetIcon, bend: BendToolIcon, tidy: HierarchySquare02Icon,
   minus: MinusSignIcon, fit: ArrowShrink02Icon, scissors: ScissorIcon, trash: Delete02Icon, h1: Heading01Icon, h2: Heading02Icon, h3: Heading03Icon, paragraph: ParagraphIcon, bold: TextBoldIcon, italic: TextItalicIcon,
   bullets: LeftToRightListBulletIcon, numbers: LeftToRightListNumberIcon, rule: SolidLine01Icon,
+  sound: VolumeHighIcon, soundOff: VolumeMute02Icon,
 }
 
 /** Use 20px alone, 16px alongside text, and 14px for carets and markers. */

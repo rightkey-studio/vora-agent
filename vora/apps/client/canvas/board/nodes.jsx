@@ -16,7 +16,7 @@ import { magneticOffset } from './model/graph.mjs'
 import { NODE_SIZE_MAX } from './model/nodes.mjs'
 import { pixelScale } from './model/scale.mjs'
 import { activeStatuses, isVideoFile, mainResult, nodePicture, openFailures, requestedWidth, resultCount, taskAspect, toolResult } from './model/tasks.mjs'
-import { isVideoGen, videoAspect } from './model/video.mjs'
+import { isVideoGen, progressOf, videoAspect } from './model/video.mjs'
 
 const PORT_HIT = 80
 const NOTE_PREVIEW = 60
@@ -172,7 +172,8 @@ export function Busy({ task, doing }) {
     return () => clearInterval(timer)
   }, [])
   const what = task.stage === 'retrying' ? 'retryingRun' : task.status === 'running' && doing || task.status
-  return <span className="board-busy">{say(what)}<time>{minutes(elapsed(task, now))}</time></span>
+  const parts = progressOf(task)
+  return <span className="board-busy">{say(what)}{parts.length > 0 && <b>{parts.map(part => part + '%').join(' ')}</b>}<time>{minutes(elapsed(task, now))}</time></span>
 }
 function Failure({ task }) {
   const { say, minutes } = useBoard()
@@ -215,7 +216,7 @@ const GenerateNode = node(function GenerateNode({ id, data, selected }) {
           : <NodePicture key={asset.id} asset={asset} width={main.image.width} height={main.image.height} gif={main.image.content_type === 'image/gif'} shownWidth={width} />}</Seen>
           : data.reading ? null : failed ? <Failure task={latest} /> : <Icon name={video ? 'video' : 'image'} size={28} />}
       </div>
-      {(tasks.length > 1 || total > 1 || lost > 0) && <Tooltip label={lost ? say('someFailed', { count: lost }) : say('recordsTitle')}><button type="button" className="board-count nodrag" data-failed={lost ? '' : undefined} aria-label={say('recordsTitle')}
+      {(tasks.length > 1 || total > 1 || lost > 0) && <Tooltip label={lost ? say(video ? 'someVideosFailed' : 'someFailed', { count: lost }) : say('recordsTitle')}><button type="button" className="board-count nodrag" data-failed={lost ? '' : undefined} aria-label={say('recordsTitle')}
         onClick={() => view.set(({ records }) => ({ records: records === id ? null : id }))}><Icon name="layers" size={12} />{total}</button></Tooltip>}
     </div>
     <LinkFeedback id={id} /><Ports id={id} name={nameOf({ type: 'generate', data })} />

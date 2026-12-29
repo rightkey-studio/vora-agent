@@ -1,4 +1,4 @@
-/** What spends credits on an open canvas: a price, a generation and one failed picture made again. */
+/** What spends credits on an open canvas: a price, a generation and one failed result made again. */
 import { failure } from '../../host/state.mjs'
 
 // The prompt is reviewed before Vora answers, which takes longer than a read.
@@ -22,8 +22,9 @@ export function refusalOf({ status, code, message = '' }) {
     return { reason: 'plan', model: String(model ?? ''), need: String(need ?? '') }
   }
   if (code === INPUT) {
-    const { index, reason, limit, content_type: type } = details(message)
-    return { reason: 'input', index: number(index), issue: reason === 'too_large' ? 'too_large' : 'type', limit: number(limit), type: String(type ?? '') }
+    const { index, reason, limit, limit_ms: longest, content_type: type } = details(message)
+    if (reason === 'too_long') return { reason: 'videosTooLong', limit: Math.floor(number(longest) / 1000) }
+    return { reason: 'input', index: number(index), issue: { too_large: 'too_large', duration_unreadable: 'unreadable' }[reason] ?? 'type', limit: number(limit), type: String(type ?? '') }
   }
   for (const [word, reason] of [['prompt_blocked', 'promptBlocked'], ['prompt_review', 'promptReview'], ['content_check_unavailable', 'contentCheck'], ['model_unavailable', 'model']]) if (message.includes(word)) return { reason }
   if (status === 404 || code === 23009) return { reason: 'reference' }
@@ -35,6 +36,8 @@ export function refusalOf({ status, code, message = '' }) {
 const price = dto => ({
   conditions: dto?.conditions && typeof dto.conditions === 'object' ? dto.conditions : {}, amount: number(dto?.amount), rate: typeof dto?.discount_rate === 'number' ? dto.discount_rate : null, referenceAmount: number(dto?.reference_amount),
 })
+
+const inputOf = ({ kind, id, generationId, role }) => ({ kind, id, ...(generationId && { generation_id: generationId }), ...(role && { role }) })
 
 /**
  * @param {{ vora: ReturnType<typeof import('./vora.mjs').createVora>, generation: (dto: object) => object }} options
@@ -51,13 +54,20 @@ export function createGenerations({ vora, generation }) {
   }
   return {
     // The token is the page's: one press keeps it however often it has to be sent, and Vora then makes and charges one generation.
-    'board/generate': ({ canvasId, projectId, nodeId, clientToken, model, prompt, parameters, images }, signal) => submit('/generations', {
-      model, prompt, parameters, client_token: clientToken, origin: { project_id: projectId, canvas_id: canvasId, node_id: nodeId },
-      image_inputs: images.map(({ kind, id, generationId }) => ({ kind, id, ...(generationId && { generation_id: generationId }) })),
+    'board/generate': ({ canvasId, projectId, nodeId, clientToken, model, mode, prompt, parameters, inputs }, signal) => submit('/generations', {
+      model, ...(mode && { mode }), prompt, parameters, client_token: clientToken, origin: { project_id: projectId, canvas_id: canvasId, node_id: nodeId },
+      image_inputs: inputs.map(inputOf),
     }, signal),
     'board/retry': ({ generationId, slot, clientToken }, signal) => submit('/generations/' + encodeURIComponent(generationId) + '/retry', { client_token: clientToken, slot }, signal),
-    async 'board/quote'({ model, parameters, references }, signal) {
-      const answer = await vora.request('/generations/quote', { method: 'POST', body: { model, parameters, edit: references > 0, ...(references > 0 && { reference_images: references }) }, signal })
+    async 'board/quote'({ model, parameters, references = 0, mode, inputs = [] }, signal) {
+      const about = mode ? { mode, ...(inputs.length && { reference_inputs: inputs.map(inputOf) }) } : { edit: references > 0, ...(references > 0 && { reference_images: references }) }
+      let answer
+      try { answer = await vora.request('/generations/quote', { method: 'POST', body: { model, parameters, ...about }, signal }) }
+      catch (error) {
+        // What the videos given are is the one thing here the user can put right.
+        if (error.refused?.code !== INPUT) throw error
+        return { refusal: refusalOf(error.refused) }
+      }
       const amount = Number(answer.amount)
       if (!Number.isFinite(amount) || amount < 0) throw failure('vora-unavailable')
       const parts = answer.breakdown
@@ -66,7 +76,7 @@ export function createGenerations({ vora, generation }) {
         breakdown: parts && typeof parts === 'object' ? {
           unit: String(parts.unit ?? ''), unitAmount: number(parts.unit_amount), unitList: number(parts.unit_list), rate: typeof parts.discount_rate === 'number' ? parts.discount_rate : null, count: number(parts.count),
           conditions: parts.conditions && typeof parts.conditions === 'object' ? parts.conditions : {},
-          references: number(parts.reference_images), referenceAmount: number(parts.reference_amount), prices: list(parts.prices).map(price),
+          references: number(parts.reference_images), referenceAmount: number(parts.reference_amount), seconds: number(parts.seconds), referenceSeconds: number(parts.reference_seconds), prices: list(parts.prices).map(price),
         } : null,
       }
     },
