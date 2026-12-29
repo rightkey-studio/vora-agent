@@ -21,7 +21,7 @@ import { partnerTools } from './tools.js'
 import { ABILITIES } from '../partners/abilities.js'
 import { NO_CONNECTORS } from './connectors.js'
 import { LEAD_NOTES, voiceCallContent, voiceCallLead } from './voice-call.js'
-import { voiceTool } from './voice-message.js'
+import { isBareReply, VOICE_TOOL, voiceTool } from './voice-message.js'
 
 const MAX_INPUT_LENGTH = 100_000
 // A quote keeps the head of the quoted message: enough to know what it was, not a second copy of it.
@@ -123,6 +123,7 @@ export class PartnerConductor {
     // Whether the partners can say something aloud, which takes a program this computer may have none of (attachSpeaker).
     this.speaks = false
     this.coming = () => []
+    this.voiceModel = () => ({ phase: 'ready' })
     // Counts the requests of an account together with the groups' own (attachLimits).
     this.limits = null
     // What the Apps give the partners; a change reaches their live sessions before the next request.
@@ -165,9 +166,11 @@ export class PartnerConductor {
 
   /**
    * From now on partners send voice messages; whoever says so makes the sound of them.
-   * @param {(chatId: string) => string[]} [coming] - the messages of a chat whose sound is still being made.
+   * @param {object} [speaker]
+   * @param {(chatId: string) => string[]} [speaker.coming] - the messages of a chat whose sound is still being made.
+   * @param {() => { phase: string, loaded?: number, total?: number }} [speaker.model] - how the model that makes the sound stands.
    */
-  attachSpeaker(coming = () => []) { Object.assign(this, { speaks: true, coming }) }
+  attachSpeaker({ coming = this.coming, model = this.voiceModel } = {}) { Object.assign(this, { speaks: true, coming, voiceModel: model }) }
 
   /** @param {import('../board/board.js').TaskBoard} board - told how the turns of every chat go. */
   attachBoard(board) { this.board = board }
@@ -450,7 +453,7 @@ export class PartnerConductor {
   // A task has none of the host's: null, so an engine mounts nothing.
   sessionTools(state) {
     if (!state.partnerId) return null
-    const composed = [...partnerTools(this.registry, state.partnerId, () => this.refresh(state.partnerId), this.settings, this.conversations), ...(state.task ? [] : [clearTool(this, state), ...(this.speaks ? [voiceTool(() => this.speakerOf(state.partnerId), content => this.sendVoice(state, content))] : [])])]
+    const composed = [...partnerTools(this.registry, state.partnerId, () => this.refresh(state.partnerId), this.settings, this.conversations), ...(state.task ? [] : [clearTool(this, state), ...(this.speaks ? [voiceTool(() => this.speakerOf(state.partnerId), () => this.voiceModel(), content => this.sendVoice(state, content))] : [])])]
     return () => {
       const own = this.groups ? [...composed.map(tool => this.groups.guarded(state, tool)), ...this.groups.tools(state), ...this.board?.tools(state) ?? [], ...this.schedules?.tools(state) ?? [], ...this.firstTalk?.tools(state) ?? []] : composed
       const names = new Set(own.map(tool => tool.name))
@@ -467,7 +470,16 @@ export class PartnerConductor {
   sendVoice(state, content) {
     if (state.group) throw new PartnerError('not-now', '现在做的是群里交办的工作，不能给用户发语音')
     this.appendEvent({ chatId: state.chatId, sessionId: state.sessionId }, this.routeOf(state), { clientId: `spoken:${randomUUID()}`, role: 'assistant', content })
+    state.spoke = true
     if (state.work) this.lanes.get(state.chatId)?.outdate()
+  }
+
+  // `state.spoke` is whether the last thing the turn did was to say something aloud. What the reply cost is kept without its words.
+  afterVoice(state, { role, content }) {
+    if (role === 'tool_use' && !content.name?.endsWith(VOICE_TOOL)) state.spoke = false
+    if (role !== 'assistant' || !state.spoke || !isBareReply(content)) return content
+    const { text: _text, ...rest } = content
+    return rest
   }
 
   disabledApps(partnerId) {
@@ -1153,6 +1165,7 @@ export class PartnerConductor {
   steerRead(state, route, clientId) {
     const message = this.registry.takeSteered(state.sessionId, clientId, { engine: route.engine, work: state.work?.id })
     if (!message) return
+    state.spoke = false
     const context = state.steering.get(message.id)?.context
     if (context) this.keepContext(state, message, context)
     state.steering.delete(message.id)
@@ -1690,6 +1703,7 @@ export class PartnerConductor {
       attempted = taken
       const { handed, relay, group, answered, opened, scheduled } = taken.content
       state.turn = handed ? 'work' : 'ordinary'
+      state.spoke = false
       state.work = handed ? { id: taken.id, text: handed.text, messageId: handed.messageIds.at(-1), startedAt: Date.now() } : null
       this.groups?.began(state, taken)
       this.board?.began(state, taken)
@@ -1811,7 +1825,7 @@ export class PartnerConductor {
   handle(state, route, event) {
     switch (event.type) {
       case 'message':
-        this.appendEvent(state, route, { ...event, content: event.role === 'plan' ? this.keepPlan(state, event.content) : this.engineContent(state.chatId, event.content) })
+        this.appendEvent(state, route, { ...event, content: event.role === 'plan' ? this.keepPlan(state, event.content) : this.engineContent(state.chatId, this.afterVoice(state, event)) })
         return
       case 'interaction':
         state.interactions.set(event.interaction.id, event.interaction)

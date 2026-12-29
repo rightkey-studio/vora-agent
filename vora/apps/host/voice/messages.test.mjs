@@ -61,9 +61,11 @@ test('without the model it waits, and is made once the model was downloaded', as
   messages.saw('p', add('p', 'a'))
   assert.deepEqual((await messages.shown('p', [port.message('p', 'a')]))[0].voice, { phase: 'model' })
   assert.deepEqual(asked, [])
+  assert.equal(messages.model().phase, 'missing')
   await messages.request('voice/speech/download', {})
   await until(() => phases('a').includes('ready'))
   assert.deepEqual(phases('a'), ['making', 'ready'])
+  assert.equal(messages.model().phase, 'ready')
   assert.equal(events.find(event => event.view?.phase === 'making').view.offered, true, 'it has its place in the chat already')
 })
 

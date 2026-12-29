@@ -61,7 +61,7 @@ export function levelsOf(samples) {
  * @param {ReturnType<typeof import('./line.mjs').createLine>} [options.line] Where the model waits for the one of voice input.
  * @param {{ message: (chatId: string, id: string) => object | null, folder: (chatId: string) => string }} options.port The messages of the partners' chats,
  *   and the directory of the partner a chat is with.
- * @returns {object} `able` is whether this computer can make the sound at all. `saw` takes every new message of the chats, `forget` a chat that was cleared.
+ * @returns {object} `able` is whether this computer can make the sound at all, `model` how the model for it stands. `saw` takes every new message of the chats, `forget` a chat that was cleared.
  *   `shown` adds to rows of a chat how the sound of each stands, as `voice`, and begins what is missing; `coming` names the messages of a chat
  *   whose sound is being made: until it is there, they are not said yet.
  */
@@ -179,6 +179,7 @@ export function createVoiceMessages({ home, emit, line, port, program = speakerP
 
   return {
     able: Boolean(program),
+    model: () => model.view(),
     shown,
     coming: chatId => [...making].flatMap(([id, job]) => job.chatId === chatId && !job.offered ? [id] : []),
     saw(chatId, { id, content }) { if (content.spoken && ready()) make(chatId, id) },

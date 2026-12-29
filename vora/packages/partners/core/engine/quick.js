@@ -10,7 +10,7 @@ import { sentBlocks } from './message-context.js'
 import { composePartnerPrompt } from './prompt.js'
 import { partnerTools } from './tools.js'
 import { tool } from './tool.js'
-import { voiceTool } from './voice-message.js'
+import { isBareReply, voiceTool } from './voice-message.js'
 
 // Quick replies: in a partner's own chat the quick model talks to the user at
 // once, and what needs doing goes to the primary model, which works on it in
@@ -392,7 +392,7 @@ export class QuickLane {
       tool('add_to_work', '把用户这条消息补充给正在做的那件事，做事时会马上看到。用户的原话和附件会原样带过去。', {}, [], once(batch => conductor.addToWork(partnerId, batch))),
       tool('stop_work', '停下正在做的事，或取消一件排着的事。只在用户要求停下或取消时用。', { task: { type: 'integer', description: '停哪一件：0 是正在做的（默认），1 起是「排着的事」里的序号' } }, [], ({ task = 0 }) => conductor.stopWorkAt(partnerId, task)),
       ...(conductor.firstTalk?.tools({ chatId: partnerId }) ?? []),
-      ...(conductor.speaks ? [voiceTool(() => conductor.speakerOf(partnerId), content => this.speak(content))] : []),
+      ...(conductor.speaks ? [voiceTool(() => conductor.speakerOf(partnerId), () => conductor.voiceModel(), content => this.speak(content))] : []),
       ...own,
     ]
   }
@@ -402,7 +402,7 @@ export class QuickLane {
     const { turn } = this
     if (!turn) throw new PartnerError('no-turn', '现在没有要处理的消息')
     this.conductor.appendQuick(this.partnerId, this.route, { clientId: `spoken:${randomUUID()}`, role: 'assistant', content })
-    turn.said = true
+    turn.said = turn.spoke = true
   }
 
   heard(event) {
@@ -439,7 +439,7 @@ export class QuickLane {
   keep({ clientId, role, content, toolUseId, model }, turn) {
     if (role === 'assistant') {
       // One word about what it begins is enough, whether it came before the call or after.
-      if (!content.text?.trim() || turn.acknowledged) return
+      if (!content.text?.trim() || turn.acknowledged || turn.spoke && !turn.handed && isBareReply(content)) return
       turn.said = true
       if (turn.handed) turn.acknowledged = true
     } else if (role === 'tool_use') {

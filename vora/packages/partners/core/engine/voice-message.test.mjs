@@ -13,10 +13,10 @@ import { PartnerFeed } from './feed.js'
 import { quickRules } from './quick.js'
 import { VOICE_TOOL } from './voice-message.js'
 
-async function setup(t, { quick = false, speaks = true, coming } = {}) {
+async function setup(t, { quick = false, speaks = true, coming, model } = {}) {
   const registry = new PartnerRegistry(temporary(t, 'voice-message-')), engine = scriptedEngine({ steer: true })
   const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: engine.id }, rules: () => ({ partnerPersona: 'P', partnerMemory: 'M', mainRules: 'R' }), report: () => {} })
-  if (speaks) conductor.attachSpeaker(coming)
+  if (speaks) conductor.attachSpeaker({ coming, model })
   const feed = new PartnerFeed(conductor)
   const rpc = createPartnerRpc({ registry, conductor, feed, settings: { plan: () => null }, suggestions: {}, engines: {} })
   t.after(async () => { feed.close(); await conductor.close(); registry.close() })
@@ -76,6 +76,65 @@ test('the quick model sends it itself, and that is its reply', async t => {
   assert.deepEqual(rows().filter(row => row.role !== 'tool_use').map(row => [row.role, row.content.text]), [['user', '说给我听'], ['assistant', '听得到吗？']])
   assert.equal(rows().at(-1).content.quick, true)
   assert.deepEqual(conductor.work(id), [])
+})
+
+test('told how the model stands, the partner can say why nothing is heard yet; either model of it is', async t => {
+  let state = { phase: 'missing', loaded: 0, total: 873_894_144 }
+  for (const quick of [false, true]) {
+    const { say, voice, quick: fast, main, rows } = await setup(t, { quick, model: () => state })
+    const speak = () => voice(quick ? fast() : main(), '在呢。')
+    await say('发条语音给我')
+    const { audible, note } = await speak()
+    assert.equal(audible, false)
+    assert.match(note, /还听不到.*没有语音模型.*874 MB.*点「下载」.*不要只回一个「好」/su)
+    assert.equal(rows().at(-1).content.spoken.speaker, DEFAULT_SPEAKER, 'it waits in the chat for its sound')
+    state = { ...state, loaded: 436_947_072 }
+    assert.match((await speak()).note, /没有下载完.*接着下/su)
+    state = { ...state, phase: 'downloading' }
+    assert.match((await speak()).note, /正在下载，已经下了 50%/u)
+    state = { ...state, phase: 'waiting' }
+    assert.match((await speak()).note, /网络断了/u)
+    state = { ...state, phase: 'ready' }
+    const heard = await speak()
+    assert.equal(heard.audible, undefined)
+    assert.match(heard.note, /已经发给用户.*通常到这里就结束.*只写一个「好」，用户看不到/su)
+    state = { ...state, phase: 'missing', loaded: 0 }
+  }
+})
+
+test('a word that only says it is done does not stand below the voice message', async t => {
+  const reply = (on, text) => on.emit({ type: 'message', clientId: `r${Math.random()}`, role: 'assistant', content: { text, usage: { outputTokens: 1 } } })
+  for (const quick of [false, true]) {
+    const { say, voice, quick: fast, main, rows, preview } = await setup(t, { quick })
+    const on = () => quick ? fast() : main()
+    const texts = () => rows().filter(row => row.role === 'assistant' && row.content.text).map(row => row.content.text)
+    await say('发条语音给我')
+    await voice(on(), '在呢。')
+    reply(on(), '好。')
+    on().finish()
+    await settled()
+    assert.deepEqual(texts(), ['在呢。'])
+    assert.equal(await preview(), '在呢。')
+    await say('再来一条')
+    await voice(on(), '来了。')
+    reply(on(), '好，明天见。')
+    on().finish()
+    await settled()
+    await say('谢谢')
+    reply(on(), '好的。')
+    on().finish()
+    await settled()
+    assert.deepEqual(texts(), ['在呢。', '来了。', '好，明天见。', '好的。'], 'words with something in them stay, and so does an answer to words')
+  }
+})
+
+test('what was done after the voice message is still told, however shortly', async t => {
+  const { say, voice, main, rows } = await setup(t)
+  await say('用语音念一下，再存成文件')
+  await voice(main(), '在呢。')
+  main().emit({ type: 'message', clientId: 'w', role: 'tool_use', content: { name: 'write', arguments: {} }, toolUseId: 'w' })
+  main().emit({ type: 'message', clientId: 'd', role: 'assistant', content: { text: '好了。' } })
+  assert.equal(rows().at(-1).content.text, '好了。')
 })
 
 test('in the list of the partners it is what was said last once its sound is there', async t => {

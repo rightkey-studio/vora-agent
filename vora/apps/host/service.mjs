@@ -65,7 +65,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
     message: (chatId, id) => registry.findMessageById(conductor.sessionIdOf(chatId), id),
     folder: chatId => registry.home(chatId).root,
   } })
-  if (voiceMessages.able) conductor.attachSpeaker(voiceMessages.coming)
+  if (voiceMessages.able) conductor.attachSpeaker({ coming: voiceMessages.coming, model: voiceMessages.model })
   const rpc = createPartnerRpc(partners)
   const setModel = testMode ? await (await import('./offline-model.mjs')).installOfflineModel(ctx, runtime) : null
   const state = openState(home)
