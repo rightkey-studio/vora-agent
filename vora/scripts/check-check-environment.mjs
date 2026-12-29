@@ -14,7 +14,8 @@ try {
   writePackage(llm, { name: '@deepseek-ai/dsh-llm', version: '0.1.5-rc.2', main: 'index.js' })
   writeFileSync(join(llm, 'index.js'), '')
   const home = join(directory, 'home'), links = join(home, '.dsh/profiles/web/node_modules/@deepseek-ai')
-  mkdirSync(links, { recursive: true }); symlinkSync(root, join(links, 'dsh'))
+  mkdirSync(links, { recursive: true })
+  symlinkSync(root, join(links, 'dsh'), process.platform === 'win32' ? 'junction' : 'dir')
   const options = { home, env: { PATH: process.env.PATH }, nodeVersion: process.version.slice(1) }
   const detected = resolveCheckEnvironment(options)
   assert.equal(detected.root, root, 'default discovery follows the Web profile link without starting a Host')

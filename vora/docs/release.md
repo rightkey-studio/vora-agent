@@ -146,7 +146,7 @@ git status -sb                                                                  
 - **未签名 Mac 版的自动更新还没在普通用户的 Mac 上测过**：开发机的 Gatekeeper 是关的，在它上面 0.1.11 → 0.1.12、0.1.12 → 0.1.13 都更新成功（2026-12-29 核对更新记录）。给团队以外的人用之前，仍要在一台没关 Gatekeeper 的 Mac 上从安装走到更新完成。仓库是公开的，提交前确认没有密钥、本机路径、内部地址和不能公开的参考资料。
 - **发布前没有自动的升级演练**：更新方案要求推进 `update-feed` 前用上一个正式版实际跑一遍「下载、替换、启动、回退」，发布脚本还没做；目前靠第 5 步的人工验收。
 - **清单签名密钥只能有一把**：私钥在仓库密钥 `VORA_UPDATE_SIGNING_KEY` 和生成它的电脑的 `~/.config/vora-agent/update-signing-key.pem`。两处都丢了，已安装的应用就再也收不到更新，只能手动重装。
-- **Windows 是测试版**：2026-12-29 用户定，0.1.14 起随 Mac 一起发，先给自己人用。Windows 不能在应用内更新，只给「下载安装包」；安装包未签名，会出现 SmartScreen 提示。`Vora independent Host` 工作流里的 Windows 任务同时加回，2026-12-29 整套通过，包括 `desktop-test.mjs`；它不挡发版。真机上的安装、旧数据搬家和从 0.1.8 升级还没有完整走过。
+- **Windows 是测试版**：0.1.14 起随 Mac 一起发，安装包未签名，可能出现 SmartScreen 提示。0.1.14 及以前的独立客户端仍需手动覆盖安装一次，含更新助手的版本支持[重启更新](Knowledge/development/independent-client-updates.md#windows-替换流程)。Windows 上用隔离的 NSIS 测试包验证了静默覆盖和自动启动，尚未用两个正式发布的独立客户端版本走完升级流程。`Vora independent Host` 工作流里的 Windows 任务不挡发版。
 - **校验和文件只留一个平台的**：两个打包任务都上传同名的 `SHA256SUMS.txt` 和 `checksums.json`，后完成的盖掉先完成的，0.1.14 里只有 Windows 的。GitHub 发布页每个文件自带的 SHA-256 是全的，更新清单里的也不受影响。
 - **Windows 打包失败时会卡在上传诊断文件**：`packaging-logs-win-x64` 要传整个构建目录，2026-12-29 传了近半小时没完。看到失败就取消这次运行，日志随即可读。
 - **不发 Intel Mac**：三个目标都在 CI 上打成过（`win-x64` 首次是 2026-12-10 的 0.1.3），但托管的 Intel runner 慢，`mac-x64` 的打包冒烟测试会在 LibreOffice 单次转换的 60 秒上限、或 `prepare:dsh` 处超时，0.1.3 因此卡在草稿。恢复 `mac-x64` 前先解决这个超时。任何目标失败，整个版本都不发布。
