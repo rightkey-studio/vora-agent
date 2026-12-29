@@ -4,6 +4,7 @@ import { dropFormerDefaults, migrateNavigation, navigation } from '../../package
 import { readFileSync, closeSync, lstatSync, openSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { DATA_DIRECTORY } from '../../packages/data-home/index.mjs'
 
 /** Stable codes travel across IPC without provider messages or absolute file paths. */
 export function failure(code) {
@@ -18,7 +19,7 @@ function fingerprint(payload) {
 }
 
 /** Store draft revisions and reserve request IDs before the conductor can enqueue inputs. */
-export function openState(home) {
+export function openState(home, dataHome = join(home, DATA_DIRECTORY)) {
   const file = join(home, 'vora-client-v1.sqlite')
   try { closeSync(openSync(file, 'wx', 0o600)) }
   catch (error) { if (error.code !== 'EEXIST') throw error }
@@ -64,7 +65,7 @@ export function openState(home) {
         const kept = dropFormerDefaults(prefs)
         return kept === prefs ? prefs : saveNavigation(kept)
       }
-      const path = join(home, 'plugins', 'assistant', 'navigation.json')
+      const path = join(dataHome, 'assistant', 'navigation.json')
       let legacy
       try { legacy = JSON.parse(readFileSync(path, 'utf8')) }
       catch (error) {

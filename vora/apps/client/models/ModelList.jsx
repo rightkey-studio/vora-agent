@@ -4,6 +4,7 @@ import { Meter } from 'vora-account:models'
 import { Button, Tooltip } from '../../../packages/ui/index.jsx'
 import { SettingItem } from '../../../packages/ui/settings.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
+import { EngineAbout } from './About.jsx'
 import { modelNote } from '../../../packages/partners/ui/model-notes.js'
 
 const labels = {
@@ -53,7 +54,7 @@ export function ModelList({ sources }) {
 export const engineRow = engine => function EngineRow({ children, ...props }) {
   const { lang, sources } = useContext(ModelSources)
   const rows = React.Children.toArray(children), meters = rows.filter(row => row.type === Meter)
-  return <SettingItem data-engine={engine} {...props}>{rows.length > 0 && <>
+  return <SettingItem data-engine={engine} {...props} help={<EngineAbout id={engine === 'codex' ? 'chatgpt' : engine} name={props.name} lang={lang} />}>{rows.length > 0 && <>
     {meters.length > 0 && <section className="model-quota" aria-label={labels[lang].quota}>{meters}</section>}
     <ModelList sources={sources.filter(source => source.engine === engine)} />
     {rows.filter(row => row.type !== Meter)}

@@ -1,4 +1,4 @@
-// The tasks of the board in the partner database (docs/dsh-plugin/task-board.md).
+// The tasks of the board in the partner database (docs/features/task-board.md).
 // No row says where a task stands: that follows from the sessions and the
 // groups' work. What is written here is what nothing else can tell: who gave it
 // to whom, what it was to come to, that it was handed in, sent back or closed.

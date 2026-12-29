@@ -21,16 +21,16 @@ const CAPABILITY = { id: 'skill-map', description: '查看这台电脑上装了�
  * Start the built-in 技能地图 App: local skill scanner, marks/updates/trash store,
  * page operations, App-owned settings and read-only Agent tools.
  * Contains zero Cordis or DSH dependencies.
- * Data lives in `<pluginsRoot>/skill-map/` (marks, scan cache, updates, trash, settings).
+ * Data lives in `<dataHome>/skill-map/` (marks, scan cache, updates, trash, settings).
  * @param {object} [options]
- * @param {string} [options.pluginsRoot] Shared plugins/app data root; defaults to `DSH_PLUGINS_HOME`.
+ * @param {string} [options.dataHome] The product's data directory; packages/data-home names it when left out.
  * @param {object | null} [options.capabilities] Engine-neutral Vora App capabilities (`provideCapabilities`).
  * @param {SkillMap} [options.skillMap] Pre-created service for tests.
  * @returns {{ dataDir: string, skillMap: SkillMap, dispatch: Function, capabilities: object, close: () => void }}
  */
-export function createSkillMapApp({ pluginsRoot, capabilities = null, skillMap: providedMap } = {}) {
-  const { pluginsRoot: root, dataDir } = resolveDataDir(pluginsRoot)
-  adoptPluginSettings({ pluginsRoot: root, dataDir })
+export function createSkillMapApp({ dataHome, capabilities = null, skillMap: providedMap } = {}) {
+  const { dataHome: root, dataDir } = resolveDataDir(dataHome)
+  adoptPluginSettings({ dataHome: root, dataDir })
   const skillMap = providedMap ?? new SkillMap({ dataDir })
 
   const settings = {

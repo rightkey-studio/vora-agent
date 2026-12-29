@@ -36,7 +36,7 @@ import { AntigravityTranslator, classifyAgyError, partnerToolOf } from './transl
 
 export const ANTIGRAVITY_ENGINE_ID = 'antigravity'
 /** The one source of these models: the user's own Antigravity sign-in. */
-export const ANTIGRAVITY_SOURCE = Object.freeze({ id: 'antigravity', name: 'Antigravity' })
+export const ANTIGRAVITY_SOURCE = Object.freeze({ id: 'antigravity', name: 'Antigravity CLI' })
 
 /**
  * In milliseconds. `turn` bounds what precedes a prompt, never the work itself; `control` a stop or a close.
@@ -150,7 +150,7 @@ class AntigravitySession extends AcpSession {
         response = await host.request(nativeId ? 'session/resume' : 'session/new', nativeId ? { sessionId: nativeId, ...params } : params, { timeoutMs: this.timeouts.session })
       } catch (error) {
         if (nativeId) host.sessions.delete(nativeId)
-        if (nativeId && isMissing(error)) throw new EngineError('native-missing', 'Antigravity 对话已不存在', { cause: error })
+        if (nativeId && isMissing(error)) throw new EngineError('native-missing', 'Antigravity CLI 对话已不存在', { cause: error })
         throw this.engine.failure(error)
       }
       this.id ??= response.sessionId
@@ -235,7 +235,7 @@ class AntigravitySession extends AcpSession {
     if (model && model !== this.config.model) {
       await set('model', model).catch(error => {
         this.engine.forgetModels()
-        throw new EngineError('model-unavailable', `Antigravity 现在不能用这个模型：${error.message}`, { cause: error })
+        throw new EngineError('model-unavailable', `Antigravity CLI 现在不能用这个模型：${error.message}`, { cause: error })
       })
     }
     if (effort && effort !== this.config.effort) await set('thought_level', effort)
@@ -424,7 +424,7 @@ export class AntigravityEngine extends ProgramEngine {
   isCurrent(host) { return this.current.get(host.sandboxed) === host }
 
   currentHost(sandboxed = false) {
-    if (this.closed) throw new EngineError('engine-closed', 'Antigravity 已关闭')
+    if (this.closed) throw new EngineError('engine-closed', 'Antigravity CLI 已关闭')
     let host = this.current.get(sandboxed)
     if (!host) {
       host = new AntigravityHost({
@@ -508,7 +508,7 @@ export class AntigravityEngine extends ProgramEngine {
   // What a turn runs on, always named, so it is what the composer shows.
   async runningRoute(route) {
     const listed = await this.models()
-    if (!listed) throw new EngineError('ACCOUNT_SIGN_IN_REQUIRED', 'Antigravity 还没有登录')
+    if (!listed) throw new EngineError('ACCOUNT_SIGN_IN_REQUIRED', 'Antigravity CLI 还没有登录')
     const model = route.model ?? this.defaultOf(listed).model
     const details = listed.models.find(row => row.id === model)
     const effort = details?.efforts.includes(route.reasoningEffort) ? route.reasoningEffort : details?.defaultEffort ?? null
@@ -555,7 +555,7 @@ export class AntigravityEngine extends ProgramEngine {
   async completeText({ route, system, prompt, signal }) {
     signal.throwIfAborted()
     const details = (await this.models())?.models.find(row => row.id === route.model)
-    if (!details) throw new EngineError('model-unavailable', 'Antigravity 现在不能用这个模型')
+    if (!details) throw new EngineError('model-unavailable', 'Antigravity CLI 现在不能用这个模型')
     let reply = ''
     const listener = { update: update => { if (update?.sessionUpdate === 'agent_message_chunk') reply += update.content?.text ?? '' } }
     const work = this.withSession({ cwd: this.runDir(), system, listener }, async ({ host, sessionId, request }) => {
@@ -575,7 +575,7 @@ export class AntigravityEngine extends ProgramEngine {
       signal.throwIfAborted()
       throw this.failure(error)
     })
-    if (!reply.trim()) throw new EngineError('empty-response', 'Antigravity 没有返回内容')
+    if (!reply.trim()) throw new EngineError('empty-response', 'Antigravity CLI 没有返回内容')
     return reply.trim()
   }
 

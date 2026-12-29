@@ -299,7 +299,7 @@ export function buildIsolatedEnv(stepRoot, { baseEnv = process.env, platform = p
   }
 
   const dshHome = join(stepRoot, 'dsh')
-  const pluginsHome = join(stepRoot, 'plugins')
+  const dataHome = join(stepRoot, 'data')
   env.HOME = stepRoot
   env.USERPROFILE = stepRoot
   env.APPDATA = join(stepRoot, 'roaming')
@@ -309,7 +309,7 @@ export function buildIsolatedEnv(stepRoot, { baseEnv = process.env, platform = p
   env.TMPDIR = stepRoot
   env.CODEX_HOME = codexHome ?? join(stepRoot, '.codex')
   env.DSH_HOME = dshHome
-  env.DSH_PLUGINS_HOME = pluginsHome
+  env.VORA_DATA_HOME = dataHome
   env.DSH_VORA_PROVIDER = 'mock'
   if (candidateEngine) env.VORA_CANDIDATE_ENGINE = candidateEngine
 
@@ -452,7 +452,7 @@ export function runStep(step, context) {
   const startedAt = Date.now()
   try {
     mkdirSync(join(stepRoot, 'dsh'), { recursive: true })
-    mkdirSync(join(stepRoot, 'plugins'), { recursive: true })
+    mkdirSync(join(stepRoot, 'data'), { recursive: true })
     const env = buildIsolatedEnv(stepRoot, {
       codexHome: codexHomeOverride,
       candidateEngine: context.mode === 'candidate' ? context.upstreamCommit : null,

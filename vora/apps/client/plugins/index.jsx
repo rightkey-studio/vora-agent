@@ -1,6 +1,6 @@
 /** The plugins of DeepSeek Harness on the 模型引擎 page: what it loaded, what did not start, and those installed from this computer. */
 import React, { useEffect, useRef, useState } from 'react'
-import { PluginCard, SETTINGS_CSS, zh, en } from 'vora-preferences:controls'
+import { PluginCard, SETTINGS_CSS, zh, en } from '../preferences/controls.js'
 import { Button, Dialog } from '../../../packages/ui/index.jsx'
 import { SettingRow, Switch } from '../../../packages/ui/settings.jsx'
 import './plugins.css'

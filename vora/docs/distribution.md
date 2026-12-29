@@ -9,14 +9,14 @@
 1. **上游合并要便宜**。上游文件尽量不碰，必须碰的改动集中、登记、可由 `check-upstream-changes.mjs` 机器核对。
 2. **与官方 DeepSeek Harness 共存**。应用 ID、用户数据目录、Harness 主目录、URL 协议、安装包名和更新源全部分开，两个应用装在同一台电脑上互不影响。
 3. **外壳和运行时一起发版**。上游的 Electron 外壳与 `app.asar/dsh` 运行时在同一个安装包和更新包里，沿用不拆。
-4. **只改用户看得见的品牌**。`@deepseek-ai/*` 包名、`DSH_*` 环境变量、`@dsh-plugins/*` 插件包名和内部 ID 不动。
+4. **只改用户看得见的品牌**。`@deepseek-ai/*` 包名、`DSH_*` 环境变量、内部 ID 不动。
 5. **许可与商标**。上游 MIT（Copyright DeepSeek），根目录 `LICENSE` 与 `THIRD_PARTY_NOTICES.md` 原样保留。按上游 BRAND_GUIDELINES，可以说明「基于 DeepSeek Harness 构建」，但不用它的名称和鲸鱼标识作为我们的产品，不暗示官方背书。
 
 ## 2. 仓库
 
 `rightkey-studio/vora-agent`（2026-12-10 起公开）是上游仓库的完整拷贝，不是 GitHub 的 fork。上游 remote 只用于拉取，push 地址禁用。
 
-- `vora/`：插件工作区（原 dsh-plugins，2026-12-08 不带历史迁入，旧历史留在本地的 dsh-plugins 仓库）、文档、品牌素材、打包与发布脚本、`release.json`。它是独立的 npm 工程，Node 版本见 `.node-version`；上游 pnpm workspace 不包含它。
+- `vora/`：产品工作区（原 dsh-plugins，2026-12-08 不带历史迁入，旧历史留在本地的 dsh-plugins 仓库）、文档、品牌素材、打包与发布脚本、`release.json`。它是独立的 npm 工程，Node 版本见 `.node-version`；上游 pnpm workspace 不包含它。
 - `.github/README.md` 是仓库首页，`.github/README.en.md` 是它的英文版，两份同步修改；配图在 `vora/brand/readme/`。`.github/workflows/vora-*.yml` 是我们的工作流；上游工作流文件保留，由 `vora-disable-upstream-workflows.yml` 在仓库里停用，Dependabot 配置已删除。
 - 迁入时排除：`.harness/`、Eva 官网 `apps/eva-site/`（含鲸鱼素材，官网不在本仓库范围）、`references/cindy` 与 `references/dsh-remote-web-ui` 两份上游快照、含鲸鱼标识与来源不明参考图的 `references/research/eva-pet-study`、`eva-site-accent`、`eva-site-cindy`。本机路径和用户名已从迁入内容中去掉。
 
@@ -42,13 +42,13 @@
 ## 4. 版本
 
 - 产品版本在 `vora/release.json` 的 `version`，从 `0.1.0` 开始，用于安装包、`app.getVersion()` 和更新清单。
-- `minimumVersion` 是还能继续使用的最旧版本，规则见[更新与更新日志](dsh-plugin/updates.md#1-版本)。预装插件打包时都盖上产品版本号。
+- `minimumVersion` 是还能继续使用的最旧版本，规则见[更新与更新日志](features/updates.md#1-版本)。预装插件打包时都盖上产品版本号。
 - `release.json` 的 `upstream` 记录所基于的上游 tag 与 commit，只由上游同步改写。`app.asar/dsh` 里的运行时和外壳 `package.json` 保持上游版本号；上游的「构建版本必须延伸 dsh 版本」校验对产品版本放行。
 - 只跟上游的 rc 与正式版 tag。
 
 ## 5. 更新日志
 
-每个版本一条给用户看的更新日志，放在 `vora/packages/dsh-hub/changelog/`，随 Hub 一起打包：应用里更新后弹一次，设置里能看全部；GitHub 发布说明也以它开头。格式见 [changelog/README.md](../packages/dsh-hub/changelog/README.md)，机制见[更新与更新日志](dsh-plugin/updates.md)。发布说明下方接着写所基于的上游 tag 与 commit、未签名安装提示，再附 GitHub generate-notes 按 PR 生成的变更（`.github/release.yml` 分组，PR 标题用约定式前缀加中文，`vora-pr-title.yml` 检查并打标签）。
+每个版本一条给用户看的更新日志，放在 `vora/packages/changelog/entries/`，随应用一起打包：应用里更新后弹一次，设置里能看全部；GitHub 发布说明也以它开头。格式见 [changelog/README.md](../packages/changelog/README.md)，机制见[更新与更新日志](features/updates.md)。发布说明下方接着写所基于的上游 tag 与 commit、未签名安装提示，再附 GitHub generate-notes 按 PR 生成的变更（`.github/release.yml` 分组，PR 标题用约定式前缀加中文，`vora-pr-title.yml` 检查并打标签）。
 
 ## 6. 打包与发布
 

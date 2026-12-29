@@ -38,7 +38,7 @@
 .setup-act { position:relative; min-height:0 }
 .setup-page { display:flex; flex-direction:column; height:100% }
 .setup-options { flex:1; display:grid; grid-template-columns:repeat(var(--columns),minmax(0,1fr)); grid-auto-rows:minmax(0,1fr); gap:8px; min-height:0 }
-.setup-option { height:auto; min-height:0; padding:6px 16px; line-height:1.35; text-align:left }
+.setup-option { height:auto; min-height:0; padding:6px 16px; line-height:1.35; text-align:left; white-space:normal }
 .setup-option > svg { flex:none; color:var(--vora-muted); transition:color var(--vora-duration-feedback) }
 .setup-option:is(:hover,[aria-checked=true]) > svg { color:var(--vora-ink) }
 .setup-option > span { flex:1; min-width:0 }
@@ -69,7 +69,7 @@
 .setup-engine { position:relative }
 .setup-engine::before { content:""; position:absolute; inset:0 0 -1px; border-radius:var(--vora-radius-input); background:var(--vora-hover); opacity:0; transition:opacity 300ms }
 .setup-engine[data-best]::before { opacity:1 }
-.setup-list .setting-item-row[data-expandable]::before,.setup-list button.setting-item-head::after { inset:0 }
+.setup-list .setting-item-row[data-expandable]::before,.setup-list .setting-item-toggle { inset:0 }
 .setup-list .setting-item-row,.setup-default .setting-row { box-sizing:border-box; min-height:calc(var(--row) - 1px); padding:8px 12px; transition:min-height 240ms var(--vora-ease-enter) }
 .setup-list:has(.setting-item[data-open]) :is(.setting-item-row,.setup-default .setting-row) { min-height:calc(var(--row) - 7px) }
 .setup-engine .setting-item-head small { white-space:normal }

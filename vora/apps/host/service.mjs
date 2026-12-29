@@ -1,5 +1,6 @@
 import { createAppearance } from './appearance/index.mjs'
 import { createAccount } from '../../packages/account/index.mjs'
+import { resolveDataHome } from '../../packages/data-home/index.mjs'
 import { createAccountAvatars } from './account-avatars.mjs'
 import { createPreferences } from './preferences.mjs'
 import { createExecution } from './execution/index.mjs'
@@ -21,6 +22,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ApiError, validate } from '../../packages/client-api/index.mjs'
+import { isExtension } from '../../packages/client-api/plugins.mjs'
 import { displayChat, displayGroup } from '../../packages/client-api/tool-details.mjs'
 import { createReplyFiles } from './reply-files.mjs'
 import { createTools } from './tools.mjs'
@@ -34,11 +36,11 @@ import { failure, openState } from './state.mjs'
 
 /** Attach to one settled Profile. The caller owns the Profile and shuts it down after close(). */
 export async function createService({ ctx, home, runtime, emit = () => {}, onInterface, desktop, testMode = false }) {
-  const pluginsRoot = process.env.DSH_PLUGINS_HOME
-  const account = createAccount({ pluginsRoot, onInterface })
+  const dataHome = resolveDataHome()
+  const account = createAccount({ dataHome, onInterface })
   const fromRuntime = createRequire(join(runtime, 'package.json'))
   const { createMcpToolDefinition } = await import(pathToFileURL(fromRuntime.resolve('@deepseek-ai/dsh-mcp-client')))
-  const connectors = createConnectors({ pluginsRoot, account: account.session, open: await loadMcp(runtime), emit: () => emit({ type: 'connectors.changed' }) })
+  const connectors = createConnectors({ dataHome, account: account.session, open: await loadMcp(runtime), emit: () => emit({ type: 'connectors.changed' }) })
   const partners = createPartnersHost({ ctx, connectors, mcpTool: createMcpToolDefinition })
   const { registry, conductor, dsh } = partners
   // An account without a name of its own shows its address or the product's name, and nobody is called that.
@@ -46,15 +48,15 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
     const { name = '', email } = account.session.view().account ?? {}
     return name === email || name === 'Vora' ? '' : name
   }
-  const appearance = createAppearance({ home })
+  const appearance = createAppearance({ dataHome })
   const avatars = createAccountAvatars({ runtime })
   const preferences = createPreferences({ ctx, runtime, partners })
   const plugins = createPlugins({ ctx, home, runtime, partners })
   const execution = createExecution({ctx, home, runtime})
   const capabilities = createAppCapabilities(partners)
-  const content = createContent({ pluginsRoot, desktop, capabilities })
-  const winAigc = createWinAigc({ pluginsRoot, capabilities })
-  const skillMap = createSkillMap({ pluginsRoot, capabilities })
+  const content = createContent({ dataHome, desktop, capabilities })
+  const winAigc = createWinAigc({ dataHome, capabilities })
+  const skillMap = createSkillMap({ dataHome, capabilities })
   const voice = createVoice({ credentials: ctx.credentials, port: partners.voice, settings: openCallSettings(home), log: openCallLog(home), emit })
   const line = createLine()
   const dictations = createDictations({ home, emit, line })
@@ -68,7 +70,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
   if (voiceMessages.able) conductor.attachSpeaker({ coming: voiceMessages.coming, model: voiceMessages.model })
   const rpc = createPartnerRpc(partners)
   const setModel = testMode ? await (await import('./offline-model.mjs')).installOfflineModel(ctx, runtime) : null
-  const state = openState(home)
+  const state = openState(home, dataHome)
   const subscriptions = new Map()
   const pending = new Set()
   // Messages on their way into a conversation, by the client's ID for them.
@@ -270,7 +272,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
       case 'settings/list': return { settings: ctx.settings.describe({ redactSecrets: true }).map(({ ns, revision, applies }) => ({ ns, revision, applies })) }
       case 'plugins/list': {
         const { entries } = await ctx.get('pluginInventory').list()
-        return { plugins: entries.filter(entry => entry.moduleName.startsWith('@dsh-plugins/'))
+        return { plugins: entries.filter(entry => isExtension(entry.moduleName))
           .map(({ moduleName, enabled, fiberPhase }) => ({ moduleName, enabled, fiberPhase })) }
       }
       case 'projects/update': {

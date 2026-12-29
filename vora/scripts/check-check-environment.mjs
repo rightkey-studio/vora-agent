@@ -36,9 +36,9 @@ try {
   assert.throws(() => resolveCheckEnvironment(options), /版本.*不一致/)
   rmSync(llm, { recursive: true })
   assert.throws(() => resolveCheckEnvironment(options), /指定 Runtime 无法解析官方模型服务/)
-  const rejected = spawnSync(process.execPath, ['scripts/run-checks.mjs', 'check:news'], { cwd: join(import.meta.dirname, '..'), env: { ...process.env, DSH_RUNTIME_ROOT: join(directory, 'missing') }, encoding: 'utf8' })
+  const rejected = spawnSync(process.execPath, ['scripts/run-checks.mjs', 'check:context'], { cwd: join(import.meta.dirname, '..'), env: { ...process.env, DSH_RUNTIME_ROOT: join(directory, 'missing') }, encoding: 'utf8' })
   assert.equal(rejected.status, 1)
   assert.match(rejected.stderr, /检查环境：找不到官方 Web Runtime/)
-  assert.doesNotMatch(rejected.stdout, /news checks passed/, 'invalid configuration is rejected before product tests')
+  assert.doesNotMatch(rejected.stdout, /[Cc]ontext modules.*passed/, 'invalid configuration is rejected before product tests')
   console.log('check environment passed: profile discovery, inherited Node, explicit overrides, missing runtime, version mismatch and early rejection')
 } finally { rmSync(directory, { recursive: true, force: true }) }

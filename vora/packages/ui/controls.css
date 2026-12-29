@@ -108,6 +108,10 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
 .vora-item > .vora-badge + .vora-item-end { margin-left: 0; }
 /* A word about a name: right after it, or at the end of a row. */
 .vora-badge, .setting-badge { flex: none; padding: 2px 6px; border-radius: var(--vora-radius-xs); background: color-mix(in srgb, var(--vora-ink) 8%, transparent); color: var(--vora-muted); font-size: var(--vora-micro); font-style: normal; font-weight: 400; line-height: 1.5; white-space: nowrap; }
+/* What comes with Vora in the brand's blue, what is put forward solid: side by side they are not taken for one another. */
+.setting-badge[data-tone="brand"] { background: color-mix(in srgb, var(--vora-brand) 12%, transparent); color: var(--vora-brand); }
+:root[data-theme="dark"] .setting-badge[data-tone="brand"] { background: color-mix(in srgb, var(--vora-brand) 30%, transparent); color: color-mix(in srgb, var(--vora-brand) 55%, var(--vora-ink)); }
+.setting-badge[data-tone="solid"] { background: var(--vora-primary); color: var(--vora-on-primary); }
 :is(.vora-tooltip, .pc-tooltip) .vora-badge { margin-left: 6px; background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; }
 /* Beside a note the label keeps its line and gives way last. */
 .vora-item:has(> small) > span:last-of-type { flex: 0 1 auto; min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

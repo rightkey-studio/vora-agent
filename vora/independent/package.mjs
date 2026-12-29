@@ -94,7 +94,7 @@ function resolveGitMetadata() {
  */
 export function validateRelease(doc = release) {
   const { version, minimumVersion, upstream } = parseRelease(doc)
-  const changelogPath = join(VORA_ROOT, 'packages', 'dsh-hub', 'changelog', `${version}.md`)
+  const changelogPath = join(VORA_ROOT, 'packages', 'changelog', 'entries', `${version}.md`)
   if (!existsSync(changelogPath)) {
     throw new Error(`package: missing changelog entry ${changelogPath}`)
   }
@@ -140,7 +140,7 @@ export function assembleRuntime(target, workDir) {
  * @param {string} target Target identifier (`mac-arm64`, `mac-x64`, `win-x64`).
  */
 export function copyAppSources(appDir, target) {
-  for (const rel of ['apps/desktop', 'apps/host', 'packages/account', 'packages/remote-link', 'packages/theme', 'packages/companion', 'packages/client-api', 'packages/runtime-adapter', 'packages/migration', 'packages/speech']) {
+  for (const rel of ['apps/desktop', 'apps/host', 'packages/account', 'packages/remote-link', 'packages/theme', 'packages/companion', 'packages/client-api', 'packages/runtime-adapter', 'packages/migration', 'packages/data-home', 'packages/speech']) {
     cpSync(join(VORA_ROOT, rel), join(appDir, rel), {
       recursive: true,
       filter: file => !isExcludedAppFile(basename(file)) && !CLIENT_SOURCES.has(relative(VORA_ROOT, file).split(sep).join('/')),
@@ -162,12 +162,8 @@ export function copyAppSources(appDir, target) {
     recursive: true,
     filter: file => file === skillMapSrc || (basename(file) !== 'ui' && !isExcludedAppFile(basename(file))),
   })
-  // The two dsh-hub modules the Host imports, and the release changelog entries.
-  mkdirSync(join(appDir, 'packages', 'dsh-hub', 'dsh'), { recursive: true })
-  for (const name of ['changelog.js', 'config-patch.js']) {
-    copyFileSync(join(VORA_ROOT, 'packages', 'dsh-hub', 'dsh', name), join(appDir, 'packages', 'dsh-hub', 'dsh', name))
-  }
-  cpSync(join(VORA_ROOT, 'packages', 'dsh-hub', 'changelog'), join(appDir, 'packages', 'dsh-hub', 'changelog'), { recursive: true, filter: file => basename(file) !== 'media' })
+  // The highlight clips belong to the update feed, not to the application.
+  cpSync(join(VORA_ROOT, 'packages', 'changelog'), join(appDir, 'packages', 'changelog'), { recursive: true, filter: file => !['media', 'README.md'].includes(basename(file)) })
   const contentSrc = join(VORA_ROOT, 'packages', 'app-content')
   const excludedContentDirs = new Set(['native', 'resolver', 'ui'])
   cpSync(contentSrc, join(appDir, 'packages', 'app-content'), {

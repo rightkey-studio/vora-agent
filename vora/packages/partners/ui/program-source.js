@@ -17,6 +17,7 @@ const STATUS = Object.freeze({
 // Polled only while a task the user started runs, to show its step and notice it finishing without a window focus.
 const RUNNING = new Set(['installing', 'updating', 'signing-in'])
 const TASK_POLL_MS = 1000
+const NODE_DOWNLOAD = 'https://nodejs.org/zh-cn/download'
 
 function useProgram(call, base) {
   const [state, setState] = React.useState(null)
@@ -72,7 +73,8 @@ function ProgramSource({ program, call, SourceRow, Meter, SwitchRow, ActionRow }
     'signing-in': cancel,
     outdated: state.installable === false ? copyCommand('复制更新命令') : { label: '更新', busy, run: () => start('update') },
     updating: cancel,
-    missing: state.installable ? { label: '安装', busy, hint: program.installHint, run: () => start('install') } : copyCommand('复制安装命令'),
+    missing: state.node && !state.node.ready ? { label: '下载 Node.js', run: () => call('desktop/openExternal', { url: NODE_DOWNLOAD }) }
+      : state.installable ? { label: '安装', busy, hint: program.installHint, run: () => start('install') } : copyCommand('复制安装命令'),
     installing: cancel,
     unavailable: { label: '重新检查', run: load },
   }[state.state]
@@ -84,7 +86,7 @@ function ProgramSource({ program, call, SourceRow, Meter, SwitchRow, ActionRow }
     'signing-in': () => program.signingIn(state),
     outdated: () => failed('update') ? `更新失败：${failed('update')}` : `当前 ${state.version}，需要 ${state.minimum} 以上`,
     updating: () => `${state.step ?? '正在更新'}…`,
-    missing: () => failed('install') ? `安装失败：${failed('install')}` : !state.installable ? '在 PowerShell 里运行安装命令' : program.missing(state),
+    missing: () => failed('install') ? `安装失败：${failed('install')}` : !state.installable && state.node?.ready !== false ? '在 PowerShell 里运行安装命令' : program.missing(state),
     installing: () => `${state.step ?? '准备中'}…`,
     unavailable: () => state.message,
   }[state.state]()
@@ -102,29 +104,30 @@ function ProgramSource({ program, call, SourceRow, Meter, SwitchRow, ActionRow }
 }
 
 const ANTIGRAVITY = Object.freeze({
-  id: 'antigravity', name: 'Antigravity', mark: h(AntigravityMark), installHint: '从 Google 官方下载安装',
+  id: 'antigravity', name: 'Antigravity CLI', mark: h(AntigravityMark), installHint: '从 Google 官方下载安装',
   setup: '装的技能、MCP 和规则', setupLeftOut: '技能、MCP 和规则',
   connected: state => `agy ${state.version}`,
   signedOut: '用 Google 账号登录后即可使用',
   signingIn: () => '在打开的浏览器里完成登录',
   // The desktop app ships no CLI.
-  missing: state => (state.app ? '桌面版不含命令行工具，需单独安装' : '安装后用 Google 账号登录即可使用'),
+  missing: state => (state.app ? '找到了桌面版，还需要安装命令行工具 agy' : '安装命令行工具 agy，再用 Google 账号登录'),
 })
 
 const OPENCODE = Object.freeze({
   id: 'opencode', name: 'OpenCode', mark: h(OpencodeMark), installHint: '从 OpenCode 官方下载安装',
   setup: '配的提供商、技能、MCP 和规则', setupLeftOut: '自定义提供商、技能、MCP 和规则',
   accountNote: '登录后可用你的套餐和余额',
-  connected: state => (state.names.length ? `已接入 ${state.names.join('、')}` : '现在只有免费模型，登录后可用你的套餐和余额'),
+  connected: state => (state.names.length ? `已接入 ${state.names.join('、')}` : '正在用免费模型，登录后可选更多模型'),
   signedOut: '用 OpenCode 账号登录后即可使用',
   signingIn: state => `${state.step ?? '正在打开浏览器'}…`,
   missing: () => '自带免费模型，登录后可用你的套餐和余额',
 })
 
 const PI = Object.freeze({
-  id: 'pi', name: 'Pi', mark: h(PiMark), installHint: '从 Pi 官方下载安装，需要 Node.js',
+  id: 'pi', name: 'Pi', mark: h(PiMark), installHint: '从 Pi 官方下载安装',
   ready: ['已安装', 'ok'],
-  missing: () => '没有自带额度，安装后可运行你的密钥',
+  // Pi runs on a Node.js that is the user's own to install or update.
+  missing: ({ node }) => (node.ready ? '没有自带额度，安装后可运行你的密钥' : node.version ? `当前 Node.js ${node.version}，需要 22.19 或更高版本` : '需要先安装 Node.js 22.19 或更高版本'),
 })
 
 export const AntigravitySource = props => h(ProgramSource, { ...props, program: ANTIGRAVITY })

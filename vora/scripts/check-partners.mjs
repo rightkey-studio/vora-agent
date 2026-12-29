@@ -29,44 +29,47 @@ try {
   // Scripts that use the caller's copy (Host and Desktop launches): both set, neither in or under a real root.
   const guard = env => assertIsolatedEnvironment({ env, home: fakeHome })
   assert.throws(() => guard({}), /DSH_HOME 必须设置/)
-  assert.throws(() => guard({ DSH_HOME: copy }), /DSH_PLUGINS_HOME 必须设置/)
-  assert.throws(() => guard({ DSH_HOME: 'relative', DSH_PLUGINS_HOME: copy }), /绝对路径/)
-  assert.throws(() => guard({ DSH_HOME: join(fakeHome, '.dsh'), DSH_PLUGINS_HOME: copy }), /真实的 DSH_HOME/)
-  assert.throws(() => guard({ DSH_HOME: join(fakeHome, '.dsh-plugins'), DSH_PLUGINS_HOME: copy }), /真实的 DSH_PLUGINS_HOME/)
+  assert.throws(() => guard({ DSH_HOME: copy }), /VORA_DATA_HOME 必须设置/)
+  assert.throws(() => guard({ DSH_HOME: 'relative', VORA_DATA_HOME: copy }), /绝对路径/)
+  assert.throws(() => guard({ DSH_HOME: join(fakeHome, '.dsh'), VORA_DATA_HOME: copy }), /真实的数据目录 .*\.dsh(?![\w-])/)
+  assert.throws(() => guard({ DSH_HOME: join(fakeHome, '.dsh-plugins'), VORA_DATA_HOME: copy }), /真实的数据目录 .*\.dsh-plugins(?![\w-])/)
   for (const inside of [join(realPlugins, 'assistant'), join(realPlugins, 'not-yet', 'plugins'), ...realSpellings, ...(caseInsensitive ? [join(fakeHome, '.DSH-PLUGINS', 'not-yet')] : [])]) {
-    assert.throws(() => guard({ DSH_HOME: copy, DSH_PLUGINS_HOME: inside }), /真实的 DSH_PLUGINS_HOME/, inside)
+    assert.throws(() => guard({ DSH_HOME: copy, VORA_DATA_HOME: inside }), /真实的数据目录 .*\.dsh-plugins(?![\w-])/, inside)
   }
-  assert.throws(() => guard({ DSH_HOME: copy, DSH_PLUGINS_HOME: `${copy}/missing/../plugins` }), /不能含 \. 或 \.\./)
-  assert.equal(guard({ DSH_HOME: join(copy, 'dsh'), DSH_PLUGINS_HOME: join(copy, 'plugins') }).pluginsHome, join(copy, 'plugins'))
+  for (const [name, other] of [['DSH_HOME', 'VORA_DATA_HOME'], ['VORA_DATA_HOME', 'DSH_HOME']]) {
+    assert.throws(() => guard({ [name]: join(fakeHome, '.vora-agent', 'data'), [other]: copy }), /真实的数据目录 .*\.vora-agent(?![\w-])/)
+  }
+  assert.throws(() => guard({ DSH_HOME: copy, VORA_DATA_HOME: `${copy}/missing/../plugins` }), /不能含 \. 或 \.\./)
+  assert.equal(guard({ DSH_HOME: join(copy, 'dsh'), VORA_DATA_HOME: join(copy, 'plugins') }).dataHome, join(copy, 'plugins'))
   // A real root that does not exist yet is matched by name, in any case.
   const freshHome = join(fakeHome, 'fresh-home'); mkdirSync(freshHome)
   for (const inside of [join(freshHome, '.dsh-plugins'), join(freshHome, '.dsh-plugins', 'assistant'), join(freshHome, '.DSH-PLUGINS', 'assistant')]) {
-    assert.throws(() => assertIsolatedEnvironment({ env: { DSH_HOME: copy, DSH_PLUGINS_HOME: inside }, home: freshHome }), /真实的 DSH_PLUGINS_HOME/, inside)
+    assert.throws(() => assertIsolatedEnvironment({ env: { DSH_HOME: copy, VORA_DATA_HOME: inside }, home: freshHome }), /真实的数据目录 .*\.dsh-plugins(?![\w-])/, inside)
   }
-  assert.ok(assertIsolatedEnvironment({ env: { DSH_HOME: join(freshHome, '.dsh-copy'), DSH_PLUGINS_HOME: join(freshHome, '.dsh-plugins-copy') }, home: freshHome }))
+  assert.ok(assertIsolatedEnvironment({ env: { DSH_HOME: join(freshHome, '.dsh-copy'), VORA_DATA_HOME: join(freshHome, '.dsh-plugins-copy') }, home: freshHome }))
 
   // Checks build their own copy and refuse only a variable that names a real root.
   const parent = join(fakeHome, 'tmp'); mkdirSync(parent)
   const check = (env, home = fakeHome) => createCheckEnvironment('check-partners-probe', { env, home, parent })
-  for (const real of realSpellings) assert.throws(() => check({ DSH_PLUGINS_HOME: real }), /就是用户真实的 DSH_PLUGINS_HOME/, real)
-  assert.throws(() => check({ DSH_HOME: join(fakeHome, '.dsh') }), /就是用户真实的 DSH_HOME/)
-  assert.throws(() => check({ DSH_HOME: realPlugins }), /就是用户真实的 DSH_PLUGINS_HOME/)
-  assert.throws(() => check({ DSH_PLUGINS_HOME: join(freshHome, '.DSH-PLUGINS') }, freshHome), /就是用户真实的 DSH_PLUGINS_HOME/)
-  assert.throws(() => check({ DSH_PLUGINS_HOME: 'relative' }), /绝对路径/)
+  for (const real of realSpellings) assert.throws(() => check({ VORA_DATA_HOME: real }), /就是用户真实的数据目录 .*\.dsh-plugins(?![\w-])/, real)
+  assert.throws(() => check({ DSH_HOME: join(fakeHome, '.dsh') }), /就是用户真实的数据目录 .*\.dsh(?![\w-])/)
+  assert.throws(() => check({ DSH_HOME: realPlugins }), /就是用户真实的数据目录 .*\.dsh-plugins(?![\w-])/)
+  assert.throws(() => check({ VORA_DATA_HOME: join(freshHome, '.DSH-PLUGINS') }, freshHome), /就是用户真实的数据目录 .*\.dsh-plugins(?![\w-])/)
+  assert.throws(() => check({ VORA_DATA_HOME: 'relative' }), /绝对路径/)
   assert.deepEqual(readdirSync(parent), [], 'a refused check creates nothing')
   // Unset (plain `npm run check`), missing folders outside, and the maintenance
   // sandbox's scratch folders inside ~/.dsh-plugins all get a fresh copy.
   const scratch = join(realPlugins, 'assistant', 'maintenance', randomUUID(), 'scratch'); mkdirSync(scratch, { recursive: true })
-  for (const [env, under] of [[{}, parent], [{ DSH_HOME: join(fakeHome, 'absent', 'dsh'), DSH_PLUGINS_HOME: join(fakeHome, 'absent', 'plugins') }, parent], [{ DSH_HOME: join(scratch, 'dsh'), DSH_PLUGINS_HOME: join(scratch, 'plugins') }, scratch]]) {
+  for (const [env, under] of [[{}, parent], [{ DSH_HOME: join(fakeHome, 'absent', 'dsh'), VORA_DATA_HOME: join(fakeHome, 'absent', 'plugins') }, parent], [{ DSH_HOME: join(scratch, 'dsh'), VORA_DATA_HOME: join(scratch, 'plugins') }, scratch]]) {
     const before = { ...env }
     const built = createCheckEnvironment('check-partners-probe', { env, home: fakeHome, parent: under })
-    assert.equal(env.DSH_HOME, built.dshHome); assert.equal(env.DSH_PLUGINS_HOME, built.pluginsHome)
-    assert.ok(statSync(built.dshHome).isDirectory() && statSync(built.pluginsHome).isDirectory(), JSON.stringify(before))
+    assert.equal(env.DSH_HOME, built.dshHome); assert.equal(env.VORA_DATA_HOME, built.dataHome)
+    assert.ok(statSync(built.dshHome).isDirectory() && statSync(built.dataHome).isDirectory(), JSON.stringify(before))
     assert.equal(realpathSync(join(built.root, '..')), realpathSync(under))
     built.remove()
     assert.ok(!existsSync(built.root))
   }
-  assert.throws(() => guard({ DSH_HOME: join(scratch, 'dsh'), DSH_PLUGINS_HOME: join(scratch, 'plugins') }), /真实的 DSH_PLUGINS_HOME/, 'the strict guard still refuses the scratch inside ~/.dsh-plugins')
+  assert.throws(() => guard({ DSH_HOME: join(scratch, 'dsh'), VORA_DATA_HOME: join(scratch, 'plugins') }), /真实的数据目录 .*\.dsh-plugins(?![\w-])/, 'the strict guard still refuses the scratch inside ~/.dsh-plugins')
 } finally { rmSync(fakeHome, { recursive: true, force: true }) }
 
 const isolation = createCheckEnvironment('check-partners')
@@ -75,7 +78,7 @@ const { DEFAULT_SOUL, PartnerHome } = await import('../packages/partners/core/pa
 const { partnerNameKey } = await import('../packages/partners/core/partners/names.js')
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
-const workRoot = isolation.pluginsHome
+const workRoot = isolation.dataHome
 const dshHome = isolation.dshHome
 const rejects = (run, code) => assert.throws(run, error => error.code === code, `expected ${code}`)
 const md5Tree = path => readdirSync(path, { recursive: true }).sort().map(name => [name, statSync(join(path, name)).isFile() ? readFileSync(join(path, name), 'utf8') : '/'])

@@ -1,4 +1,4 @@
-import { PLUGINS_ROOT } from './paths.js'
+import { DATA_HOME } from '../data-home/index.mjs'
 import { readAssistantRules } from './context.js'
 import {
   chmodSync,
@@ -10,8 +10,8 @@ import {
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
-export const CONFIG_FILE = join(PLUGINS_ROOT, 'config.json')
-export const ASSISTANT_ROOT = resolve(PLUGINS_ROOT, 'assistant')
+export const CONFIG_FILE = join(DATA_HOME, 'config.json')
+export const ASSISTANT_ROOT = resolve(DATA_HOME, 'assistant')
 export const ASSISTANT_HOME = join(ASSISTANT_ROOT, 'home')
 
 const CONFIG_ROOT = dirname(CONFIG_FILE)

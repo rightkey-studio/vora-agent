@@ -33,7 +33,7 @@ async function isolatedSettings(setup) {
     const result = spawnSync(process.execPath, ['--input-type=module', '--eval', source], {
       cwd: ROOT,
       encoding: 'utf8',
-      env: { ...process.env, HOME: home, DSH_PLUGINS_HOME: join(home, '.dsh-plugins') },
+      env: { ...process.env, HOME: home, VORA_DATA_HOME: join(home, 'data') },
     })
     assert.equal(result.status, 0, result.stderr)
     return JSON.parse(result.stdout)
@@ -41,7 +41,7 @@ async function isolatedSettings(setup) {
 }
 
 async function writeIsolatedConfig(home, value) {
-  const directory = join(home, '.dsh-plugins')
+  const directory = join(home, 'data')
   await mkdir(directory, { recursive: true, mode: 0o700 })
   await writeFile(join(directory, 'config.json'), value, { mode: 0o600 })
 }

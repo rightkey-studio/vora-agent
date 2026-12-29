@@ -51,6 +51,11 @@ import { OpencodeTranslator, PRESENT_PLAN, backgroundShell, classifyOpencodeErro
 export const OPENCODE_ENGINE_ID = 'opencode'
 /** The user's OpenCode; each provider connected in it is a source of its own. */
 export const OPENCODE_SOURCE = Object.freeze({ id: 'opencode', name: 'OpenCode' })
+/**
+ * The free model that takes the place of another free one OpenCode would start on: DeepSeek V4.1 Flash keeps nothing it
+ * is sent and trains on none of it, which OpenCode's own choice may (opencode.ai/docs/zen, read 2026-12-29).
+ */
+const FREE_DEFAULT = Object.freeze({ provider: OPENCODE_SOURCE.id, model: 'deepseek-v4.1-flash-free' })
 
 /**
  * In milliseconds. `start` is a cold start; `control` bounds a stop or a close. `quiet`: a turn OpenCode opened by
@@ -507,7 +512,7 @@ export class OpencodeEngine extends ProgramEngine {
       .map(model => ({
         provider: model.providerID, id: model.id, name: model.name, released: model.time?.released ?? 0,
         // Free ones use up neither a plan nor a balance.
-        ...(model.providerID === OPENCODE_SOURCE.id && model.cost?.length && model.cost.every(cost => !cost.input && !cost.output) ? { description: '免费' } : {}),
+        ...(model.providerID === OPENCODE_SOURCE.id && model.cost?.length && model.cost.every(cost => !cost.input && !cost.output) ? { free: true } : {}),
         efforts: model.variants.map(variant => variant.id).filter(id => id !== 'default'),
         ...(model.experimental?.defaultVariant ? { defaultEffort: model.experimental.defaultVariant } : {}),
       }))
@@ -521,13 +526,14 @@ export class OpencodeEngine extends ProgramEngine {
     const ids = [...new Set(models.map(model => model.provider))].sort((a, b) => Number(b === OPENCODE_SOURCE.id) - Number(a === OPENCODE_SOURCE.id))
     return ids.map(id => ({
       id, name: id === OPENCODE_SOURCE.id ? OPENCODE_SOURCE.name : `OpenCode · ${names[id] ?? id}`,
-      models: models.filter(model => model.provider === id).map(({ id: model, name, description }) => ({ id: model, name, ...(description ? { description } : {}) })),
+      models: models.filter(model => model.provider === id).map(({ id: model, name, free }) => ({ id: model, name, ...(free ? { description: '免费' } : {}) })),
     }))
   }
 
   defaultOf({ models, current }) {
     const listed = route => route && models.find(model => model.provider === route.provider && model.id === route.model)
-    const { provider, id } = listed(this.preferredModel()) ?? listed(current) ?? models[0]
+    const own = listed(current) ?? models[0]
+    const { provider, id } = listed(this.preferredModel()) ?? (own.free ? listed(FREE_DEFAULT) ?? own : own)
     return { provider, model: id }
   }
 

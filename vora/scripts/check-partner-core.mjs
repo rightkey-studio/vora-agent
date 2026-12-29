@@ -110,7 +110,7 @@ try {
   assert.ok(taskHandoff.includes('这个任务') && taskHandoff.includes('### 助手') && !/history_search|主任务|伙伴/.test(taskHandoff), 'a task\'s handoff names no partner or partner tool')
 
   // Partner tools are bound to one partner: neither memory nor history of another partner is reachable.
-  const registry = new PartnerRegistry(join(isolation.pluginsHome, 'assistant'))
+  const registry = new PartnerRegistry(join(isolation.dataHome, 'assistant'))
   const a = registry.create({ name: 'hx-test-甲' })
   const b = registry.create({ name: 'hx-test-乙' })
   const toolsOf = id => Object.fromEntries(partnerTools(registry, id, () => {}).map(tool => [tool.name, tool]))
@@ -197,7 +197,7 @@ try {
   assert.equal(registry.get(c.id).canonicalSessionId, null)
   registry.close()
   const registryUrl = new URL('../packages/partners/core/partners/registry.js', import.meta.url).href
-  const root = join(isolation.pluginsHome, 'assistant')
+  const root = join(isolation.dataHome, 'assistant')
   const source = `const { PartnerRegistry } = await import(${JSON.stringify(registryUrl)})
 const registry = new PartnerRegistry(${JSON.stringify(root)})
 process.stdout.write('ready\\n')

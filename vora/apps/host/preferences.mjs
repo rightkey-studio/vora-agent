@@ -1,5 +1,5 @@
 /** Independent desktop adapters for Vora settings and the engine model catalog. */
-import { readChangelog } from '../../packages/dsh-hub/dsh/changelog.js'
+import { readChangelog } from '../../packages/changelog/index.mjs'
 import { OFFICIAL_KEY as ref, OFFICIAL_PROVIDER as builtin, providerKey } from '../../packages/runtime-adapter/provider-keys.mjs'
 import { failure } from './state.mjs'
 import { hub } from './hub.mjs'

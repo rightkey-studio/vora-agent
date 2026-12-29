@@ -2,19 +2,17 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { homedir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
-import { applyConfigPatch } from '../../packages/dsh-hub/dsh/config-patch.js'
+import { dirname, join } from 'node:path'
+import { applyConfigPatch } from './plugins/config-patch.mjs'
 import { failure } from './state.mjs'
+import { isExtension } from '../../packages/client-api/plugins.mjs'
+import { resolveDataHome } from '../../packages/data-home/index.mjs'
 import { readAssistantRules } from '../../packages/partners/context.js'
 import partnersManifest from '../../packages/partners/package.json' with { type: 'json' }
 
 const digest = value => createHash('sha256').update(JSON.stringify(value ?? {})).digest('hex')
 
-function resolveConfigFile() {
-  const root = resolve(process.env.DSH_PLUGINS_HOME ?? join(homedir(), '.dsh-plugins'))
-  return join(root, 'config.json')
-}
+const resolveConfigFile = () => join(resolveDataHome(), 'config.json')
 
 function readDocument(file) {
   try {
@@ -113,8 +111,7 @@ async function listLocal(ctx) {
     const installed = createRequire(join(profileDir, 'package.json'))
     const { entries = [] } = await inv.list()
     for (const entry of entries) {
-      if (!entry.moduleName?.startsWith('@dsh-plugins/')) continue
-      if (entry.moduleName === '@dsh-plugins/vora-host') continue
+      if (!isExtension(entry.moduleName)) continue
       try {
         const pkg = JSON.parse(readFileSync(installed.resolve(entry.moduleName + '/package.json'), 'utf8'))
         const meta = pkg.dsh?.meta

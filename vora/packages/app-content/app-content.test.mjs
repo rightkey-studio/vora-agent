@@ -11,7 +11,6 @@ import {
   ensureContentRoot,
   loadSessionState,
   resolveNativeRoot,
-  resolvePluginsRoot,
   safeMediaUrl,
   saveSessionState,
 } from './index.mjs'
@@ -19,24 +18,23 @@ import {
 test('the data directory moves along from its former name, never over another one, and is a real directory', () => {
   const root = mkdtempSync(join(tmpdir(), 'vora-app-content-paths-'))
   try {
-    const plugins = join(root, 'plugins')
-    mkdirSync(join(plugins, 'inspiration', 'parse'), { recursive: true, mode: 0o700 })
-    writeFileSync(join(plugins, 'inspiration', 'parse', 'kept'), '')
+    const data = join(root, 'data')
+    mkdirSync(join(data, 'inspiration', 'parse'), { recursive: true, mode: 0o700 })
+    writeFileSync(join(data, 'inspiration', 'parse', 'kept'), '')
 
-    const resolved = ensureContentRoot(plugins)
-    assert.equal(resolved, join(plugins, 'content'))
-    assert.equal(existsSync(join(plugins, 'inspiration')), false)
+    const resolved = ensureContentRoot(data)
+    assert.equal(resolved, join(data, 'content'))
+    assert.equal(existsSync(join(data, 'inspiration')), false)
     assert.equal(existsSync(join(resolved, 'parse', 'kept')), true)
     if (process.platform !== 'win32') assert.equal(lstatSync(resolved).mode & 0o777, 0o700)
 
-    mkdirSync(join(plugins, 'inspiration'), { recursive: true, mode: 0o700 })
-    assert.throws(() => ensureContentRoot(plugins), /同时存在/)
+    mkdirSync(join(data, 'inspiration'), { recursive: true, mode: 0o700 })
+    assert.throws(() => ensureContentRoot(data), /同时存在/)
 
-    const linkBase = join(root, 'link-plugins')
+    const linkBase = join(root, 'link-data')
     mkdirSync(linkBase, { mode: 0o700 })
     symlinkSync(resolved, join(linkBase, 'content'))
     assert.throws(() => ensureContentRoot(linkBase), /真实目录/)
-    assert.throws(() => resolvePluginsRoot('relative/path'), /absolute/)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -45,17 +43,17 @@ test('the data directory moves along from its former name, never over another on
 test('sign-ins made in the former connection window are removed once, and a sign-in of the app itself stays', () => {
   const root = mkdtempSync(join(tmpdir(), 'vora-app-content-former-'))
   try {
-    const plugins = join(root, 'plugins'), webkit = join(root, 'webkit'), content = ensureContentRoot(plugins)
+    const data = join(root, 'data'), webkit = join(root, 'webkit'), content = ensureContentRoot(data)
     const store = join(webkit, 'DSHContentBrowser', 'WebsiteDataStore')
     for (const path of [store, join(webkit, 'other.app'), join(content, 'douyin'), join(content, 'xiaohongshu', 'WebView2'), join(content, 'parse')]) mkdirSync(path, { recursive: true })
     writeFileSync(join(content, 'douyin', 'dsh-auth-state.json'), '{}')
-    ensureContentRoot(plugins, { webkit })
+    ensureContentRoot(data, { webkit })
     assert.deepEqual(readdirSync(webkit), ['other.app'])
     assert.deepEqual(readdirSync(content), ['parse'])
 
     saveSessionState(content, 'douyin', { version: 1, account: null, confirmedAt: 1, pause: null })
     mkdirSync(store, { recursive: true })
-    ensureContentRoot(plugins, { webkit })
+    ensureContentRoot(data, { webkit })
     assert.equal(loadSessionState(content, 'douyin').hasSavedSession, true)
     assert.ok(existsSync(store), 'nothing former is left here, so nothing is looked for')
   } finally {
@@ -129,7 +127,7 @@ test('Media URL allowlist, node:https fetcher abort/cleanup, and createContentAp
 
   const root = mkdtempSync(join(tmpdir(), 'vora-app-content-app-'))
   try {
-    const app = createContentApp({ pluginsRoot: root, downloads: join(root, 'downloads') })
+    const app = createContentApp({ dataHome: root, downloads: join(root, 'downloads') })
     const status = await app.dispatch('social/status', {})
     assert.equal(status.ok, true)
     assert.equal(status.value.length, 2)

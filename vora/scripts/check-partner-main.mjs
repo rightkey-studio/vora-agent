@@ -35,7 +35,7 @@ async function host() {
   const runtime = await startPartnerHost({ workingDirectory: root })
   const { ctx, registry, conductor, scripts, steps, requests, capabilities } = runtime
   const parse = { dispatch: async () => ({ records: [] }), dispose() {} }
-  const content = createContentApp({ pluginsRoot: process.env.DSH_PLUGINS_HOME, parse, capabilities })
+  const content = createContentApp({ dataHome: process.env.VORA_DATA_HOME, parse, capabilities })
   try {
     const eva = registry.getDefault()
     assert.equal(eva.name, 'Vora', 'the runtime gives a store without one its default partner')
@@ -142,13 +142,13 @@ async function host() {
       assert.ok(!otherSystem.includes(row.text), `${row.key} stays out of another partner's session`)
     }
     // A rule the user rewrote reaches her as rewritten, the next request already.
-    fs.writeFileSync(join(process.env.DSH_PLUGINS_HOME, 'config.json'), JSON.stringify({ assistant: { agentRules: 'hx-用户改写的通用任务规则' } }))
+    fs.writeFileSync(join(process.env.VORA_DATA_HOME, 'config.json'), JSON.stringify({ assistant: { agentRules: 'hx-用户改写的通用任务规则' } }))
     const overridden = runtime.nextEvent(eva.id, event => event.type === 'turn-end')
     await conductor.send(eva.id, { text: 'hx-规则改了吗' })
     await overridden
     const overriddenSystem = requests.findLast(record => record.partner === 'Vora').system
     assert.ok(overriddenSystem.includes('hx-用户改写的通用任务规则') && !overriddenSystem.includes(mainRules[0].text))
-    fs.rmSync(join(process.env.DSH_PLUGINS_HOME, 'config.json'))
+    fs.rmSync(join(process.env.VORA_DATA_HOME, 'config.json'))
 
     // The page's context preview reads her open session.
     const preview = await runtime.partners.context.dispatch('context/preview')

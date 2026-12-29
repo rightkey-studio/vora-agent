@@ -4,7 +4,6 @@ import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
-import { preferencesClientPlugin } from '../preferences/build.mjs'
 import { appearanceClientPlugin } from './build.mjs'
 import { BUBBLES, contrast, onBubble, readBubble, readPalettes } from './palette.mjs'
 import { adaptTextSizes } from '../product/build.mjs'
@@ -47,7 +46,7 @@ test('The gallery keeps six backdrops, a custom one, nine built-in images, selec
     ` },
     write: false, bundle: true, platform: 'browser', format: 'iife', minify: true, outdir: 'out',
     loader: { '.webp': 'file', '.woff2': 'file', '.ttf': 'file' },
-    plugins: [appearanceClientPlugin(checkSource), preferencesClientPlugin(checkSource)],
+    plugins: [appearanceClientPlugin(checkSource)],
   })
   assert.equal(output.outputFiles.filter(file => file.path.endsWith('.webp')).length, 18)
   const dom = new JSDOM('<html><body><div id="root"></div></body></html>', { runScripts: 'outside-only', pretendToBeVisual: true })

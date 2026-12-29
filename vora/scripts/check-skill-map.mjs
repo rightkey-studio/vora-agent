@@ -10,7 +10,7 @@ const HOME = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'skill-map-')
 process.env.HOME = HOME
 process.env.USERPROFILE = HOME
 process.env.DSH_HOME = path.join(HOME, '.dsh')
-process.env.DSH_PLUGINS_HOME = path.join(HOME, '.dsh-plugins')
+process.env.VORA_DATA_HOME = path.join(HOME, 'data')
 const { install, link, makeTrash, parse } = await import('../packages/app-skill-map/manage.js')
 const { full, splitProjectRoots, tilde } = await import('../packages/app-skill-map/paths.js')
 const { relate, scan } = await import('../packages/app-skill-map/scan.js')
@@ -279,9 +279,9 @@ test('跨平台路径：项目目录分隔符保留盘符，tilde/full 往返且
 })
 
 test('内置 App：首次导入旧插件设置、应用内更新设置、注册与撤回伙伴能力', async () => {
-  const pluginsRoot = path.join(HOME, 'app-plugins-root')
-  fs.mkdirSync(pluginsRoot, { recursive: true })
-  fs.writeFileSync(path.join(pluginsRoot, 'config.json'), JSON.stringify({
+  const dataHome = path.join(HOME, 'app-plugins-root')
+  fs.mkdirSync(dataHome, { recursive: true })
+  fs.writeFileSync(path.join(dataHome, 'config.json'), JSON.stringify({
     'dsh-skill-map': { projectRoots: '~/github:~/extra', ownOrgs: 'my-org, other-org' },
   }))
 
@@ -296,18 +296,18 @@ test('内置 App：首次导入旧插件设置、应用内更新设置、注册�
     },
   }
 
-  const host = createSkillMap({ pluginsRoot, capabilities })
+  const host = createSkillMap({ dataHome, capabilities })
   try {
     assert.equal(registeredOwner, '技能地图')
     assert.deepEqual(registeredToolNames, ['skill_map_search', 'skill_map_get'])
-    assert.equal(host.app.dataDir, path.join(pluginsRoot, 'skill-map'))
+    assert.equal(host.app.dataDir, path.join(dataHome, 'skill-map'))
 
     const s1 = await host('skill-map/settings/get', {})
     assert.equal(s1.ok, true)
     assert.deepEqual(s1.value.values, { projectRoots: '~/github:~/extra', ownOrgs: 'my-org, other-org' })
 
     // Modifying legacy config.json later must not overwrite App-owned settings.json.
-    fs.writeFileSync(path.join(pluginsRoot, 'config.json'), JSON.stringify({ 'dsh-skill-map': { ownOrgs: 'ignored' } }))
+    fs.writeFileSync(path.join(dataHome, 'config.json'), JSON.stringify({ 'dsh-skill-map': { ownOrgs: 'ignored' } }))
     const s2 = await host('skill-map/settings/update', { values: { projectRoots: '~/github', ownOrgs: 'acme' } })
     assert.equal(s2.ok, true)
     assert.deepEqual(s2.value.values, { projectRoots: '~/github', ownOrgs: 'acme' })
@@ -323,7 +323,7 @@ test('内置 App：首次导入旧插件设置、应用内更新设置、注册�
   }
   assert.equal(withdrawn, true)
 
-  const app2 = createSkillMapApp({ pluginsRoot })
+  const app2 = createSkillMapApp({ dataHome })
   try {
     const res = await app2.dispatch('settings/get', {})
     assert.equal(res.ok, true)

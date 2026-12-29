@@ -9,7 +9,7 @@ import { findOpencode, startOpencodeInstall } from './core/opencode/cli.js'
 import { OPENCODE_ENGINE_ID, OPENCODE_SOURCE, OpencodeEngine } from './core/opencode/engine.js'
 import { probeOpencode } from './core/opencode/probe.js'
 import { PartnerError } from './core/partners/errors.js'
-import { findPi, probePi, startPiInstall, startPiUpdate } from './core/pi/cli.js'
+import { PI_NODE_MISSING, findPi, probePi, startPiInstall, startPiUpdate } from './core/pi/cli.js'
 import { PI_ENGINE_ID, PI_SOURCE, PiEngine } from './core/pi/engine.js'
 
 /**
@@ -71,7 +71,10 @@ export function piKind({ env = {}, locations, install = startPiInstall, timeouts
     id: PI_ENGINE_ID, source: PI_SOURCE, program: 'Pi', wanted, find,
     createEngine: ({ args, ...options }) => new PiEngine({ ...options, args, keys, env: environment, ...(timeouts ? { timeouts } : {}) }),
     probe: () => probePi({ located: find(), env: environment }),
-    refusal: (task, state) => (state.state === needs[task] && state.installable ? null : task === 'install' ? 'Pi 已经装好' : '现在不能更新'),
+    refusal(task, state) {
+      if (state.state !== needs[task] || !state.installable) return task === 'install' ? 'Pi 已经装好' : '现在不能更新'
+      return task === 'install' && !state.node.ready ? PI_NODE_MISSING : null
+    },
     run: (task, { onStep }) => (task === 'install' ? install({ env: environment, onStep }) : startPiUpdate(find(), { env: environment })),
   }
 }

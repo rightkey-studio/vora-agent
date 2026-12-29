@@ -16,12 +16,11 @@ runtime/
   profile/
     package.json                     dsh.profile.bundles
     cordis.yml                       []
-    node_modules/@dsh-plugins/
-      vora-host/                     Host 配置和四套预设
-      dsh-*/                         八个预装包
+    node_modules/@vora/
+      host/                          Host 配置和四套预设
 ```
 
-[modules.json](modules.json)记录构建程序需要递归解析的上游直接依赖。构建程序另行安装启动器和八个预装包。生成器写入 Profile 及 vora-host。构建程序应保留模块声明的资源，例如 standard 预设引用的 dsh-agent-preset/skills。
+[modules.json](modules.json)记录构建程序需要递归解析的上游直接依赖。构建程序另行安装启动器。生成器写入 Profile 及 `@vora/host`。构建程序应保留模块声明的资源，例如 standard 预设引用的 dsh-agent-preset/skills。
 
 [Host 配置](cordis.patch.yml)监听本机回环地址，由操作系统分配端口。连接和文件上传使用 DSH 的 Host 实现。目录选择使用原生服务。上游 Web 配置只用于构建时核对全局禁用项。四套预设从同版本上游复制，保留平台条件表达式。默认预设为 standard。
 

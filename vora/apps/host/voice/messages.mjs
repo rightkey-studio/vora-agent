@@ -9,6 +9,7 @@ import { createSpeaker, SPEAKER_RATE, speakerProgram } from '../../../packages/s
 import { renameWithRetry } from '../../desktop/rename.mjs'
 import { failure } from '../state.mjs'
 import { createModel } from './model.mjs'
+import { makeSmall } from './small.mjs'
 
 /** Qwen3-TTS 0.6B CustomVoice, as converted for speech.cpp. ModelScope is quick within China; both hold the same file. */
 const VOICES = {
@@ -65,7 +66,7 @@ export function levelsOf(samples) {
  *   `shown` adds to rows of a chat how the sound of each stands, as `voice`, and begins what is missing; `coming` names the messages of a chat
  *   whose sound is being made: until it is there, they are not said yet.
  */
-export function createVoiceMessages({ home, emit, line, port, program = speakerProgram(), source = VOICES, model, speaker }) {
+export function createVoiceMessages({ home, emit, line, port, program = speakerProgram(), source = VOICES, model, speaker, small = makeSmall }) {
   model ??= createModel({ home, line, rank: 1, source, emit(view) {
     emit({ type: 'voice.speech', model: view })
     if (view.phase === 'ready') begin()
@@ -187,7 +188,7 @@ export function createVoiceMessages({ home, emit, line, port, program = speakerP
       for (const jobs of [waiting, making]) for (const [id, job] of jobs) if (job.chatId === chatId) jobs.delete(id)
       await rm(join(port.folder(chatId), DIRECTORY), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
     },
-    async request(operation, { chatId, id, first }) {
+    async request(operation, { chatId, id, first, small: wanted }) {
       switch (operation) {
         case 'voice/speech': return program ? model.view() : { phase: 'unsupported', loaded: 0, total: 0 }
         case 'voice/speech/download':
@@ -201,7 +202,9 @@ export function createVoiceMessages({ home, emit, line, port, program = speakerP
           } finally { removing = false }
         case 'voice/message/audio': {
           spokenOf(chatId, id)
-          return { audio: new Uint8Array(await readFile(fileOf(chatId, id, 'wav'))), mediaType: 'audio/wav' }
+          const path = fileOf(chatId, id, 'wav')
+          if (wanted && small) try { return await small(path) } catch (error) { console.warn('voice: a sound was not made smaller:', error.message) }
+          return { audio: new Uint8Array(await readFile(path)), mediaType: 'audio/wav' }
         }
         case 'voice/message/heard':
           spokenOf(chatId, id)

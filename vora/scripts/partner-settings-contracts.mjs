@@ -37,7 +37,7 @@ async function specialFiles(directory) {
 // through the RPC the browser uses, on a scripted engine.
 export async function checkSettingsContracts() {
   const isolation = createCheckEnvironment('check-partner-settings-contracts')
-  const runtime = await settingsRuntime(join(isolation.pluginsHome, 'assistant'))
+  const runtime = await settingsRuntime(join(isolation.dataHome, 'assistant'))
   const { registry, conductor, engine, registered, rpc } = runtime
   try {
     // Creation: a name is all it takes; a name another partner holds is refused however it is spelled.
@@ -203,7 +203,7 @@ export async function checkSettingsContracts() {
     await rpc('partners/skills/set', { partnerId: id, names: ['hx-own-skill'], enabled: true })
     assert.deepEqual([live.spec.skills().enabled.map(skill => skill.name), live.spec.skills().disabled], [['hx-own-skill'], ['hx-shared-skill']])
     // The built-in Apps: every partner has each one's tools and skills until the user switches it off for that partner.
-    const productSkill = join(isolation.pluginsHome, 'hx-product/hx-product-skill')
+    const productSkill = join(isolation.dataHome, 'hx-product/hx-product-skill')
     fs.mkdirSync(productSkill, { recursive: true })
     fs.writeFileSync(join(productSkill, 'SKILL.md'), '---\nname: hx-product-skill\ndescription: 产品带来的技能\n---\n正文\n')
     let refreshes = live.refreshes
@@ -223,7 +223,7 @@ export async function checkSettingsContracts() {
     await assert.rejects(rpc('partners/apps/set', { partnerId: id, apps: ['hx-unknown'], enabled: false }), /没有这个应用/)
     assert.throws(() => conductor.products.provide('hx-重名', { tools: [{ name: 'hx_product_tool', description: 'x', parameters: { type: 'object' }, execute() {} }] }), /重名/)
     assert.throws(() => conductor.products.provide('hx-再来一次', { id: 'hx-app' }), /已经登记过/)
-    assert.throws(() => conductor.products.provide('hx-坏技能', { skills: [join(isolation.pluginsHome, 'hx-product/Bad_Name')] }), /不是有效的技能名/)
+    assert.throws(() => conductor.products.provide('hx-坏技能', { skills: [join(isolation.dataHome, 'hx-product/Bad_Name')] }), /不是有效的技能名/)
     // The connectors: the same switch, by connector, and only that partner loses the tools.
     const { connectors } = runtime
     const connectorTool = () => live.spec.tools().find(tool => tool.name === 'hx_notion__search')

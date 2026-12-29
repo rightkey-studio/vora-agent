@@ -41,14 +41,14 @@ test('hub() uses in-process voraHub service without loopback HTTP or ctx.connect
 
 test('hub() shows shipped rules and installed plugins, hides secrets and rejects settings outside their declared range', async t => {
   const root = mkdtempSync(join(tmpdir(), 'vora-hub-'))
-  const previous = process.env.DSH_PLUGINS_HOME
-  process.env.DSH_PLUGINS_HOME = join(root, 'plugins')
+  const previous = process.env.VORA_DATA_HOME
+  process.env.VORA_DATA_HOME = join(root, 'data')
   t.after(() => {
-    if (previous === undefined) delete process.env.DSH_PLUGINS_HOME
-    else process.env.DSH_PLUGINS_HOME = previous
+    if (previous === undefined) delete process.env.VORA_DATA_HOME
+    else process.env.VORA_DATA_HOME = previous
     rmSync(root, { recursive: true, force: true })
   })
-  const name = '@dsh-plugins/sample'
+  const name = '@vora/sample'
   const pkg = join(root, 'profile', 'node_modules', name)
   mkdirSync(pkg, { recursive: true })
   writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name, exports: { './package.json': './package.json' },

@@ -115,7 +115,7 @@ if (process.argv[2] === '--server') {
       cwd: root, timeout: 45000, killSignal: 'SIGKILL', stdio: 'inherit',
       env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, HOME: root, USERPROFILE: root,
         TMPDIR: root, TEMP: root, TMP: root, APPDATA: root, LOCALAPPDATA: root, CODEX_HOME: join(root, '.codex'),
-        DSH_HOME: join(root, 'home'), DSH_PLUGINS_HOME: join(root, 'plugins'), DSH_VORA_PROVIDER: 'mock' },
+        DSH_HOME: join(root, 'home'), VORA_DATA_HOME: join(root, 'data'), DSH_VORA_PROVIDER: 'mock' },
     })
     if (result.error) throw result.error
     assert.equal(result.status, 0)

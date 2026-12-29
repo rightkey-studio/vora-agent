@@ -7,6 +7,7 @@
 .setting-text small[data-tone="error"] { color: var(--vora-error); }
 .setting-text > span > .vora-help { margin: -2px 0 -2px 4px; vertical-align: middle; }
 .setting-badge { margin-left: 8px; }
+.setting-item-name > .vora-help { z-index: 1; margin: -2px 0 -2px -2px; }
 .setting-control { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 8px; max-width: 60%; min-width: 0; }
 .setting-control .vora-select { max-width: 260px; }
 /* The value of a borderless select ends on the same right edge as switches and buttons. */
@@ -45,6 +46,7 @@
 .setting-item-row > .setting-item-head { position: static; display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 button.setting-item-head { cursor: pointer; outline: none; }
 button.setting-item-head::after { content: ""; position: absolute; inset: 0 -8px; }
+.setting-item-head > .setting-item-toggle { position: absolute; inset: 0 -8px; padding: 0; border: 0; background: none; cursor: pointer; outline: none; }
 .setting-item-head > * { position: relative; }
 .setting-item-head :is(.setting-item-name > span, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Opening a row shows its line in full, so the details never repeat it. */

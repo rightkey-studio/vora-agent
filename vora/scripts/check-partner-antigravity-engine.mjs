@@ -44,7 +44,7 @@ try {
   // ── models ──
   const catalog = await engine.catalog()
   assert.deepEqual(catalog, {
-    sources: [{ id: 'antigravity', name: 'Antigravity', models: [{ id: 'gemini-4-neon', name: 'Gemini Neon' }, { id: 'gemini-4-hydrogen', name: 'Gemini Hydrogen' }, { id: 'claude-sonnet-5-5', name: 'Claude Sonnet' }] }],
+    sources: [{ id: 'antigravity', name: 'Antigravity CLI', models: [{ id: 'gemini-4-neon', name: 'Gemini Neon' }, { id: 'gemini-4-hydrogen', name: 'Gemini Hydrogen' }, { id: 'claude-sonnet-5-5', name: 'Claude Sonnet' }] }],
     fallback: { provider: 'antigravity', model: 'gemini-4-neon' }, failures: [],
   })
   assert.deepEqual(await engine.describeModel({ model: 'gemini-4-hydrogen' }), { efforts: ['low', 'medium', 'high'].map(id => ({ id, name: id })), defaultEffort: 'medium' })
@@ -53,7 +53,7 @@ try {
   assert.deepEqual(log.spawned()[0].args, ['acp', '--process-per-session', `--gemini-dir=${dataDir}`], 'apart from the user’s own setup')
   assert.ok(log.spawned()[0].cwd.endsWith(join('agy-data', 'run')), 'in a folder of its own, whose rules would count for every session')
 
-  registry = new PartnerRegistry(join(isolation.pluginsHome, 'assistant'))
+  registry = new PartnerRegistry(join(isolation.dataHome, 'assistant'))
   const route = { engine: ANTIGRAVITY_ENGINE_ID, provider: 'antigravity', model: 'gemini-4-hydrogen', reasoningEffort: 'high' }
   const partner = registry.create({ name: 'hx-test-引', soul: 'hx-SOUL：说话简短。\n', capabilities: { models: [route] } })
   registry.user.update({ about: 'hx-USER：在上海。' })

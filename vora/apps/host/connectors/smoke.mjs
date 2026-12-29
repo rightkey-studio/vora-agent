@@ -46,7 +46,7 @@ const home = join(root, 'home')
 const log = join(root, 'created.log')
 for (const key of Object.keys(process.env)) if (!/^(PATH|SYSTEMROOT|WINDIR|PATHEXT|COMSPEC|SHELL)$/iu.test(key)) delete process.env[key]
 Object.assign(process.env, { HOME: root, USERPROFILE: root, APPDATA: root, LOCALAPPDATA: root, TMPDIR: root, TMP: root, TEMP: root,
-  CODEX_HOME: join(root, 'codex'), DSH_HOME: home, DSH_PLUGINS_HOME: join(home, 'plugins'), DSH_VORA_PROVIDER: 'mock', FIXTURE_LOG: log })
+  CODEX_HOME: join(root, 'codex'), DSH_HOME: home, VORA_DATA_HOME: join(home, 'data'), DSH_VORA_PROVIDER: 'mock', FIXTURE_LOG: log })
 
 let challenge = 'Bearer'
 const http = createServer(async (request, response) => {

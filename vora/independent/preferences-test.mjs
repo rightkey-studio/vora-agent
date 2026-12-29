@@ -68,8 +68,8 @@ if (mode) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'vora-preferences-')))
   try {
     mkdirSync(join(root, 'home'))
-    mkdirSync(join(root, 'plugins'))
-    writeFileSync(join(root, 'plugins/config.json'), JSON.stringify({
+    mkdirSync(join(root, 'data'))
+    writeFileSync(join(root, 'data/config.json'), JSON.stringify({
       'dsh-news': { collectEnabled: false, modelCallsEnabled: false },
     }))
     for (const stage of ['seed', 'resume', 'verify']) {
@@ -78,7 +78,7 @@ if (mode) {
         cwd: root, timeout: 45000, killSignal: 'SIGKILL', stdio: 'inherit',
         env: { PATH: process.env.PATH, SHELL: process.platform === 'darwin' ? '/bin/bash' : undefined, SystemRoot: process.env.SystemRoot, HOME: root, USERPROFILE: root,
           TMPDIR: root, TEMP: root, TMP: root, APPDATA: root, LOCALAPPDATA: root, CODEX_HOME: join(root, '.codex'),
-          DSH_HOME: join(root, 'home'), DSH_PLUGINS_HOME: join(root, 'plugins'), DSH_VORA_PROVIDER: 'mock' },
+          DSH_HOME: join(root, 'home'), VORA_DATA_HOME: join(root, 'data'), DSH_VORA_PROVIDER: 'mock' },
       })
       if (proc.error) throw proc.error
       assert.equal(proc.status, 0)

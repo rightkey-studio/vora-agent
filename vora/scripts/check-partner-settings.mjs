@@ -12,7 +12,7 @@ import { checkSettingsContracts } from './partner-settings-contracts.mjs'
 
 // Partner settings end to end. The Host contracts and the mounted dialogs
 // run against a scripted engine; then an official Web Host boots in a
-// private DSH_HOME/DSH_PLUGINS_HOME, with a model stub that records every
+// private DSH_HOME/VORA_DATA_HOME, with a model stub that records every
 // request, to prove what the settings change reaches the real DSH engine:
 // skills, SOUL, the model and work mode, linked projects and a restart.
 const script = fileURLToPath(import.meta.url)
@@ -78,7 +78,7 @@ async function runHost(root) {
   }
   await ctx.plugin({ inject: ['llm'], apply(scope) { scope.llm.registerAdapter(['hx-stub'], new Stub()) } })
   const { createPartnersHost } = await import('../packages/runtime-adapter/partners-host.mjs')
-  const { registry, conductor, settings } = createPartnersHost({ ctx, root: join(process.env.DSH_PLUGINS_HOME, 'assistant'), codex: NO_CODEX, antigravity: NO_ANTIGRAVITY, opencode: NO_OPENCODE, pi: NO_PI })
+  const { registry, conductor, settings } = createPartnersHost({ ctx, root: join(process.env.VORA_DATA_HOME, 'assistant'), codex: NO_CODEX, antigravity: NO_ANTIGRAVITY, opencode: NO_OPENCODE, pi: NO_PI })
 
   const nextEvent = (partnerId, match, ms = 30_000) => new Promise((resolve, reject) => {
     const timer = setTimeout(() => { stop(); reject(Error('timed out waiting for a partner event')) }, ms)
@@ -258,7 +258,7 @@ async function runHost(root) {
     const nativeIds = registry.sessions(b.id).map(row => row.engineSessionId).filter(Boolean)
     await settings.remove(b.id)
     assert.throws(() => registry.get(b.id), /不存在/)
-    assert.equal(fs.existsSync(join(process.env.DSH_PLUGINS_HOME, 'assistant/partners', b.id)), false)
+    assert.equal(fs.existsSync(join(process.env.VORA_DATA_HOME, 'assistant/partners', b.id)), false)
     for (const id of nativeIds) assert.notEqual(await ctx.sessionPersistence.stat(id), undefined, `the native session ${id} stays`)
   } finally {
     await app.stop?.()

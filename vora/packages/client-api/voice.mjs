@@ -53,7 +53,7 @@ export const voiceOperations = {
   'voice/speech': shape(),
   'voice/speech/download': shape({}, { first: yes }),
   'voice/speech/remove': shape(),
-  'voice/message/audio': shape({ chatId: id, id }),
+  'voice/message/audio': shape({ chatId: id, id }, { small: yes }),
   'voice/message/heard': shape({ chatId: id, id }),
   'voice/settings': shape(),
   'voice/settings/set': shape({ patch: settings }),

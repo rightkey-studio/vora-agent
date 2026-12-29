@@ -20,18 +20,17 @@ function checkDirectory(path) {
 }
 
 /**
- * @param {{ home: string }} options Profile home directory.
+ * @param {{ dataHome: string }} options
  * @returns {Function} Direct in-process appearance dispatcher (zero Cordis/Hub coupling).
  */
-export function createAppearance({ home }) {
-  const plugins = join(home, 'plugins')
-  const theme = join(plugins, 'theme')
+export function createAppearance({ dataHome }) {
+  const theme = join(dataHome, 'theme')
   const directory = join(theme, 'wallpapers')
-  const settings = createThemeSettingsStore(plugins)
+  const settings = createThemeSettingsStore(dataHome)
   return async (operation, payload, signal = new AbortController().signal) => {
     if (!Object.hasOwn(appearanceOperations, operation) || !appearanceOperations[operation](payload)) throw failure('invalid-argument')
     signal.throwIfAborted()
-    const secure = () => { for (const path of [plugins, theme, directory]) checkDirectory(path) }
+    const secure = () => { for (const path of [theme, directory]) checkDirectory(path) }
     secure()
     const store = createWallpaperStore(directory)
     function read(id) {

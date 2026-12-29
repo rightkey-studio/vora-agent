@@ -16,8 +16,9 @@ const common = [
 const account = [[{ ...installed, state: 'signed-out' }, '要登录'], [{ ...installed, state: 'signing-in', step: null }, '登录中'], [{ state: 'disconnected' }, '已断开'], [{ ...missing, state: 'disconnected' }, '已断开']]
 const states = {
   AntigravitySource: [...common, ...account, [{ ...installed, state: 'connected', usage: [] }, 'agy 1.2.3']],
-  OpencodeSource: [...common, ...account, [{ ...installed, state: 'connected', account: false, names: [], usage: null }, '现在只有免费模型'], [{ ...installed, state: 'connected', account: true, names: ['OpenCode'], usage: null }, '已接入 OpenCode']],
-  PiSource: [...common, [{ ...installed, state: 'connected' }, '已安装']],
+  OpencodeSource: [...common, ...account, [{ ...installed, state: 'connected', account: false, names: [], usage: null }, '正在用免费模型'], [{ ...installed, state: 'connected', account: true, names: ['OpenCode'], usage: null }, '已接入 OpenCode']],
+  PiSource: [...common.map(([state, words]) => [{ node: { version: '24.9.0', ready: true }, ...state }, words]),
+    [{ ...missing, node: { version: '20.1.0', ready: false } }, '当前 Node.js 20.1.0，需要 22.19 或更高版本'], [{ ...missing, installable: false, node: { version: null, ready: false } }, '下载 Node.js'], [{ ...installed, state: 'connected' }, '已安装']],
 }
 
 test('A program row shows every state it can be in', async t => {

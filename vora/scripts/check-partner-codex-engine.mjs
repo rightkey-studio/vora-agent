@@ -61,7 +61,7 @@ try {
   assert.deepEqual(engine.capabilities, { steer: true, imageInput: true, nativeCompaction: true, nativeSubagents: true, mcp: true, plan: true })
   assert.equal(spawned().length, 0, 'constructing the engine starts no process')
 
-  registry = new PartnerRegistry(join(isolation.pluginsHome, 'assistant'))
+  registry = new PartnerRegistry(join(isolation.dataHome, 'assistant'))
   const route = { engine: CODEX_ENGINE_ID, provider: 'codex', model: 'gpt-5.5-codex', reasoningEffort: 'high' }
   const partner = registry.create({ name: 'hx-test-码', soul: 'hx-SOUL：你是测试伙伴码，说话简短。\n', capabilities: { models: [route] } })
   registry.user.update({ about: 'hx-USER：用户叫小徐，在上海。' })

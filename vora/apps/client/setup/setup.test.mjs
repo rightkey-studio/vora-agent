@@ -6,15 +6,14 @@ import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import { accountClientPlugin } from '../account/build.mjs'
 import { appearanceClientPlugin } from '../appearance/build.mjs'
-import { preferencesClientPlugin } from '../preferences/build.mjs'
-import { harnessOf, lineOf, recommended, rowOf } from './engines.mjs'
+import { buttonOf, harnessOf, lineOf, noticeOf, recommended, rowOf, waitingLine } from './engines.mjs'
 import { createSetup } from './store.mjs'
 import { MODES, QUESTIONS, lineOf as surveyLine, recommend } from './survey.mjs'
 
 const missing = { state: 'missing', command: 'install it', installable: true, failure: null }
-const none = { dsh: { state: 'signed-out', failure: null }, chatgpt: { state: 'missing', program: null }, opencode: missing, antigravity: missing, pi: missing }
+const none = { dsh: { state: 'signed-out', failure: null }, chatgpt: { state: 'missing', program: null }, opencode: missing, antigravity: missing, pi: { ...missing, node: { version: '24.9.0', ready: true, minimum: '22.19.0' } } }
 const connected = { state: 'connected', version: '1.2.3', names: [] }
-const view = (engines, rest) => ({ engines: { ...none, ...engines }, defaults: { sources: [], current: null }, last: null, waiting: false, unlisted: 0, ...rest })
+const view = (engines, rest) => ({ engines: { ...none, ...engines }, defaults: { sources: [], current: null }, last: null, waiting: null, stopping: null, region: null, unlisted: 0, ...rest })
 const model = { engine: 'opencode', provider: 'opencode', model: 'free' }
 const withModel = { sources: [{ engine: 'opencode', id: 'opencode', name: 'OpenCode', models: [{ id: 'free', name: 'Free' }] }], current: model, chosen: null }
 
@@ -31,10 +30,12 @@ test('Every state the Host reports has words in both languages', () => {
     chatgpt: [none.chatgpt, { state: 'signed-out', program }, { state: 'signed-out', program: { ...program, app: null } }, { state: 'unavailable', message: '起不来' }, { state: 'disconnected' }, { state: 'unread' }, { state: 'connected', plan: 'Plus' }, { state: 'connected', plan: null }],
     opencode: [...common, { ...connected, names: ['OpenCode'] }], antigravity: common,
     // Pi has no account of its own.
-    pi: common.filter(({ state, failure }) => !['signed-out', 'signing-in'].includes(state) && failure?.kind !== 'login'),
+    pi: common.filter(({ state, failure }) => !['signed-out', 'signing-in'].includes(state) && failure?.kind !== 'login')
+      .flatMap(state => [{ version: '24.9.0', ready: true }, { version: '20.1.0', ready: false }, { version: null, ready: false }].map(node => ({ ...state, node }))),
   }
-  for (const lang of ['zh', 'en']) for (const [id, list] of Object.entries(states)) for (const state of list) for (const waiting of [false, true]) for (const last of [null, id]) {
-    const now = view({ [id]: state }, { waiting, last }), row = rowOf(id, now, lang), said = [row.sub, row.status[0], row.action?.label ?? 'none', lineOf({ ...now, looking: false, mode: 'work' }, lang)]
+  for (const lang of ['zh', 'en']) for (const [id, list] of Object.entries(states)) for (const state of list) for (const waiting of ['chatgpt', 'pi'].includes(id) ? [null, id] : [null]) for (const last of waiting ? [id] : [null, id]) for (const region of [null, 'CN', 'HK', 'MO']) {
+    const now = view({ [id]: state }, { waiting, last, region }), row = rowOf(id, now, lang), notice = noticeOf(now, lang)
+    const said = [row.sub, row.status[0], row.action?.label ?? 'none', lineOf({ ...now, looking: false, mode: 'work' }, lang), notice.text, notice.action.label, waitingLine(now, lang)]
     for (const words of said) assert.ok(typeof words === 'string' && words && !/undefined|null|=>/u.test(words), `${lang} ${id} ${JSON.stringify(state)}: ${said.join(' | ')}`)
   }
 })
@@ -50,6 +51,63 @@ test('One way is recommended: the shortest to a first model', () => {
   assert.equal(recommended(view({ opencode: { state: 'installing' } })), null)
   assert.equal(recommended(view({ opencode: connected })), null)
   assert.equal(recommended(view({ pi: connected })), 'opencode', 'Pi alone has no models')
+})
+
+test('Where a maker does not offer its engine, the row says so and nothing is recommended', () => {
+  const signedOut = { state: 'signed-out', failure: null, program: { app: 'ChatGPT' } }, installed = view({ chatgpt: signedOut, antigravity: signedOut, opencode: { ...missing, state: 'unread' } }, { region: 'CN' })
+  assert.equal(rowOf('chatgpt', installed, 'zh').sub, 'OpenAI 未向中国大陆开放，可能无法使用')
+  assert.equal(rowOf('antigravity', installed, 'zh').sub, 'Google 未向中国大陆开放，可能无法使用')
+  assert.equal(rowOf('chatgpt', installed, 'zh').action.task, 'open', 'it is not kept from the user')
+  assert.equal(recommended(installed), null)
+  assert.equal(noticeOf(installed, 'zh').text, '还没有可用的模型')
+  const abroad = { ...installed, region: 'HK' }
+  assert.match(rowOf('chatgpt', abroad, 'zh').sub, /中国香港/u)
+  assert.equal(recommended(abroad), 'antigravity', 'Google leaves out the mainland only')
+  assert.equal(recommended({ ...installed, region: null }), 'chatgpt')
+  assert.doesNotMatch(rowOf('chatgpt', view({ chatgpt: { state: 'connected', plan: 'Plus' } }, { region: 'CN' }), 'zh').sub, /开放/u)
+})
+
+test('Pi asks for the Node.js it needs before it can be installed', () => {
+  const pi = node => view({ pi: { ...missing, node } }), old = rowOf('pi', pi({ version: '20.1.0', ready: false }), 'zh')
+  assert.equal(old.sub, '当前 Node.js 20.1.0，需要 22.19 或更高版本')
+  assert.deepEqual(old.action, { label: '下载 Node.js', task: 'node', url: 'https://nodejs.org/zh-cn/download' })
+  assert.equal(rowOf('pi', pi({ version: null, ready: false }), 'zh').action.task, 'node')
+  assert.equal(rowOf('pi', pi({ version: '22.19.0', ready: true }), 'zh').action.task, 'install')
+})
+
+test('The button says whether one can begin, and is heavy only once a model answers', () => {
+  const at = (engines, rest) => buttonOf({ ...view(engines, rest), looking: false, mode: 'work' }), later = { words: 'later', primary: false }, enter = { words: 'enter', primary: false }
+  assert.equal(buttonOf({ ...view(), looking: true, mode: 'work' }), null)
+  assert.deepEqual(at({ opencode: connected }, { defaults: withModel }), { words: 'enter', primary: true })
+  assert.deepEqual(at(), later)
+  assert.deepEqual(at({ opencode: { ...missing, state: 'installing', step: null } }), enter, 'it brings its own models')
+  assert.deepEqual(at({ opencode: connected }), enter, 'its models are being read')
+  assert.deepEqual(at({ opencode: connected }, { unlisted: 5 }), later)
+  assert.deepEqual(at({ pi: { ...missing, state: 'installing', step: null } }), later, 'it still needs a key')
+  assert.deepEqual(buttonOf({ ...view(), looking: false, mode: 'canvas' }), enter)
+  assert.deepEqual(buttonOf({ engines: { dsh: null, chatgpt: null, opencode: null, antigravity: null, pi: null }, defaults: null, looking: false, mode: 'work' }), later, 'a Host that never answers holds nobody')
+})
+
+test('In the app the chat tells how far it is, and offers the one step that goes on', () => {
+  const say = (engines, rest) => { const { text, busy, action } = noticeOf(view(engines, rest), 'zh'); return [text, busy, action.label, action.task] }
+  const installing = { ...missing, state: 'installing', step: null }, signedOut = { state: 'signed-out', failure: null }
+  assert.deepEqual(say(), ['还没有可用的模型', false, '设置模型', undefined])
+  assert.deepEqual(say({ opencode: installing, pi: { ...none.pi, state: 'installing' } }, { last: 'pi' }), ['正在安装 OpenCode', true, '查看', undefined], 'what can be used first comes first')
+  assert.deepEqual(say({ antigravity: installing }, { last: 'antigravity' }), ['正在安装 Antigravity CLI，装好后还要登录', true, '查看', undefined])
+  assert.deepEqual(say({ antigravity: signedOut }), ['Antigravity CLI 已经装好，登录后就能用', false, '登录', 'login'])
+  assert.deepEqual(say({ opencode: { ...missing, failure: { kind: 'install', message: null } } }, { last: 'opencode' }), ['OpenCode 没有装上', false, '重试', 'install'])
+  assert.deepEqual(say({ opencode: connected }), ['正在读取 OpenCode 的模型', true, '查看', undefined])
+  assert.deepEqual(say({ pi: connected }, { last: 'pi' }), ['Pi 已经装好，填写密钥后就能用', false, '填写密钥', undefined])
+  assert.deepEqual(say({ antigravity: signedOut }, { last: 'opencode' })[0], 'Antigravity CLI 已经装好，登录后就能用', 'the last one having nothing to say hides nothing')
+  assert.equal(waitingLine(view({ opencode: installing }), 'zh'), 'OpenCode 正在装，装好我们就能开始。')
+  assert.equal(waitingLine(view(), 'zh'), '先接一个模型，我们就能开始了。')
+})
+
+test('OpenCode answers with its free models while its user signs in', () => {
+  const now = view({ opencode: { ...connected, account: false, state: 'signing-in', step: null } }, { defaults: withModel, last: 'opencode' })
+  assert.deepEqual(buttonOf({ ...now, looking: false, mode: 'work' }), { words: 'enter', primary: true })
+  assert.equal(rowOf('opencode', view({ opencode: { ...connected, account: false } }), 'zh').action.task, 'login')
+  assert.equal(rowOf('opencode', view({ opencode: { ...connected, account: true } }), 'zh').action, null)
 })
 
 test('A failed request counts as a failed sign-in only after signing in', () => {
@@ -85,25 +143,26 @@ function storeOn(t, state) {
   dom.window.vora = { subscribe: () => () => {} }
   globalThis.window = dom.window
   const account = { subscribe: () => () => {}, getSnapshot: () => ({ status: 'signed-out', catalog: { entries: [] }, attempt: null }), refresh: async () => {}, update: async () => ({}), changed: 0, modelsChanged() { account.changed++ } }
-  const told = [], setup = createSetup({ request: state.request, account, accountText: ({ plan }) => plan, notify: kind => told.push(kind) })
-  t.after(() => { setup.stop(); dom.window.close(); if (saved) Object.defineProperty(globalThis, 'window', saved); else delete globalThis.window })
-  setup.start()
-  return { setup, account, told, at: id => setup.getSnapshot().engines[id]?.state }
+  const told = [], setup = createSetup({ request: state.request, account, accountText: ({ plan }) => plan })
+  setup.tell(kind => told.push(kind))
+  t.after(() => { leave(); dom.window.close(); if (saved) Object.defineProperty(globalThis, 'window', saved); else delete globalThis.window })
+  const leave = setup.watch()
+  return { setup, account, told, leave, at: id => setup.getSnapshot().engines[id]?.state }
 }
 
 test('Installing follows the Host to a default model, and goes on after the page is left', async t => {
-  const state = host(none), { setup, account, at } = storeOn(t, state)
+  const state = host(none), { setup, account, leave, at } = storeOn(t, state)
   await until(() => at('opencode') === 'missing')
   state.answers['partners/engines/opencode/start'] = ({ task }) => { assert.equal(task, 'install'); return state.engines.opencode = { ...missing, state: 'installing', step: '下载' } }
   const started = setup.run('opencode', 'install')
   assert.equal(at('opencode'), 'installing', 'the row says so at once')
   await started
-  setup.leave()
-  assert.equal(account.changed, 1)
+  leave()
+  assert.equal(account.changed, 0)
   state.engines.opencode = connected
   state.defaults = withModel
   await until(() => at('opencode') === 'connected')
-  await until(() => account.changed === 2, 'the app reads the models again when the installation is done')
+  await until(() => account.changed > 0 && setup.getSnapshot().defaults.current, 'the app reads the models again when the installation is done')
   const asked = state.calls.length
   await new Promise(resolve => setTimeout(resolve, 1200))
   assert.equal(state.calls.length, asked, 'then nobody asks any more')
@@ -146,16 +205,15 @@ test('An engine that names no model is asked again, and after a while the page s
   t.mock.timers.tick(3000)
   await settle()
   assert.match(line(), /找到了/u)
-  setup.leave()
-  assert.equal(account.changed, 1)
+  assert.equal(account.changed, 2, 'the app hears of the engine, then of its model')
 })
 
 test('Behind the app nobody asks for ever', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  const state = host({ ...none, opencode: connected }), { setup } = storeOn(t, state)
+  const state = host({ ...none, opencode: connected }), { leave } = storeOn(t, state)
   const settle = async () => { for (let turn = 0; turn < 20; turn++) await Promise.resolve() }
   await settle()
-  setup.leave()
+  leave()
   for (let turn = 0; turn < 8; turn++) { t.mock.timers.tick(3000); await settle() }
   const asked = state.calls.length
   for (let turn = 0; turn < 8; turn++) { t.mock.timers.tick(3000); await settle() }
@@ -167,11 +225,38 @@ test('ChatGPT is connected by itself once the user signed in there', async t => 
   await until(() => at('chatgpt') === 'signed-out')
   await setup.run('chatgpt', 'open')
   assert.ok(state.calls.includes('partners/engines/codex/open-app'))
-  assert.equal(setup.getSnapshot().waiting, true)
+  assert.equal(setup.getSnapshot().waiting, 'chatgpt')
   state.engines.chatgpt = { state: 'connected', account: { plan: 'Plus' } }
-  await until(() => at('chatgpt') === 'connected')
-  assert.equal(setup.getSnapshot().waiting, false)
+  state.defaults = withModel
+  await until(() => at('chatgpt') === 'connected' && setup.getSnapshot().defaults.current)
+  assert.equal(setup.getSnapshot().waiting, null)
   assert.equal(setup.getSnapshot().engines.chatgpt.plan, 'Plus')
+})
+
+test('Node.js is the user\'s to install: its page opens, and Pi is looked at again when they come back', async t => {
+  const old = { ...missing, node: { version: null, ready: false } }, state = host({ ...none, pi: old }), { setup, at } = storeOn(t, state), opened = []
+  state.answers['desktop/openExternal'] = ({ url }) => { opened.push(url); return true }
+  await until(() => at('pi') === 'missing')
+  await setup.run('pi', 'node', 'https://nodejs.org/zh-cn/download')
+  assert.deepEqual(opened, ['https://nodejs.org/zh-cn/download'])
+  assert.equal(rowOf('pi', setup.getSnapshot(), 'zh').status[0], '等待安装')
+  window.dispatchEvent(new window.Event('focus'))
+  await until(() => state.calls.filter(call => call === 'partners/engines/pi').length === 2)
+  assert.equal(setup.getSnapshot().waiting, 'pi', 'not there yet')
+  state.engines.pi = none.pi
+  window.dispatchEvent(new window.Event('focus'))
+  await until(() => setup.getSnapshot().waiting === null)
+  assert.equal(rowOf('pi', setup.getSnapshot(), 'zh').action.task, 'install')
+})
+
+test('Where the network comes out is asked again each time the user comes back', async t => {
+  const state = host(none), { setup } = storeOn(t, state)
+  state.answers['desktop/region'] = () => 'CN'
+  window.dispatchEvent(new window.Event('focus'))
+  await until(() => setup.getSnapshot().region === 'CN')
+  state.answers['desktop/region'] = () => { throw new Error('offline') }
+  window.dispatchEvent(new window.Event('focus'))
+  await until(() => setup.getSnapshot().region === null)
 })
 
 const page = () => build({
@@ -191,7 +276,7 @@ const page = () => build({
       window.leave = () => root.unmount()
     }
   `, resolveDir: import.meta.dirname, loader: 'jsx' },
-  plugins: [accountClientPlugin, appearanceClientPlugin, preferencesClientPlugin].map(plugin => plugin(() => {})), jsx: 'automatic',
+  plugins: [accountClientPlugin, appearanceClientPlugin].map(plugin => plugin(() => {})), jsx: 'automatic',
   write: false, bundle: true, outdir: 'out', platform: 'browser', format: 'iife', loader: { '.ttf': 'file', '.woff2': 'file', '.svg': 'file', '.png': 'file', '.webp': 'file', '.mp4': 'file' },
 })
 const bundled = page().then(result => result.outputFiles.find(file => file.path.endsWith('.js')).text)
@@ -227,7 +312,7 @@ async function open(t, { storage = {} } = {}) {
 async function answer({ press, text }, ...answers) {
   await press('开始')
   for (const [at, chosen] of answers.entries()) {
-    await until(() => text().includes(['哪个领域', '想先让我帮你', '用 AI 多吗', '从哪里知道'][at]))
+    await until(() => text().includes(['哪些领域', '想先让我帮你', '用 AI 多吗', '从哪里知道'][at]))
     for (const name of [chosen].flat()) await press(name)
     await press('继续')
   }
@@ -257,9 +342,11 @@ test('From the questions to an engine without an account', async t => {
   await press('继续')
   await until(() => text().includes('做内容既要追节奏'))
   await press('返回')
-  await until(() => document.querySelector('[role=radio][aria-checked=true]')?.textContent === '自媒体', 'the answer is kept')
+  await until(() => document.querySelector('[role=checkbox][aria-checked=true]')?.textContent === '自媒体', 'the answer is kept')
   await press('技术开发')
+  await until(() => document.querySelectorAll('[role=checkbox][aria-checked=true]').length === 2, 'the first question takes several')
   await press('继续')
+  await until(() => text().includes('这几个领域我都能搭把手'))
   await press('随便看看')
   await press('编程与软件')
   await until(() => document.querySelectorAll('[role=checkbox][aria-checked=true]').length === 1, 'looking around stands alone')
@@ -273,18 +360,22 @@ test('From the questions to an engine without an account', async t => {
   assert.equal(state.calls.filter(call => call.startsWith('partners/')).length, 0, 'the engines are not looked for yet')
   await press('进入全能模式')
   await until(() => text().includes('推荐先装'))
-  assert.deepEqual(sent, [{ version: 1, answers: { job: ['dev'], want: ['code'], aiLevel: ['advanced'], from: ['friend'] }, lang: 'zh' }])
+  assert.deepEqual(sent, [{ version: 2, answers: { job: ['media', 'dev'], want: ['code'], aiLevel: ['advanced'], from: ['friend'] }, lang: 'zh' }])
   assert.equal(stage(), null, 'and nobody is asked to sign in afterwards')
   assert.ok(state.calls.includes('account/session/skip'))
   assert.equal(document.querySelectorAll('.setup-engine[data-phase=known]').length, 5)
   assert.equal(document.querySelector('[data-best]').dataset.engine, 'opencode')
+  assert.equal([...document.querySelectorAll('.setup-engine')].map(node => node.dataset.engine).join(), 'dsh,opencode,chatgpt,antigravity,pi')
+  assert.equal(document.querySelectorAll('.setup-engine .vora-help').length, 5)
   assert.ok(button('稍后设置'))
   state.answers['partners/engines/opencode/start'] = () => state.engines.opencode = { ...missing, state: 'installing', step: '下载' }
   await press('安装')
   await until(() => text().includes('下载…') && button('取消'))
+  assert.equal(document.querySelector('#setup-done').textContent, '开始使用')
+  assert.equal(document.querySelector('#setup-done').dataset.variant, 'secondary')
   state.engines.opencode = connected
   state.defaults = withModel
-  await until(() => button('开始使用'))
+  await until(() => document.querySelector('#setup-done').dataset.variant === 'primary')
   assert.match(text(), /OpenCode.*接好了/u)
   assert.match(text(), /来自 OpenCode，以后可以在设置里换/u)
   await press('开始使用')
@@ -307,7 +398,7 @@ test('The language is changed on any page, with everything chosen so far kept', 
   await press('开始')
   await press('技术开发')
   await speak('English')
-  await until(() => document.querySelector('[role=radio][aria-checked=true]') && !/\p{Script=Han}/u.test(text()), 'the answer is kept')
+  await until(() => document.querySelector('[role=checkbox][aria-checked=true]') && !/\p{Script=Han}/u.test(text()), 'the answer is kept')
   await speak('中文')
   await press('继续')
   await press('编程与软件')
@@ -340,7 +431,7 @@ test('The canvas asks for the account, and opens once an engine is settled', asy
   Object.assign(account, { status: 'signed-in', account: { email: 'a@b.c' } })
   window.dispatchEvent(new window.Event('focus'))
   await until(() => text().includes('推荐先装'))
-  await press('稍后设置')
+  await press('开始使用')
   await until(() => !document.querySelector('.setup'))
   assert.deepEqual(sizes, ['small', 'roomy', 'roomy', 'normal'])
   assert.deepEqual(window.opened, ['canvas'])
@@ -449,6 +540,8 @@ test('Every question has words, an icon and a line for every answer before it', 
 test('The mode is suggested by a clear lead, and more choices give no advantage', () => {
   assert.equal(recommend({ job: ['film'], want: ['picture'] }).mode, 'canvas')
   assert.equal(recommend({ job: ['dev'], want: ['code', 'docs', 'auto'] }).work, 6)
+  assert.deepEqual(recommend({ job: ['design', 'film', 'media'], want: ['look'] }), { canvas: 2, work: 0, mode: 'canvas' })
+  assert.equal(recommend({ job: ['design', 'dev'], want: ['look'] }).mode, null)
   assert.equal(recommend({ job: ['other'], want: ['picture', 'code'] }).mode, null)
   assert.equal(recommend({ job: ['media'], want: ['look'] }).mode, null)
 })

@@ -36,7 +36,7 @@
 
 ## 旧版视觉依据
 
-沿用 [Assistant 控件](../dsh-assistant/dsh/ui/controls.js)的 Radix 封装方式、[聊天样式](../dsh-assistant/dsh/ui/chat-styles.js)的输入框、消息尺寸与圆角。菜单沿用 Assistant 的指针和键盘悬停逻辑。[menu-highlight.mjs](menu-highlight.mjs)将时间参数改为 Vora 变量，并响应窗口的减少动效设置。保留[来源声明](../../NOTICE)和 [Apache 2.0 许可](../../independent/Apache-2.0.txt)。
+控件用 Radix 封装，菜单的指针和键盘悬停共用一套逻辑。[menu-highlight.mjs](menu-highlight.mjs)将时间参数改为 Vora 变量，并响应窗口的减少动效设置。保留[来源声明](../../NOTICE)和 [Apache 2.0 许可](../../independent/Apache-2.0.txt)。
 
 依据原版新对话、伙伴页、伴随面板、更多菜单和内容解析截图检查布局。工具栏高 52px，按钮直径 36px，边距 8px。输入框沿用原版的 56vh 展开高度和 560px 上限。通话入口由业务层按现有开放状态决定。Tooltip 悬停 150ms 显示。
 

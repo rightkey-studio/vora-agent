@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { hub } from '../hub.mjs'
 import { failure } from '../state.mjs'
-import { pluginOperations } from '../../../packages/client-api/plugins.mjs'
+import { isExtension, pluginOperations } from '../../../packages/client-api/plugins.mjs'
 
 const optional = new Set()
 const lockedBuiltinModules = new Set([
@@ -60,7 +60,7 @@ export function createPlugins({ ctx, home, runtime, partners }) {
       active: entries.some(row => row.moduleName === name && row.fiberPhase === 'active'),
     }))
     const builtins = entries
-      .filter(entry => !entry.moduleName.startsWith('@dsh-plugins/'))
+      .filter(entry => !isExtension(entry.moduleName))
       .map(entry => {
         const managed = rowsByEntry.get(entry.entryId)
         const isBuiltinModule = entry.moduleName.startsWith('@deepseek-ai/')
@@ -189,11 +189,7 @@ export function createPlugins({ ctx, home, runtime, partners }) {
     if (!pluginOperations[operation](payload)) throw failure('invalid-argument')
     if (signal.aborted) throw failure('cancelled')
     if (operation === 'plugins/context') {
-      const provider = payload.channel === '/dsh-assistant'
-        ? (partners?.context ?? ctx.get('assistantContext'))
-        : payload.channel === '/dsh-call'
-          ? ctx.get('callContext')
-          : null
+      const provider = partners?.context ?? ctx.get('assistantContext')
       if (!provider?.dispatch) throw failure('request-failed')
       const result = await provider.dispatch(payload.method, payload.payload, signal)
       if (result?.ok === true) return result.value

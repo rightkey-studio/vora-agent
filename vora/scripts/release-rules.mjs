@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compareVersions } from '../apps/desktop/update-manifest.mjs'
 import { PRODUCT_UPDATE_PUBLIC_KEY } from '../independent/brand.mjs'
-import { parseEntry } from '../packages/dsh-hub/dsh/changelog.js'
+import { parseEntry } from '../packages/changelog/index.mjs'
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const VERSION = /^\d+\.\d+\.\d+$/u
@@ -54,7 +54,7 @@ export function checkMinimumVersion(release, { previous, reason }) {
   if (order < 0) throw Error(`release.json: minimumVersion ${release.minimumVersion} is below the previous release's ${previous}; it never moves backwards`)
   if (order > 0 && reason === undefined) {
     throw Error(`release.json: minimumVersion rises from ${previous} to ${release.minimumVersion}; `
-      + `write why in the front matter of vora/packages/dsh-hub/changelog/${release.version}.md as minimumVersionReason`)
+      + `write why in the front matter of vora/packages/changelog/entries/${release.version}.md as minimumVersionReason`)
   }
 }
 
@@ -71,7 +71,7 @@ function previousMinimum(version) {
 /** This release's minimumVersion reason, read from its changelog entry. */
 function releaseReason(version) {
   const file = `${version}.md`
-  return parseEntry(readFileSync(join(ROOT, 'vora', 'packages', 'dsh-hub', 'changelog', file), 'utf8'), file).minimumVersionReason
+  return parseEntry(readFileSync(join(ROOT, 'vora', 'packages', 'changelog', 'entries', file), 'utf8'), file).minimumVersionReason
 }
 
 /**

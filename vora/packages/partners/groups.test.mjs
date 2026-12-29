@@ -1,41 +1,10 @@
 // A group as a client has it: every step goes through the Connection RPC of a whole partner runtime, on an engine whose turns the test drives.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { scriptedEngine } from '../../scripts/partner-scripted-engine.mjs'
 import { temporary } from './core/groups/test-kit.mjs'
-import { createPartnerRpc, createPartnersRuntime } from './index.mjs'
+import { openRuntime as open } from './test-runtime.mjs'
 
-const NOWHERE = { env: { PATH: '' }, locations: [], appLocations: [] }
 const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWNgAAIAAAUAAY27m/MAAAAASUVORK5CYII='
-
-// What the partners say is `script.speak(name, input, use)`: the words, after what it did with the tools.
-function open(t, root, script) {
-  const engine = Object.assign(scriptedEngine({ steer: true }), { id: 'dsh' })
-  engine.auxiliaryDefault = { provider: 'hx-source', model: 'hx-model-b' }
-  engine.reply = request => script.judge(request)
-  const { start } = engine
-  engine.start = async spec => {
-    const handle = await start(spec)
-    if (!spec.chatOnly) return handle
-    const { send } = handle
-    handle.send = input => {
-      send(input)
-      const use = (name, args) => spec.tools().find(tool => tool.name === name).execute(args, { callId: 'c', turn: () => ({ id: 't', inputs: input.inputs }) })
-      void Promise.resolve(script.speak(spec.title, input, use)).then(text => {
-        if (!handle.running) return
-        if (text) handle.emit({ type: 'message', role: 'assistant', clientId: `v${Math.random()}`, content: { text } })
-        handle.finish()
-      })
-    }
-    return handle
-  }
-  const warnings = []
-  const logger = { debug() {}, info() {}, warn: (what, error) => warnings.push(`${what}: ${error?.message}`), error: (what, error) => warnings.push(`${what}: ${error?.message}`) }
-  const partners = createPartnersRuntime({ root, dshEngine: engine, defaultRoute: { engine: 'dsh', provider: 'hx-source', model: 'hx-model-b' }, logger, codex: { searchPath: false, appLocations: [] }, antigravity: NOWHERE, opencode: NOWHERE, pi: NOWHERE })
-  t.after(() => partners.close())
-  const rpc = createPartnerRpc(partners)
-  return { partners, rpc, engine, warnings, workers: () => engine.handles.filter(handle => !handle.spec.chatOnly && handle.sent.length) }
-}
 
 // Follows a group as a client does and waits for what it is asked for.
 async function follow(rpc, groupId) {

@@ -1,5 +1,4 @@
 import { appearanceClientPlugin } from '../apps/client/appearance/build.mjs'
-import { preferencesClientPlugin } from '../apps/client/preferences/build.mjs'
 /** Compile a standalone renderer. No host package may supply React, page slots or styles. */
 import { contentClientPlugin } from '../apps/client/content/build.mjs'
 import { accountClientPlugin } from '../apps/client/account/build.mjs'
@@ -45,7 +44,7 @@ function canvasLicenses(inputs) {
 /** @param {string} directory Installation directory or in-memory check when omitted. */
 export async function buildClient(directory) {
   const result = await build({
-    plugins: [appearanceClientPlugin, preferencesClientPlugin, contentClientPlugin, accountClientPlugin, winAigcClientPlugin, skillMapClientPlugin].map(plugin => plugin(checkSource)),
+    plugins: [appearanceClientPlugin, contentClientPlugin, accountClientPlugin, winAigcClientPlugin, skillMapClientPlugin].map(plugin => plugin(checkSource)),
     absWorkingDir: root, entryPoints: { app: 'apps/client/main.jsx', companion: 'apps/client/companion/page/main.jsx', 'companion-menu': 'apps/client/companion/menu/main.jsx' }, outdir: directory ?? 'output/client',
     outExtension: { '.js': '.mjs' }, format: 'esm', bundle: true, platform: 'browser',
     jsx: 'automatic', target: 'chrome140', minify: true, metafile: true, write: false,
@@ -56,7 +55,7 @@ export async function buildClient(directory) {
   for (const page of pages) checkSource(basename(page), readFileSync(page, 'utf8'))
   for (const path of Object.keys(result.metafile.inputs)) {
     // Each virtual source is checked by its loader after adaptation.
-    if (/^vora-(appearance|preferences|plugins|account|content|win-aigc|skill-map):/.test(path)) continue
+    if (/^vora-(appearance|account|content|win-aigc|skill-map):/.test(path)) continue
     checkSource(path, /\.(?:[cm]?jsx?|css)$/.test(path) && !path.includes('node_modules/') ? readFileSync(join(root, path), 'utf8') : '')
   }
   if (!directory) return

@@ -5,7 +5,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from '../../../packages/icons/index.jsx'
-import { Button, Menu, Tooltip } from '../../../packages/ui/index.jsx'
+import { Button, Menu, Tooltip, useToast } from '../../../packages/ui/index.jsx'
 import { session } from '../account/index.jsx'
 import { useSeason } from '../appearance/index.jsx'
 import { SETUP_ATTRIBUTE, useAdmitted } from '../gate.mjs'
@@ -17,6 +17,7 @@ import { tour } from '../tour/state.mjs'
 import { labels } from './labels.mjs'
 import { beginSetup, keepStep } from './progress.mjs'
 import { Modes, Question } from './Questions.jsx'
+import { engineSetup } from './session.mjs'
 import { MODES, QUESTIONS, START, VERSION, lineOf, moodsOf, recommend } from './survey.mjs'
 import { Vora } from './Vora.jsx'
 import './setup.css'
@@ -40,7 +41,7 @@ function Pages({ lang, mode, season, engines: connecting, begin, leave }) {
     if (list.length) setNods(old => old + 1)
   }
   const wait = question ? !answers[question.id]?.length && t.pickOne : page === 'choose' && !chosen && t.pickMode
-  const next = connecting ? <Button id="setup-done" variant={engines.ready ? 'primary' : 'secondary'} onClick={() => { engines.leave(); leave() }}>{engines.ready ? t.enter : t.later}</Button>
+  const next = connecting ? engines.button && <Button id="setup-done" variant={engines.button.primary ? 'primary' : 'secondary'} onClick={() => { engines.leave(); leave() }}>{t[engines.button.words]}</Button>
     : <Tooltip label={wait || ''}><Button variant={wait ? 'secondary' : 'primary'} aria-disabled={Boolean(wait)} onClick={() => { if (!wait) question ? setPage(PAGES[place + 1]) : begin(chosen, answers) }}>
       {question ? <>{t.next}<Icon name="chevronRight" size={16} /></> : chosen ? t.enterMode(MODES.find(({ id }) => id === chosen).label[lang]) : t.enterAny}</Button></Tooltip>
   return <div className="setup-stage" data-page={page} style={{ '--way': turned.current.way }}>
@@ -86,6 +87,9 @@ export function Setup({ start, lang, desk, preferences, onLang }) {
   // The pages stay under the login stage while it comes up; what follows it begins only once it has gone.
   const [shown, setShown] = useState(false)
   useEffect(() => { setShown(old => admitted || old && step === 'login') }, [admitted, step])
+  // Here because this stands as long as the app: the steps go on in the chats.
+  const notify = useToast()
+  useEffect(() => engineSetup.tell(kind => notify(labels[lang][kind])), [lang, notify])
   useEffect(() => { window.vora.request('desktop/window/size', { size: SIZES[step] }).catch(error => console.error('[setup] window:', error)) }, [step])
   useLayoutEffect(() => {
     if (!open) return

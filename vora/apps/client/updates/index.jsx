@@ -5,8 +5,8 @@
  * `desktop.update` view and sends `desktop/update/*` requests.
  */
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { ChangelogList, compareVersions, UPDATES_CSS } from 'vora-preferences:changes'
-import { SETTINGS_CSS } from 'vora-preferences:controls'
+import { ChangelogList, compareVersions, UPDATES_CSS } from '../preferences/changes.js'
+import { SETTINGS_CSS } from '../preferences/controls.js'
 import { version as running } from '../../../release.json'
 import { Button, Dialog, Select } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'

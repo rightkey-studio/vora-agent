@@ -13,12 +13,14 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { createRequire } from 'node:module'
+import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { SQLITE_SPECS } from '../../packages/migration/inventory.mjs'
 import { rollbackMigration, runMigration } from '../../packages/migration/index.mjs'
+import { settleDataHome } from '../../packages/migration/data-home.mjs'
 import { PartnerDatabase } from '../../packages/partners/core/partners/database.js'
-import { NewsStore } from '../../packages/dsh-news/dsh/store.js'
 import { createPartnerRpc } from '../../packages/partners/index.mjs'
 import { createPartnersHost } from '../../packages/runtime-adapter/partners-host.mjs'
 
@@ -115,12 +117,12 @@ function seedM0Fixtures(root) {
   }
 
   // News SQLite with 1 article
-  const newsStore = new NewsStore(join(P, 'news', 'news.sqlite'))
+  mkdirSync(join(P, 'news'), { recursive: true })
+  const news = new DatabaseSync(join(P, SQLITE_SPECS.news.relPath))
   try {
-    const source = newsStore.sources()[0]
-    newsStore.ingest(source, { title: 'M0 Release', url: 'https://example.com/m0' })
+    news.exec(`PRAGMA application_id = ${SQLITE_SPECS.news.applicationId}; PRAGMA user_version = 1; CREATE TABLE items (title TEXT); INSERT INTO items VALUES ('M0 Release')`)
   } finally {
-    newsStore.close()
+    news.close()
   }
 
   // Content download ledger
@@ -276,7 +278,10 @@ async function runParent(runtime) {
     assert.equal(second.idempotent, true)
     assert.deepEqual(second.verification.counts, first.verification.counts)
 
-    // 3. Boot real isolated independent Host against migrated H & P.
+    // 3. Then the data goes on into the product home, as the desktop does right after, and a real isolated Host runs on it.
+    const dataHome = settleDataHome({ home: H, legacy: P, report: error => { throw error } })
+    assert.equal(dataHome, join(H, 'data'))
+    assert.equal(existsSync(P), false)
     const command = [process.execPath, import.meta.filename, runtime, '--child', partnerId, canonicalSessionId]
     if (process.platform === 'darwin') {
       const rules = '(version 1)(allow default)(deny file-write*)(allow file-write* (subpath (param "HOME")) (literal "/dev/null"))'
@@ -302,7 +307,7 @@ async function runParent(runtime) {
         TMPDIR: root,
         CODEX_HOME: join(root, '.codex'),
         DSH_HOME: H,
-        DSH_PLUGINS_HOME: P,
+        VORA_DATA_HOME: dataHome,
         DSH_VORA_PROVIDER: 'mock',
       },
     })
@@ -326,6 +331,7 @@ async function runParent(runtime) {
     assert.equal(rbPending.status, 'confirmation-required')
     assert.equal(rbPending.deltaExported, true)
     assert.equal(existsSync(join(rbPending.deltaDir, 'delta-manifest.json')), true)
+    assert.ok(readFileSync(join(rbPending.deltaDir, 'delta-manifest.json'), 'utf8').includes('data/assistant/partners.db'), 'what was written since is exported from where it is now')
 
     const rbConfirmed = await rollbackMigration({
       userDataDir: U,
@@ -339,6 +345,7 @@ async function runParent(runtime) {
     assert.equal(rbConfirmed.status, 'rolled-back')
     assert.equal(existsSync(join(H, 'profiles', 'vora-desktop')), false)
     assert.equal(existsSync(join(U, 'desktop', 'locale-cache', 'stale.json')), true)
+    assert.equal(existsSync(join(P, 'assistant')), true)
 
     console.log(JSON.stringify({
       ok: true,

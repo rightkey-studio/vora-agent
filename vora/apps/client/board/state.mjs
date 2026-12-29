@@ -1,4 +1,4 @@
-/** What the board shows and what may be done to a task, apart from how it is read. The Host says in which column a task stands (docs/dsh-plugin/task-board.md). */
+/** What the board shows and what may be done to a task, apart from how it is read. The Host says in which column a task stands (docs/features/task-board.md). */
 
 import { plain } from '../groups/state.mjs'
 

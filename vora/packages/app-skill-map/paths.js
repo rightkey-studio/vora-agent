@@ -1,9 +1,10 @@
 // Where the map reads skills from and keeps its own data. Every location comes
-// from the environment or explicit pluginsRoot, so checks can point it at a scratch home.
+// from the environment or explicit dataHome, so checks can point it at a scratch home.
 import { randomBytes } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
+import { DATA_HOME, resolveDataHome } from '../data-home/index.mjs'
 
 export const CONFIG_ID = 'dsh-skill-map'
 
@@ -21,22 +22,18 @@ function absolute(name, fallback) {
 }
 
 export const HOME = homedir()
-export const PLUGINS_ROOT = absolute('DSH_PLUGINS_HOME', join(HOME, '.dsh-plugins'))
-export const DATA = join(PLUGINS_ROOT, 'skill-map')
+export const DATA = join(DATA_HOME, 'skill-map')
 // Vora Agent reads <DSH_HOME>/skills and ~/.agents/skills (dsh-skill-filesystem).
 const DSH_HOME = absolute('DSH_HOME', join(HOME, '.dsh'))
 
 /**
- * Resolve the shared plugins/app root and the skill-map data directory under it.
- * @param {string} [pluginsRoot] Defaults to `DSH_PLUGINS_HOME` or `~/.dsh-plugins`.
- * @returns {{ pluginsRoot: string, dataDir: string }}
+ * Resolve the data directory of the product and the skill map's own under it.
+ * @param {string} [dataHome]
+ * @returns {{ dataHome: string, dataDir: string }}
  */
-export function resolveDataDir(pluginsRoot = process.env.DSH_PLUGINS_HOME) {
-  if (pluginsRoot !== undefined && (!pluginsRoot.trim() || !isAbsolute(pluginsRoot))) {
-    throw new Error('DSH_PLUGINS_HOME 必须是绝对路径')
-  }
-  const root = resolve(pluginsRoot ?? join(HOME, '.dsh-plugins'))
-  return { pluginsRoot: root, dataDir: join(root, 'skill-map') }
+export function resolveDataDir(dataHome) {
+  const root = resolveDataHome(dataHome)
+  return { dataHome: root, dataDir: join(root, 'skill-map') }
 }
 
 // Each Agent's global skill folder. `agents` is the shared folder the skills CLI
@@ -175,14 +172,14 @@ export function writeSettings(dataDir, values) {
 }
 
 /**
- * Adopt settings saved by the earlier `dsh-skill-map` plugin (`<pluginsRoot>/config.json`)
+ * Adopt settings saved by the earlier `dsh-skill-map` plugin (`<dataHome>/config.json`)
  * once on first launch, so existing machines keep their configured project roots and GitHub orgs.
  */
-export function adoptPluginSettings({ pluginsRoot = PLUGINS_ROOT, dataDir = DATA } = {}) {
+export function adoptPluginSettings({ dataHome = DATA_HOME, dataDir = DATA } = {}) {
   if (existsSync(settingsFile(dataDir))) return
   let section
   try {
-    const file = join(pluginsRoot, 'config.json')
+    const file = join(dataHome, 'config.json')
     if (lstatSync(file).isSymbolicLink()) return
     const parsed = JSON.parse(readFileSync(file, 'utf8'))
     section = isPlainObject(parsed) ? parsed[CONFIG_ID] : undefined

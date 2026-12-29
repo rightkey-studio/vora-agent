@@ -1,6 +1,8 @@
 /** Only the main process supplies paths and approval digests. */
 const text = value => typeof value === 'string' && value.length > 0 && value.length <= 4096 && !value.includes('\0')
-const name = value => text(value) && /^@dsh-plugins\/[a-z][a-z0-9-]{0,100}$/u.test(value)
+const name = value => text(value) && /^(?:@vora|@dsh-plugins)\/[a-z][a-z0-9-]{0,100}$/u.test(value)
+/** @returns {boolean} Whether a module of the engine's inventory is an extension; those written for 0.1.13 and earlier are in the second scope. */
+export const isExtension = name
 const builtinEntry = value => text(value) && /^include:[a-z0-9][a-z0-9._-]{0,100}$/u.test(value) && !value.includes('..')
 const toggleTarget = value => name(value) || builtinEntry(value)
 const field = key => /^[a-zA-Z][\w-]{0,100}$/u.test(key) && !['constructor','prototype'].includes(key)
@@ -12,7 +14,7 @@ const config = value => record(value) && Object.keys(value).length < 128 &&
   Object.entries(value).every(([key, item]) => field(key) && (item === null || typeof item === 'boolean' ||
     Number.isSafeInteger(item) || (typeof item === 'string' && item.length <= 20000))) && JSON.stringify(value).length <= 120000
 const directory = path => text(path) && /^(?:\/|[a-z]:[\\/])/iu.test(path)
-const example = '@dsh-plugins/example'
+const example = '@vora/example'
 const digest = 'a'.repeat(64)
 
 export const pluginOperations = Object.freeze({
@@ -23,9 +25,9 @@ export const pluginOperations = Object.freeze({
   'plugins/install': shape({ path: directory, digest: hash }),
   'plugins/config': shape({ plugin: value => text(value) && field(value), revision: hash, config }),
   'plugins/context': shape({
-    channel: value => ['/dsh-assistant','/dsh-call'].includes(value),
+    channel: value => value === '/dsh-assistant',
     method: value => ['context/preview','context/usage'].includes(value),
-    payload: value => record(value) && Object.keys(value).every(key => ['model','date','callId'].includes(key) && text(value[key])),
+    payload: value => record(value) && Object.keys(value).every(key => ['model','date'].includes(key) && text(value[key])),
   }),
 })
 export const pluginExamples = {

@@ -56,7 +56,8 @@ export interface VoiceCalls {
   'voice/speech': [Empty, SpeechModel]
   'voice/speech/download': [{ first?: boolean }, SpeechModel]
   'voice/speech/remove': [Empty, SpeechModel]
-  'voice/message/audio': [{ chatId: string; id: string }, { audio: Uint8Array; mediaType: string }]
+  /** `small` asks for a compressed sound, for a phone; a computer that cannot make one answers with the whole. */
+  'voice/message/audio': [{ chatId: string; id: string; small?: boolean }, { audio: Uint8Array; mediaType: string }]
   'voice/message/heard': [{ chatId: string; id: string }, Empty]
   'voice/settings': [Empty, { settings: CallSettings; defaults: CallSettings }]
   'voice/settings/set': [{ patch: Partial<CallSettings> }, { settings: CallSettings; events: MossEvent[] }]

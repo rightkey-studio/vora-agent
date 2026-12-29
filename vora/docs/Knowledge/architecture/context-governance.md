@@ -1,5 +1,7 @@
 # 上下文规则、预览与用量
 
+本文写于伙伴规则和语音还是 `dsh-assistant`、`dsh-call` 两个插件的时期。其中 Call 与 Home 的部分随这两个插件在 2026-12-29 删除，只作查历史用；伙伴规则的部分仍然有效，设置现在存在 `~/.vora-agent/data/config.json`。
+
 入口：设置 → HiEva → 个人助理 / DSH Call。保留原 Main、实时语音模型、Session 日志和 DSH 自动压缩；不增加摘要模型或云端 Session 自动续接。
 
 ## 规则来源与生效

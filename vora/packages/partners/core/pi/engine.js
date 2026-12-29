@@ -460,11 +460,12 @@ export class PiEngine extends ProgramEngine {
    */
   async launch({ args, cwd, setup, onEvent, onExit = () => {}, onClient = () => {} }) {
     const providers = (await this.keys()).map(providerOf)
+    const env = await piEnv({ env: this.env, dataDir: this.dataDir, binaryPath: this.binaryPath, setup: { providers, ...setup } })
     const client = new PiClient({
       createTransport: () => createStdioTransport({
         binaryPath: this.binaryPath, cwd,
         args: [...this.args, ...ISOLATED, ...(setup.mcp ? ['-e', 'builtin:mcp'] : []), '-e', this.bridgePath, ...args],
-        env: piEnv({ env: this.env, dataDir: this.dataDir, binaryPath: this.binaryPath, setup: { providers, ...setup } }),
+        env,
       }),
       onEvent: event => onEvent(event, client),
       onExit: error => onExit(error, client),

@@ -57,7 +57,7 @@ try {
   assert.match((await bare.catalog()).failures[0].message, /没有加载 Vora 的扩展/, 'a Pi that would ask nothing is not used')
   await bare.shutdown()
 
-  registry = new PartnerRegistry(join(isolation.pluginsHome, 'assistant'))
+  registry = new PartnerRegistry(join(isolation.dataHome, 'assistant'))
   const route = { engine: 'pi', provider: 'deepseek-official', model: 'deepseek-v4-pro', reasoningEffort: 'max' }
   const partner = registry.create({ name: 'hx-test-引', soul: 'hx-SOUL：说话简短。\n', capabilities: { models: [route] } })
   conductor = new PartnerConductor({

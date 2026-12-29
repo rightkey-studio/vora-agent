@@ -15,9 +15,9 @@ const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0
 // nothing changed when a change is refused.
 export async function checkSelfContracts() {
   const isolation = createCheckEnvironment('check-partner-self-contracts')
-  const runtime = await settingsRuntime(join(isolation.pluginsHome, 'assistant'))
+  const runtime = await settingsRuntime(join(isolation.dataHome, 'assistant'))
   const { registry, conductor, settings, engine, registered } = runtime
-  const scratch = join(isolation.pluginsHome, 'hx-images')
+  const scratch = join(isolation.dataHome, 'hx-images')
   fs.mkdirSync(scratch, { recursive: true })
   try {
     const eva = registry.create({ name: 'Vora', kind: 'default' })

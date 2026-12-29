@@ -13,7 +13,7 @@ if (process.argv.length !== 4 || !Object.hasOwn(targets, platform) || !runtime) 
   throw Error('Usage: node build.mjs <runtime> <mac-arm64|win-x64>')
 }
 const target = targets[platform]
-const scope = resolve(runtime, 'profile/node_modules/@dsh-plugins')
+const scope = resolve(runtime, 'profile/node_modules/@vora')
 const json = path => JSON.parse(readFileSync(path))
 const write = (path, data) => writeFileSync(path, JSON.stringify(data, null, 2) + '\n', { flag: 'wx' })
 const lock = readFileSync(join(vora, 'package-lock.json'))

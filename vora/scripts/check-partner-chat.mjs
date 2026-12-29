@@ -27,7 +27,7 @@ try {
   const { createPartnerRpc, isPartnerEndpoint } = await import('../packages/partners/partner-rpc.js')
   const { buildTimeline, plainText } = await import('../packages/partners/ui/timeline.js')
 
-  const registry = new PartnerRegistry(join(isolation.pluginsHome, 'assistant'))
+  const registry = new PartnerRegistry(join(isolation.dataHome, 'assistant'))
   const engine = scriptedEngine()
   const reports = []
   const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: engine.id }, rules: () => ({ partnerPersona: '', partnerMemory: '' }), report: error => reports.push(error) })

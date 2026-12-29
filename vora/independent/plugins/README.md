@@ -15,7 +15,7 @@ node --test vora/independent/plugins/build.test.mjs
 ```text
 <runtime>/
   node_modules/                         由 Host 构建器提供 Cordis
-  profile/node_modules/@dsh-plugins/
+  profile/node_modules/@vora/
     inventory.json                      平台、插件、锁文件摘要和运行时依赖
     node_modules/                       插件共享的 npm 依赖
     dsh-*/                              清单里各插件的 Host 入口及资源

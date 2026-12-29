@@ -1,23 +1,6 @@
 import { existsSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { isAbsolute, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-
-/**
- * Resolve the user's plugins data root (`DSH_PLUGINS_HOME` or `~/.dsh-plugins`).
- * Throws when `DSH_PLUGINS_HOME` is explicitly set to an empty or relative path.
- * @param {string} [override] Optional explicit root directory.
- * @returns {string} Resolved absolute directory path.
- */
-export function resolvePluginsRoot(override) {
-  const configured = override ?? process.env.DSH_PLUGINS_HOME
-  if (configured !== undefined && (!String(configured).trim() || !isAbsolute(String(configured)))) {
-    throw new Error('DSH_PLUGINS_HOME must be an absolute directory')
-  }
-  return resolve(configured ?? join(homedir(), '.dsh-plugins'))
-}
-
-export const PLUGINS_ROOT = resolvePluginsRoot()
 
 /**
  * Resolve the directory containing the content native helper (`content-parse/`).

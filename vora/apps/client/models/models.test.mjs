@@ -6,7 +6,6 @@ import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import sharp from 'sharp'
 import { accountClientPlugin } from '../account/build.mjs'
-import { preferencesClientPlugin } from '../preferences/build.mjs'
 import { checkSource } from '../../../independent/client.mjs'
 import { modelAccount } from './account.mjs'
 
@@ -33,7 +32,7 @@ test('One page holds the default model, every engine with its models, and the ke
       window.providers = open => root.render(<UIProvider><Account />{open && <Models lang="zh" notify={value => window.messages.push(value)} />}</UIProvider>)
       window.providers(true)
     `, resolveDir: import.meta.dirname, loader: 'jsx' },
-    plugins: [accountClientPlugin(checkSource), preferencesClientPlugin(checkSource)], write: false, bundle: true, outdir: 'out',
+    plugins: [accountClientPlugin(checkSource)], write: false, bundle: true, outdir: 'out',
     platform: 'browser', format: 'iife', minify: true, loader: { '.ttf': 'file', '.woff2': 'file' },
   })
   const script = result.outputFiles.find(file => file.path.endsWith('.js')).text
@@ -59,7 +58,7 @@ test('One page holds the default model, every engine with its models, and the ke
   let companion = { enabled: false }
   let codex = { state: 'disconnected' }
   let opencode = { state: 'connected', version: '2.6.7', account: false, names: [], usage: null, ownConfig: false, failure: null }
-  let pi = { state: 'missing', installable: true, failure: null }
+  let pi = { state: 'missing', installable: true, node: { version: '24.9.0', ready: true }, failure: null }
   let chosen = null
   let favorites = []
   const official = model => ({ engine: 'dsh', provider: 'deepseek-official', model })
@@ -165,7 +164,7 @@ test('One page holds the default model, every engine with its models, and the ke
   // The Vora credits wear the account's picture.
   await until(() => find('[data-sources=keys] .vora-account-picture')?.src === source)
   await until(() => document.querySelectorAll('[data-engine]').length === 5)
-  assert.deepEqual([...document.querySelectorAll('[data-engine]')].map(row => row.dataset.engine), ['codex', 'antigravity', 'opencode', 'dsh', 'pi'])
+  assert.deepEqual([...document.querySelectorAll('[data-engine]')].map(row => row.dataset.engine), ['dsh', 'opencode', 'codex', 'antigravity', 'pi'])
   const harness = () => find('[data-engine=dsh]')
   await until(() => harness().querySelector('.setting-status').textContent === '要登录')
   assert.match(harness().textContent, /内置，登录 DeepSeek 账号或填写密钥后可用/)
@@ -224,7 +223,7 @@ test('One page holds the default model, every engine with its models, and the ke
   const piRow = () => find('[data-engine=pi]')
   ;[...piRow().querySelectorAll('button')].find(node => node.textContent === '安装').click()
   await until(() => piRow().textContent.includes('已安装') && piRow().textContent.includes('在下方选择由它运行的密钥'))
-  assert.ok(!piRow().querySelector('button'), 'nothing to disconnect or set')
+  assert.ok(!piRow().querySelector('button:not(.vora-help)'), 'nothing to disconnect or set')
   const [, available] = await options()
   available.focus()
   available.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }))
@@ -268,7 +267,7 @@ test('One page holds the default model, every engine with its models, and the ke
   window.providers(true)
   await until(() => harness()?.textContent.includes('内置，DeepSeek 账号余额 ¥ 10.00，运行 1 个密钥'))
   assert.equal(document.querySelectorAll('[data-sources=keys] .setting-item').length, 2)
-  harness().querySelector('.setting-item-head').click()
+  harness().querySelector('.setting-item-toggle').click()
   // A long list shows its first eight and folds the rest; the key's models stay with the key.
   await until(() => harness().querySelectorAll('[data-model]').length === 8)
   assert.match(harness().querySelector('.model-list header').textContent, /可用模型10 个/)
@@ -291,22 +290,22 @@ test('One page holds the default model, every engine with its models, and the ke
   await until(() => !find('.vora-account-picture'))
   await click('恢复使用')
   await until(() => defaultError() === 'DeepSeek API 现在不可用，先用 GPT')
-  ;(await until(() => find('[data-engine=codex] button.setting-item-head'))).click()
+  ;(await until(() => find('[data-engine=codex] .setting-item-toggle'))).click()
   await until(() => find('[data-engine=codex] [data-model=gpt] small')?.textContent === '快速实惠，适合简单任务')
   ;(await until(() => find('[data-engine=codex] [role=switch]'))).click()
   await until(() => codex.ownConfig)
-  await click('断开')
+  ;[...find('[data-engine=codex]').querySelectorAll('button')].find(node => node.textContent === '断开').click()
   await until(() => defaultError() === 'DeepSeek API 现在不可用，请换一个模型')
   assert.equal(codex.state, 'disconnected')
   // OpenCode runs without an account too: signing in is offered in its details, with the code to confirm in the browser.
   const row = text => [...document.querySelectorAll('[data-sources=engines] .setting-item')].find(item => item.textContent.includes('OpenCode') && item.textContent.includes(text))
-  ;(await until(() => row('现在只有免费模型'))).querySelector('button.setting-item-head').click()
+  ;(await until(() => row('正在用免费模型'))).querySelector('.setting-item-toggle').click()
   ;(await until(() => [...row('OpenCode 账号')?.querySelectorAll('button') ?? []].find(node => node.textContent === '登录'))).click()
   await until(() => row('在浏览器里确认代码 HX-42…'))
   assert.deepEqual(sent('partners/engines/opencode/start')[0][1], { task: 'login' })
   const listed = sent('preferences/default-model').length
   opencode = { ...opencode, state: 'connected', step: null, account: true, names: ['OpenCode'], usage: [{ label: '5 小时额度', usedPercent: 12.5, resetsAt: null }] }
-  ;(await until(() => row('已接入 OpenCode')?.querySelector('button.setting-item-head'))).click()
+  ;(await until(() => row('已接入 OpenCode')?.querySelector('.setting-item-toggle'))).click()
   await until(() => row('5 小时额度'))
   assert.ok(!row('OpenCode 账号'))
   assert.ok(sent('preferences/default-model').length > listed, 'what the account adds is read')

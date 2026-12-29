@@ -1,4 +1,4 @@
-// The partners' tools for the board (docs/dsh-plugin/task-board.md, 伙伴的工具).
+// The partners' tools for the board (docs/features/task-board.md, 伙伴的工具).
 //
 // A partner sees the board only when it asks, and what it may change is its
 // own: the tasks it does, gave out or found. What the user gave out is the

@@ -36,7 +36,7 @@ async function bundledDialogs(directory) {
 // (apps/client/conversation/Actions.jsx): it opens the dialogs and takes the same callbacks.
 export async function checkSettingsClient() {
   const isolation = createCheckEnvironment('check-partner-settings-client')
-  const runtime = await settingsRuntime(join(isolation.pluginsHome, 'assistant'))
+  const runtime = await settingsRuntime(join(isolation.dataHome, 'assistant'))
   const { registry, conductor, engine, engines, connectors, rpc, registered } = runtime
   const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', { url: 'http://127.0.0.1:19431/', pretendToBeVisual: true })
   installDom(dom)

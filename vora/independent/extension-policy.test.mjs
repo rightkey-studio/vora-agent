@@ -16,7 +16,7 @@ registerHooks({
 })
 const { reconcileBaseLayers, verifiedLayers } = await import('./extension-policy.mjs')
 
-const BASE = ['@deepseek-ai/dsh-base', '@dsh-plugins/vora-host']
+const BASE = ['@deepseek-ai/dsh-base', '@vora/host']
 const MANIFEST = {
   dsh: { profile: { bundles: BASE } },
   dependencies: { '@deepseek-ai/dsh': '0.0.0' },

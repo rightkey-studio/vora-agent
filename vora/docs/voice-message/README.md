@@ -54,9 +54,10 @@ Qwen3-TTS 0.6B CustomVoice（Q5_K），由 speech.cpp 在单独的进程里运�
 - **对外开放前要解决**：四个预设的录音来源和商用授权没有逐个说明，接入时登记到版权清单。
 - **还没验证**：Windows、8 GB 内存的电脑、断网全新安装。
 
-声音存成 WAV，和伙伴的其他文件放在一起，清空聊天记录或删除伙伴时一起删。代码：工具在 `packages/partners/core/engine/voice-message.js`，合成和存放在 `apps/host/voice/messages.mjs`，合成进程在 `packages/speech/speaker.mjs`，界面在 `apps/client/talk/Voice.jsx` 和 `apps/client/voice/VoicePicker.jsx`。
+声音存成 WAV，和伙伴的其他文件放在一起，清空聊天记录或删除伙伴时一起删。代码：工具在 `packages/partners/core/engine/voice-message.js`，合成和存放在 `apps/host/voice/messages.mjs`，发给手机前的压缩在 `apps/host/voice/small.mjs`，合成进程在 `packages/speech/speaker.mjs`，界面在 `apps/client/talk/Voice.jsx` 和 `apps/client/voice/VoicePicker.jsx`。
 
-## 分两批
+## 分批
 
 1. 私聊：工具、合成进程、下载卡片、语音气泡、音色设置。
-2. 群聊和手机。手机上先显示文字，不会漏掉内容。
+2. 手机上的私聊：播放、已听、转文字，规则见[手机上的聊天](../mobile-chat/README.md#语音)。没有声音时显示文字，手机上不提供下载模型。
+3. 群聊，还没做。

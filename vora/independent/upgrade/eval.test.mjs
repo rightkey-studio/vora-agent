@@ -381,7 +381,7 @@ test('verify.mjs supports explicit candidate engine version without mutating pro
   profilePkg.dependencies['@deepseek-ai/dsh'] = candidateEngine
   writeFile(profilePkgPath, profilePkg)
 
-  const hostPkgPath = join(profile, 'node_modules/@dsh-plugins/vora-host/package.json')
+  const hostPkgPath = join(profile, 'node_modules/@vora/host/package.json')
   const hostPkg = JSON.parse(readFileSync(hostPkgPath, 'utf8'))
   for (const dep of Object.keys(hostPkg.dependencies)) hostPkg.dependencies[dep] = candidateEngine
   writeFile(hostPkgPath, hostPkg)

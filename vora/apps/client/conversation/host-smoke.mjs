@@ -256,7 +256,7 @@ if (stage) {
           CODEX_STUB_LOG: join(root, 'stub.log'), CODEX_STUB_MODE: 'ready',
           SystemRoot: process.env.SystemRoot, HOME: root, USERPROFILE: root,
           TMPDIR: join(root, 'tmp'), TEMP: join(root, 'tmp'), TMP: join(root, 'tmp'), APPDATA: root, LOCALAPPDATA: root, CODEX_HOME: join(root, '.codex'),
-          DSH_HOME: join(root, 'home'), DSH_PLUGINS_HOME: join(root, 'plugins'), DSH_VORA_PROVIDER: 'mock' },
+          DSH_HOME: join(root, 'home'), VORA_DATA_HOME: join(root, 'data'), DSH_VORA_PROVIDER: 'mock' },
       })
       if (proc.error) throw proc.error
       assert.equal(proc.status, 0)

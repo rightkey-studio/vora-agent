@@ -52,11 +52,17 @@ try {
   assert.deepEqual(await effortsOf('claude-sonnet-5-5'), { efforts: ['low', 'medium', 'high'].map(id => ({ id, name: id })), defaultEffort: 'medium' })
   assert.deepEqual(await engine.describeModel({ provider: 'opencode', model: 'big-pickle' }), { efforts: [] })
   assert.ok(existsSync(join(dataDir, 'models.json')))
+  const pickle = { provider: 'opencode', id: 'big-pickle', free: true }, flash = { provider: 'opencode', id: 'deepseek-v4.1-flash-free', free: true }, bought = { provider: 'opencode', id: 'glm-6' }
+  const startsOn = (models, current) => engine.defaultOf({ models, current: current && { provider: 'opencode', model: current } }).model
+  assert.equal(startsOn([pickle, flash], 'big-pickle'), flash.id, 'of the free models, the one that keeps nothing')
+  assert.equal(startsOn([pickle, flash]), flash.id)
+  assert.equal(startsOn([pickle], 'big-pickle'), pickle.id, 'until OpenCode offers it no more')
+  assert.equal(startsOn([pickle, flash, bought], 'glm-6'), bought.id, 'what the user pays for stays')
   const [server] = log.spawned()
   assert.deepEqual(server.args, ['serve', '--stdio', '--port', '0'])
   assert.deepEqual([server.configDir, server.projectConfig, server.config], [join(dataDir, 'config'), false, { update: 'disable', automations: false, experimental: { todo: true } }], 'apart from the user’s own setup')
 
-  registry = new PartnerRegistry(join(isolation.pluginsHome, 'assistant'))
+  registry = new PartnerRegistry(join(isolation.dataHome, 'assistant'))
   const route = { engine: OPENCODE_ENGINE_ID, provider: 'opencode', model: 'team/glm-6' }
   const partner = registry.create({ name: 'hx-test-引', soul: 'hx-SOUL：说话简短。\n', capabilities: { models: [{ ...route, provider: 'anthropic', model: 'claude-haiku-5', reasoningEffort: 'high' }] } })
   registry.user.update({ about: 'hx-USER：在上海。' })

@@ -115,7 +115,7 @@ export class AntigravityHost {
 
   /** Starts the process on first use, and again after it exited. */
   start() {
-    if (this.closed) return Promise.reject(new EngineError('engine-closed', 'Antigravity 已关闭'))
+    if (this.closed) return Promise.reject(new EngineError('engine-closed', 'Antigravity CLI 已关闭'))
     this.starting ??= this.open().catch(error => {
       this.starting = null
       throw error

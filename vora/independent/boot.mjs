@@ -12,7 +12,7 @@ export async function start({ home, port = 0 }) {
   if (!isAbsolute(home) || (process.env.DSH_HOME && process.env.DSH_HOME !== home)) throw Error('Unexpected DSH_HOME')
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error('Invalid port')
   process.env.DSH_HOME = home
-  process.env.DSH_PLUGINS_HOME ??= join(home, 'plugins')
+  process.env.VORA_DATA_HOME ??= join(home, 'data')
   const manifest = read(installAnchor)
   const engine = read(join(import.meta.dirname, 'node_modules/@deepseek-ai/dsh/package.json'))
   if (engine.version !== manifest.dependencies[engine.name]) throw Error('Incompatible DSH version')

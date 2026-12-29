@@ -2,8 +2,10 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 
-// Each variable and the directory under the user's home that holds the real data it names.
-const REAL_DIRECTORIES = Object.freeze({ DSH_HOME: '.dsh', DSH_PLUGINS_HOME: '.dsh-plugins' })
+const VARIABLES = ['DSH_HOME', 'VORA_DATA_HOME']
+// What holds real data under the user's home: the product home with its data, where the data was up to 0.1.13, and the
+// home of a DSH of the user's own.
+const REAL_DIRECTORIES = ['.vora-agent', '.dsh-plugins', '.dsh']
 
 // Resolves a path the way the OS will when it is used (KB-203). The longest
 // existing prefix goes through realpath(3), so links, `..` after a link and
@@ -35,7 +37,7 @@ function locateVariable(name, value) {
 }
 
 function realRoots(home) {
-  return Object.fromEntries(Object.entries(REAL_DIRECTORIES).map(([name, directory]) => [name, locate(join(home, directory))]))
+  return REAL_DIRECTORIES.map(directory => locate(join(home, directory)))
 }
 
 const sameDirectory = (a, b) => a.dev === b.dev && a.ino === b.ino
@@ -64,42 +66,42 @@ const display = located => join(located.existing, ...located.missing)
 
 // For scripts that run against the caller's copy, such as Host and Desktop
 // launches: both variables must be set, and neither may be or lie inside the
-// user's real ~/.dsh or ~/.dsh-plugins.
+// user's real directories.
 export function assertIsolatedEnvironment({ env = process.env, home = homedir() } = {}) {
   const roots = realRoots(home)
   const copy = {}
-  for (const name of Object.keys(REAL_DIRECTORIES)) {
+  for (const name of VARIABLES) {
     if (!env[name]) throw Error(`隔离环境：${name} 必须设置为本项目副本的绝对路径`)
     const target = locateVariable(name, env[name])
-    for (const [owner, root] of Object.entries(roots)) {
-      if (isWithin(target, root)) throw Error(`隔离环境：${name}（${env[name]}）位于用户真实的 ${owner}（${display(root)}）之内，拒绝运行`)
+    for (const root of roots) {
+      if (isWithin(target, root)) throw Error(`隔离环境：${name}（${env[name]}）位于用户真实的数据目录 ${display(root)} 之内，拒绝运行`)
     }
     copy[name] = display(target)
   }
-  return { dshHome: copy.DSH_HOME, pluginsHome: copy.DSH_PLUGINS_HOME }
+  return { dshHome: copy.DSH_HOME, dataHome: copy.VORA_DATA_HOME }
 }
 
 // For checks, which never use the caller's directories: every run builds a
-// fresh copy under the system temp directory with dsh/ and plugins/, and
+// fresh copy under the system temp directory with dsh/ and data/, and
 // points both variables at it before any product module is loaded. A caller
-// whose variable names the user's real ~/.dsh or ~/.dsh-plugins is refused.
+// whose variable names one of the user's real directories is refused.
 // Any other value is replaced, including the scratch folders the plugin
-// maintenance sandbox creates inside ~/.dsh-plugins (`maintenance-runner.js`).
+// maintenance sandbox creates inside the data directory (`maintenance-runner.js`).
 export function createCheckEnvironment(prefix, { env = process.env, home = homedir(), parent = tmpdir() } = {}) {
   const roots = realRoots(home)
-  for (const name of Object.keys(REAL_DIRECTORIES)) {
+  for (const name of VARIABLES) {
     if (!env[name]) continue
     const target = locateVariable(name, env[name])
-    for (const [owner, root] of Object.entries(roots)) {
-      if (isSame(target, root)) throw Error(`隔离环境：${name}（${env[name]}）就是用户真实的 ${owner}（${display(root)}），检查拒绝运行`)
+    for (const root of roots) {
+      if (isSame(target, root)) throw Error(`隔离环境：${name}（${env[name]}）就是用户真实的数据目录 ${display(root)}，检查拒绝运行`)
     }
   }
   const root = realpathSync.native(mkdtempSync(join(parent, `${prefix}-`)))
-  const copy = { root, dshHome: join(root, 'dsh'), pluginsHome: join(root, 'plugins') }
+  const copy = { root, dshHome: join(root, 'dsh'), dataHome: join(root, 'data') }
   mkdirSync(copy.dshHome, { mode: 0o700 })
-  mkdirSync(copy.pluginsHome, { mode: 0o700 })
+  mkdirSync(copy.dataHome, { mode: 0o700 })
   env.DSH_HOME = copy.dshHome
-  env.DSH_PLUGINS_HOME = copy.pluginsHome
+  env.VORA_DATA_HOME = copy.dataHome
   // DSH also reads shared agent skills from ~/.agents; a check sees none of the user's.
   env.DSH_AGENTS_HOME = join(root, 'agents')
   return { ...copy, remove: () => rmSync(root, { recursive: true, force: true }) }

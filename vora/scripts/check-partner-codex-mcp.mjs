@@ -76,7 +76,7 @@ try {
   engine = new CodexEngine({ binaryPath: program, env: { ...process.env, CODEX_STUB_MODE: 'ready', CODEX_STUB_LOG: log } })
   assert.equal(engine.tools.server, null, 'constructing the engine listens on nothing')
 
-  registry = new PartnerRegistry(join(isolation.pluginsHome, 'assistant'))
+  registry = new PartnerRegistry(join(isolation.dataHome, 'assistant'))
   const route = { engine: CODEX_ENGINE_ID, provider: 'codex', model: 'gpt-5.5-codex' }
   const jia = registry.create({ name: 'hx-甲', soul: 'hx-SOUL：你是甲。\n', capabilities: { models: [route] } })
   const yi = registry.create({ name: 'hx-乙', soul: 'hx-SOUL：你是乙。\n', capabilities: { models: [route] } })

@@ -1,6 +1,6 @@
 # 独立客户端更新机制方案
 
-**状态**　负责人已决定（2026-12-18），第 1–3 步完成；第 4 步的代码在 2026-12-25 完成，还差一台开着 Gatekeeper 的 Mac 上的实测。实施完成后，结论并入[系统架构](../architecture/system-architecture.md)和[更新与更新日志](../../dsh-plugin/updates.md)，本文改写为实现文档。
+**状态**　负责人已决定（2026-12-18），第 1–3 步完成；第 4 步的代码在 2026-12-25 完成，还差一台开着 Gatekeeper 的 Mac 上的实测。实施完成后，结论并入[系统架构](../architecture/system-architecture.md)和[更新与更新日志](../../features/updates.md)，本文改写为实现文档。
 
 ## 结论
 

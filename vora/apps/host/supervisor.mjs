@@ -16,8 +16,8 @@ const uncertain = operation => /\/(send|steer|create|save|respond|interrupt|comp
  * A Host that exits is started again at most three times in a row; one that ran for `stableMs` starts the count anew, so
  * exits days apart do not add up in an app that is never quit.
  */
-export function createSupervisor({ runtime, home, pluginsHome = join(home, 'plugins'), emit = () => {}, onInterface, desktop, testMode = false, stableMs = 5 * 60_000 }) {
-  if (!isAbsolute(runtime) || !isAbsolute(home) || !isAbsolute(pluginsHome)) throw failure('invalid-home')
+export function createSupervisor({ runtime, home, dataHome = join(home, 'data'), emit = () => {}, onInterface, desktop, testMode = false, stableMs = 5 * 60_000 }) {
+  if (!isAbsolute(runtime) || !isAbsolute(home) || !isAbsolute(dataHome)) throw failure('invalid-home')
   let state = 'stopped'
   let child, ready, stopped, generation, restart, stable
   let capabilities = []
@@ -33,7 +33,7 @@ export function createSupervisor({ runtime, home, pluginsHome = join(home, 'plug
     if (child) return Promise.reject(failure('host-closing'))
     clearTimeout(restart)
     mkdirSync(home, { recursive: true, mode: 0o700 })
-    const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', VORA_LOCAL_AUTH_COMPLETION: '1', DSH_HOME: home, DSH_PLUGINS_HOME: pluginsHome }
+    const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', VORA_LOCAL_AUTH_COMPLETION: '1', DSH_HOME: home, VORA_DATA_HOME: dataHome }
     for (const key of ['NODE_OPTIONS', 'NODE_PATH', 'VORA_DESKTOP_TEST', 'DSH_CLIENT_VERSION', 'DSH_PRIMARY_RUNTIME']) delete env[key]
     if (testMode) env.DSH_VORA_PROVIDER = 'mock'
     const worker = fork(join(import.meta.dirname, 'child.mjs'), [], {

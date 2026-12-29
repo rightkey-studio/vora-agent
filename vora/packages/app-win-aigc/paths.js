@@ -14,6 +14,7 @@ import {
 import { randomBytes } from 'node:crypto'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { resolveDataHome } from '../data-home/index.mjs'
 import { WinAigcError, isPlainObject } from './errors.js'
 
 export const HOME = homedir()
@@ -30,15 +31,12 @@ export const SETTING_KEYS = Object.freeze(Object.keys(SETTING_DEFAULTS))
 const SETTING_MAX_LENGTH = 4096
 
 /**
- * @param {string} [pluginsRoot] Shared plugins/app root; defaults to `DSH_PLUGINS_HOME` or `~/.dsh-plugins`.
- * @returns {{ pluginsRoot: string, dataDir: string }} Absolute root and the App data directory under it.
+ * @param {string} [dataHome] The product's data directory.
+ * @returns {{ dataHome: string, dataDir: string }} Absolute root and the App data directory under it.
  */
-export function resolveDataDir(pluginsRoot = process.env.DSH_PLUGINS_HOME) {
-  if (pluginsRoot !== undefined && (!pluginsRoot.trim() || !isAbsolute(pluginsRoot))) {
-    throw new Error('DSH_PLUGINS_HOME must be an absolute directory')
-  }
-  const root = resolve(pluginsRoot ?? join(HOME, '.dsh-plugins'))
-  return { pluginsRoot: root, dataDir: join(root, 'win-aigc') }
+export function resolveDataDir(dataHome) {
+  const root = resolveDataHome(dataHome)
+  return { dataHome: root, dataDir: join(root, 'win-aigc') }
 }
 
 export function expandHome(value, home = HOME) {
@@ -162,14 +160,14 @@ export function writeSettings(dataDir, values) {
 }
 
 /**
- * Adopt settings saved by the earlier 本地生成 plugin (`<pluginsRoot>/config.json` → `win-aigc`)
+ * Adopt settings saved by the earlier 本地生成 plugin (`<dataHome>/config.json` → `win-aigc`)
  * the first time the App starts, so a configured Windows machine keeps its engine paths.
  */
-export function adoptPluginSettings({ pluginsRoot, dataDir }) {
+export function adoptPluginSettings({ dataHome, dataDir }) {
   if (existsSync(settingsFile(dataDir))) return
   let section
   try {
-    const parsed = JSON.parse(readFileSync(join(pluginsRoot, 'config.json'), 'utf8'))
+    const parsed = JSON.parse(readFileSync(join(dataHome, 'config.json'), 'utf8'))
     section = isPlainObject(parsed) ? parsed['win-aigc'] : undefined
   } catch {
     // No readable plugin configuration: the App starts from defaults.

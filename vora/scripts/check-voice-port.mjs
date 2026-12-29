@@ -23,7 +23,7 @@ try {
   const { VoicePort, conclusion, VOICE_RESULT_MAX_LENGTH } = await import('../packages/partners/core/engine/voice-port.js')
   const { buildHandoff } = await import('../packages/partners/core/engine/handoff.js')
   const engine = scriptedEngine({ steer: true })
-  const registry = new PartnerRegistry(join(isolation.pluginsHome, 'assistant'))
+  const registry = new PartnerRegistry(join(isolation.dataHome, 'assistant'))
   const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: engine.id }, rules: () => ({ partnerPersona: '', partnerMemory: '' }), report: () => {} })
   const voice = new VoicePort({ registry, conductor })
 
@@ -45,7 +45,7 @@ try {
   assert.equal(voice.recordCall({ partnerId: eva.id, id: 's1:user:1', lines: [{ role: 'user', text: '早上好' }] }), false, 'recording the same stretch again changes nothing')
   assert.equal(voice.recordCall({ partnerId: eva.id, id: 's1:user:9', lines: [{ role: 'user', text: '   ' }] }), false, 'a stretch without words is not recorded')
   const note = rows().find(row => row.role === 'notice')
-  assert.deepEqual([note.clientId, note.source, note.content], ['voice-call:s1:user:1', 'dsh-call', { kind: 'voice-call', lines: [{ role: 'user', text: '早上好' }, { role: 'assistant', text: '早，今天想先做什么？' }] }])
+  assert.deepEqual([note.clientId, note.source, note.content], ['voice-call:s1:user:1', 'voice-call', { kind: 'voice-call', lines: [{ role: 'user', text: '早上好' }, { role: 'assistant', text: '早，今天想先做什么？' }] }])
   assert.equal(voice.recordCall({ partnerId: eva.id, id: 's1:user:2', lines: [{ role: 'user', text: '帮我看看今天有什么事' }, { role: 'assistant', text: '我看一下' }] }), true)
 
   // An idle Vora takes the task as a new turn; the reply of that turn is the result.

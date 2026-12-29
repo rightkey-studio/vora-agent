@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createVoiceMessages, LEVELS, levelsOf, wave } from './messages.mjs'
+import { makeSmall } from './small.mjs'
 
 const SOUND = Int16Array.from({ length: 24_000 }, (_, index) => index < 12_000 ? 1000 : -2000)
 
-function setUp(t, { ready = true, program = 'speech' } = {}) {
+function setUp(t, { ready = true, program = 'speech', small = null } = {}) {
   const home = mkdtempSync(join(tmpdir(), 'vora-spoken-')), events = [], rows = new Map(), asked = []
   t.after(() => rmSync(home, { recursive: true, force: true }))
   const world = { say: async () => SOUND, sound: true }
@@ -20,7 +21,7 @@ function setUp(t, { ready = true, program = 'speech' } = {}) {
   }
   const speaker = { speak: request => { asked.push(request); return world.say(request) }, close: async () => world.stop?.() }
   const port = { message: (chatId, id) => rows.get(chatId + id) ?? null, folder: chatId => join(home, chatId) }
-  const messages = createVoiceMessages({ home, port, program, model, speaker, emit: event => events.push(event) })
+  const messages = createVoiceMessages({ home, port, program, model, speaker, small, emit: event => events.push(event) })
   const add = (chatId, id, text = '在呢。', who = 'serena') => {
     mkdirSync(join(home, chatId), { recursive: true })
     const row = { id, content: { text, spoken: { speaker: who, language: 'zh' } } }
@@ -47,6 +48,29 @@ test('a message is made as it comes and kept: its sound, how long and how loud i
   assert.deepEqual([mediaType, Buffer.from(audio)], ['audio/wav', wave(SOUND)])
   await messages.request('voice/message/heard', { chatId: 'p', id: 'a' })
   assert.equal((await view('a')).heard, true)
+})
+
+test('a phone gets a smaller sound, and the whole one where none can be made', async t => {
+  let fails = false
+  const { messages, add, phases, until } = setUp(t, { small: async () => { if (fails) throw new Error('no'); return { audio: Uint8Array.of(1), mediaType: 'audio/mp4' } } })
+  messages.saw('p', add('p', 'a'))
+  await until(() => phases('a').includes('ready'))
+  const type = async payload => (await messages.request('voice/message/audio', { chatId: 'p', id: 'a', ...payload })).mediaType
+  assert.deepEqual([await type({ small: true }), await type({})], ['audio/mp4', 'audio/wav'])
+  fails = true
+  assert.equal(await type({ small: true }), 'audio/wav')
+})
+
+test('the system makes a sound a tenth of its size and leaves nothing beside it', { skip: !makeSmall }, async t => {
+  const folder = mkdtempSync(join(tmpdir(), 'vora-small-'))
+  t.after(() => rmSync(folder, { recursive: true, force: true }))
+  const whole = wave(Int16Array.from({ length: 240_000 }, (_, index) => 8000 * Math.sin(index / 20)))
+  writeFileSync(join(folder, 'a.wav'), whole)
+  const { audio, mediaType } = await makeSmall(join(folder, 'a.wav'))
+  assert.equal(mediaType, 'audio/mp4')
+  assert.equal(Buffer.from(audio.subarray(4, 8)).toString(), 'ftyp')
+  assert.ok(audio.length < whole.length / 8, String(audio.length))
+  assert.deepEqual(readdirSync(folder), ['a.wav'])
 })
 
 test('without the model it waits, and is made once the model was downloaded', async t => {

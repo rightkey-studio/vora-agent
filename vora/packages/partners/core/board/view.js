@@ -1,4 +1,4 @@
-// Where every task of the board stands (docs/dsh-plugin/task-board.md, 状态怎么推导),
+// Where every task of the board stands (docs/features/task-board.md, 状态怎么推导),
 // worked out from the conversations and the groups' work each time it is asked
 // for. Nothing here is written down, so nothing here can be out of date.
 //
@@ -19,7 +19,7 @@ const doing = now => ({ column: 'doing', now: { ...NOW, ...now } })
 const busy = state => ({ ...state, busy: true })
 
 /**
- * @typedef {object} BoardTask - docs/dsh-plugin/task-board.md, 任务的样子.
+ * @typedef {object} BoardTask - docs/features/task-board.md, 任务的样子.
  */
 
 /** One look at the whole board. What it read of the queues and requests holds for that look only. */

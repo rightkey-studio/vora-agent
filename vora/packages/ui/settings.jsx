@@ -109,28 +109,28 @@ export function Slider({ label, unit = '', value, min, max, step = 1, track, onC
 
 /**
  * One object in a list of like objects (U-090): mark, name, status and one fixed action. Clicking anywhere on the row
- * except the action opens `children` in place.
+ * except the action and the help opens `children` in place.
  * @param {object} props `status` is `[text, tone]` with tone `ok | off | warn | error`; `action` is
- * `{ label, run, busy, disabled, hint }` or a rendered control.
+ * `{ label, run, busy, disabled, hint }` or a rendered control. `help` is a question mark after the name.
  */
-export function SettingItem({ mark, name, sub, status, action, children, open: controlled, onOpenChange, label, ...props }) {
+export function SettingItem({ mark, name, help, sub, status, action, children, open: controlled, onOpenChange, label, ...props }) {
   const [own, setOwn] = useState(false)
   const id = useId()
   const expandable = children != null && children !== false
   const open = expandable && (controlled ?? own)
   const head = <>
     {mark && <span className="setting-item-mark" aria-hidden="true">{mark}</span>}
-    <span className="setting-text"><span className="setting-item-name"><span>{name}</span>{expandable && <Icon name="chevronDown" size={14} className="setting-item-chevron" />}</span>{sub && <small>{sub}</small>}</span>
+    <span className="setting-text"><span className="setting-item-name"><span id={id + '-name'}>{name}</span>{help}{expandable && <Icon name="chevronDown" size={14} className="setting-item-chevron" />}</span>{sub && <small>{sub}</small>}</span>
   </>
+  const toggle = { type: 'button', 'aria-label': label, 'aria-expanded': open, 'aria-controls': id, onClick: () => { setOwn(!open); onOpenChange?.(!open) } }
   const control = action && !React.isValidElement(action)
     ? <Button className="setting-item-button" busy={action.busy} aria-disabled={action.disabled || undefined}
       onClick={() => action.run()}>{action.label}</Button> : action
   return <div className="setting-item" data-open={open || undefined} {...props}>
     <div className="setting-item-row" data-expandable={expandable || undefined}>
-      {expandable
-        ? <button type="button" className="setting-item-head" aria-label={label} aria-expanded={open} aria-controls={id}
-          onClick={() => { setOwn(!open); onOpenChange?.(!open) }}>{head}</button>
-        : <div className="setting-item-head">{head}</div>}
+      {expandable && !help ? <button {...toggle} className="setting-item-head">{head}</button>
+        // A button cannot hold another: beside a question mark, the one that opens the row lies under it.
+        : <div className="setting-item-head">{head}{expandable && <button {...toggle} className="setting-item-toggle" aria-labelledby={label ? undefined : id + '-name'} />}</div>}
       {status && <span className="setting-status" data-tone={status[1]}><i aria-hidden="true" />{status[0]}</span>}
       {control && <span className="setting-item-action">{action.hint ? <Tooltip label={action.hint}>{control}</Tooltip> : control}</span>}
     </div>

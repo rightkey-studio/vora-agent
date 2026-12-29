@@ -7,11 +7,12 @@ import { WorkMode } from '../plugins/WorkMode.jsx'
 import { Button } from '../../../packages/ui/index.jsx'
 import { SettingItem, SettingRow } from '../../../packages/ui/settings.jsx'
 import { ModelLogo } from '../../../packages/partners/ui/icons.js'
+import { EngineAbout } from './About.jsx'
 import { ModelList, ModelSources } from './ModelList.jsx'
 
 const labels = {
   zh: {
-    builtin: '内置', needs: '内置，登录 DeepSeek 账号或填写密钥后可用', runs: n => `运行 ${n} 个密钥`, join: '，',
+    builtin: '内置', needs: '已内置，登录 DeepSeek 账号或填写密钥后可用', runs: n => `运行 ${n} 个密钥`, join: '，',
     balance: value => `DeepSeek 账号余额 ${value}`, signedIn: '已登录 DeepSeek 账号', unread: 'DeepSeek 账号余额暂时读不到',
     finding: '正在读取…', reading: '读取中', connected: '已连接', signIn: '要登录', waiting: '等待浏览器授权', unfinished: '登录没有完成', stopped: '部分组件没启动',
     login: '登录', cancel: '取消', logout: '退出登录',
@@ -67,7 +68,7 @@ export function HarnessRow({ lang, notify, keys, busy, onPluginsChange }) {
     finally { setLeaving(false) }
   }
   const profile = state.profile && state.profile !== 'failed' ? state.profile : null
-  return <SettingItem data-engine="dsh" mark={mark} name="DeepSeek Harness" status={status} action={action}
+  return <SettingItem data-engine="dsh" mark={mark} name="DeepSeek Harness" help={<EngineAbout id="dsh" name="DeepSeek Harness" lang={lang} />} status={status} action={action}
     sub={!known ? t.finding : ready ? [t.builtin, ...about].join(t.join) : t.needs}>
     <StoppedComponents {...{ lang, notify }} rows={plugins.stopped} />
     {signedIn && <SettingRow label={t.account} hint={[profile?.name ?? profile?.contact, bonus && t.bonus(bonus)].filter(Boolean).join(t.join)}>

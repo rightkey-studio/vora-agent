@@ -3,15 +3,16 @@
 // keys the user gave it in Settings → Model engines, never on what its own `/login`
 // keeps, so its folder here is Vora's and the user's own Pi stays as it is.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { delimiter, dirname, join, win32 } from 'node:path'
+import { delimiter, dirname, isAbsolute, join, win32 } from 'node:path'
 import { resolveCodexProxyEnv } from '../codex/proxy.js'
-import { INSTALL_TIMEOUT_MS, downloadScript, findProgram, installWithScript, programVersion, runTask, stepWords, versionAtLeast } from '../engine/program-cli.js'
+import { INSTALL_TIMEOUT_MS, downloadScript, findProgram, installWithScript, parseVersion, programVersion, runTask, stepWords, versionAtLeast } from '../engine/program-cli.js'
 
 // The commands and events of its RPC mode, and what an extension may register, were read and checked in this release.
 export const PI_MINIMUM_VERSION = '1.10.0'
 export const PI_INSTALL_SCRIPT_URL = 'https://pi.dev/install.sh'
+export const PI_NODE_MINIMUM = '22.19.0'
 export const PI_NODE_MISSING = '需要先安装 Node.js 22.19 或更高版本'
 
 const PACKAGE = ['node_modules', '@earendil-works', 'pi-coding-agent', 'dist', 'bundle', 'cli.js']
@@ -23,15 +24,57 @@ export function piInstallLocations({ platform = process.platform, home = homedir
   return [join(home, '.pi', 'agent', 'bin', 'pi'), join(home, '.local', 'bin', 'pi'), ...(platform === 'darwin' ? ['/opt/homebrew/bin/pi', '/usr/local/bin/pi'] : ['/usr/local/bin/pi'])]
 }
 
-// The folders a Node.js outside a desktop app's PATH is in: Pi's own installer's, then the usual ones.
-const nodeFolders = (env, home = homedir()) => [join(env.XDG_DATA_HOME || join(home, '.local', 'share'), 'pi-node', 'current', 'bin'), '/opt/homebrew/bin', '/usr/local/bin']
+// The folders of a version manager that keeps each Node.js in one of its own, newest first.
+function versionFolders(root, inside) {
+  let names
+  try { names = readdirSync(root) } catch { return [] } // That manager is not here.
+  const versions = names.filter(name => parseVersion(name)).sort((a, b) => (versionAtLeast(a, parseVersion(b).join('.')) ? -1 : 1))
+  return versions.map(name => join(root, name, ...inside))
+}
 
-/** The environment with a Node.js to be found: `pi` and its installer are both run by one. */
-export function withNode(env, { platform = process.platform, beside = [] } = {}) {
-  if (platform === 'win32') return env
-  const known = (env.PATH ?? '').split(delimiter).filter(Boolean)
-  const added = [...beside, ...nodeFolders(env)].filter(path => !known.includes(path) && existsSync(path))
-  return { ...env, PATH: [...known, ...new Set(added)].join(delimiter) }
+// Where a Node.js outside a desktop app's PATH is: Pi's own installer's, the usual folders, then the version managers'.
+function nodeFolders({ env, home, platform }) {
+  if (platform === 'win32') return [
+    ...(env.LOCALAPPDATA && win32.isAbsolute(env.LOCALAPPDATA) ? [join(env.LOCALAPPDATA, 'pi-node', 'current')] : []),
+    ...(env.ProgramFiles ? [join(env.ProgramFiles, 'nodejs')] : []),
+  ]
+  const data = env.XDG_DATA_HOME || join(home, '.local', 'share')
+  return [
+    join(data, 'pi-node', 'current', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', join(home, '.local', 'bin'),
+    join(env.VOLTA_HOME || join(home, '.volta'), 'bin'),
+    ...versionFolders(join(env.NVM_DIR || join(home, '.nvm'), 'versions', 'node'), ['bin']),
+    ...[join(data, 'fnm'), join(home, 'Library', 'Application Support', 'fnm')].flatMap(root => versionFolders(join(root, 'node-versions'), ['installation', 'bin'])),
+    ...versionFolders(join(data, 'mise', 'installs', 'node'), ['bin']),
+    ...versionFolders(join(env.ASDF_DATA_DIR || join(home, '.asdf'), 'installs', 'nodejs'), ['bin']),
+  ]
+}
+
+/**
+ * The Node.js Pi and its installer run on, and the environment in which they find it. An older one that comes first on
+ * the PATH gives way to one Pi can run on.
+ * @param {NodeJS.ProcessEnv} env
+ * @param {{ platform?: NodeJS.Platform, home?: string, beside?: readonly string[] }} [options] - `beside`: folders to look in before the usual ones.
+ * @returns {Promise<{ env: NodeJS.ProcessEnv, version: string | null, ready: boolean }>} `version` is that of the one found, though Pi may need a newer one.
+ */
+export async function withNode(env, { platform = process.platform, home = homedir(), beside = [] } = {}) {
+  const windows = platform === 'win32'
+  const known = (env.PATH ?? (windows ? env.Path : '') ?? '').split(delimiter).filter(Boolean)
+  const added = [...beside, ...nodeFolders({ env, home, platform })].filter(path => !known.includes(path) && existsSync(path))
+  const folders = [...known, ...new Set(added)]
+  const holding = folders.filter(folder => isAbsolute(folder) && existsSync(join(folder, windows ? 'node.exe' : 'node')))
+  let version = null
+  let chosen = null
+  for (const folder of holding) {
+    const { version: found } = await programVersion(join(folder, windows ? 'node.exe' : 'node'), { env })
+    version ??= found
+    if (!versionAtLeast(found, PI_NODE_MINIMUM)) continue
+    version = found
+    chosen = folder
+    break
+  }
+  // Windows starts Pi by the path of its Node.js, and names the variable in its own way.
+  if (windows) return { env, version, ready: chosen !== null }
+  return { env: { ...env, PATH: [...(chosen !== null && chosen !== holding[0] ? [chosen] : []), ...folders].join(delimiter) }, version, ready: chosen !== null }
 }
 
 const readable = path => { try { return readFileSync(path, 'utf8').trim() } catch { return null } } // Not installed that way.
@@ -41,8 +84,7 @@ const readable = path => { try { return readFileSync(path, 'utf8').trim() } catc
  * the installer's current release, else npm's.
  */
 function findOnWindows(env, home) {
-  const local = env.LOCALAPPDATA && win32.isAbsolute(env.LOCALAPPDATA) ? [join(env.LOCALAPPDATA, 'pi-node', 'current', 'node.exe')] : []
-  const node = findProgram('node', { env, platform: 'win32', locations: [...local, ...(env.ProgramFiles ? [join(env.ProgramFiles, 'nodejs', 'node.exe')] : [])] })
+  const node = findProgram('node', { env, platform: 'win32', locations: nodeFolders({ env, home, platform: 'win32' }).map(folder => join(folder, 'node.exe')) })
   if (!node.found) return { found: false }
   const install = join(home, '.pi', 'agent', 'install')
   const release = readable(join(install, 'current-version'))
@@ -64,7 +106,7 @@ export function findPi({ env = process.env, platform = process.platform, home = 
 }
 
 /** The version of a `pi` found by findPi. */
-export const piVersion = ({ path, args }, { env = process.env } = {}) => programVersion(path, { env: withNode(env, { beside: [dirname(path)] }), args })
+export const piVersion = async ({ path, args }, { env = process.env } = {}) => programVersion(path, { env: (await withNode(env, { beside: [dirname(path)] })).env, args })
 
 // What the install script prints per step, as the settings row shows it.
 const installStep = stepWords([
@@ -72,23 +114,44 @@ const installStep = stepWords([
   ['installed successfully', '安装完成'],
 ])
 
-/** The installer stops without a Node.js and asks for one in a terminal, which it does not have here. */
-const explained = task => ({ ...task, done: task.done.then(result => (!result.ok && /Node\.js|npm is required/.test(result.message ?? '') ? { ...result, message: PI_NODE_MISSING } : result)) })
+/**
+ * Runs `start` in the environment with a Node.js in it.
+ * @param {{ env: NodeJS.ProcessEnv, beside?: readonly string[], start: (env: NodeJS.ProcessEnv) => import('../engine/program-cli.js').ProgramTask }} options
+ * @returns {import('../engine/program-cli.js').ProgramTask}
+ */
+function onNode({ env, beside, start }) {
+  let task = null
+  let cancelled = false
+  const done = withNode(env, { beside }).then(node => {
+    if (cancelled) return { ok: false, message: null }
+    task = start(node.env)
+    return task.done
+  })
+  return { done, cancel() { cancelled = true; task?.cancel() } }
+}
 
 /**
- * Installs `pi` with the official script (program-cli.js), into the user's own `~/.pi/agent`.
+ * Installs `pi` with the official script (program-cli.js), into the user's own `~/.pi/agent`. The script would install a
+ * Node.js only when asked in a terminal, so the settings row offers this with one there already.
  * @param {{ env?: NodeJS.ProcessEnv, platform?: NodeJS.Platform, onStep?: (step: string) => void, script?: (signal: AbortSignal) => Promise<string> }} [options] - `script` replaces the download, for checks.
  */
-export const startPiInstall = ({ env = process.env, script = downloadScript(PI_INSTALL_SCRIPT_URL, 'follow'), ...options } = {}) => explained(installWithScript({ ...options, env: withNode(env), script, stepOf: installStep }))
+export const startPiInstall = ({ env = process.env, script = downloadScript(PI_INSTALL_SCRIPT_URL, 'follow'), ...options } = {}) => onNode({ env, start: ready => installWithScript({ ...options, env: ready, script, stepOf: installStep }) })
 
 /** Pi's own update, which knows how it was installed. */
-export const startPiUpdate = ({ path, args }, { env = process.env } = {}) => runTask(path, [...args, 'update', 'self'], { env: withNode(env, { beside: [dirname(path)] }), timeoutMs: INSTALL_TIMEOUT_MS })
+export const startPiUpdate = ({ path, args }, { env = process.env } = {}) => onNode({ env, beside: [dirname(path)], start: ready => runTask(path, [...args, 'update', 'self'], { env: ready, timeoutMs: INSTALL_TIMEOUT_MS }) })
 
-/** The state of the user's Pi as the settings row shows it: `missing`, `outdated`, `unavailable` or `connected`, which here means ready for a key. Never throws. */
+/**
+ * The state of the user's Pi as the settings row shows it: `missing`, `outdated`, `unavailable` or `connected`, which
+ * here means ready for a key. Never throws. A missing one says which Node.js is there (`node.version`, null without
+ * one) and whether Pi runs on it (`node.ready`): installing that is the user's.
+ */
 export async function probePi({ located, env = process.env, platform = process.platform }) {
   const command = piInstallCommand(platform)
   const installable = platform !== 'win32'
-  if (!located.found) return { state: 'missing', command, installable }
+  if (!located.found) {
+    const { version, ready } = await withNode(env, { platform })
+    return { state: 'missing', command, installable, node: { version, ready, minimum: PI_NODE_MINIMUM } }
+  }
   const { path } = located
   const { version, message } = await piVersion(located, { env })
   if (!version) return { state: 'unavailable', path, version, message }
@@ -112,7 +175,8 @@ export const PI_SETUP_ENV = 'VORA_PI_SETUP'
  * The environment of a Pi process: none of the user's own Pi settings, and `setup` for bridge.js.
  * @param {{ env: NodeJS.ProcessEnv, dataDir: string, binaryPath: string, setup: object, platform?: NodeJS.Platform, home?: string }} options
  */
-export function piEnv({ env, dataDir, binaryPath, setup, platform = process.platform, home = homedir() }) {
+export async function piEnv({ env, dataDir, binaryPath, setup, platform = process.platform, home = homedir() }) {
   const own = Object.fromEntries(Object.entries(resolveCodexProxyEnv(env)).filter(([key]) => !key.startsWith('PI_')))
-  return { ...withNode(own, { platform, beside: [dirname(binaryPath)] }), PI_CODING_AGENT_DIR: piFolder(dataDir, { platform, home }), PI_OFFLINE: '1', [PI_SETUP_ENV]: JSON.stringify(setup) }
+  const node = await withNode(own, { platform, home, beside: [dirname(binaryPath)] })
+  return { ...node.env, PI_CODING_AGENT_DIR: piFolder(dataDir, { platform, home }), PI_OFFLINE: '1', [PI_SETUP_ENV]: JSON.stringify(setup) }
 }

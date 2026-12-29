@@ -51,7 +51,7 @@ test('page removal and stale disposers cannot unregister a replacement or notify
 
 test('legacy panel order and hidden pages survive restart without changing the Assistant file', () => {
   using root = mkdtempDisposableSync(join(tmpdir(), 'vora-nav-'))
-  const dir = join(root.path, 'plugins', 'assistant')
+  const dir = join(root.path, 'data', 'assistant')
   mkdirSync(dir, { recursive: true })
   const file = join(dir, 'navigation.json')
   const apps = { order: ['panel:schedules', 'dsh-content', 'panel:plugins'], placement: { 'panel:plugins': 'more', 'dsh-content': 'hidden' } }

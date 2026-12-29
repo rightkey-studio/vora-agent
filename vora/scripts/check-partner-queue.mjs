@@ -21,7 +21,7 @@ async function until(predicate, label) {
 try {
   const { PartnerRegistry } = await import('../packages/partners/core/partners/registry.js')
   const { PartnerConductor } = await import('../packages/partners/core/engine/conductor.js')
-  const root = join(isolation.pluginsHome, 'assistant')
+  const root = join(isolation.dataHome, 'assistant')
   const engine = scriptedEngine()
   const boot = () => {
     const registry = new PartnerRegistry(root)

@@ -1,7 +1,7 @@
 /** What one group shows, apart from how it is read. Every change returns a new state. */
 import { maskText } from '../../../packages/client-api/tool-details.mjs'
 import { plainText } from '../../../packages/partners/ui/timeline.js'
-import { mergePage } from '../conversation/session.mjs'
+import { mergePage } from '../conversation/pages.mjs'
 
 /** Whether a file is shown as a video; the Host's own rule (partners/core/groups/store.js). */
 export const isVideo = name => /\.(?:mp4|m4v|mov|webm|mkv|avi)$/iu.test(name)

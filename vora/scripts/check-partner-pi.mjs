@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { KeyEngines } from '../packages/partners/core/engine/key-engines.js'
 import { createStdioTransport } from '../packages/partners/core/engine/stdio-transport.js'
-import { PI_NODE_MISSING, PI_SETUP_ENV, findPi, piEnv, piInstallCommand, piInstallLocations, probePi, startPiInstall } from '../packages/partners/core/pi/cli.js'
+import { PI_NODE_MISSING, PI_SETUP_ENV, findPi, piEnv, piInstallCommand, piInstallLocations, probePi, startPiInstall, withNode } from '../packages/partners/core/pi/cli.js'
 import { classifyPiError, describeCall } from '../packages/partners/core/pi/translator.js'
 import { programAccess } from '../packages/partners/program-access.js'
 import { piKind } from '../packages/partners/program-kinds.js'
@@ -25,9 +25,27 @@ try {
   assert.deepEqual(findPi({ env: { PATH: '' }, locations: [] }), { found: false })
 
   // ── the environment of its processes: none of the user's Pi, with a Node.js to be found ──
-  const env = piEnv({ env: { PATH: '/p', PI_CODING_AGENT_DIR: '/mine', PI_MINE: '1' }, dataDir: join(root, 'data'), binaryPath: program, setup: { providers: [] } })
+  const env = await piEnv({ env: { PATH: '/p', PI_CODING_AGENT_DIR: '/mine', PI_MINE: '1' }, dataDir: join(root, 'data'), binaryPath: program, setup: { providers: [] } })
   assert.deepEqual([env.PI_CODING_AGENT_DIR, env.PI_MINE, env.PI_OFFLINE, env[PI_SETUP_ENV]], [join(root, 'data', 'agent'), undefined, '1', '{"providers":[]}'])
-  assert.deepEqual(env.PATH.split(':').slice(0, 2), ['/p', bin])
+  assert.ok(env.PATH.split(':').includes(bin))
+
+  // ── its Node.js: one it can run on wins over an older one before it, wherever a version manager keeps it ──
+  const home = join(root, 'home')
+  const nodeIn = (folder, version) => {
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(join(folder, 'node'), `#!/bin/sh\necho v${version}\n`)
+    chmodSync(join(folder, 'node'), 0o755)
+    return folder
+  }
+  const older = nodeIn(join(root, 'older'), '20.11.1')
+  const nvm = nodeIn(join(home, '.nvm', 'versions', 'node', 'v24.9.0', 'bin'), '24.9.0')
+  nodeIn(join(home, '.nvm', 'versions', 'node', 'v9.0.0', 'bin'), '9.0.0')
+  const beside = await withNode({ PATH: older }, { home, beside: [nvm] })
+  assert.deepEqual([beside.version, beside.ready, beside.env.PATH.split(':').slice(0, 2)], ['24.9.0', true, [nvm, older]])
+  const folders = (await withNode({ PATH: older }, { home })).env.PATH.split(':')
+  assert.ok(folders.includes(nvm) && folders.indexOf(nvm) < folders.indexOf(join(home, '.nvm', 'versions', 'node', 'v9.0.0', 'bin')), 'the newest of a version manager first')
+  const good = nodeIn(join(root, 'good'), '22.19.0')
+  assert.deepEqual((({ version, ready, env }) => [version, ready, env.PATH.split(':')[0]])(await withNode({ PATH: `${good}:${older}` }, { home })), ['22.19.0', true, good])
 
   // ── calls and errors ──
   assert.deepEqual(describeCall({ name: 'edit', input: { path: 'a.txt', edits: [] } }), { name: 'file_change', arguments: { changes: [{ path: 'a.txt', kind: 'update' }] } })
@@ -48,7 +66,7 @@ try {
   const stubEnv = { PATH: '', VORA_STUB_LOG: logPath }
   const located = { found: true, path: program, args: [] }
   const probe = (extra = {}) => probePi({ located, env: { ...process.env, ...stubEnv, ...extra } })
-  assert.deepEqual(await probePi({ located: { found: false }, platform: 'darwin' }), { state: 'missing', command: piInstallCommand('darwin'), installable: true })
+  assert.deepEqual(await probePi({ located: { found: false }, env: { PATH: good }, platform: 'darwin' }), { state: 'missing', command: piInstallCommand('darwin'), installable: true, node: { version: '22.19.0', ready: true, minimum: '22.19.0' } })
   assert.equal((await probePi({ located: { found: false }, platform: 'win32' })).installable, false)
   assert.deepEqual(await probe(), { state: 'connected', path: program, version: '1.10.0' })
   assert.equal((await probe({ VORA_STUB_VERSION: '1.9.4' })).state, 'outdated')
@@ -61,9 +79,12 @@ try {
   assert.equal((await old.start('update')).state, 'updating')
   assert.equal((await ended(old)).failure, null)
   assert.deepEqual(log.entries().filter(entry => entry.update).map(entry => entry.update), [['update', 'self']])
-  const absent = row({ locations: [], install: ({ onStep }) => startPiInstall({ env: process.env, onStep, script: async () => '#!/bin/sh\necho "No terminal detected; install Node.js 22.19.0 or newer" >&2\nexit 1\n' }) })
+  const absent = row({ locations: [], env: { ...stubEnv, PATH: good }, install: options => startPiInstall({ ...options, script: async () => '#!/bin/sh\nnode >&2\nexit 1\n' }) })
   await absent.start('install')
-  assert.deepEqual((await ended(absent)).failure, { kind: 'install', message: PI_NODE_MISSING })
+  assert.deepEqual((await ended(absent)).failure, { kind: 'install', message: 'v22.19.0' }, 'the installer runs on the Node.js that was found')
+  const refusal = piKind({ env: stubEnv }).refusal
+  assert.equal(refusal('install', { state: 'missing', installable: true, node: { ready: false } }), PI_NODE_MISSING)
+  assert.equal(refusal('install', { state: 'missing', installable: true, node: { ready: true } }), null)
 
   // ── the keys it may run on ──
   const engines = new KeyEngines(join(root, 'key-engines.json'))

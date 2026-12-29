@@ -4,12 +4,12 @@
 
 export const WORDS = {
   zh: {
-    hello: '你好，我是 Vora。', who: '先认识一下，我该怎么称呼你？', connect: '先接一个模型，我们就能开始了。',
+    hello: '你好，我是 Vora。', who: '先认识一下，我该怎么称呼你？',
     callMe: name => `叫我 ${name}`,
     offers: { team: '帮我组一支团队', group: '拉个群聊一件事', play: '陪我演一场戏', daily: '每天早上给我讲一件事' },
   },
   en: {
-    hello: 'Hi, I’m Vora.', who: 'First things first: what should I call you?', connect: 'Connect a model first, and we can start.',
+    hello: 'Hi, I’m Vora.', who: 'First things first: what should I call you?',
     callMe: name => `Call me ${name}`,
     offers: { team: 'Build me a team', group: 'Start a group chat', play: 'Play out a scene with me', daily: 'Tell me something every morning' },
   },

@@ -7,7 +7,9 @@ import { parseDocument } from 'yaml'
 
 const reject = reason => { throw Object.assign(Error('Extension rejected'), { reason }) }
 const json = path => JSON.parse(readFileSync(path, 'utf8'))
-const validName = name => typeof name === 'string' && /^@dsh-plugins\/[a-z][a-z0-9-]{0,100}$/u.test(name)
+// Extensions written for 0.1.13 and earlier are in the second scope.
+const SCOPES = ['@vora', '@dsh-plugins']
+const validName = name => typeof name === 'string' && /^(?:@vora|@dsh-plugins)\/[a-z][a-z0-9-]{0,100}$/u.test(name)
 const only = (value, keys) => value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).every(k => keys.includes(k))
 const leaf = path => {
   const info = lstatSync(path)
@@ -53,7 +55,7 @@ export function snapshot(root, manifest) {
   const pkg = JSON.parse(metadata)
   const { name, version, dsh } = pkg
   if (dsh?.client || pkg.browser || pkg.exports?.['./client'] || pkg.typert?.['remote-client']) reject('ui')
-  if (!validName(name) || ['@dsh-plugins/vora-host'].includes(name) || manifest.dsh.profile.bundles.includes(name) || Object.hasOwn(manifest.dependencies, name) || !semver.valid(version) ||
+  if (!validName(name) || manifest.dsh.profile.bundles.includes(name) || Object.hasOwn(manifest.dependencies, name) || !semver.valid(version) ||
       pkg.type !== 'module' || !only(pkg.exports, ['.', './dsh', './package.json']) ||
       pkg.exports['./package.json'] !== './package.json' || !only(dsh?.bundle, ['patch','platforms']) ||
       dsh.bundle.patch !== './cordis.patch.yml' || !/^[a-z][a-z0-9-]{0,99}$/u.test(dsh.meta?.id ?? '') ||
@@ -106,7 +108,8 @@ export function verifiedLayers(dir, manifest) {
   if (layers.slice(base.length).some(name => !expected.has(name)) ||
       Object.keys(profile.dependencies ?? {}).some(name => !expected.has(name))) reject('bundles')
   const modules = join(dir, 'node_modules')
-  for (const [path, allowed] of [[modules, new Set(['@dsh-plugins'])], [join(modules, '@dsh-plugins'), new Set([...expected].map(name => name.split('/')[1]))]]) {
+  const inScope = scope => [join(modules, scope), new Set([...expected].filter(name => name.startsWith(scope + '/')).map(name => name.split('/')[1]))]
+  for (const [path, allowed] of [[modules, new Set(SCOPES)], ...SCOPES.map(inScope)]) {
     try {
       if (!lstatSync(path).isDirectory() || readdirSync(path).some(name => !allowed.has(name))) reject('bundles')
     } catch (error) { if (error.code !== 'ENOENT') throw error }

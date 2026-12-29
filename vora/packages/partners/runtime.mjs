@@ -25,6 +25,7 @@ import { FirstTalk, armFirstTalk } from './core/first-talk/first-talk.js'
 import { assistantSlot, readAssistantRules } from './context.js'
 import { RESTORE_ACTION, programAccess, programLink } from './program-access.js'
 import { antigravityKind, opencodeKind, piKind } from './program-kinds.js'
+import { movedPath } from '../data-home/index.mjs'
 
 export const DEFAULT_PARTNER_NAME = 'Vora'
 export const DEFAULT_ENGINE_ID = 'dsh'
@@ -215,6 +216,7 @@ export function createPartnersRuntime({
   const links = new Map()
   const unavailable = id => (id === DEFAULT_ENGINE_ID ? dshUnavailable() : id === CODEX_ENGINE_ID ? codex.unavailable() : links.get(id)?.unavailable() ?? null)
   const conductor = new PartnerConductor({
+    moved: movedPath,
     registry,
     unavailable,
     defaultRoute,

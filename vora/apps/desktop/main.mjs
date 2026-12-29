@@ -1,5 +1,5 @@
 /** Vora Desktop. The primary main frame owns a single Host supervisor and workspace. */
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, powerMonitor, powerSaveBlocker, protocol, safeStorage, screen, session, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, powerMonitor, powerSaveBlocker, protocol, safeStorage, screen, session, shell, systemPreferences } from 'electron'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -20,6 +20,8 @@ import { createSites } from './sites.mjs'
 import { createCompanion } from './companion/index.mjs'
 import { createInterfaceToken } from './canvas/token.mjs'
 import { createKeychain, inspectKeychain } from './keychain.mjs'
+import { DATA_DIRECTORY, FORMER_DATA_HOME, resolveDataHome } from '../../packages/data-home/index.mjs'
+import { settleDataHome } from '../../packages/migration/data-home.mjs'
 import { voraOrigin } from '../../packages/account/config.js'
 import { createVoraProvider } from '../../packages/account/vora-provider.js'
 import { cleanStagedBundles, macAppBundle, macInstallBlocker, markLaunchHealthy, prepareMacInstall, readSwapResult, startMacSwap } from './mac-install.mjs'
@@ -27,6 +29,7 @@ import { pageScheme } from './local-page.mjs'
 import { installMenu, messages } from './menu.mjs'
 import { createRemote } from './remote/index.mjs'
 import { FIRST_SIZES, SURVEY_OPEN, createSurvey, grown } from './first-run.mjs'
+import { createRegion } from './region.mjs'
 import { createLoginItem, findBattery } from './remote/power.mjs'
 import { bounds, entry, failure, isOpenLink, resource, updateMedia } from './security.mjs'
 import { installPermissions } from './permissions.mjs'
@@ -66,21 +69,29 @@ function resolvePaths() {
     if (readFileSync(marker, 'utf8') !== 'isolated\n') throw Error('Desktop test requires an isolated directory')
     const home = join(root, 'home')
     const userData = join(root, 'desktop')
-    return { root, home, pluginsHome: join(home, 'plugins'), userData, isolateUserData: true }
+    return { root, home, former: join(home, 'plugins'), userData, isolateUserData: true }
   }
   if (independentHomeOverride) {
     const home = process.env.DSH_HOME?.trim() ? resolve(process.env.DSH_HOME.trim()) : join(independentHomeOverride, 'home')
-    const pluginsHome = process.env.DSH_PLUGINS_HOME?.trim() ? resolve(process.env.DSH_PLUGINS_HOME.trim()) : join(independentHomeOverride, 'plugins')
     const userData = join(independentHomeOverride, 'desktop')
-    return { root: independentHomeOverride, home, pluginsHome, userData, isolateUserData: true }
+    return { root: independentHomeOverride, home, former: join(independentHomeOverride, 'plugins'), userData, isolateUserData: true }
   }
   const home = process.env.DSH_HOME?.trim() ? resolve(process.env.DSH_HOME.trim()) : join(homedir(), PRODUCT_HOME_DIRECTORY)
-  const pluginsHome = process.env.DSH_PLUGINS_HOME?.trim() ? resolve(process.env.DSH_PLUGINS_HOME.trim()) : join(homedir(), '.dsh-plugins')
   const userData = app.getPath('userData')
-  return { root: home, home, pluginsHome, userData, isolateUserData: false }
+  return { root: home, home, former: FORMER_DATA_HOME, userData, isolateUserData: false }
 }
 
-const { root, home, pluginsHome, userData, isolateUserData } = resolvePaths()
+const { root, home, former, userData, isolateUserData } = resolvePaths()
+/** Where the data was up to 0.1.13. */
+const legacyData = process.env.DSH_PLUGINS_HOME?.trim() ? resolve(process.env.DSH_PLUGINS_HOME.trim()) : former
+
+/** @returns {string} The data directory, moved into the product home when it still lies where 0.1.13 left it. */
+function findData() {
+  if (process.env.VORA_DATA_HOME !== undefined && !testMode) return resolveDataHome()
+  // Another product home was named for this start only: the data is not taken there.
+  if (process.env.DSH_HOME?.trim() && !testMode && existsSync(legacyData)) return legacyData
+  return settleDataHome({ home, legacy: legacyData, report: error => console.warn('desktop: data stays where it was', error) })
+}
 const stateFile = join(userData, 'window.json')
 const updateDir = join(userData, 'desktop-updates')
 const macApp = process.platform === 'darwin' && app.isPackaged ? macAppBundle(process.execPath) : undefined
@@ -104,10 +115,10 @@ function hasPendingMigrationJournal() {
 
 function needsStartupMigration() {
   if (hasPendingMigrationJournal()) return true
-  if (existsSync(managedProfileDir)) return false
+  if (existsSync(managedProfileDir) || existsSync(join(home, DATA_DIRECTORY))) return false
   return existsSync(join(home, 'profiles', 'desktop'))
     || existsSync(join(home, 'sessions'))
-    || existsSync(join(pluginsHome, 'assistant'))
+    || existsSync(join(legacyData, 'assistant'))
 }
 
 /**
@@ -125,7 +136,7 @@ function runPreReadyMigration() {
   const migrationCli = join(appRoot, 'packages', 'migration', 'index.mjs')
   const result = spawnSync(
     process.execPath,
-    [migrationCli, 'migrate', '--user-data', userData, '--home', home, '--plugins', pluginsHome, '--runtime', runtime],
+    [migrationCli, 'migrate', '--user-data', userData, '--home', home, '--plugins', legacyData, '--runtime', runtime],
     { env, encoding: 'utf8', windowsHide: true },
   )
   if (!result.error && result.status === 0) return null
@@ -431,7 +442,8 @@ async function start() {
   }
   report.phase = 'host'
   mkdirSync(home, { recursive: true, mode: 0o700 })
-  mkdirSync(pluginsHome, { recursive: true, mode: 0o700 })
+  const dataHome = findData()
+  mkdirSync(dataHome, { recursive: true, mode: 0o700 })
   const loginItem = createLoginItem(app)
   const background = !testMode && loginItem.startedByIt()
   const keychain = createKeychain({
@@ -445,7 +457,7 @@ async function start() {
     file: join(userData, 'interface-token.json'), cipher: keychain, refresh: createVoraProvider({ origin: voraOrigin() }).refreshInterface,
   })
   canvas = createCanvas({ account: token, folder: join(userData, 'canvas-thumbnails'), emit: send })
-  supervisor = createSupervisor({ runtime, home, pluginsHome, testMode,
+  supervisor = createSupervisor({ runtime, home, dataHome, testMode,
     emit(event) { send(event); remote?.hostEvent(event); companion?.hostEvent(event) },
     onInterface(change) { token.accept(change); canvas.accountChanged(change); remote?.accountChanged(change) },
     // Host is up before the window that shows the pages it asks for.
@@ -479,6 +491,7 @@ async function start() {
   void survey.flush()
   const test = testMode ? await import('./self-test.mjs') : undefined
   bridge = createBridge({ window, workspace, supervisor, canvas, sites, runtime, show, updates, relaunch, remote, companion, keychain, resize, survey,
+    region: testMode ? async () => null : createRegion({ origin: voraOrigin(), fetch: (url, init) => net.fetch(url, init) }),
     openSettings: signal => openSettingsDocument(home, signal),
     choose: test ? test.picker(root) : dialog.showOpenDialog,
     saveAs: test ? async (_window, { defaultPath }) => ({ canceled: false, filePath: join(root, 'saved-' + defaultPath) }) : dialog.showSaveDialog })

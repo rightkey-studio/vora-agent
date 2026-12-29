@@ -1,7 +1,7 @@
 /** The partner interface is the real one with a scripted engine; Vora, the relay, the key store and the computer's power are made up. */
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { RemoteClient, createIdentity } from '../../../packages/remote-link/src/index.js'
@@ -10,11 +10,14 @@ import { PartnerConductor } from '../../../packages/partners/core/engine/conduct
 import { PartnerFeed } from '../../../packages/partners/core/engine/feed.js'
 import { PartnerRegistry } from '../../../packages/partners/core/partners/registry.js'
 import { createPartnerRpc } from '../../../packages/partners/partner-rpc.js'
+import { openRuntime } from '../../../packages/partners/test-runtime.mjs'
 import { FakeRelay, sleep, until } from '../../../packages/remote-link/test/fake-relay.mjs'
 import { createCheckEnvironment } from '../../../scripts/isolated-environment.mjs'
 import { scriptedEngine } from '../../../scripts/partner-scripted-engine.mjs'
 import { readDeviceKey } from './device-key.mjs'
 import { createRemote } from './index.mjs'
+import { createOffer } from './offer.mjs'
+import { waitOf, workSteps } from './slim.mjs'
 import { findAndroid } from './android.mjs'
 import { createKeepAwake, createLoginItem } from './power.mjs'
 
@@ -31,19 +34,26 @@ let homes = 0
 
 /** The partners of one computer behind the operations the supervisor passes on. */
 function computer() {
-  const registry = new PartnerRegistry(join(isolation.pluginsHome, 'home-' + ++homes))
+  const registry = new PartnerRegistry(join(isolation.dataHome, 'home-' + ++homes))
   const engine = scriptedEngine()
   const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: engine.id }, rules: () => ({ partnerPersona: '', partnerMemory: '' }), report: error => { throw error } })
   let feed = new PartnerFeed(conductor, { holdMs: 50, capacity: 40 })
   const rpc = () => createPartnerRpc({ registry, conductor, feed })
   const host = {
-    asked: [], down: false,
+    asked: [], down: false, voices: new Map(),
     async request(operation, payload = {}, signal) {
       validate(operation, payload)
       if (operation === 'host/status') return { state: host.down ? 'disconnected' : 'ready' }
       if (host.down) throw new ApiError('host-closed')
       host.asked.push(operation)
-      try { return structuredClone(await rpc()(operation, payload, signal)) } catch (error) { throw new ApiError(error.code) }
+      if (operation === 'voice/message/audio') return { audio: new Uint8Array(host.sound), mediaType: payload.small ? 'audio/mp4' : 'audio/wav' }
+      if (operation === 'voice/message/heard') { host.voices.get(payload.id).heard = true; return {} }
+      try {
+        const reply = structuredClone(await rpc()(operation, payload, signal))
+        // As the Host adds how the sound of a voice message stands (host/voice/messages.mjs).
+        if (operation === 'partners/chat') for (const row of reply.messages) if (host.voices.has(row.id)) row.voice = structuredClone(host.voices.get(row.id))
+        return reply
+      } catch (error) { throw new ApiError(error.code) }
     },
   }
   const partner = registry.create({ name: '小林' })
@@ -168,9 +178,13 @@ test('What tools return is cut short, and one message can be read whole', async 
   const { desk } = await world.phone()
   const { id, canonicalSessionId } = world.partner
   const long = '长'.repeat(50_000)
+  const list = Array.from({ length: 80 }, (_, index) => ({ step: `第 ${index} 步，把这一批文件整理好`, status: 'pending' }))
+  const { seq: planned } = world.registry.appendMessage(canonicalSessionId, { role: 'tool_use', content: { name: 'update_plan', arguments: JSON.stringify({ plan: list }) }, source: 'hx' })
   const { seq } = world.registry.appendMessage(canonicalSessionId, { role: 'tool_result', content: { text: long }, source: 'hx' })
   world.registry.appendMessage(canonicalSessionId, { role: 'assistant', content: { text: long }, source: 'hx' })
-  const { messages: [result, reply] } = await desk.call('partners/chat', { chatId: id })
+  const { messages: [plan, result, reply] } = await desk.call('partners/chat', { chatId: id })
+  assert.equal(plan.seq, planned)
+  assert.deepEqual(JSON.parse(plan.content.arguments).plan, list)
   assert.equal(result.content.text.length, 2048)
   assert.equal(result.cut, true)
   assert.equal(reply.content.text, long)
@@ -180,6 +194,88 @@ test('What tools return is cut short, and one message can be read whole', async 
   await assert.rejects(desk.call('partners/message', { chatId: id, seq: 999_999 }), { code: 'not-found' })
   const { partners } = await desk.call('partners/list')
   assert.equal(partners.find(partner => partner.id === id).preview.text.length <= 200, true)
+})
+
+test('A picture an answer shows is read by the words of the answer, and nothing but a picture', async () => {
+  const folder = join(isolation.root, 'pictures-' + ++homes)
+  mkdirSync(folder, { recursive: true })
+  const at = name => join(folder, name)
+  writeFileSync(at('beach.png'), 'picture')
+  writeFileSync(at('notes.txt'), 'words')
+  writeFileSync(at('huge.jpg'), Buffer.alloc(6 * 1024 * 1024))
+  symlinkSync(at('notes.txt'), at('dressed.png'))
+  const found = { 'beach.png': { path: at('beach.png') }, 'kept.png': { path: at('gone.png'), kept: at('beach.png') }, 'huge.jpg': { path: at('huge.jpg') }, 'dressed.png': { path: at('dressed.png') }, 'notes.txt': { path: at('notes.txt') }, 'folder.png': { path: null } }
+  const asked = []
+  const { methods } = createOffer({ request: async (operation, payload) => {
+    if (operation === 'partners/list') return { partners: [{ id: 'p' }], hidden: [] }
+    asked.push([operation, payload])
+    return found[payload.href]
+  } })
+  const read = (href, chatId = 'p') => methods['partners/picture']({ chatId, messageId: 'm', href })
+  assert.deepEqual(await read('beach.png'), { mediaType: 'image/png', data: Buffer.from('picture').toString('base64') })
+  assert.deepEqual(asked, [['reply-files/locate', { chatId: 'p', messageId: 'm', href: 'beach.png' }]])
+  assert.equal((await read('kept.png')).mediaType, 'image/png')
+  await assert.rejects(read('huge.jpg'), { code: 'unsupported-operation' })
+  await assert.rejects(read('notes.txt'), { code: 'access-denied' })
+  await assert.rejects(read('dressed.png'), { code: 'access-denied' })
+  await assert.rejects(read('folder.png'), { code: 'not-found' })
+  await assert.rejects(read('beach.png', 'someone-else'), { code: 'access-denied' })
+})
+
+test('A picture of a group is told by its name where the file lies without one, and nothing but a picture is read', async () => {
+  const folder = join(isolation.root, 'pictures-' + ++homes)
+  mkdirSync(folder, { recursive: true })
+  const path = join(folder, 'a1b2')
+  writeFileSync(path, 'picture')
+  writeFileSync(join(folder, 'notes.txt'), 'words')
+  const found = { kept: { path, stored: true, name: 'report.png' }, words: { path, stored: true, name: 'report.txt' }, bare: { path, name: 'report.png' }, dressed: { path: join(folder, 'notes.txt'), stored: true, name: 'notes.png' }, gone: { path: null } }
+  const asked = []
+  const { methods } = createOffer({ request: async (operation, payload) => { asked.push([operation, payload]); return found[payload.attachment.id] } })
+  const read = id => methods['groups/picture']({ groupId: 'g', messageId: 'm', attachment: { id } })
+  assert.deepEqual(await read('kept'), { mediaType: 'image/png', data: Buffer.from('picture').toString('base64') })
+  assert.deepEqual(asked, [['reply-files/locate', { groupId: 'g', messageId: 'm', attachment: { id: 'kept' } }]])
+  for (const id of ['words', 'bare', 'dressed']) await assert.rejects(read(id), { code: 'access-denied' }, id)
+  await assert.rejects(read('gone'), { code: 'not-found' })
+})
+
+test('A voice message is heard on a phone: how its sound stands is told as it changes, the sound is read on request', async t => {
+  const world = await setup(t)
+  const { desk } = await world.phone()
+  const { host, registry, partner: { id, canonicalSessionId } } = world
+  const chat = watch(desk, 'chat', { chatId: id })
+  await until(() => chat.snapshots.length === 1, 'the conversation')
+  assert.equal(chat.snapshots[0].sounds, true)
+  await desk.call('partners/send', { chatId: id, clientId: 'c1', text: '说句话' })
+  await until(() => world.engine.handles[0]?.running, 'the turn')
+  const told = () => chat.events.flatMap(event => event.voices ?? [])
+  const stands = (message, view) => { host.voices.set(message, view); world.remote.hostEvent({ type: 'voice.message', chatId: id, id: message, view }) }
+  // As the conductor says a voice message: a row of its own, whose sound is on its way.
+  const message = registry.appendMessage(canonicalSessionId, { role: 'assistant', content: { text: '在呢。', spoken: { speaker: 'serena', language: 'zh' } }, source: 'hx' })
+  host.voices.set(message.id, { phase: 'making' })
+  world.conductor.emit(id, { type: 'message', message })
+  const came = () => chat.events.flatMap(event => event.events ?? []).find(event => event.message?.id === message.id)?.message
+  await until(came, 'the message')
+  assert.deepEqual(came().voice, { phase: 'making' })
+  const ready = { phase: 'ready', seconds: 2, levels: [0.5, 1], heard: false }
+  stands(message.id, ready)
+  world.remote.hostEvent({ type: 'voice.message', chatId: 'someone-else', id: 'm', view: ready })
+  await until(() => told().length, 'the sound')
+  assert.deepEqual(told(), [{ id: message.id, view: ready }])
+
+  host.sound = [1, 2, 3]
+  assert.deepEqual(await desk.call('partners/voice', { chatId: id, id: message.id }), { mediaType: 'audio/mp4', data: 'AQID' })
+  await desk.call('partners/voice/heard', { chatId: id, id: message.id })
+  assert.equal(host.voices.get(message.id).heard, true)
+  host.sound = 6 * 1024 * 1024
+  await assert.rejects(desk.call('partners/voice', { chatId: id, id: message.id }), { code: 'unsupported-operation' })
+  await assert.rejects(desk.call('partners/voice', { chatId: 'someone-else', id: message.id }), { code: 'access-denied' })
+
+  // Heard at the computer while the phone was away.
+  const before = told().length
+  world.relay.cut([...world.relay.online.values()].find(({ peer }) => peer.role === 'phone').peer.id)
+  await until(() => told().length > before, 'how it stands by now')
+  assert.deepEqual(told().at(-1), { id: message.id, view: { ...ready, heard: true } })
+  assert.equal(chat.snapshots.length, 1)
 })
 
 test('The first answer to a confirmation counts, and the conversation tells which phone gave it', async t => {
@@ -208,6 +304,231 @@ test('The first answer to a confirmation counts, and the conversation tells whic
   const { messages } = await desk.call('partners/chat', { chatId: id })
   // The relay calls every phone "phone".
   assert.deepEqual(messages.filter(row => row.role === 'approval').map(({ content }) => [content.outcome, content.by]), [['allowed', 'phone'], ['rejected', undefined]])
+})
+
+/** A computer whose partners talk in groups, as `script` says (partners/test-runtime.mjs). */
+function groupComputer(t, script) {
+  const runtime = openRuntime(t, join(isolation.root, 'groups-' + ++homes), script)
+  const host = {
+    asked: [],
+    async request(operation, payload = {}, signal) {
+      validate(operation, payload)
+      if (operation === 'host/status') return { state: 'ready' }
+      host.asked.push(operation)
+      if (operation === 'reply-files/locate') return host.located
+      try { return structuredClone(await runtime.rpc(operation, payload, signal)) } catch (error) { throw new ApiError(error.code) }
+    },
+  }
+  return { ...runtime, host }
+}
+
+test('A phone follows a group from a message to the work it begins, answers what the work asks and sees what was done', async t => {
+  const mac = groupComputer(t, {
+    judge: async () => { throw new Error('nobody is judged here') },
+    speak: async (name, { text }, use) => {
+      if (text.includes('做完了。结果')) return '测完了'
+      await use('start_work', { title: '测登录', brief: '手机号登录' })
+      return '好，我去测登录'
+    },
+  })
+  const world = await setup(t, { mac })
+  mac.partners.groups.coordinator.observe(() => world.remote.hostEvent({ type: 'groups.changed' }))
+  const [lin, ming] = await Promise.all(['林一', '周明澈'].map(async name => (await mac.rpc('partners/create', { name })).id))
+  const { desk } = await world.phone()
+  const list = watch(desk, 'groups', {})
+  await until(() => list.snapshots.length === 1, 'the list')
+  assert.deepEqual(list.snapshots, [{ groups: [] }])
+  const { id: groupId } = await mac.rpc('groups/create', { name: '登录测试', members: [lin, ming], answers: 'mentioned', waitMinutes: 0 })
+  const row = () => list.events.at(-1)?.groups[0]
+  await until(() => row()?.name === '登录测试', 'the new group')
+  assert.deepEqual([row().members.map(member => member.name), row().last, row().waits], [['林一', '周明澈'], null, null])
+
+  const group = watch(desk, 'group', { groupId })
+  await until(() => group.snapshots.length === 1, 'the group')
+  const events = () => group.events.flatMap(event => event.events ?? [])
+  const came = (check, what) => until(() => events().find(check), what)
+  const sent = { groupId, clientId: 'm1', text: '@林一 测一下登录页' }
+  assert.deepEqual(await desk.call('groups/status', { groupId, clientId: 'm1' }), { status: 'unknown' })
+  const { message } = await desk.call('groups/send', sent)
+  assert.equal((await desk.call('groups/send', sent)).message.id, message.id)
+  assert.deepEqual(await desk.call('groups/status', { groupId, clientId: 'm1' }), { status: 'accepted' })
+  await came(event => event.type === 'read' && event.read.state === 'typing', 'who answers')
+  await came(event => event.message?.content.text === '好，我去测登录', 'the reply')
+  await came(event => event.type === 'work' && event.work.state === 'running', 'the work')
+  const { work } = events().find(event => event.type === 'work')
+  assert.deepEqual([work.title, 'request' in work, 'result' in work], ['测登录', false, false])
+  await until(() => row().last?.text === '好，我去测登录', 'the preview')
+  assert.equal(row().last.author.name, '林一')
+
+  await until(() => mac.workers().length, 'the work reaching its engine')
+  const [worker] = mac.workers()
+  worker.emit({ type: 'message', role: 'tool_use', toolUseId: 'u1', content: { name: 'bash', arguments: '{"command":"npm test"}' } })
+  worker.emit({ type: 'message', role: 'tool_result', toolUseId: 'u1', content: { text: '长'.repeat(5000) } })
+  worker.emit({ type: 'interaction', interaction: { id: 'i1', kind: 'approval', toolName: 'bash', reason: '运行测试' } })
+  await came(event => event.type === 'attention' && event.attention?.interactions[0].id === 'i1', 'what the work asks')
+  await until(() => row().waits?.kind === 'approval', 'the list saying so')
+  assert.equal(row().waits.by, lin)
+  const { steps } = await desk.call('groups/work', { groupId, workId: work.id })
+  assert.deepEqual(steps.map(step => step.role), ['tool_use', 'tool_result'])
+  assert.equal(steps[1].cut, true)
+  assert.equal((await desk.call('groups/work/message', { groupId, workId: work.id, seq: steps[1].seq })).message.content.text.length, 5000)
+  const answer = { decision: 'allow' }
+  await assert.rejects(desk.call('groups/respond', { groupId, workId: work.id, interactionId: 'other', answer }), { code: 'not-found' })
+  await assert.rejects(desk.call('groups/respond', { groupId, workId: 'other', interactionId: 'i1', answer }), { code: 'not-found' })
+  await desk.call('groups/respond', { groupId, workId: work.id, interactionId: 'i1', answer })
+  await until(() => row().waits === null, 'that nothing is asked')
+  assert.deepEqual(worker.answers, [['i1', answer]])
+  assert.equal(mac.partners.registry.messagePage(mac.partners.conductor.sessionIdOf(lin), { limit: 50 }).messages.find(({ role }) => role === 'approval').content.by, 'phone')
+  await assert.rejects(desk.call('groups/work/resume', { groupId, workId: work.id }), { code: 'not-found' })
+  await desk.call('groups/work/stop', { groupId, workId: work.id })
+  await came(event => event.type === 'work' && event.work.state === 'stopped', 'the stop')
+
+  // Of the settings only who answers.
+  await desk.call('groups/answers', { groupId, answers: 'one', answererId: ming, name: '别的名字', members: [] })
+  await came(event => event.type === 'group' && event.group.answererId === ming, 'who answers from now on')
+  assert.deepEqual([row().name, row().members.length], ['登录测试', 2])
+  for (const operation of ['groups/update', 'groups/delete', 'groups/create', 'groups/avatar/upload', 'groups/search', 'board/accept']) await assert.rejects(desk.call(operation, { groupId }), { code: 'UNKNOWN_METHOD' }, operation)
+
+  const page = await desk.call('groups/open', { groupId, beforeSeq: events().findLast(event => event.message).message.seq, limit: 1 })
+  assert.equal(page.messages.length, 1)
+  await assert.rejects(desk.call('groups/send', { groupId: 'none', clientId: 'x', text: 'x' }), { code: 'not-found' })
+  const none = watch(desk, 'group', { groupId: 'none' })
+  await until(() => none.ended?.code === 'not-found', 'the refusal')
+  await mac.rpc('groups/delete', { groupId })
+  await until(() => group.events.at(-1).removed || events().at(-1).type === 'deleted', 'the end')
+  await until(() => list.events.at(-1).groups.length === 0, 'the empty list')
+})
+
+/** Uses a tool of the turn an engine is at, as a partner does. */
+const useOf = handle => (name, args) => handle.spec.tools().find(tool => tool.name === name).execute(args, { callId: 'c', turn: () => ({ id: 't', inputs: [{ grants: { userTask: true } }] }) })
+
+test('A phone answers whatever else a conversation waits for: a request, tasks to hand out and a task that came back', async t => {
+  const mac = groupComputer(t, {})
+  const world = await setup(t, { mac })
+  const [lin, ming] = await Promise.all(['林一', '周明澈'].map(async name => (await mac.rpc('partners/create', { name })).id))
+  const { desk } = await world.phone()
+  const chat = watch(desk, 'chat', { chatId: lin })
+  await until(() => chat.snapshots.length === 1, 'the conversation')
+  const [first] = chat.snapshots
+  assert.deepEqual([first.cards, first.requests, first.boardTask, first.taskPlan], [true, [], null, null])
+  const state = () => chat.events.findLast(event => event.state)?.state
+  await desk.call('partners/send', { chatId: lin, clientId: 'c1', text: '登录今天测完' })
+  await until(() => mac.workers().length === 1, 'the turn')
+  const [worker] = mac.workers(), use = useOf(worker)
+
+  await use('group_open', { name: '登录测试', goal: '22 条跑完', reason: '要有人写用例', members: [{ name: '周明澈', duty: '写用例' }], quotes: ['登录今天测完'] })
+  await until(() => state()?.requests.length === 1, 'the request')
+  const [request] = state().requests
+  assert.deepEqual([request.ability, request.name, request.members.map(row => row.duty)], ['groups', '登录测试', ['写用例']])
+  await assert.rejects(desk.call('partners/decide', { chatId: ming, requestId: request.id, decision: 'once' }), { code: 'not-found' })
+  await assert.rejects(desk.call('partners/decide', { chatId: lin, requestId: request.id, decision: 'yes' }), { code: 'invalid-argument' })
+  await desk.call('partners/decide', { chatId: lin, requestId: request.id, decision: 'refuse', folders: ['/'] })
+  await until(() => state().requests.length === 0, 'the answer')
+  await assert.rejects(desk.call('partners/decide', { chatId: lin, requestId: request.id, decision: 'once' }), { code: 'not-found' })
+
+  const plan = async title => {
+    await use('task_create', { mode: 'plan', title, rows: [{ title: '写用例', goal: '20 条', owner: '周明澈' }, { title: '看日志', goal: '', owner: '我' }] })
+    await until(() => state().taskPlan?.title === title, 'the tasks')
+    return state().taskPlan
+  }
+  const old = await plan('昨天'), { id: planId, rows } = await plan('今天')
+  const chosen = rows.map(({ id, owner }, index) => ({ id, on: index === 0, owner }))
+  await assert.rejects(desk.call('partners/tasks', { chatId: lin, planId: old.id, rows: chosen }), { code: 'not-found' })
+  assert.deepEqual(await desk.call('partners/tasks', { chatId: lin, planId, rows: chosen }), { started: 1, failed: 0 })
+  await until(() => state().taskPlan === null, 'the tasks begun')
+  const { id: unwanted } = await plan('明天')
+  await desk.call('partners/tasks', { chatId: lin, planId: unwanted })
+  await until(() => state().taskPlan === null, 'the tasks put away')
+
+  await use('task_create', { mode: 'start', title: '测登录', goal: '走通手机号登录' })
+  await use('task_deliver', { text: '走通了，注销没测' })
+  // The answer to the request is told in a turn of its own.
+  const came = kind => until(() => { if (worker.running) worker.finish(); return state().boardTask?.ask?.kind === kind }, kind)
+  await came('review')
+  const task = state().boardTask
+  assert.equal(task.result.text, '走通了，注销没测')
+  const settle = params => desk.call('partners/settle', { chatId: lin, taskId: task.id, ...params })
+  await assert.rejects(settle({ taskId: 'other', verdict: 'accept' }), { code: 'not-found' })
+  await assert.rejects(settle({ verdict: 'constructor' }), { code: 'invalid-argument' })
+  await assert.rejects(settle({ verdict: 'return', text: ' ' }), { code: 'invalid-argument' })
+  await settle({ verdict: 'return', text: '注销也要测' })
+  await until(() => mac.workers().some(handle => handle.sent.some(input => input.text.includes('注销也要测'))), 'what is wrong reaching the partner')
+  // The user speaks again, and the turn is cut off.
+  await until(() => worker.running, 'the partner at it again')
+  worker.finish('interrupted')
+  await until(() => state().boardTask?.ask?.kind === 'interrupted', 'the task broken off')
+  await settle({ verdict: 'drop' })
+  await until(() => !state().boardTask?.ask, 'the end of the task')
+})
+
+test('In a group a phone reads a plan and lets it go ahead, agrees to what the work asks for, and sees what the task came to', async () => {
+  const calls = []
+  const group = { id: 'g', name: '登录测试', members: [], halt: null, goal: null }
+  const attention = { chatId: 'talk', interactions: [], plan: { id: 'plan', title: '先看再测', summary: '分两步' }, held: null, requests: [{ id: 'ask', ability: 'conversations', name: '回归' }] }
+  const page = {
+    group, messages: [], hasMore: false, reporting: [], asking: null, cursor: { epoch: 'e', seq: 0 },
+    work: [{ id: 'talk', sessionId: 'talk', messageId: 'm', partnerId: 'p', title: '测登录', state: 'running', createdAt: 1, request: {}, result: null, attention }],
+    task: { id: 't', title: '测登录', owner: { id: 'p', name: '林一' }, steps: '不给手机', ask: { taskId: 't', kind: 'review', title: '测登录', text: '走通' }, result: { text: '走通了', files: [{ path: '/Users/me/a.md', name: 'a.md' }] } },
+  }
+  const { methods, topics } = createOffer({ async request(operation, payload = {}) {
+    validate(operation, payload)
+    if (operation === 'host/status') return { state: 'ready' }
+    if (operation === 'groups/open') return structuredClone(page)
+    if (operation === 'groups/events') return new Promise(() => {})
+    if (operation === 'partners/chat') return { messages: [{ id: 'other', role: 'assistant', content: { text: '别的' } }, { id: 'plan', role: 'plan', content: { title: '先看再测', text: '# 先看再测\n\n全文' } }] }
+    calls.push([operation, payload])
+    return {}
+  } })
+  const { data } = await topics.group({ groupId: 'g' }, { signal: AbortSignal.timeout(1000), emit() {} })
+  assert.deepEqual([data.cards, data.task.result, 'steps' in data.task], [true, { text: '走通了', files: [{ name: 'a.md' }] }, false])
+  const work = { groupId: 'g', workId: 'talk' }
+  assert.deepEqual(await methods['groups/plan']({ ...work, planId: 'plan' }), { text: '# 先看再测\n\n全文' })
+  for (const operation of ['groups/plan', 'groups/plan/start']) await assert.rejects(methods[operation]({ ...work, planId: 'old' }), { code: 'not-found' })
+  await assert.rejects(methods['groups/decide']({ ...work, requestId: 'other', decision: 'once' }), { code: 'not-found' })
+  await assert.rejects(methods['groups/settle']({ groupId: 'g', taskId: 'other', verdict: 'accept' }), { code: 'not-found' })
+  await methods['groups/plan/start']({ ...work, planId: 'plan' })
+  await methods['groups/decide']({ ...work, requestId: 'ask', decision: 'always' })
+  await methods['groups/settle']({ groupId: 'g', taskId: 't', verdict: 'accept' })
+  assert.deepEqual(calls, [['partners/plan/start', { chatId: 'talk', planId: 'plan' }], ['partners/request/answer', { requestId: 'ask', decision: 'always' }], ['board/accept', { taskId: 't' }]])
+})
+
+test('A group that talked on by itself says for how long, and a phone too far behind gets it anew', async () => {
+  const group = { id: 'g', halt: 'asking' }
+  const pages = [{ cursor: { epoch: 'e', seq: 2 }, events: [{ seq: 2, event: { type: 'group', group } }] }, { reset: true }]
+  const asking = { partners: ['p', 'q'], count: 30 }
+  const { topics } = createOffer({ async request(operation, _payload, signal) {
+    if (operation === 'host/status') return { state: 'ready' }
+    if (operation === 'groups/open') return { group, messages: [], hasMore: false, work: [], reporting: [], asking, task: null, cursor: { epoch: 'e', seq: 9 } }
+    return pages.shift() ?? new Promise((_done, fail) => signal.addEventListener('abort', () => fail(new ApiError('cancelled')), { once: true }))
+  } })
+  const phone = new AbortController()
+  const told = []
+  const from = await topics.group({ groupId: 'g' }, { cursor: { epoch: 'e', seq: 1 }, signal: phone.signal, emit: (data, cursor) => told.push([data, cursor.seq]) })
+  assert.deepEqual(from, { cursor: { epoch: 'e', seq: 1 } })
+  await until(() => told.length === 2, 'both')
+  phone.abort()
+  assert.deepEqual(told[0], [{ events: [{ type: 'group', group }], asking }, 2])
+  assert.deepEqual([told[1][0].group.asking, told[1][1]], [asking, 9])
+})
+
+test('What a group waits for names who asks, and the steps of a piece of work leave out what else is said beside it', () => {
+  const quiet = { work: [], asking: null, task: null }
+  const attention = { interactions: [], plan: null, held: null, requests: [] }
+  assert.equal(waitOf(quiet), null)
+  assert.deepEqual(waitOf({ ...quiet, asking: { partners: [], count: 9 } }), { kind: 'asking', by: null })
+  assert.deepEqual(waitOf({ ...quiet, task: { id: 't', owner: { id: 'p' }, ask: { taskId: 't', kind: 'review' } } }), { kind: 'review', by: 'p' })
+  assert.deepEqual(waitOf({ ...quiet, work: [{ createdAt: 2, partnerId: 'q', attention: { ...attention, held: {} } }, { createdAt: 1, partnerId: 'p', attention: { ...attention, plan: {} } }] }), { kind: 'plan', by: 'p' })
+
+  const row = (id, role, content = {}) => ({ id, role, content })
+  const given = (id, workId, more) => row(id, 'notice', { kind: 'group-work', group: { workId }, ...more })
+  const ids = ({ steps }) => steps.map(step => step.id)
+  const plain = [given('a', 'w0'), row('b', 'assistant'), given('c', 'w1'), row('d', 'tool_use'), row('e', 'user', { steer: true }), row('f', 'tool_use'), row('g', 'user'), row('h', 'assistant')]
+  assert.deepEqual(ids(workSteps(plain, { id: 'w1', own: false })), ['d', 'f'])
+  assert.deepEqual(ids(workSteps(plain, { id: 'w1', own: true })), ['d', 'f', 'h'])
+  assert.deepEqual([workSteps(plain, { id: 'w1', own: false }).whole, workSteps(plain.slice(3), { id: 'w1', own: false }).whole], [true, false])
+  // A quick model talks with the user meanwhile.
+  const beside = [given('a', 'w1', { work: 't1' }), row('b', 'user'), row('c', 'assistant', { quick: 1 }), row('d', 'assistant', { work: 't0' })]
+  assert.deepEqual(ids(workSteps(beside, { id: 'w1', own: false, tasks: [{ id: 't1', steps: [row('e', 'tool_use')] }, { id: 't2', steps: [row('f', 'tool_use')] }] })), ['e'])
 })
 
 test('After a lost connection a phone goes on where it was; too far behind, it gets the conversation anew', async t => {

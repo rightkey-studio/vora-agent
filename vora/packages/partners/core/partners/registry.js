@@ -176,7 +176,7 @@ function inputRow({ id, content }) {
 
 // Engine-independent partner store: profiles and their versions, session links,
 // the product timeline and each partner's home directory. `root` is the plugin's
-// data directory (normally ~/.dsh-plugins/assistant).
+// data directory (`assistant` in packages/data-home).
 export class PartnerRegistry {
   constructor(root, { now = () => Date.now(), generateId = randomUUID } = {}) {
     this.root = root

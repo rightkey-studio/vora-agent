@@ -4,8 +4,8 @@
  * or environment value leaves this module except to the service it belongs to.
  */
 import { createHash, randomUUID } from 'node:crypto'
-import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
+import { resolveDataHome } from '../../../packages/data-home/index.mjs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { connectorOperations, joinCommand, splitCommand } from '../../../packages/client-api/connectors.mjs'
 import { maskText } from '../../../packages/client-api/tool-details.mjs'
@@ -92,7 +92,7 @@ function clipped(result) {
  * @param {() => void} [options.emit] Told whenever what `connectors/list` answers may have changed.
  * @param {number[]} [options.retryDelays]
  */
-export function createConnectors({ pluginsRoot, file = join(resolve(pluginsRoot ?? join(homedir(), '.dsh-plugins')), 'connectors', 'connectors.json'),
+export function createConnectors({ dataHome, file = join(resolveDataHome(dataHome), 'connectors', 'connectors.json'),
   account, open, emit = () => {}, origin = voraOrigin(), retryDelays = RETRY_DELAYS_MS }) {
   const stored = readConnectors(file)
   const listeners = new Set()

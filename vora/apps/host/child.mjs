@@ -57,13 +57,13 @@ process.once('message', async ({ type, nonce, protocol, runtime, home, testMode,
     stage = 'runtime-integrity'
     await verifyRuntimeAsync(runtime, manifest.sha256)
     stage = 'host-startup'
-    mkdirSync(process.env.DSH_PLUGINS_HOME, { recursive: true })
+    mkdirSync(process.env.VORA_DATA_HOME, { recursive: true })
     const { start } = await import(pathToFileURL(join(runtime, 'boot.mjs')))
     app = await start({ home })
     await app.ctx.loader.await()
     stage = 'missing-service'
     const { entries } = await app.ctx.get('pluginInventory').list()
-    for (const plugin of JSON.parse(readFileSync(join(runtime, 'profile/node_modules/@dsh-plugins/inventory.json'))).plugins) {
+    for (const plugin of JSON.parse(readFileSync(join(runtime, 'profile/node_modules/@vora/inventory.json'))).plugins) {
       if (!entries.some(entry => entry.moduleName === plugin && entry.enabled && entry.fiberPhase === 'active')) throw Error(stage)
     }
     service = await createService({ ctx: app.ctx, runtime, home, testMode, desktop, emit: event => reply({ type: 'event', event }),
