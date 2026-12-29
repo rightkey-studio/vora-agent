@@ -222,17 +222,16 @@ stateDiagram-v2
 
 ### 6.2 Agent 工具
 
-通过 `assistantMain.provideCapabilities('本地生成', { tools })` 注册，只在主任务当前轮次里可用。第一版不附带 skill。
+由「本地 AI 创作」App 向已启用这项能力的伙伴提供工具。调用示例见 [Agent 工具](../../packages/app-win-aigc/README.md#agent-工具)。
 
 | 工具 | 作用 |
 | --- | --- |
 | `win_aigc_status` | 能不能生成；不能时缺什么 |
-| `win_aigc_options` | 有哪些工作流、模型和 LoRA |
-| `win_aigc_generate_image` | 提交生图，一次最多 8 张 |
-| `win_aigc_generate_video` | 用一张成品图提交视频，一次 1 段 |
+| `win_aigc_options` | 查工作流的图片位、提示词要求、参数声明、模型和 LoRA |
+| `win_aigc_generate` | 按所选工作流的声明提交图片或视频 |
 | `win_aigc_jobs` | 查进度，可等待最多 30 秒 |
 | `win_aigc_cancel` | 取消指定任务 |
-| `win_aigc_assets` | 按时间、类型、提示词找成品 |
+| `win_aigc_assets` | 按时间、类型、关键词、工作流、LoRA、比例和来源找作品 |
 
 - 生成工具提交后立即返回任务编号，不占着对话等视频跑完。
 - 本地生成不花积分，用户在对话里提出要求即可提交，不再弹确认。

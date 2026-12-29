@@ -8,7 +8,7 @@ Vora Agent 内置 App。在装有 NVIDIA 显卡的 Windows x64 电脑上，用�
 - `index.mjs`：`createWinAigcApp({ dataHome, capabilities })` 返回 `dispatch`（页面操作）、`openMedia`（媒体流）、`capabilities.tools`（Agent 工具）和 `close`。它不引用 Cordis 或 DSH，由 [App 边界检查](../../independent/check-app-boundary.mjs) 把关。
 - `core-process.js`、`uv.js`：查找 `uv`，共四级；缺失时按 SHA-256 校验下载。另负责核心子进程的保活与退出回收，以及把媒体请求转发到核心（支持分段读取）。
 - `paths.js`：管理数据目录、引擎设置的读写与校验，以及成品目录迁移。
-- `rpc.js`、`tools.js`：页面操作和 7 个 Agent 工具。
+- `rpc.js`、`tools.js`：页面操作和 6 个 Agent 工具。
 - [apps/client/win-aigc](../../apps/client/win-aigc/) 直接参加客户端 JSX 构建和源码检查。弹出菜单、比例、图片位、提示、媒体预览和查看器与画布共用，右侧对话由宿主的伙伴标签页提供。
 
 页面操作经 [Host 适配](../../apps/host/win-aigc/index.mjs) 和 [`win-aigc/*` 操作清单](../client-api/win-aigc.mjs) 进入 `dispatch`。页面里的图片和视频地址是 `vora-ui://app/win-aigc/media/<asset_id>/(file|thumb)[/deleted]`，桌面主进程用 `win-aigc/media/open|read|close` 分块读取。
@@ -105,12 +105,13 @@ ComfyUI 通过 `/ws?clientId=…` 发送节点进度，核心按 `prompt_id` 匹
 只在 Windows（或 mock 模式）上通过 `provideCapabilities('本地 AI 创作', { tools })` 提供：
 
 - `win_aigc_status`：查询环境与显存状态。引擎不可用时附带缺失的检查项。
-- `win_aigc_options`：查询可用的工作流、模型和 LoRA。
-- `win_aigc_generate_image`：提交文字生图，单次 1–8 张，立即返回任务编号。
-- `win_aigc_generate_video`：用一张成品图提交图生视频，单次 1 段，立即返回任务编号。
-- `win_aigc_jobs`：查询任务进度和产出的成品编号，最多等待 30 秒。
+- `win_aigc_options`：查工作流、模型和 LoRA。工作流含图片位、提示词要求、参数声明及停用原因，不含本机绝对路径、节点或绑定。
+- `win_aigc_generate`：按声明提交图片或视频。只需指定 `workflow_id` 和声明要求的 `prompt`、`params`、`inputs`，可传 `request_id`。立即返回 `{batch_id,deduplicated,jobs}`，记录标「Vora 提交」。
+- `win_aigc_jobs`：查任务的输入、实际参数、进度和成品编号，最多等待 30 秒。
 - `win_aigc_cancel`：取消排队中或运行中的任务。
-- `win_aigc_assets`：按类型、时间和提示词关键词查找成品。
+- `win_aigc_assets`：从新到旧查找作品，可按类型、时间、关键词、工作流、LoRA、比例、提交人和生成或导入筛选。
+
+伙伴先查 `win_aigc_options`，按当前声明填值。例如「把最近那张放大 2 倍」，用 `win_aigc_assets` 查 `{"kind":"image","limit":1}`，取第一项的 `id`，向 `win_aigc_generate` 提交 `{"workflow_id":"upscale","inputs":{"source":"ast_1234"},"params":{"scale":2}}`。用户接着说「改成 4 倍」时，用 `win_aigc_jobs` 查上次任务，保留原图、提示词和其他参数，只把 `scale` 改为 `4`。修改后省略或更换请求编号，只有同一请求重试才复用。
 
 ## 检查
 

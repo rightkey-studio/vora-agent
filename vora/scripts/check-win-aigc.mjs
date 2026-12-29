@@ -2,7 +2,7 @@
 // uv 4-tier discovery + SHA-256 verified download + Windows proxy rules,
 // settings with one-time legacy plugin import and safe assetsDir migration,
 // real mock Python core lifecycle + lock, request validation, desktop media paths,
-// 7 Agent tools, and App open/close/reopen lifecycle.
+// partner tools, and App open/close/reopen lifecycle.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -115,7 +115,13 @@ const server = http.createServer(async (req, res) => {
     return json(200, { ok: true, checks: [], capabilities: { image: { available: true, reason_code: 'ok' }, video: { available: true, reason_code: 'ok' } } })
   }
   if (url.pathname === '/v1/options') {
-    return json(200, { api_version: 'v1', engines: { mock: { workflows: [{ id: 'krea2_turbo', kind: 'image' }, { id: 'minimax_h3_i2v', kind: 'video' }], models: {}, loras: [] } }, workflows: [{ id: 'krea2_turbo', kind: 'image' }, { id: 'minimax_h3_i2v', kind: 'video' }], models: {}, loras: [] })
+    const workflows = [
+      { id: 'krea2_turbo', kind: 'image', inputs: [], prompt: { required: true }, params: [] },
+      { id: 'krea2_i2i', kind: 'image', inputs: [{ key: 'source', type: 'image', required: true }], prompt: { required: true }, params: [{ key: 'denoise', type: 'number', step: 0.05 }] },
+      { id: 'upscale', kind: 'image', inputs: [{ key: 'source', type: 'image', required: true }], prompt: null, params: [{ key: 'scale', type: 'choice', options: [[2, '2 倍'], [4, '4 倍']] }] },
+      { id: 'minimax_h3_i2v', kind: 'video', inputs: [{ key: 'frame', type: 'image', required: true }], prompt: { required: true }, params: [] },
+    ]
+    return json(200, { api_version: 'v1', engines: { mock: { workflows, models: {}, loras: [] } }, workflows, models: {}, loras: [] })
   }
   if (url.pathname === '/v1/queue/pause' && req.method === 'POST') { state.paused = true; save(); return json(200, { paused: true }) }
   if (url.pathname === '/v1/queue/resume' && req.method === 'POST') { state.paused = false; save(); return json(200, { paused: false }) }
@@ -140,7 +146,7 @@ const server = http.createServer(async (req, res) => {
       if (!state.paused) {
         assetId = 'ast_' + (++state.seq)
         const files = writeAssetFile(assetId, kind, kind === 'video' ? MP4 : PNG)
-        state.assets[assetId] = { id: assetId, job_id: id, kind: kind, origin: 'generated', sha256: assetId, width: 768, height: 1344, duration_ms: kind === 'video' ? 4000 : null, has_thumb: true, created_at: Date.now() / 1000, deleted_at: null, prompt: body.prompt, rel: files.rel, thumbRel: files.thumbRel }
+        state.assets[assetId] = { id: assetId, job_id: id, kind: kind, origin: 'generated', sha256: assetId, width: 768, height: 1344, duration_ms: kind === 'video' ? 4000 : null, has_thumb: true, created_at: Date.now() / 1000, deleted_at: null, prompt: body.prompt, workflow_id: body.workflow_id, inputs: body.inputs, params: body.params, source: body.source, rel: files.rel, thumbRel: files.thumbRel }
       }
       state.jobs[id] = { id, request_id: body.request_id + ':' + i, batch_id: batchId, kind: kind, engine: 'mock', workflow_id: body.workflow_id, prompt: body.prompt, params: body.params, inputs: body.inputs, source: body.source || null, status, progress: status === 'succeeded' ? 100 : 0, engine_ref: null, asset_id: assetId, queue_reason: null, error_code: null, error_detail: null, created_at: Date.now() / 1000, started_at: null, finished_at: null, updated_at: Date.now() / 1000 }
       jobs.push(state.jobs[id])
@@ -176,7 +182,12 @@ const server = http.createServer(async (req, res) => {
   }
   if (url.pathname === '/v1/assets' && req.method === 'GET') {
     const q = (url.searchParams.get('q') || '').trim()
-    const items = Object.values(state.assets).filter((a) => !q || String(a.prompt || '').includes(q)).map(({ rel: _r, thumbRel: _t, ...pub }) => pub)
+    const match = (key, value) => !url.searchParams.has(key) || url.searchParams.get(key) === value
+    const items = Object.values(state.assets).reverse()
+      .filter(a => match('kind', a.kind) && match('source', a.source?.by) && match('workflow_id', a.workflow_id)
+        && match('origin', a.origin) && (!q || String(a.prompt || '').includes(q)))
+      .slice(0, Number(url.searchParams.get('limit') || 20))
+      .map(({ rel: _r, thumbRel: _t, ...pub }) => pub)
     return json(200, { items, next_cursor: null })
   }
   const mMedia = /^\\/v1\\/assets\\/([^/]+)\\/(file|thumb)$/.exec(url.pathname)
@@ -487,7 +498,7 @@ test('读取途中拖动进度或关闭窗口：释放核心连接，不抛未�
   }
 })
 
-test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 7 个 Agent 工具', async () => {
+test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 6 个 Agent 工具', async () => {
   const dataDir = path.join(SCRATCH, 'live-core-data')
   const core = new CoreProcess({ dataDir })
   const rpc = createRpcHandler(core, { get: () => ({}), update: async () => ({}) })
@@ -498,14 +509,13 @@ test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 7 个 
   const media = (mediaPath, headers = {}) => appMedia(new Request('vora-ui://app' + mediaPath, { headers }), supervisor)
   const byName = new Map(tools.map((t) => [t.name, t]))
 
-  // Verify exact 7 tool names & no forbidden management tools
+  // Management tools are reserved for the UI.
   assert.deepEqual(
     tools.map((t) => t.name).sort(),
     [
       'win_aigc_assets',
       'win_aigc_cancel',
-      'win_aigc_generate_image',
-      'win_aigc_generate_video',
+      'win_aigc_generate',
       'win_aigc_jobs',
       'win_aigc_options',
       'win_aigc_status',
@@ -573,20 +583,39 @@ test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 7 个 
     const options = await byName.get('win_aigc_options').execute({}, call)
     assertLosslessJson(options, 'win_aigc_options')
     assertNoLeak(options, { forbiddenPaths, token: coreToken })
-    assert.ok(options.workflows.some((w) => w.id === 'krea2_turbo'))
+    assert.doesNotMatch(JSON.stringify(options), /"(?:engines|bind|graph|graph_file|required_nodes|required_models|lora_chain|class_type|path)":/u)
+    const flow = id => options.workflows.find(w => w.id === id)
+    assert.equal(flow('krea2_turbo').prompt.required, true)
+    assert.equal(flow('krea2_i2i').params.find(p => p.key === 'denoise').step, 0.05)
+    assert.equal(flow('minimax_h3_i2v').inputs[0].key, 'frame')
+    assert.equal(flow('upscale').prompt, null)
+    assert.equal(flow('upscale').inputs[0].required, true)
+    assert.deepEqual(flow('upscale').params[0].options.map(([v]) => v), [2, 4])
 
-    const imgSub = await byName.get('win_aigc_generate_image').execute({
+    const generate = byName.get('win_aigc_generate')
+    assert.deepEqual(Object.keys(generate.parameters.properties).sort(), ['inputs', 'params', 'prompt', 'request_id', 'workflow_id'])
+    assert.deepEqual(generate.parameters.required, ['workflow_id'])
+    const generateImage = { workflow_id: 'krea2_turbo', prompt: '风景' }
+    for (const invalid of [
+      { source: { by: 'me' } }, { steps: 8 }, { inputs: { source: '../file' } },
+      { params: { count: 9 } }, { params: JSON.parse('{"__proto__": 1}') },
+    ]) {
+      await assert.rejects(generate.execute({ ...generateImage, ...invalid }, call), err => ['invalid_params', 'bad_request'].includes(err.code))
+    }
+    await assert.rejects(byName.get('win_aigc_assets').execute({ deleted: 'only' }, call), { code: 'bad_request' })
+
+    const imgSub = await generate.execute({
       prompt: '雨夜街头的女孩',
       workflow_id: 'krea2_turbo', params: { count: 2 },
       request_id: 'req-tool-img-1',
     }, call)
-    assertLosslessJson(imgSub, 'win_aigc_generate_image')
+    assertLosslessJson(imgSub, 'win_aigc_generate(image)')
     assertNoLeak(imgSub, { forbiddenPaths, token: coreToken })
     assert.equal(imgSub.jobs.length, 2)
     assert.equal(imgSub.jobs[0].source.by, 'vora')
 
     // Duplicate request_id is idempotent
-    const imgSubDup = await byName.get('win_aigc_generate_image').execute({
+    const imgSubDup = await generate.execute({
       prompt: '雨夜街头的女孩',
       workflow_id: 'krea2_turbo', params: { count: 2 },
       request_id: 'req-tool-img-1',
@@ -604,17 +633,19 @@ test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 7 个 
     assert.ok(imgWaited.jobs.every((j) => j.status === 'succeeded' && j.asset_id))
     const firstImgAssetId = imgWaited.jobs[0].asset_id
 
-    const vidSub = await byName.get('win_aigc_generate_video').execute({
+    const vidSub = await generate.execute({
       workflow_id: 'minimax_h3_i2v', inputs: { frame: firstImgAssetId },
       prompt: '镜头缓慢推进，雨滴滑落',
       params: { frames: '97' },
     }, call)
-    assertLosslessJson(vidSub, 'win_aigc_generate_video')
+    assertLosslessJson(vidSub, 'win_aigc_generate(video)')
     assertNoLeak(vidSub, { forbiddenPaths, token: coreToken })
-    assert.ok(vidSub.job?.id)
+    assert.equal(vidSub.jobs.length, 1)
+    assert.equal(vidSub.jobs[0].kind, 'video')
+    assert.equal(vidSub.jobs[0].source.by, 'vora')
 
     const vidWaited = await byName.get('win_aigc_jobs').execute({
-      job_ids: [vidSub.job.id],
+      job_ids: [vidSub.jobs[0].id],
       wait_seconds: 10,
     }, call)
     assertLosslessJson(vidWaited, 'win_aigc_jobs(video)')
@@ -627,9 +658,41 @@ test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 7 个 
     assertNoLeak(assets, { forbiddenPaths, token: coreToken })
     assert.equal(assets.items.length, 2)
 
+    const latest = await byName.get('win_aigc_assets').execute({ kind: 'image', origin: 'generated', limit: 1 }, call)
+    assert.equal(latest.items.length, 1)
+    assert.equal(latest.items[0].kind, 'image')
+    const inputs = { source: latest.items[0].id }
+    const edit = await generate.execute({
+      workflow_id: 'krea2_i2i', inputs, prompt: '山谷改成雪景',
+      params: { denoise: 0.7, seed: 777, steps: 12, loras: [lora] },
+    }, call)
+    const jobs = byName.get('win_aigc_jobs')
+    const [previous] = (await jobs.execute({ job_ids: [edit.jobs[0].id], wait_seconds: 10 }, call)).jobs
+    assert.equal(previous.status, 'succeeded')
+    assert.deepEqual(previous.inputs, inputs)
+    assert.equal(previous.params.seed, 777)
+    assert.deepEqual(previous.params.loras, [lora])
+    const changed = await generate.execute({
+      workflow_id: previous.workflow_id, inputs: previous.inputs, prompt: previous.prompt,
+      params: { ...previous.params, denoise: 0.5 },
+    }, call)
+    const [next] = (await jobs.execute({ job_ids: [changed.jobs[0].id], wait_seconds: 10 }, call)).jobs
+    assert.equal(next.status, 'succeeded')
+    assert.notEqual(previous.id, next.id)
+    const filtered = await byName.get('win_aigc_assets').execute({ workflow_id: previous.workflow_id, source: 'vora' }, call)
+    assert.deepEqual(filtered.items.map(row => row.id), [next.asset_id, previous.asset_id])
+    for (const record of [next, filtered.items[0]]) {
+      assert.deepEqual(record.params, { ...previous.params, denoise: 0.5 })
+      assert.deepEqual(record.inputs, inputs)
+      assert.equal(record.prompt, previous.prompt)
+      assert.equal(record.workflow_id, previous.workflow_id)
+      assert.deepEqual(record.source, { by: 'vora' })
+      assertNoLeak(record, { forbiddenPaths, token: coreToken })
+    }
+
     // Pause queue -> submit -> cancel via win_aigc_cancel -> resume
     assert.equal((await rpc('queue/pause', {})).ok, true)
-    const queuedSub = await byName.get('win_aigc_generate_image').execute({ prompt: '待取消任务', workflow_id: 'krea2_turbo', params: { count: 1 } }, call)
+    const queuedSub = await generate.execute({ prompt: '待取消任务', workflow_id: 'krea2_turbo', params: { count: 1 } }, call)
     const canceled = await byName.get('win_aigc_cancel').execute({ job_id: queuedSub.jobs[0].id }, call)
     assertLosslessJson(canceled, 'win_aigc_cancel')
     assert.equal(canceled.job.status, 'canceled')
@@ -677,7 +740,7 @@ test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 7 个 
 
     // Changing assetsDir while queue has queued items must refuse and revert
     assert.equal((await rpc('queue/pause', {})).ok, true)
-    const blockingJob = await byName.get('win_aigc_generate_image').execute({ prompt: '阻塞迁移', workflow_id: 'krea2_turbo', params: { count: 1 } }, call)
+    const blockingJob = await generate.execute({ prompt: '阻塞迁移', workflow_id: 'krea2_turbo', params: { count: 1 } }, call)
     let revertedTo = null
     await assert.rejects(
       core.applySettingsChange(
@@ -756,7 +819,7 @@ test('App 打开、保存设置、关闭再打开：工具登记与撤回、设�
   const first = open()
   assert.equal(first.app.core.child, null, 'a first launch leaves the core stopped')
   assert.equal(first.provided.owner, '本地 AI 创作')
-  assert.equal(first.provided.tools.length, 7)
+  assert.equal(first.provided.tools.length, 6)
   assert.equal(first.app.dataDir, path.join(dataHome, 'win-aigc'))
   const status1 = await first.app.dispatch('status/get', {})
   assert.equal(status1.ok, true)

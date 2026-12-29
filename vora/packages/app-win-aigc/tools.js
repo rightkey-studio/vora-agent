@@ -1,4 +1,4 @@
-// Seven Agent tools the App provides to Vora's main task through the engine-neutral App capabilities.
+// Local generation tools provided to Vora partners through engine-neutral App capabilities.
 // Intentionally excludes VRAM release, asset deletion, and settings mutation (reserved for the UI).
 // Every return value is canonical lossless JSON (KB-020 / KB-075) and never leaks paths or tokens.
 import { randomUUID } from 'node:crypto'
@@ -40,8 +40,10 @@ function makeTool(name, description, properties, required, execute) {
     },
     async execute(args, call) {
       call?.signal?.throwIfAborted()
-      const input = isPlainObject(args) ? args : {}
-      const result = await execute(input, call?.signal)
+      if (!isPlainObject(args)) throw new WinAigcError('bad_request', '工具参数必须是对象')
+      const extra = Object.keys(args).find(key => !Object.hasOwn(properties, key))
+      if (extra !== undefined) throw new WinAigcError('bad_request', `${name} 不接受参数 ${extra}`)
+      const result = await execute(args, call?.signal)
       call?.signal?.throwIfAborted()
       return toLosslessJson(sanitizeDetails(result))
     },
@@ -69,6 +71,12 @@ function extractMissingChecks(doctor) {
       message: item.message ?? '',
       hint: item.hint ?? null,
     }))
+}
+
+// A batch can contain many copies of the same historical declaration. Partners need the
+// actual values to edit a job, and consult options for the current declaration before submitting.
+function generationRecord({ workflow, engine_ref, ...record }) {
+  return record
 }
 
 export function createAssistantTools(core) {
@@ -115,37 +123,36 @@ export function createAssistantTools(core) {
 
     makeTool(
       'win_aigc_options',
-      '查看「本地 AI 创作」当前可用的工作流模板、默认参数、参数范围、已安装的模型和 LoRA 清单。',
+      '先查本地工作流、模型和 LoRA。按 kind 选择未停用的工作流，读取 inputs 图片位、prompt 提示词要求和 params 参数声明。disabled 为真时查看 reason，不要提交。',
       {},
       [],
       async (_args, signal) => {
-        return core.callJson('/v1/options', { signal })
+        const { api_version, workflows, models, loras, lora_info } = await core.callJson('/v1/options', { signal })
+        return { api_version, workflows, models, loras, lora_info }
       },
     ),
 
-    ...['image', 'video'].map(kind => makeTool(
-      'win_aigc_generate_' + kind,
-      '先用 win_aigc_options 查询工作流，再按声明提交本地' + (kind === 'image' ? '图片' : '视频') + '生成任务。用 win_aigc_jobs 查询结果。',
+    makeTool(
+      'win_aigc_generate',
+      '先用 win_aigc_options 查工作流，再按声明提交本地图片或视频。用户说「重绘幅度低一点」等调整要求时，用 win_aigc_jobs 读取上次任务，沿用 workflow_id、原 inputs、prompt 和实际 params（含种子），只改指定项。提交后用返回的 jobs 中的 id 查进度。',
       {
-        workflow_id: { type: 'string', description: '工作流编号' },
-        prompt: { type: 'string', description: '按声明填写提示词' },
-        params: { type: 'object', description: '工作流参数，未填写的使用声明默认值' },
-        inputs: { type: 'object', additionalProperties: { type: 'string' }, description: '输入名称到图片成品编号的映射' },
-        request_id: { type: 'string', description: '相同请求编号只生成一次' },
+        workflow_id: { type: 'string', description: '所选工作流的 id' },
+        prompt: { type: 'string', description: 'prompt 为 null 时省略，required 为真时必填' },
+        params: { type: 'object', additionalProperties: true, description: '按参数 key 填值，未填用默认值。choice 和 ratio 取 options 中每项的首值并保留类型，switch 填布尔值，loras 填 [{name,weight}]。省略 hidden 和不满足 when 的项。' },
+        inputs: { type: 'object', additionalProperties: { type: 'string' }, description: '按图片位 key 填成品编号，required 为真时必填。用 win_aigc_assets 查找原图。' },
+        request_id: { type: 'string', description: '同一次请求重试时复用编号，改参数后换新编号或省略' },
       },
       ['workflow_id'],
-      async (args, signal) => {
-        const body = validateJobSubmitPayload({
-          ...args, request_id: args.request_id ?? randomUUID(), source: { by: 'vora' },
-        })
-        const res = await core.callJson('/v1/jobs', { method: 'POST', json: body, signal })
-        return kind === 'video' ? { ...res, job: res.jobs[0] } : res
+      async ({ request_id = randomUUID(), ...args }, signal) => {
+        const body = validateJobSubmitPayload({ ...args, request_id, source: { by: 'vora' } })
+        const { batch_id, deduplicated, jobs } = await core.callJson('/v1/jobs', { method: 'POST', json: body, signal })
+        return { batch_id, deduplicated, jobs: jobs.map(generationRecord) }
       },
-    )),
+    ),
 
     makeTool(
       'win_aigc_jobs',
-      '查询本地生成任务的进度、排队原因、失败信息和产出的成品编号（asset_id）。可传入 wait_seconds（最多 30 秒）短时等待目标任务完成。',
+      '查询本地生成任务的原图 inputs、提示词、实际参数、进度、排队原因、失败信息和成品编号（asset_id）。可传入 wait_seconds（最多 30 秒）短时等待任务完成。',
       {
         job_ids: {
           type: 'array',
@@ -203,7 +210,7 @@ export function createAssistantTools(core) {
 
         const statusSnapshot = await core.callJson('/v1/status', { signal }).catch(() => null)
         return {
-          jobs,
+          jobs: jobs.map(generationRecord),
           all_terminal: allTerminal,
           waited_seconds: Number(((Date.now() - startedAt) / 1000).toFixed(2)),
           queue: statusSnapshot?.queue ?? null,
@@ -222,19 +229,25 @@ export function createAssistantTools(core) {
         if (typeof job_id !== 'string' || !SAFE_ID_RE.test(job_id.trim())) {
           throw new WinAigcError('bad_request', '任务编号无效')
         }
-        return core.callJson(`/v1/jobs/${encodeURIComponent(job_id.trim())}/cancel`, {
+        const { job } = await core.callJson(`/v1/jobs/${encodeURIComponent(job_id.trim())}/cancel`, {
           method: 'POST',
           json: {},
           signal,
         })
+        return { job: generationRecord(job) }
       },
     ),
 
     makeTool(
       'win_aigc_assets',
-      '按时间、类型（图片/视频）或提示词关键词查找本地生成成品库里的成品，返回成品编号（id）、尺寸、时长和提示词等信息。',
+      '从新到旧查找本地作品，返回成品编号（id）、尺寸、时长和生成参数等。用户说「最近那张」时用 kind=image、limit=1，取 items[0].id 作为输入图。',
       {
         kind: { type: 'string', enum: ['image', 'video'], description: '可选，按类型筛选：image 或 video' },
+        workflow_id: { type: 'string', description: '按工作流编号筛选' },
+        source: { type: 'string', enum: ['me', 'vora'], description: '按用户提交或 Vora 提交筛选' },
+        origin: { type: 'string', enum: ['generated', 'imported'], description: '按生成或导入筛选' },
+        lora: { type: 'string', description: '按 LoRA 清单中的名称筛选，none 表示未用 LoRA' },
+        ratio: { type: 'string', description: '按画面比例筛选' },
         query: { type: 'string', description: '可选，按提示词关键词筛选' },
         since: { type: 'number', description: '可选，Unix 时间戳（秒），仅返回此时间之后的成品' },
         until: { type: 'number', description: '可选，Unix 时间戳（秒），仅返回此时间之前的成品' },
@@ -242,15 +255,16 @@ export function createAssistantTools(core) {
         cursor: { type: 'string', description: '可选，下一页游标（来自上一次返回的 next_cursor）' },
       },
       [],
-      async ({ kind, query, since, until, limit = 20, cursor }, signal) => {
+      async ({ kind, query, limit = 20, ...filters }, signal) => {
         if (kind !== undefined && kind !== 'image' && kind !== 'video') {
           throw new WinAigcError('bad_request', 'kind 必须是 image 或 video')
         }
         const safeLimit = Number.isSafeInteger(limit) ? Math.max(1, Math.min(50, limit)) : 20
-        return core.callJson(
-          '/v1/assets' + buildQuery({ kind, q: query, since, until, limit: safeLimit, cursor }),
+        const { items, next_cursor } = await core.callJson(
+          '/v1/assets' + buildQuery({ ...filters, kind, q: query, limit: safeLimit }),
           { signal },
         )
+        return { items: items.map(generationRecord), next_cursor }
       },
     ),
   ]
