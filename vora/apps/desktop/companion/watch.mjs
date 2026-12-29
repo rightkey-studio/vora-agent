@@ -7,7 +7,7 @@ const ROWS = 60
 /**
  * @param {object} options
  * @param {{ request: (operation: string, payload: object) => Promise<object> }} options.host
- * @param {(chat: object | null) => void} options.onChat Answer of `partners/chat`; null while the Host is away.
+ * @param {(chat: object | null, chatId?: string) => void} options.onChat Answer of `partners/chat` and which chat it is; null while the Host is away.
  */
 export function createWatch({ host, onChat }) {
   let chatId = null
@@ -32,7 +32,7 @@ export function createWatch({ host, onChat }) {
       }
       // Asking for the chat is also what makes the Host tell of its changes.
       const chat = chatId && await host.request('partners/chat', { chatId, limit: ROWS })
-      if (running && chat) onChat(chat)
+      if (running && chat) onChat(chat, chatId)
       failed = !chat
     } catch (error) {
       failed = true

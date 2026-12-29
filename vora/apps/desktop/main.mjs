@@ -460,7 +460,7 @@ async function start() {
   sites = createSites({ window })
   const command = id => () => { show(); send({ type: 'desktop.command', command: id }) }
   companion = createCompanion({
-    electron: { BrowserWindow, screen, ipcMain }, file: join(userData, 'companion.json'),
+    electron: { BrowserWindow, screen, ipcMain }, main: window, file: join(userData, 'companion.json'),
     session: session.fromPartition('persist:vora-ui'), lang: app.getLocale().startsWith('zh') ? 'zh' : 'en', host: supervisor,
     openChat: command('vora'), openSettings: command('companion'), emit: send, onChange: () => tray.refresh(),
   })

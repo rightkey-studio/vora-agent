@@ -59,7 +59,7 @@ async function page(t, { messages = [], running = false, send, clear, status = '
       case 'partners/status': return { status }
       case 'partners/send': return send(payload)
       case 'partners/clear': return clear()
-      case 'partners/respond': case 'partners/first-talk/begin': case 'partners/first-talk/set': case 'desktop/companion/set': return {}
+      case 'partners/respond': case 'partners/first-talk/begin': case 'partners/first-talk/set': case 'desktop/companion/set': case 'desktop/companion/sight': return {}
       case 'workspaces/list': return { workspaces: [] }
       case 'projects/list': return { projects: [] }
       case 'partners/list': return { partners: [] }
@@ -321,14 +321,21 @@ function withSound(window) {
 }
 
 test('a voice message is one bubble that plays, pauses, shows its words and is marked until it was played', async t => {
-  const { window, document, host } = await page(t, { messages: [WISH, voiced(READY)], voice: method => method === 'voice/message/audio' ? { audio: new Uint8Array(4), mediaType: 'audio/wav' } : {} })
+  const { window, document, host, tell, change } = await page(t, { messages: [WISH, voiced(READY)], voice(method) {
+    if (method === 'voice/message/audio') return { audio: new Uint8Array(4), mediaType: 'audio/wav' }
+    const view = { ...READY, heard: true }
+    change({ messages: [WISH, voiced(view)] })
+    tell({ type: 'voice.message', chatId: 'clara', id: 'v', view })
+    return {}
+  } })
+  assert.equal(asked(host, 'desktop/companion/sight').at(-1).chatIds.join(), 'clara', 'the desktop knows that this chat is on the page')
   const sounds = withSound(window)
   await until(() => labelled(document, '播放语音'))
   assert.equal(labelled(document, '播放语音').getAttribute('aria-label'), '播放语音，4 秒')
   assert.deepEqual([said(document), Boolean(document.querySelector('.pt-unheard'))], [['0:04'], true])
   labelled(document, '播放语音').click()
   await until(() => labelled(document, '暂停语音'))
-  assert.equal(document.querySelector('.pt-unheard'), null)
+  await until(() => !document.querySelector('.pt-unheard'))
   assert.equal(asked(host, 'voice/message/heard').length, 1)
   sounds[0].currentTime = 2.2
   sounds[0].ontimeupdate()

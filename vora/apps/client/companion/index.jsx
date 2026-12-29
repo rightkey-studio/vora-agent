@@ -8,8 +8,8 @@ import { useCompanion } from './settings.mjs'
 import './companion.css'
 
 const labels = {
-  zh: { enabled: '显示桌面伙伴', enabledHint: '让 Vora 站在桌面上，她在想、在回复时头顶有气泡', outfit: '衣服', size: '大小', follow: '眼神跟随鼠标', followHint: '她会转头看向鼠标，关掉就一直看向前方', followOnly: '只有短袖画了转头的动作', loading: '读取中' },
-  en: { enabled: 'Show desktop companion', enabledHint: 'Vora stands on your desktop, with a bubble over her head while she thinks and replies', outfit: 'Clothes', size: 'Size', follow: 'Eyes follow the pointer', followHint: 'She turns her head towards the pointer; when off, she looks ahead', followOnly: 'Only the short sleeves have pictures of her turning', loading: 'Loading' },
+  zh: { enabled: '显示桌面伙伴', enabledHint: '让 Vora 站在桌面上，你没在看她的聊天时，用气泡提醒新消息', outfit: '衣服', size: '大小', follow: '眼神跟随鼠标', followHint: '她会转头看向鼠标，关掉就一直看向前方', followOnly: '只有短袖画了转头的动作', loading: '读取中' },
+  en: { enabled: 'Show desktop companion', enabledHint: 'Vora stands on your desktop and tells you of new messages while you are not in her chat', outfit: 'Clothes', size: 'Size', follow: 'Eyes follow the pointer', followHint: 'She turns her head towards the pointer; when off, she looks ahead', followOnly: 'Only the short sleeves have pictures of her turning', loading: 'Loading' },
 }
 
 export function Companion({ lang, notify }) {

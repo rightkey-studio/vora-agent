@@ -7,7 +7,7 @@ body { position: relative; }
 #figure[data-stage="ready"] { opacity: 1; filter: none; }
 /* On the root: it holds the pointer while a button is down, and shows its own cursor. */
 [data-under="figure"] { cursor: grab; }
-[data-under="bubble"] { cursor: pointer; }
+[data-under="bubble"], [data-under="count"] { cursor: pointer; }
 [data-held] { cursor: grabbing; }
 
 .cp-bubble { --room: 256px; position: absolute; left: 50%; bottom: calc(var(--figure) - var(--head) + 14px); width: max-content; max-width: var(--room); transform: translateX(-50%);
@@ -18,10 +18,22 @@ body { position: relative; }
 .cp-words .cp-doing { display: flex; align-items: center; gap: 6px; min-height: 1.5em; color: var(--vora-muted); }
 .cp-doing > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-doing > svg { flex: none; }
+.cp-words small { display: block; margin-top: 2px; color: var(--vora-muted); font-size: var(--vora-caption); }
+.cp-words .cp-voice { display: flex; align-items: center; gap: 8px; width: 200px; }
+.cp-voice > b { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: color-mix(in srgb, var(--vora-ink) 10%, transparent); }
+.cp-voice > span { flex: 1; display: flex; align-items: center; justify-content: space-between; min-width: 0; height: 24px; }
+.cp-voice > span i { width: 2px; height: max(3px, calc(var(--level) * 100%)); border-radius: 1px; background: var(--vora-faint); transition: background var(--vora-duration-feedback); }
+.cp-voice > span i[data-past] { background: var(--vora-ink); }
+.cp-voice > time { flex: none; color: var(--vora-muted); font-size: var(--vora-caption); font-variant-numeric: tabular-nums; }
 .cp-doing b { flex: none; display: flex; gap: 4px; }
 .cp-doing b i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: cp-dot 1.2s infinite both; }
 .cp-doing b i:nth-child(2) { animation-delay: .16s; }
 .cp-doing b i:nth-child(3) { animation-delay: .32s; }
+
+/* What waits unread, beside her head: the bubble has its place over it, or on the other side. */
+.cp-count { position: absolute; left: calc(50% + var(--figure) * .17); bottom: calc(var(--figure) - var(--head) - 14px); box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--vora-bubble); color: var(--vora-on-bubble);
+  font: 600 var(--vora-caption) / 20px var(--vora-font); text-align: center; font-variant-numeric: tabular-nums; animation: cp-in var(--vora-pop-in); }
+[data-side="right"] .cp-count { left: auto; right: calc(50% + var(--figure) * .17); }
 
 /* Words come to a point at her head; a thought drifts up from it. */
 .cp-tail { position: absolute; top: 100%; left: 50%; }

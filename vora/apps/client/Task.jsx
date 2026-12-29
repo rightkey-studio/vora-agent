@@ -39,6 +39,7 @@ import { mountSeason } from '../../packages/theme/season/scene.js'
 import { WORDMARK } from '../../packages/theme/wordmark.js'
 import { CrewBadge, CrewHero, CrewPicker, crewMenu } from './partners/crew.jsx'
 import { useOutfit } from './appearance/index.jsx'
+import { useSight } from './companion/sight.mjs'
 import { Greeting } from './greeting.mjs'
 import { TasksButton } from './schedules/Told.jsx'
 import { Quoted } from './talk/Quoted.jsx'
@@ -245,6 +246,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const planning = Boolean(chat?.plan?.on)
   const plan = chat ? openPlan(chat.messages, chat.queue.starting?.planId) : null
   const uncovered = useGateClear()
+  useSight(id, visible && ready && uncovered && !settingsOpen)
   const first = useFirstTalk({ chat, here: visible && uncovered && ready && !preview && !settingsOpen, ready: modelReady, lang, report: error => commands.current.report(error) })
   const start = useScreenStart(id)
   const seenChat = useMemo(() => talk ? onScreen(first.chat, start) : first.chat, [talk, first.chat, start])

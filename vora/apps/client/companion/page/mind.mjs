@@ -8,9 +8,10 @@ import { foldLists } from '../../conversation/step-list.mjs'
 import { foldWork, withoutModelNotes, workItem } from '../../conversation/work-rows.mjs'
 import { plain } from '../../groups/state.mjs'
 import { isPicture, talkRows, toolAtWork } from '../../talk/rows.mjs'
+import { explain } from '../../voice/reasons.mjs'
 import { labels } from './labels.mjs'
 
-const SHORTEST_MS = 2600
+const SHORTEST_MS = 5000
 const LONGEST_MS = 9000
 const PER_LETTER_MS = 90
 /** What the bubble has room for; the time to read it is counted by no more than that. */
@@ -31,9 +32,20 @@ function wordsOf(row, t) {
   return t.files(row.files.map(file => file.name).join(t === labels.zh ? '、' : ', '))
 }
 
+/** One thing she said. A voice message is told as one, never by its words, unless its sound could not be made. */
+function lineOf(row, t, at) {
+  const line = { key: row.key, at: row.at ?? at, text: wordsOf(row, t) }
+  const voice = row.message?.content.spoken && row.message.voice
+  if (!voice || voice.phase === 'failed') return line
+  // Once the model is there it can be heard, which is news again.
+  if (voice.phase !== 'ready') return { ...line, key: row.key + ':model', text: t.voice }
+  const { seconds, levels, heard } = voice
+  return { ...line, text: t.voice, voice: { id: row.message.id, seconds, levels, heard } }
+}
+
 /**
  * @param {object} chat Answer of `partners/chat`.
- * @returns {{ said: { key: string, text: string }[], mine: string | null, failed: string | null, asked: object | null, doing: object | null }}
+ * @returns {{ said: { key: string, at: number, text: string, voice?: object }[], mine: string | null, failed: string | null, asked: object | null, doing: object | null }}
  *   `mine` and `failed` name the newest message of the user and the newest failure after it. `doing` is there while
  *   she thinks or works, with the tool in her hands.
  */
@@ -42,7 +54,7 @@ export function readChat(chat, lang) {
   const messages = foldWork(withoutModelNotes(chat.messages), chat.work)
   const items = foldLists(buildTimeline(messages.map(displayRow)))
   const { rows, use, coming } = talkRows({ items, inputs: [], paused: false, sending: [], live: chat.replying, interactions: [], lang })
-  const said = rows.filter(row => ['said', 'pictures', 'files'].includes(row.kind)).map(row => ({ key: row.key, text: wordsOf(row, t) })).filter(row => row.text)
+  const said = rows.filter(row => ['said', 'pictures', 'files'].includes(row.kind)).map(row => lineOf(row, t, chat.messages.at(-1).createdAt)).filter(row => row.text)
   const last = rows.findLastIndex(row => row.kind === 'mine')
   const failed = rows.slice(last + 1).findLast(row => row.kind === 'other' && row.item.kind === 'error')
   const [task] = chat.work ?? []
@@ -59,17 +71,24 @@ export function readChat(chat, lang) {
 export const readingTime = text => Math.min(LONGEST_MS, Math.max(SHORTEST_MS, 1400 + Math.min(text.length, ROOM) * PER_LETTER_MS))
 
 /**
- * Decides what is over her head now, and what she does with her face.
+ * Decides what is over her head now, and what she does with her face. She tells of what the user has not seen: while the
+ * user is in the chat (`here`) she says nothing. What was told and not looked at yet is left as a number.
  * @param {object} options
- * @param {(bubble: { kind: 'thinking' | 'said' | 'asked' | 'failed', key: string, text?: string, icon?: string | null } | null) => void} options.show
- * @param {(clip: 'idle' | 'talk' | 'question' | 'sad') => void} options.play The clip that goes with it.
+ * @param {(bubble: { kind: 'thinking' | 'said' | 'voice' | 'asked' | 'failed', key: string, text?: string, icon?: string | null, voice?: object } | null, count: number) => void} options.show
+ *   `count` is how many messages wait. `voice` has the sound's `id`, `seconds` and `levels`, whether it is `playing`, and how far it is (`at`, from 0 to 1).
+ * @param {(clip: 'idle' | 'talk' | 'smile' | 'question' | 'sad') => void} options.play The clip that goes with it.
  * @param {(clip: string) => void} options.once
  */
 export function createMind({ show, play, once, lang = 'zh', clock = globalThis }) {
   let known = null
   let state = null
-  let queue = []
-  let speaking = null
+  let here = false
+  /** What she said since the user last looked, oldest first. */
+  let news = []
+  /** The words over her head, for as long as it takes to read them. `own` are not from the chat. */
+  let line = null
+  /** The voice message the user pressed, until it is over. */
+  let sound = null
   let timers = []
   let held = false
   let dismissed = null
@@ -78,39 +97,46 @@ export function createMind({ show, play, once, lang = 'zh', clock = globalThis }
   const after = (ms, run) => timers.push(clock.setTimeout(run, ms))
 
   function finish() {
-    if (held) return void (speaking.over = true)
-    speaking = null
+    if (held) return void (line.over = true)
+    line = null
     update()
   }
-  function speak(line) {
+  function tell(next) {
     stop()
+    line = { ...next, over: false, started: false, mouth: true }
+  }
+  /** Its time runs from when it is seen: a voice message that plays goes first. */
+  function start() {
+    line.started = true
     const time = line.time ?? readingTime(line.text)
-    speaking = { ...line, over: false, mouth: true }
-    after(Math.min(time - 800, Math.min(line.text.length, ROOM) * MOUTH_MS), () => { speaking.mouth = false; update() })
+    after(Math.min(time - 800, Math.min(line.text.length, ROOM) * MOUTH_MS), () => { line.mouth = false; update() })
     after(time, finish)
   }
+  /** The user has seen it all. */
+  function clear() {
+    news = []
+    sound = null
+    if (line?.own) return
+    stop()
+    line = null
+  }
   function update() {
+    const present = (bubble, clip) => { show(bubble, here ? 0 : news.length); play(clip) }
     // A question stands before everything else until it is answered; her words before the next thing she does.
-    const asked = state?.asked
-    if (asked) {
-      show({ kind: 'asked', key: asked.key, text: asked.text })
-      return play('question')
+    const asked = !here && state?.asked
+    if (asked) return present({ kind: 'asked', key: asked.key, text: asked.text }, 'question')
+    const voiced = (sound && news.find(row => row.voice?.id === sound.id)) ?? news.find(row => row.voice)
+    const bubble = () => ({ kind: 'voice', key: voiced.key, voice: { ...voiced.voice, playing: false, at: 0, ...sound?.id === voiced.voice.id && { playing: sound.playing, at: sound.at } } })
+    if (voiced && sound?.playing) return present(bubble(), 'talk')
+    if (line) {
+      if (!line.started) start()
+      return present({ kind: 'said', key: line.key, text: line.text }, line.mouth ? 'talk' : 'smile')
     }
-    if (!speaking && queue.length) speak(queue.shift())
-    if (speaking) {
-      show({ kind: 'said', key: speaking.key, text: speaking.text })
-      return play(speaking.mouth ? 'talk' : 'smile')
-    }
-    if (state?.doing) {
-      show({ kind: 'thinking', key: 'thinking', icon: state.doing.icon, text: state.doing.label })
-      return play('idle')
-    }
-    if (state?.failed && state.failed !== dismissed) {
-      show({ kind: 'failed', key: state.failed, text: labels[lang].failed })
-      return play('sad')
-    }
-    show(null)
-    play('idle')
+    if (here) return present(null, 'idle')
+    if (voiced) return present(bubble(), 'idle')
+    if (state?.doing) return present({ kind: 'thinking', key: 'thinking', icon: state.doing.icon, text: state.doing.label }, 'idle')
+    if (state?.failed && state.failed !== dismissed) return present({ kind: 'failed', key: state.failed, text: labels[lang].failed }, 'sad')
+    present(null, 'idle')
   }
 
   return {
@@ -128,34 +154,63 @@ export function createMind({ show, play, once, lang = 'zh', clock = globalThis }
         dismissed = state.failed
       }
       if (before && state.mine && state.mine !== before.mine) {
-        // The user went on: what was left to say is in the chat.
-        stop()
-        queue = []
-        speaking = null
+        // The user went on, here or on the phone: what was left to tell was seen there.
+        clear()
         once('acknowledge')
       }
-      for (const row of state.said) {
-        if (known.has(row.key)) continue
-        known.add(row.key)
-        queue.push(row)
+      // Only the newest rows are read: a message that is not among them any more is gone if it is not simply older.
+      const said = new Map(state.said.map(row => [row.key, row])), from = chat.messages[0]?.createdAt ?? 0
+      news = news.map(row => said.get(row.key) ?? row).filter(row => (said.has(row.key) || row.at < from) && (!row.voice?.heard || row.voice.id === sound?.id))
+      const fresh = state.said.filter(row => !known.has(row.key) && !row.voice?.heard)
+      for (const row of state.said) known.add(row.key)
+      if (here) {
+        dismissed = state.failed
+        if (fresh.length) once('smile')
+      } else {
+        news.push(...fresh)
+        const words = fresh.findLast(row => !row.voice)
+        if (words) tell(words)
+      }
+      if (line && !line.own && !news.some(row => row.key === line.key)) {
+        stop()
+        line = null
+      }
+      update()
+    },
+    /** @param {boolean} on Whether the user is in Vora's chat now. */
+    look(on) {
+      here = on
+      if (on) {
+        clear()
+        dismissed = state?.failed ?? null
       }
       update()
     },
     /** Says something that is not from the chat, for `time` milliseconds. */
     say(key, text, time) {
-      queue.push({ key, text, time })
+      tell({ key, text, time, own: true })
+      update()
+    },
+    /** @param {{ id: string, playing?: boolean, at?: number, done?: boolean, error?: string }} now How the voice message plays that the user pressed. */
+    hear({ id, playing, at, done, error }) {
+      if (error) return this.say('sound', explain(lang, error))
+      if (!news.some(row => row.voice?.id === id)) return
+      if (!done) sound = { id, playing, at }
+      else {
+        // One that never began to sound is still to be heard.
+        if (sound?.at) news = news.filter(row => row.voice?.id !== id)
+        sound = null
+      }
       update()
     },
     /** The pointer rests on the bubble: it stays until the pointer leaves. */
     hold(on) {
       held = on
-      if (!on && speaking?.over) finish()
+      if (!on && line?.over) finish()
     },
     /** The user opened the chat: everything said so far is read there. */
     dismiss() {
-      stop()
-      queue = []
-      speaking = null
+      clear()
       dismissed = state?.failed ?? null
       update()
     },

@@ -167,7 +167,11 @@ export function createVoiceMessages({ home, emit, line, port, program = speakerP
   const shown = (chatId, rows) => Promise.all(rows.map(async row => row.content.spoken ? { ...row, voice: await view(chatId, row.id, row.content) } : row))
   async function heard(chatId, id) {
     const known = await saved(chatId, id)
-    if (known && !known.heard) await write(fileOf(chatId, id, 'json'), JSON.stringify({ ...known, heard: true }))
+    if (known && !known.heard) {
+      const now = { ...known, heard: true }
+      await write(fileOf(chatId, id, 'json'), JSON.stringify(now))
+      tell(chatId, id, { phase: 'ready', ...now })
+    }
     return {}
   }
 

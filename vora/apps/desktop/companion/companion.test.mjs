@@ -96,6 +96,7 @@ test('the watch follows her own chat only', async t => {
 function desk(t, platform = 'darwin') {
   const dir = mkdtempSync(join(tmpdir(), 'vora-companion-'))
   const windows = [], did = []
+  const main = Object.assign(new EventEmitter(), { focused: false, isFocused() { return this.focused }, turn(focused) { this.focused = focused; this.emit(focused ? 'focus' : 'blur') } })
   const cursor = { x: 0, y: 0 }
   class BrowserWindow extends EventEmitter {
     constructor(options) {
@@ -123,13 +124,13 @@ function desk(t, platform = 'darwin') {
   mock.timers.enable({ apis: ['setInterval', 'setTimeout'] })
   const file = join(dir, 'companion.json')
   const companion = createCompanion({
-    electron: { BrowserWindow, screen, ipcMain }, file, session: {}, lang: 'zh', platform,
+    electron: { BrowserWindow, screen, ipcMain }, main, file, session: {}, lang: 'zh', platform,
     host: { request: async operation => operation === 'partners/list' ? { partners: [{ id: 'vora', kind: 'default' }], hidden: [] } : { messages: [] } },
-    openChat: () => did.push('chat'), openSettings: () => did.push('settings'), emit: event => did.push(event.view), onChange() {},
+    openChat: () => did.push('chat'), openSettings: () => did.push('settings'), emit: event => did.push(event.view ?? event), onChange() {},
   })
   t.after(() => { companion.close(); mock.timers.reset(); rmSync(dir, { recursive: true }) })
   const say = (message, window = windows[0], from = {}) => ipcMain.emit('vora:companion', { sender: window.webContents, senderFrame: window.webContents.mainFrame, ...from }, message)
-  return { companion, windows, did, cursor, say, kept: () => JSON.parse(readFileSync(file, 'utf8')), tick: (ms = 40) => mock.timers.tick(ms) }
+  return { companion, main, windows, did, cursor, say, kept: () => JSON.parse(readFileSync(file, 'utf8')), tick: (ms = 40) => mock.timers.tick(ms) }
 }
 
 test('she is away until turned on, and comes without taking the focus', t => {
@@ -216,6 +217,52 @@ for (const platform of ['darwin', 'win32']) test(`her menu opens beside her, cha
   say({ type: 'away' }, menu)
   assert.equal(companion.enabled, false)
   assert(her.gone && menu.gone)
+})
+
+test('she knows when the user is in her chat: it is on the page and the window has the focus', async t => {
+  const { companion, main, windows, say, tick } = desk(t)
+  companion.request('set', { enabled: true })
+  say({ type: 'ready' })
+  const told = () => windows[0].sent.filter(event => event.type === 'here').map(event => event.here)
+  main.turn(true)
+  companion.request('sight', { chatIds: ['p2', 'vora'] })
+  await settled()
+  assert.deepEqual(told(), [false, true])
+  // Switching away and straight back is not leaving.
+  main.turn(false)
+  tick(300)
+  main.turn(true)
+  tick(2000)
+  assert.deepEqual(told(), [false, true])
+  // Another chat in the same window is.
+  companion.request('sight', { chatIds: ['p2'] })
+  tick(700)
+  assert.deepEqual(told(), [false, true, false])
+  companion.request('sight', { chatIds: ['vora'] })
+  // Her own menu takes the focus only for a while.
+  say({ type: 'over', over: true })
+  say({ type: 'menu' })
+  say({ type: 'ready' }, windows[1])
+  main.turn(false)
+  tick(2000)
+  assert.equal(told().at(-1), true)
+  say({ type: 'closed' }, windows[1])
+  tick(700)
+  assert.equal(told().at(-1), false)
+  assert.throws(() => companion.request('sight', {}), { code: 'invalid-argument' })
+})
+
+test('a voice message on her bubble is played by the main window, which tells how far it is', async t => {
+  const { companion, windows, say, did } = desk(t)
+  companion.request('set', { enabled: true })
+  await settled()
+  say({ type: 'ready' })
+  did.length = 0
+  say({ type: 'voice', id: 'm1' })
+  say({ type: 'voice', id: 7 })
+  assert.deepEqual(did, [{ type: 'desktop.companion.play', chatId: 'vora', id: 'm1' }])
+  companion.request('sound', { id: 'm1', playing: true, at: .5 })
+  assert.deepEqual(windows[0].sent.at(-1), { type: 'sound', id: 'm1', playing: true, at: .5 })
 })
 
 test('zooming the main window leaves her and her menu as they are', t => {

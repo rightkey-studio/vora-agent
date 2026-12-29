@@ -12,6 +12,7 @@ import { Keychain } from './keychain/index.jsx'
 import { Setup, beginSetup } from './setup/index.jsx'
 import { Tours } from './tour/index.jsx'
 import { VoiceKey } from './voice/KeyDialog.jsx'
+import { playForCompanion } from './companion/sound.mjs'
 import { Fetching } from './voice/Fetching.jsx'
 import { VoiceModel } from './voice/ModelDialog.jsx'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -756,6 +757,7 @@ function Shell() {
     narrow.addEventListener('change', resize)
     return () => narrow.removeEventListener('change', resize)
   }, [panel, boardLeads])
+  useEffect(playForCompanion, [])
   useEffect(() => {
     let disconnected = false
     return window.vora.subscribe(event => {

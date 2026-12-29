@@ -23,7 +23,10 @@ const GREETING_MS = 8000
 
 followSystemTheme()
 
+const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
+
 let setBubble = () => {}
+let lang = 'zh'
 
 /** Grows out of the bubble that stood there before, from the point where it touches her. */
 function useGrowth(ref, key) {
@@ -42,32 +45,48 @@ function useGrowth(ref, key) {
   }, [key])
 }
 
+function VoiceLine({ voice: { seconds, levels, playing, at } }) {
+  return <p className="cp-voice"><b><Icon name={playing ? 'pause' : 'play'} size={14} /></b>
+    <span>{levels.map((level, step) => <i key={step} data-past={step / levels.length < at || undefined} style={{ '--level': level }} />)}</span>
+    <time>{clock(playing || at ? at * seconds : seconds)}</time></p>
+}
+
+const same = (a, b) => a.kind === b.kind && a.key === b.key && a.text === b.text && a.icon === b.icon && a.voice?.playing === b.voice?.playing && a.voice?.at === b.voice?.at
+
 function Bubble() {
   const [bubble, set] = useState(null)
+  const [count, setCount] = useState(0)
   const [leaving, setLeaving] = useState(null)
   const surface = useRef(null)
-  setBubble = next => set(old => {
-    if (old && !next) setLeaving(old)
-    if (next) setLeaving(null)
-    return old && next && old.kind === next.kind && old.key === next.key && old.text === next.text && old.icon === next.icon ? old : next
-  })
+  setBubble = (next, waiting) => {
+    setCount(waiting)
+    set(old => {
+      if (old && !next) setLeaving(old)
+      if (next) setLeaving(null)
+      return old && next && same(old, next) ? old : next
+    })
+  }
   useLayoutEffect(() => {
     if (!leaving) return
     const timer = setTimeout(() => setLeaving(null), LEAVE_MS)
     return () => clearTimeout(timer)
   }, [leaving])
   const shown = bubble ?? leaving
-  useGrowth(surface, shown && shown.kind + shown.key + shown.text)
-  if (!shown) return null
-  const { kind, text, icon, key } = shown
-  return <div className="cp-bubble" data-kind={kind} data-leaving={bubble ? undefined : ''}>
+  // The words themselves tell of one message; the number is for what they leave out.
+  const tells = ['said', 'voice'].includes(shown?.kind), more = tells && count > 1
+  useGrowth(surface, shown && shown.kind + shown.key + shown.text + more)
+  const badge = count > 0 && !(bubble && tells) && <span className="cp-count">{count > 99 ? '99+' : count}</span>
+  if (!shown) return badge || null
+  const { kind, text, icon, key, voice } = shown
+  return <>{badge}<div className="cp-bubble" data-kind={kind} data-leaving={bubble ? undefined : ''}>
     <div ref={surface} className="cp-words">
       {kind === 'thinking'
         ? <p key={text ?? ''} className="cp-doing">{icon && <Icon name={icon} size={14} absoluteStrokeWidth={false} />}{text && <span>{text}</span>}<b><i /><i /><i /></b></p>
-        : <p key={key + text}>{text}</p>}
+        : kind === 'voice' ? <VoiceLine key={key} voice={voice} /> : <p key={key + text}>{text}</p>}
+      {more && <small>{labels[lang].count(count)}</small>}
     </div>
     <span className="cp-tail"><i /><i /></span>
-  </div>
+  </div></>
 }
 createRoot(document.getElementById('bubble')).render(<Bubble />)
 
@@ -79,9 +98,9 @@ const readArt = async file => {
 const figure = createFigure({ canvas, load: async file => (await readArt(file)).blob(), hats: await (await readArt('hats.json')).json(), onStage: stage => { canvas.dataset.stage = stage } })
 
 let mind = null
-let lang = 'zh'
 let over = false
 let press = null
+let shown = null
 
 function look(value) {
   const { outfit, hat, follow, height, side } = value
@@ -95,16 +114,17 @@ function look(value) {
   figure.dress({ outfit, hat: accessory ? hat : null, follow })
   if (mind) return
   lang = value.lang
-  mind = createMind({ lang, show: bubble => setBubble(bubble), play: figure.play, once: figure.once })
+  mind = createMind({ lang, show(bubble, count) { shown = bubble; setBubble(bubble, count) }, play: figure.play, once: figure.once })
 }
 
 const inside = (node, { x, y }) => {
   const box = node?.getBoundingClientRect()
   return Boolean(box && x >= box.left && x < box.right && y >= box.top && y < box.bottom)
 }
-/** @returns {'figure' | 'bubble' | null} What lies under a point of the window. */
+/** @returns {'figure' | 'bubble' | 'count' | null} What lies under a point of the window. */
 function at(point) {
   if (inside(document.querySelector('.cp-bubble:not([data-leaving]) .cp-words'), point)) return 'bubble'
+  if (inside(document.querySelector('.cp-count'), point)) return 'count'
   const box = canvas.getBoundingClientRect()
   return figure.contains({ x: point.x - box.left, y: point.y - box.top }) ? 'figure' : null
 }
@@ -142,7 +162,8 @@ function release(event) {
   delete root.dataset.held
   if (drags) return say({ type: 'drag', on: false })
   if (event.type !== 'pointerup') return
-  if (on === 'bubble') openChat()
+  if (on === 'bubble' && shown?.kind === 'voice') say({ type: 'voice', id: shown.voice.id })
+  else if (on === 'bubble' || on === 'count') openChat()
   else if (on === 'figure' && event.detail < 2) figure.once('acknowledge')
 }
 addEventListener('pointerup', release)
@@ -163,6 +184,8 @@ subscribe(event => {
   if (event.type === 'look') look(event)
   else if (event.type === 'cursor') point(event)
   else if (event.type === 'chat') mind?.read(event.chat)
+  else if (event.type === 'here') mind?.look(event.here)
+  else if (event.type === 'sound') mind?.hear(event)
   else if (event.type === 'greet') mind?.say('greeting', labels[lang].greeting, GREETING_MS)
 })
 say({ type: 'ready' })

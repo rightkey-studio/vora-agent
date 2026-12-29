@@ -50,5 +50,18 @@ export async function toggle(owner, load) {
   }
 }
 
+/** What plays, for those who follow it outside of React. */
+export const player = { subscribe(notify) { listeners.add(notify); return () => listeners.delete(notify) }, getSnapshot: () => state }
+
+/**
+ * Plays, pauses or goes on with a voice message; once it is heard it counts as such everywhere.
+ * @returns {Promise<void>} Rejects as `toggle` does.
+ */
+export const playMessage = (chatId, id) => toggle(id, async () => {
+  const sound = await window.vora.request('voice/message/audio', { chatId, id })
+  window.vora.request('voice/message/heard', { chatId, id }).catch(() => { /* It shows as not played once more. */ })
+  return sound
+})
+
 /** @param {string} owner @returns {{ playing: boolean, at: number }} Whether this sound plays, and how far it is, from 0 to 1. */
-export const usePlaying = owner => useSyncExternalStore(notify => { listeners.add(notify); return () => listeners.delete(notify) }, () => state.owner === owner ? state : IDLE)
+export const usePlaying = owner => useSyncExternalStore(player.subscribe, () => state.owner === owner ? state : IDLE)

@@ -8,8 +8,9 @@ const LEAVE_MS = 200
 /**
  * @param {object} options
  * @param {{ chat: () => void, settings: () => void, away: () => void, set: (changes: object) => void }} options.chosen What the user picked.
+ * @param {() => void} options.onClose The menu closed and gives the keys back.
  */
-export function createMenuWindow({ BrowserWindow, session, platform, chosen }) {
+export function createMenuWindow({ BrowserWindow, session, platform, chosen, onClose }) {
   let window = null
   let ready = false
   let asked = null
@@ -34,6 +35,7 @@ export function createMenuWindow({ BrowserWindow, session, platform, chosen }) {
     opened = false
     window.setIgnoreMouseEvents(true)
     leaving = setTimeout(() => window?.hide(), LEAVE_MS)
+    onClose()
   }
   function prepare() {
     if (window) return
@@ -55,6 +57,8 @@ export function createMenuWindow({ BrowserWindow, session, platform, chosen }) {
   }
 
   return {
+    /** Whether it is open, and so has the keys. */
+    get opened() { return opened },
     /** Loads the page ahead of the first right click. */
     prepare,
     /**

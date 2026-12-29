@@ -41,10 +41,12 @@ Vora 在本机回环地址显示授权结果。DeepSeek 使用浏览器完成页
 | `desktop/remote/get`、`set`、`retry`、`android`、`devices`、`remove`、`login-settings` | `set` 传要改的开关，`remove` 传 `{id}`，其余 `{}` | 见[Vora 移动端](remote/README.md) |
 | `desktop/keychain/get`、`allow` | `{}` | 系统钥匙串的授权状态 `{state}`；`allow` 才让 macOS 弹窗，见 [keychain.mjs](keychain.mjs)。用途说明由[界面](../client/keychain/store.mjs)决定何时显示 |
 | `desktop/companion/get`、`set` | `set` 传要改的几项：`enabled`、`outfit`、`accessory`、`scale`（50～200）、`follow` | 桌面伙伴现在的设置，见[桌面伙伴](../../docs/desktop-companion/README.md) |
+| `desktop/companion/sight` | `chatIds`：页面上现在看得到的对话 | `true`；主窗口在最前面时，桌面伙伴不提醒其中 Vora 的消息 |
+| `desktop/companion/sound` | `id`，以及 `playing` 和 `at`（0～1）、`done` 或 `error` 之一 | `true`；桌面伙伴请求播放的语音放到了哪里 |
 | `desktop/cancel` | `{id}` | 是否找到待处理请求 |
 | `files/*` | [客户端 API](../../packages/client-api/index.mjs)规定的参数 | [窗口授权](../../packages/runtime-adapter/index.mjs)限定的结果 |
 
-`window.vora.subscribe(listener)` 返回取消订阅函数。主进程转发 Host 事件、菜单命令 `desktop.command`、打开请求 `desktop.link` 、更新视图 `desktop.update` 、Vora 移动端的状态 `desktop.remote` 和桌面伙伴的设置 `desktop.companion`。原生拖放产生 `desktop.files` 或 `desktop.error`。页面通过 `/media/<fileId>` 读取授权媒体。授权在桌面退出时失效。
+`window.vora.subscribe(listener)` 返回取消订阅函数。主进程转发 Host 事件、菜单命令 `desktop.command`、打开请求 `desktop.link` 、更新视图 `desktop.update` 、Vora 移动端的状态 `desktop.remote` 、桌面伙伴的设置 `desktop.companion` 和她请求播放的语音 `desktop.companion.play`。原生拖放产生 `desktop.files` 或 `desktop.error`。页面通过 `/media/<fileId>` 读取授权媒体。授权在桌面退出时失效。
 
 ## 整包更新
 

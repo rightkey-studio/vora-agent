@@ -1,10 +1,10 @@
 /** What a partner says as a voice message, and the download it needs the first time (docs/voice-message). */
-import React, { useEffect, useState } from 'react'
+import React, { useEffect } from 'react'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { Button, Tooltip, useToast } from '../../../packages/ui/index.jsx'
 import { ModelProgress, size, tellModel } from '../voice/ModelDialog.jsx'
 import { speech } from '../voice/model.mjs'
-import { hush, toggle, usePlaying } from '../voice/player.mjs'
+import { hush, playMessage, usePlaying } from '../voice/player.mjs'
 import { explain } from '../voice/reasons.mjs'
 
 const copy = {
@@ -26,19 +26,9 @@ function Install({ lang }) {
 }
 
 function Sound({ chatId, id, view, words, lang }) {
-  const t = copy[lang], notify = useToast(), { seconds, levels } = view, { playing, at } = usePlaying(id)
-  const [heard, setHeard] = useState(view.heard)
+  const t = copy[lang], notify = useToast(), { seconds, levels, heard } = view, { playing, at } = usePlaying(id)
   useEffect(() => () => hush(id), [id])
-  function press() {
-    toggle(id, async () => {
-      const sound = await window.vora.request('voice/message/audio', { chatId, id })
-      if (!heard) {
-        setHeard(true)
-        window.vora.request('voice/message/heard', { chatId, id }).catch(() => { /* It shows as not played once more. */ })
-      }
-      return sound
-    }).catch(({ code }) => notify(explain(lang, code)))
-  }
+  const press = () => void playMessage(chatId, id).catch(({ code }) => notify(explain(lang, code)))
   return <><article className="gc-bubble pt-voice" style={{ '--seconds': Math.min(WIDEST, seconds) }}>
     <div className="pt-voice-play"><Button size="icon" variant="ghost" aria-label={(playing ? t.pause : t.play) + t.seconds(Math.round(seconds))} onClick={press}><Icon name={playing ? 'pause' : 'play'} size={16} /></Button>
       <span className="pt-wave" aria-hidden="true">{levels.map((level, step) => <i key={step} data-past={step / levels.length < at || undefined} style={{ '--level': level }} />)}</span>

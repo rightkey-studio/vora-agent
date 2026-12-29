@@ -19,6 +19,8 @@ export const companionEntry = 'vora-ui://app/companion.html'
 const defaults = { enabled: false, outfit: catalog.outfits[0].id, accessory: true, scale: 100, follow: true, greeted: false, at: null }
 const POLL_MS = 33
 const DAY_CHECK_MS = 10 * 60_000
+/** Switching windows back and forth is not leaving the chat. */
+const LEAVE_MS = 600
 
 const point = value => value && Number.isFinite(value.x) && Number.isFinite(value.y) ? { x: Math.round(value.x), y: Math.round(value.y) } : null
 const valid = {
@@ -47,23 +49,29 @@ export const accessoryOn = date => catalog.accessories.find(row => row.season ==
 /**
  * @param {object} options
  * @param {object} options.electron `BrowserWindow`, `screen` and `ipcMain`.
+ * @param {Electron.BrowserWindow} options.main The main window. While it has the focus and shows Vora's chat, she tells nothing of it.
  * @param {string} options.file Where the settings are kept.
  * @param {Electron.Session} options.session Session that serves the page.
  * @param {'zh' | 'en'} options.lang
  * @param {object} options.host Host supervisor.
  * @param {() => void} options.openChat Shows Vora's chat in the main window.
  * @param {() => void} options.openSettings
- * @param {(event: object) => void} options.emit Tells the main page `{ type: 'desktop.companion', view }`.
+ * @param {(event: object) => void} options.emit Tells the main page `{ type: 'desktop.companion', view }` when a setting changed, and
+ *   `{ type: 'desktop.companion.play', chatId, id }` when the user pressed a voice message on her bubble.
  * @param {() => void} [options.onChange] A setting changed.
  * @param {NodeJS.Platform} [options.platform]
  */
-export function createCompanion({ electron, file, session, lang, host, openChat, openSettings, emit, onChange = () => {}, platform = process.platform }) {
+export function createCompanion({ electron, main, file, session, lang, host, openChat, openSettings, emit, onChange = () => {}, platform = process.platform }) {
   const { BrowserWindow, screen, ipcMain } = electron
   const settings = readSettings(file)
   let window = null
   let ready = false
   let chat = null
   let hasChat = false
+  let chatId = null
+  let inSight = []
+  let here = false
+  let leaving = null
   let poll = null
   let day = null
   let cursor = null
@@ -78,13 +86,32 @@ export function createCompanion({ electron, file, session, lang, host, openChat,
     settings: () => openSettings(),
     away: () => set({ enabled: false }),
     set(changes) { if (allowed(changes)) set(changes) },
-  } })
-  const watch = createWatch({ host, onChat(next) {
+  }, onClose: () => consider() })
+  const watch = createWatch({ host, onChat(next, id) {
     chat = next
     hasChat = true
+    if (id) {
+      chatId = id
+      consider()
+    }
     send({ type: 'chat', chat })
   } })
   const view = () => Object.fromEntries(OPEN_TO_PAGE.map(key => [key, settings[key]]))
+
+  /** Whether the user is in Vora's chat: coming there counts at once, leaving it a moment later. */
+  function consider() {
+    clearTimeout(leaving)
+    const now = main.isFocused() && inSight.includes(chatId)
+    if (now === here) return
+    const settle = () => {
+      here = now
+      send({ type: 'here', here })
+    }
+    if (now) settle()
+    // Her own menu takes the keys for a while; it asks again when it closes.
+    else leaving = setTimeout(() => { if (!menu.opened) settle() }, LEAVE_MS)
+  }
+  for (const name of ['focus', 'blur']) main.on(name, consider)
 
   function save(changes) {
     const next = { ...settings, ...changes }
@@ -124,6 +151,7 @@ export function createCompanion({ electron, file, session, lang, host, openChat,
     ready() {
       ready = true
       look()
+      send({ type: 'here', here })
       if (hasChat) send({ type: 'chat', chat })
       if (!settings.greeted) {
         send({ type: 'greet' })
@@ -152,6 +180,7 @@ export function createCompanion({ electron, file, session, lang, host, openChat,
       letThrough()
     },
     chat: () => openChat(),
+    voice({ id }) { if (chatId && typeof id === 'string') emit({ type: 'desktop.companion.play', chatId, id }) },
     menu: () => openMenu(),
   }
   function hear(event, message) {
@@ -227,17 +256,28 @@ export function createCompanion({ electron, file, session, lang, host, openChat,
     start() { if (settings.enabled) open() },
     toggle: () => set({ enabled: !settings.enabled }),
     hostEvent: watch.hostEvent,
-    /** `get` and `set` of the settings page. */
+    /** `get` and `set` of the settings page; `sight` names the chats the main window shows, `sound` tells how the voice message she was asked for plays. */
     request(operation, payload) {
       if (operation === 'get' && !Object.keys(payload).length) return view()
       if (operation === 'set' && allowed(payload)) {
         set(payload)
         return view()
       }
+      if (operation === 'sight' && Array.isArray(payload.chatIds)) {
+        inSight = payload.chatIds
+        consider()
+        return true
+      }
+      if (operation === 'sound' && typeof payload.id === 'string') {
+        send({ ...payload, type: 'sound' })
+        return true
+      }
       throw Object.assign(new Error('invalid-argument'), { code: 'invalid-argument' })
     },
     close() {
       closed = true
+      clearTimeout(leaving)
+      for (const name of ['focus', 'blur']) main.off(name, consider)
       dismiss()
       ipcMain.off('vora:companion', hear)
     },
