@@ -34,7 +34,6 @@ export const zh = {
   inputUnreadable: ({ name }) => `读不出 ${name} 的时长`, inputUnreadableHint: '请换一段视频，或重新导出为 MP4 后再上传',
   'canvas.video.framesNeeded': '首尾帧模式需要放一张首帧或尾帧', 'canvas.video.firstFrameRequired': '这个模型必须有首帧，不能只放尾帧', 'canvas.video.editSourceNeeded': '请先添加待编辑视频', 'hold.videosTooLong': ({ limit }) => limit ? `视频合计超过 ${limit} 秒，请换短一些的视频` : '视频太长，请换短一些的视频',
   videosMade: ({ count }) => `${count} 条`, setMainVideo: ({ n }) => `把第 ${n} 条设为主图`, takeOutVideo: '取出为视频节点', previousVideo: '上一条', nextVideo: '下一条', videoFailed: ({ n }) => `第 ${n} 条没有生成`, someVideosFailed: ({ count }) => `${count} 条没有生成，可在记录里重试`,
-  toolLater: '图片工具还在开发中，敬请期待',
 }
 
 export const en = {
@@ -72,5 +71,4 @@ export const en = {
   inputUnreadable: ({ name }) => `The length of ${name} could not be read`, inputUnreadableHint: 'Use another video, or export it again as MP4 and upload that',
   'canvas.video.framesNeeded': 'This mode needs a first or a last frame', 'canvas.video.firstFrameRequired': 'This model needs a first frame; a last frame alone is not enough', 'canvas.video.editSourceNeeded': 'Add the video to edit first', 'hold.videosTooLong': ({ limit }) => limit ? `The videos run over ${limit}s together. Use shorter ones` : 'The videos are too long. Use shorter ones',
   videosMade: ({ count }) => count === 1 ? '1 video' : `${count} videos`, setMainVideo: ({ n }) => `Set video ${n} as main`, takeOutVideo: 'Take out as a video node', previousVideo: 'Previous video', nextVideo: 'Next video', videoFailed: ({ n }) => `Video ${n} was not made`, someVideosFailed: ({ count }) => count === 1 ? '1 video was not made. Retry it in the records' : `${count} videos were not made. Retry them in the records`,
-  toolLater: 'Image tools are still in development. Stay tuned',
 }

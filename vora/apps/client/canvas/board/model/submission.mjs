@@ -92,6 +92,22 @@ export function sentParameters({ op, mode, parameters }) {
   const names = mode ? new Set(Object.values(videoLayout(op, parameters)).filter(Boolean).map(spec => spec.name)) : null
   return Object.fromEntries(Object.entries(parameters).filter(([name]) => names ? names.has(name) : applies(op, parameters, name)))
 }
+/**
+ * What a node's price is asked for, as `canvas/board/quote` takes it. A video is priced by its settings and the length of the videos it is given.
+ * @param {ReturnType<typeof draftOf>} draft
+ * @returns {object | null} Null while there is nothing to price, or the video to edit is still to be chosen.
+ */
+export function pricedAs(draft, references) {
+  const { op, model, mode } = draft
+  if (!op || (mode === 'edit' && !references.some(item => item.slot === 'source' && item.asset))) return null
+  const parameters = sentParameters(draft)
+  if (!mode) return { model, parameters, references: references.filter(item => item.kind === 'image').length }
+  const given = pricedVideos(mode, references)
+  return { model, parameters, mode, ...(given.length && { inputs: given.map(item => inputOf(item, mode)) }) }
+}
+/** The videos a price depends on, the one to edit first. */
+export const pricedVideos = (mode, references) => !mode || mode === 'frames' ? [] : references.filter(item => item.kind === 'video' && item.asset).toSorted((a, b) => (b.slot === 'source') - (a.slot === 'source'))
+
 /** A file as a request names it. */
 export const inputOf = (item, mode = '') => ({ kind: item.asset.kind, id: item.asset.id, ...(item.asset.generation_id && { generationId: item.asset.generation_id }), ...(mode && { role: roleOf(item) }) })
 
@@ -129,8 +145,8 @@ export function referenceIssue(reference, fact, entry) {
 /**
  * A press of 生成, decided on what the page holds. Vora checks all of it again.
  * @param {{ node: object, nodes: object[], edges: object[], settings: object | null, label: (n: number) => string, factOf?: (reference: object) => object | undefined }} press
- * @returns {{ refusal: { reason: string } } | { request: { model: string, mode?: string, prompt: string, parameters: Record<string, string>, inputs: object[] }, sent: object[] }}
- *   `sent` are the references behind `inputs`.
+ * @returns {{ refusal: { reason: string } } | { request: { model: string, mode?: string, prompt: string, parameters: Record<string, string>, inputs: object[] }, sent: object[], priced: object }}
+ *   `sent` are the references behind `inputs`, `priced` is what its price is asked for.
  *   A refusal about one reference names its link in `edge`.
  */
 export function submissionOf({ node, nodes, edges, settings, label, factOf = () => undefined }) {
@@ -168,5 +184,5 @@ export function submissionOf({ node, nodes, edges, settings, label, factOf = () 
   // Counted in characters, as Vora does.
   if ([...prompt].length > promptLimit(op)) return refuse('longPrompt', { count: promptLimit(op) })
   if (unsupported.length) return refuse('unsupported')
-  return { sent, request: { model, ...(video && { mode }), prompt, parameters: sentParameters(draft), inputs: sent.map(item => inputOf(item, mode)) } }
+  return { sent, priced: pricedAs(draft, references), request: { model, ...(video && { mode }), prompt, parameters: sentParameters(draft), inputs: sent.map(item => inputOf(item, mode)) } }
 }

@@ -1,6 +1,7 @@
 /** Operations of an open canvas: read it, write what the user changed and follow what others change. */
 import { createGenerations } from './generate.mjs'
 import { followCanvas } from './stream.mjs'
+import { createTools } from './tools.mjs'
 
 const LOOKUP = 100
 // How long leaving the app waits for what was done on a canvas to be written.
@@ -18,6 +19,7 @@ const generation = dto => ({
 })
 const task = dto => ({
   ...pick(dto, 'id', 'tool', 'status', 'stage', 'error_code', 'output_width', 'output_height', 'created_at', 'completed_at', 'parameters'),
+  source: dto.source?.id ? pick(dto.source, 'kind', 'id') : null,
   result: dto.result?.id ? pick(dto.result, 'kind', 'id') : null,
 })
 
@@ -45,6 +47,7 @@ export function createBoard({ vora, canvas, emit, follow, settle: patience = SET
 
   const actions = {
     ...createGenerations({ vora, generation }),
+    ...createTools({ vora, task }),
     // Nodes and links go to the page as they are stored: it has to write back what it does not know. They name files, never addresses.
     async 'board/read'({ canvasId }, signal) {
       opened = true

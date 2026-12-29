@@ -65,6 +65,7 @@
 .board-name { min-width:0; padding:0; overflow:hidden; border:0; background:none; color:inherit; font:inherit; text-overflow:ellipsis; cursor:inherit }
 .board-node[data-selected=true] .board-name { color:var(--vora-ink) }
 .board-rename { flex:1; min-width:60px; height:22px; margin:0 -5px; padding:0 4px; border:1px solid var(--vora-line-strong); border-radius:var(--vora-radius-xs); outline:0; background:var(--vora-raised); color:var(--vora-ink); font:inherit; user-select:text }
+.board-meta > i { margin-right:6px; font-style:normal }
 .board-meta { flex:none; margin-left:auto; font-family:var(--vora-font-mono); font-variant-numeric:tabular-nums }
 .board-mark { position:relative; flex:none; height:16px; padding:0 6px 0 16px; border-radius:var(--vora-radius-full); background:var(--vora-hover); font-size:10px; line-height:16px; color:var(--vora-ink) }
 .board-mark::before { content:""; position:absolute; left:6px; top:5px; width:6px; height:6px; border-radius:50%; background:var(--vora-success) }
@@ -218,3 +219,54 @@ body:has(.canvas-page:not([hidden]) .board-bar) .vora-toast-stack { bottom:84px 
 .board-filing-new > .vora-input { flex:1; min-width:0 }
 .board-filing-add.vora-button { justify-content:flex-start; gap:10px; width:100%; margin-top:8px; padding:0 10px; font-weight:400 }
 @media (prefers-reduced-motion:reduce) { .board-upload-track > i { transition:none } }
+
+/* Cutting a picture. --cut-px is one pixel of the screen, --cut-scale undoes the zoom of the board. */
+.board-frame[data-cutting] .react-flow__node.selected .board-face { border-radius:0; outline:none }
+.board-frame[data-cutting] .react-flow__node.selected .board-face::after { box-shadow:none }
+.board-frame[data-cutting] .react-flow__node.selected :is(.board-port,.board-resize,.board-count,.board-feedback,.board-seam,.board-stack > .board-back) { display:none }
+:is(.board-crop,.board-split) { position:absolute; inset:0; z-index:2; overflow:hidden }
+.board-crop > i { position:absolute; background:rgb(0 0 0/.6); pointer-events:none }
+.board-crop-box { position:absolute; outline:0; box-shadow:0 0 0 var(--cut-px) rgb(255 255 255/.55); cursor:move; touch-action:none }
+.board-crop-box:focus-visible { box-shadow:0 0 0 calc(var(--cut-px) * 2) var(--vora-on-media) }
+.board-crop-box > b { position:absolute; inset:0; opacity:0; pointer-events:none; transition:opacity var(--vora-duration-feedback) }
+.board-crop[data-held] .board-crop-box > b { opacity:1 }
+.board-crop-box > b::before, .board-crop-box > b::after { content:""; position:absolute; border:0 solid rgb(255 255 255/.35) }
+.board-crop-box > b::before { inset:0 33.33%; border-width:0 var(--cut-px) }
+.board-crop-box > b::after { inset:33.33% 0; border-width:var(--cut-px) 0 }
+.board-crop-box > span { position:absolute; box-sizing:border-box; width:calc(var(--cut-px) * 16); height:calc(var(--cut-px) * 16); border:0 solid var(--vora-on-media); touch-action:none }
+.board-crop-box > span::after { content:""; position:absolute; inset:calc(var(--cut-px) * -8) }
+.board-crop-box > [data-at^=n] { top:calc(var(--cut-px) * -2) }
+.board-crop-box > [data-at^=s] { bottom:calc(var(--cut-px) * -2) }
+.board-crop-box > [data-at$=w] { left:calc(var(--cut-px) * -2) }
+.board-crop-box > [data-at$=e] { right:calc(var(--cut-px) * -2) }
+.board-crop-box > [data-at=nw] { border-width:calc(var(--cut-px) * 2) 0 0 calc(var(--cut-px) * 2); cursor:nwse-resize }
+.board-crop-box > [data-at=ne] { border-width:calc(var(--cut-px) * 2) calc(var(--cut-px) * 2) 0 0; cursor:nesw-resize }
+.board-crop-box > [data-at=se] { border-width:0 calc(var(--cut-px) * 2) calc(var(--cut-px) * 2) 0; cursor:nwse-resize }
+.board-crop-box > [data-at=sw] { border-width:0 0 calc(var(--cut-px) * 2) calc(var(--cut-px) * 2); cursor:nesw-resize }
+.board-crop-box > :is([data-at=n],[data-at=s]) { left:calc(50% - var(--cut-px) * 8); height:calc(var(--cut-px) * 2); background:var(--vora-on-media); cursor:ns-resize }
+.board-crop-box > :is([data-at=e],[data-at=w]) { top:calc(50% - var(--cut-px) * 8); width:calc(var(--cut-px) * 2); background:var(--vora-on-media); cursor:ew-resize }
+.board-split { display:grid }
+.board-split > * { position:relative; min-width:0; min-height:0; padding:0; border:0; border-radius:0; background:none; box-shadow:inset 0 0 0 calc(var(--cut-px) * .5) rgb(255 255 255/.55) }
+.board-cell { cursor:pointer; transition:background-color var(--vora-duration-feedback) }
+.board-cell[aria-pressed=false] { background:rgb(0 0 0/.6) }
+.board-cell:focus-visible { outline:calc(var(--cut-px) * 2) solid var(--vora-on-media); outline-offset:calc(var(--cut-px) * -2) }
+.board-cell > i { position:absolute; top:calc(var(--cut-px) * 6); left:calc(var(--cut-px) * 6); display:grid; place-items:center; box-sizing:border-box; width:20px; height:20px; border:1.5px solid var(--vora-on-media); border-radius:50%; background:rgb(0 0 0/.35); color:#111; scale:var(--cut-scale); transform-origin:0 0 }
+.board-cell[aria-pressed=true] > i { background:var(--vora-on-media) }
+.board-cut-dock { display:grid; justify-items:center; gap:8px; color:var(--vora-ink); font-size:var(--vora-body) }
+.board-cut-bar .vora-button[data-variant=primary] kbd { background:color-mix(in srgb,currentColor 16%,transparent); color:inherit }
+.board-cut-bar .board-chip { height:36px; font:inherit }
+.board-cut-bar > span { min-width:88px; padding:0 8px 0 4px; font-variant-numeric:tabular-nums; text-align:center }
+.board-cut-dock > .board-notice { box-sizing:border-box; width:340px; background:var(--vora-raised); box-shadow:inset 0 0 0 1px var(--vora-edge-card),var(--vora-shadow) }
+.board-ratios { width:176px; padding:4px }
+.board-grids { width:216px; padding:4px }
+.board-cut-mark { flex:none!important; width:14px }
+.board-picker { display:grid; gap:8px; margin-top:4px; padding:10px 8px 8px; border-top:1px solid var(--vora-line) }
+.board-picker > p { display:flex; justify-content:space-between; margin:0; color:var(--vora-muted); font-size:var(--vora-caption) }
+.board-picker > div { display:grid; justify-content:space-between; row-gap:8px }
+.board-picker button { width:20px; height:20px; padding:0; border:1px solid var(--vora-line-strong); border-radius:var(--vora-radius-xs); background:none }
+.board-picker button:disabled { opacity:.4 }
+.board-picker button[data-on] { border-color:var(--vora-muted); background:var(--vora-selected) }
+.board-sources { z-index:-1 }
+.board-sources path { fill:none; stroke:var(--vora-line-strong); stroke-width:1.5; stroke-dasharray:4 5; stroke-linecap:round }
+.board-sources .board-source-hit { stroke:transparent; stroke-width:16; stroke-dasharray:none; pointer-events:stroke }
+.board-sources g:hover > path:first-child { stroke:var(--vora-muted) }

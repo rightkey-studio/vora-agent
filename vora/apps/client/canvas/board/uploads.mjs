@@ -121,6 +121,29 @@ export function createUploads({ document, request, place, say, sizeOf, previewOf
     for (const job of [...jobs.values()]) if (!kept.has(job.id)) cancel(job)
   })
 
+  /**
+   * Begins to send files whose nodes are ready.
+   * @param {{ file: File, size: { width: number, height: number, durationMs?: number }, node: object }[]} entries
+   * @param {(nodes: object[]) => void} put Puts the nodes on the board, in one step.
+   */
+  function begin(entries, put) {
+    for (const { file, size, node } of entries) jobs.set(node.id, { id: node.id, file, size, stage: 'queued', preview: null, uploadId: null, sent: false, gone: false, landed: null })
+    store.set(({ items }) => ({ items: { ...items, ...Object.fromEntries(entries.map(({ node }) => [node.id, { stage: 'queued', part: 0, reason: null, preview: null }])) } }))
+    const added = entries.map(({ node }) => jobs.get(node.id))
+    put(entries.map(({ file, node }) => ({ ...node, data: { ...node.data, upload: { kind: kindOf(typeOf(file)) } } })))
+    for (const job of added) {
+      draw(async () => {
+        if (job.gone) return
+        const preview = await previewOf(job.file, job.size)
+        if (!preview) return
+        if (job.gone || job.landed) { revoke(preview); return }
+        job.preview = preview
+        patch(job.id, { preview })
+      })
+      send(() => run(job))
+    }
+  }
+
   return {
     ...store,
     /**
@@ -136,29 +159,15 @@ export function createUploads({ document, request, place, say, sizeOf, previewOf
       if (!taken.length) return
       arriving++
       const sizes = await Promise.all(taken.map(sizeOf)).finally(() => { arriving-- })
-      const made = taken.map((file, index) => {
+      const entries = taken.map((file, index) => {
         const kind = kindOf(typeOf(file))
         const size = sizes[index]
-        const id = nodeId('n')
-        jobs.set(id, { id, file, size, stage: 'queued', preview: null, uploadId: null, sent: false, gone: false, landed: null })
-        return { id, type: 'media', data: { title: titleOf(file.name), upload: { kind }, ...(size.width > 0 && size.height > 0 && { width: size.width, height: size.height }),
-          ...(kind !== 'image' && { [kind]: true }), ...(size.durationMs > 0 && { duration_ms: size.durationMs }) } }
+        return { file, size, node: { id: nodeId('n'), type: 'media', data: { title: titleOf(file.name), ...(size.width > 0 && size.height > 0 && { width: size.width, height: size.height }),
+          ...(kind !== 'image' && { [kind]: true }), ...(size.durationMs > 0 && { duration_ms: size.durationMs }) } } }
       })
-      store.set(({ items }) => ({ items: { ...items, ...Object.fromEntries(made.map(({ id }) => [id, { stage: 'queued', part: 0, reason: null, preview: null }])) } }))
-      const added = made.map(({ id }) => jobs.get(id))
-      place(made, link)
-      for (const job of added) {
-        draw(async () => {
-          if (job.gone) return
-          const preview = await previewOf(job.file, job.size)
-          if (!preview) return
-          if (job.gone || job.landed) { revoke(preview); return }
-          job.preview = preview
-          patch(job.id, { preview })
-        })
-        send(() => run(job))
-      }
+      begin(entries, nodes => place(nodes, link))
     },
+    begin,
     retry(id) {
       const job = jobs.get(id)
       if (job?.stage !== 'failed') return

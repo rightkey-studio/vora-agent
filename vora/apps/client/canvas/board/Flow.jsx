@@ -5,11 +5,15 @@ import { Icon } from '../../../../packages/icons/index.jsx'
 import { Button, Menu, Tooltip } from '../../../../packages/ui/index.jsx'
 import { still } from '../../../../packages/ui/motion.mjs'
 import { NODE_WIDTH } from './actions.mjs'
+import { Batch } from './Batch.jsx'
 import { useBoard, usePart } from './context.jsx'
-import { BoardEdge, DraggedLine, SelectionLink } from './edges.jsx'
+import { cuttable } from './cut.mjs'
+import { CutBar, useCutting } from './Cut.jsx'
+import { BoardEdge, DraggedLine, SelectionLink, SourceLines } from './edges.jsx'
 import { DropSpot } from './Files.jsx'
 import { commandOf, keysOf } from './keys.mjs'
 import { alignSnap, boundsOf } from './model/align.mjs'
+import { SPLIT_PRESETS } from './model/cut.mjs'
 import { shownFile, withFiles } from './model/files.mjs'
 import { estimatedHeight } from './model/graph.mjs'
 import { absolute, groupable, isGroup, makeRoom, parentsFirst } from './model/groups.mjs'
@@ -23,6 +27,7 @@ import { areaOf, covers, nearEdges } from './near.mjs'
 import { nodeTypes, UNKNOWN } from './nodes.jsx'
 import { Panel } from './generate/Panel.jsx'
 import { Records } from './generate/Records.jsx'
+import { ToolPanel } from './generate/ToolPanel.jsx'
 import './generate/generate.css'
 import { addItems, Toolbar } from './Toolbar.jsx'
 
@@ -99,17 +104,20 @@ function Guides() {
 }
 
 /** What can be done with the selection, above it. */
-function Actions({ ids, single, items }) {
-  const { actions, view, say, download, file } = useBoard()
+function Actions({ ids, single, items, content }) {
+  const { actions, cut, view, say, download, file } = useBoard()
   const count = ids.length
   const tool = (icon, kind, command, onSelect) => <Tooltip key={kind} label={say(kind)} keys={command && keysOf(command)}><Button size="icon" variant="ghost" aria-label={say(kind)} onClick={onSelect}><Icon name={icon} size={20} /></Button></Tooltip>
   return <div className="board-actions" role="toolbar" aria-label={say('nodeTools')}>
     {count > 1 && <span>{say('selected', { count })}</span>}
+    {(count > 1 || single?.type === 'group') && <Batch {...{ ids, content }} />}
     {count > 1 && items.group && tool('frame', 'group', 'group', () => actions.group())}
     {items.ungroup && tool('ungroup', 'ungroup', 'ungroup', () => actions.ungroup())}
     {(count > 1 || single?.type === 'group') && tool('tidy', count > 1 ? 'tidyThese' : 'tidyGroup', 'tidy', () => actions.tidy())}
     {single?.type === 'text' && !single.data.deleted && tool('words', 'editText', null, () => view.set({ writing: single.id }))}
     {items.look && tool('expand', 'view', null, () => view.set({ look: { id: single.id } }))}
+    {items.cut && tool('crop', 'crop', null, () => cut.start(single.id, 'crop'))}
+    {items.cut && tool('split', 'split', null, () => cut.start(single.id, 'split', SPLIT_PRESETS[0]))}
     {items.files > 0 && tool('download', 'download', null, () => download(ids))}
     {items.files > 0 && tool('folderAdd', 'saveToLibrary', null, () => file(ids))}
     {items.copy && tool('duplicate', 'duplicate', 'duplicate', () => actions.duplicate())}
@@ -118,7 +126,7 @@ function Actions({ ids, single, items }) {
 }
 
 export function Flow({ visible, canvasId }) {
-  const { document: board, actions, uploads, materials, view, preferences, say, copyNodes, copyPicture, pick, download, file } = useBoard()
+  const { document: board, actions, uploads, cut, materials, view, preferences, say, copyNodes, copyPicture, pick, download, file } = useBoard()
   const nodes = usePart(board, state => state.nodes)
   const edges = usePart(board, state => state.edges)
   const settings = usePart(board, state => state.settings)
@@ -216,13 +224,14 @@ export function Flow({ visible, canvasId }) {
   const filed = useMemo(() => withFiles(content, content.filter(node => node.selected).map(node => node.id)).length, [content])
   const shows = single && shownFile(single)
   const material = usePart(materials, state => shows ? state.files[shows.asset.kind + ':' + shows.asset.id] : undefined)
-  const can = { files: filed, look: Boolean(shows) && shows.type !== 'audio', copy: chosen.some(node => !isUploading(node)), group: ids.length > 1 && !groupable(nodes, ids), ungroup: chosen.some(isGroup) }
+  const can = { files: filed, look: Boolean(shows) && shows.type !== 'audio', cut: Boolean(cuttable(single)), copy: chosen.some(node => !isUploading(node)), group: ids.length > 1 && !groupable(nodes, ids), ungroup: chosen.some(isGroup) }
 
   const records = usePart(view, state => state.records)
   const reading = records !== null && single?.id === records
   useEffect(() => { if (records && !reading) view.set({ records: null }) }, [records, reading, view])
-  const below = !single || reading || tool !== 'select' ? null : single.type === 'generate' ? <Panel key={single.id} id={single.id} />
-    : isToolType(single.type) && !single.data.task_ids?.length ? <p className="board-later">{say('toolLater')}</p> : null
+  const cutting = useCutting(ids)
+  const below = !single || reading || cutting.mode || tool !== 'select' ? null : single.type === 'generate' ? <Panel key={single.id} id={single.id} />
+    : isToolType(single.type) ? <ToolPanel key={single.id} id={single.id} type={single.type} /> : null
 
   // --- Looking around ---
 
@@ -372,7 +381,8 @@ export function Flow({ visible, canvasId }) {
     fitChosen() { if (ids.length) view.get().ready.reveal(ids) },
   }
   const latest = useRef(null)
-  latest.current = run
+  // A picture being cut has the board to itself.
+  latest.current = cutting.mode ? { zoomIn: run.zoomIn, zoomOut: run.zoomOut, zoomReset: run.zoomReset, fit: run.fit, escape: cut.stop, confirm: () => void cutting.done() } : run
   useEffect(() => {
     if (!visible || writing) return
     const loosen = event => { free.current = event.metaKey || event.ctrlKey }
@@ -380,6 +390,8 @@ export function Flow({ visible, canvasId }) {
       loosen(event)
       if (event.defaultPrevented || event.isComposing) return
       const command = commandOf(event)
+      // A cell is picked with a click or the space bar; every other button keeps Enter for itself.
+      if (command === 'confirm' && event.target.closest?.('button:not(.board-cell)')) return
       // The panel under a node keeps its keys, but for the one that generates.
       if (inPanel(event.target) ? command !== 'generate' : typing(event.target) || covered()) return
       const act = latest.current[command]
@@ -390,7 +402,7 @@ export function Flow({ visible, canvasId }) {
       event.stopImmediatePropagation()
       act()
     }
-    const ours = event => !typing(event.target) && !covered()
+    const ours = event => !typing(event.target) && !covered() && !cut.get().mode
     function copy(event) {
       // Words marked on the page are what is meant.
       if (!ours(event) || getSelection()?.toString()) return
@@ -418,7 +430,7 @@ export function Flow({ visible, canvasId }) {
       removeEventListener('copy', copy)
       removeEventListener('paste', paste)
     }
-  }, [visible, writing, actions, uploads, flow, copyPicture])
+  }, [visible, writing, actions, uploads, cut, flow, copyPicture])
 
   // --- Menus ---
 
@@ -428,6 +440,8 @@ export function Flow({ visible, canvasId }) {
     ...(can.copy ? [{ label: say('copy'), icon: 'copy', keys: keysOf('copy'), onSelect: copyNodes }, { label: say('duplicate'), icon: 'duplicate', keys: keysOf('duplicate'), onSelect: () => actions.duplicate() }] : []),
     ...(filed ? [{ separator: true }] : []),
     ...(can.look ? [{ label: say('view'), icon: 'expand', onSelect: () => view.set({ look: { id: single.id } }) }] : []),
+    ...(can.cut ? [{ label: say('crop'), icon: 'crop', onSelect: () => cut.start(single.id, 'crop') },
+      { label: say('split'), icon: 'split', items: SPLIT_PRESETS.map(grid => ({ label: say('preset.' + grid.id), note: say('gridShort', grid), onSelect: () => cut.start(single.id, 'split', grid) })) }] : []),
     ...(filed ? [{ label: filed > 1 ? say('downloadCount', { count: filed }) : say('download'), icon: 'download', onSelect: () => download(ids) }] : []),
     // A file that turns out not to be in this library has neither.
     ...(filed && material !== null ? [{ label: say('saveToLibrary'), icon: 'folderAdd', onSelect: () => file(ids) }] : []),
@@ -443,6 +457,7 @@ export function Flow({ visible, canvasId }) {
   function nodeMenu(event, node) {
     if (typing(event.target)) return
     event.preventDefault()
+    if (cut.get().mode) return
     if (node && !board.node(node.id)?.selected) board.select([node.id])
     const about = node && shownFile(board.node(node.id))
     if (about) void materials.read(about.asset)
@@ -466,7 +481,7 @@ export function Flow({ visible, canvasId }) {
     void uploads.take([...event.dataTransfer.files], { near: flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }) })
   }
 
-  return <div ref={frame} className="board-frame" data-tool={tool} onDragOver={dragFiles} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget)) view.set({ spot: null }) }} onDrop={dropFiles}
+  return <div ref={frame} className="board-frame" data-tool={tool} data-cutting={cutting.mode ? '' : undefined} onDragOver={dragFiles} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget)) view.set({ spot: null }) }} onDrop={dropFiles}
     onPointerMove={event => { pointer.current = { x: event.clientX, y: event.clientY } }} onPointerLeave={() => { pointer.current = null }}
     onDoubleClick={event => { if (event.target.classList.contains('react-flow__pane')) openMenu({ x: event.clientX, y: event.clientY }) }}>
     <ReactFlow nodes={shown} edges={links} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={nodesChange} onEdgesChange={edgesChange}
@@ -479,9 +494,11 @@ export function Flow({ visible, canvasId }) {
       selectionMode={SelectionMode.Partial} panOnScroll={false} zoomOnScroll={false} zoomOnPinch={false} zoomOnDoubleClick={false} multiSelectionKeyCode={['Meta', 'Control', 'Shift']} deleteKeyCode={null}
       proOptions={{ hideAttribution: true }}>
       <Background gap={20} size={1.2} color="var(--vora-line)" />
-      <NodeToolbar nodeId={ids} isVisible={ids.length > 0 && !dragging} position={Position.Top} offset={36}><Actions {...{ ids, single }} items={can} /></NodeToolbar>
+      <NodeToolbar nodeId={ids} isVisible={ids.length > 0 && !dragging && !cutting.mode} position={Position.Top} offset={36}><Actions {...{ ids, single, content }} items={can} /></NodeToolbar>
       {below && <NodeToolbar nodeId={single.id} isVisible={!dragging} position={Position.Bottom} offset={12}>{below}</NodeToolbar>}
       {reading && !dragging && <Records key={records} id={records} />}
+      <CutBar onDone={() => void cutting.done()} />
+      {!hidden && <SourceLines />}
       <Guides />
       {ids.length > 1 && !dragging && tool === 'select' && <SelectionLink ids={ids} bounds={actions.bounds(ids)} onHover={sharedHover} onDrop={sharedDrop} onMenu={sharedMenu} />}
     </ReactFlow>

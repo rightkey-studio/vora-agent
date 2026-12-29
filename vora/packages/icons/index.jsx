@@ -4,7 +4,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import {
   AddCircleIcon, AiMagicIcon, Archive03Icon, HelpCircleIcon, BubbleChatIcon, FolderAddIcon, HistoryIcon, MapsIcon, PaintBoardIcon, PuzzleIcon, SparklesIcon,
   Clock01Icon, Folder01Icon, FolderOpenIcon, PlusSignIcon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon,
-  ArrowRight01Icon, ArrowUp02Icon, Cancel01Icon, CenterFocusIcon, ArrowExpand01Icon, ArrowShrink01Icon, Attachment01Icon, Mic01Icon, Link01Icon,
+  ArrowRight01Icon, ArrowRight02Icon, ArrowUp02Icon, Cancel01Icon, CenterFocusIcon, ArrowExpand01Icon, ArrowShrink01Icon, Attachment01Icon, Mic01Icon, Link01Icon,
   Message01Icon, MoreHorizontalIcon, PanelLeftIcon, PanelRightIcon, ArrowReloadHorizontalIcon,
   Search01Icon, Settings02Icon, StopIcon, ThumbsDownIcon, ThumbsUpIcon, Tick02Icon, ArrowTurnBackwardIcon, Wrench01Icon,
   Call02Icon, Login03Icon, Logout03Icon, MicOff01Icon, UserIcon, UserAccountIcon, PencilEdit02Icon, UngroupItemsIcon, CopyPlusIcon, BrainIcon, Upload02Icon, Download02Icon, SlidersHorizontalIcon, ComputerTerminal01Icon, Globe02Icon, CheckListIcon,
@@ -13,7 +13,7 @@ import {
   Key01Icon, SquareLock02Icon, FoldersIcon, FrameIcon, GridViewIcon, LaptopIcon, Layers01Icon, LinkSquare02Icon, PictureInPictureOnIcon, SmartPhone01Icon, StackStarIcon,
   AiContentGenerator02Icon, AiHdResolutionIcon, AiImage01Icon, AiImageIcon, AiVideo01Icon, ArrowDataTransferHorizontalIcon, ArrowShrink02Icon, ArrowTurnForwardIcon, BendToolIcon, Cursor01Icon, DashboardSquare01Icon,
   DashedLine02Icon, Delete02Icon, Heading01Icon, Heading02Icon, Heading03Icon, HierarchySquare02Icon, Hold03Icon, Image01Icon, ImageUpload01Icon, LeftToRightListBulletIcon, LeftToRightListNumberIcon, MagnetIcon,
-  VolumeHighIcon, VolumeMute02Icon, MinusSignIcon, Note01Icon, ParagraphIcon, ScissorIcon, SolidLine01Icon, TextBoldIcon, TextIcon, TextItalicIcon,
+  CropIcon, Grid3x3Icon, SquareSplitHorizontalIcon, VolumeHighIcon, VolumeMute02Icon, MinusSignIcon, Note01Icon, ParagraphIcon, ScissorIcon, SolidLine01Icon, TextBoldIcon, TextIcon, TextItalicIcon,
 } from '@hugeicons/core-free-icons'
 import { PauseSolid, PlaySolid } from './solid.mjs'
 
@@ -31,7 +31,7 @@ const glyphs = {
   paint: PaintBoardIcon, puzzle: PuzzleIcon, smile: SmileIcon, shirt: TShirtIcon, eye: ViewIcon, sparkles: SparklesIcon,
   schedule: Clock01Icon, tasks: CheckListIcon, folder: Folder01Icon, folderOpen: FolderOpenIcon, panelLeft: PanelLeftIcon, panelRight: PanelRightIcon, settings: Settings02Icon, message: Message01Icon,
   link: Link01Icon, openOutside: LinkSquare02Icon, pip: PictureInPictureOnIcon, more: MoreHorizontalIcon, close: Cancel01Icon, locate: CenterFocusIcon, expand: ArrowExpand01Icon, arrowUp: ArrowUp02Icon,
-  arrowDown: ArrowDown02Icon, chevronLeft: ArrowLeft01Icon, chevronRight: ArrowRight01Icon, chevronDown: ArrowDown01Icon,
+  arrowDown: ArrowDown02Icon, chevronLeft: ArrowLeft01Icon, chevronRight: ArrowRight01Icon, arrowRight: ArrowRight02Icon, chevronDown: ArrowDown01Icon,
   check: Tick02Icon, alert: AlertCircleIcon, refresh: ArrowReloadHorizontalIcon, undo: ArrowTurnBackwardIcon, plus: PlusSignIcon, stop: StopIcon,
   play: PlaySolid, pause: PauseSolid, thumbUp: ThumbsUpIcon, thumbDown: ThumbsDownIcon,
   shrink: ArrowShrink01Icon, mic: Mic01Icon, attachment: Attachment01Icon, search: Search01Icon, tool: Wrench01Icon,
@@ -45,6 +45,7 @@ const glyphs = {
   words: TextIcon, frame: DashedLine02Icon, ungroup: UngroupItemsIcon, duplicate: CopyPlusIcon, app: DashboardSquare01Icon, note: Note01Icon, cursor: Cursor01Icon, hand: Hold03Icon, redo: ArrowTurnForwardIcon, magnet: MagnetIcon, bend: BendToolIcon, tidy: HierarchySquare02Icon,
   minus: MinusSignIcon, fit: ArrowShrink02Icon, scissors: ScissorIcon, trash: Delete02Icon, h1: Heading01Icon, h2: Heading02Icon, h3: Heading03Icon, paragraph: ParagraphIcon, bold: TextBoldIcon, italic: TextItalicIcon,
   bullets: LeftToRightListBulletIcon, numbers: LeftToRightListNumberIcon, rule: SolidLine01Icon,
+  crop: CropIcon, split: Grid3x3Icon, compare: SquareSplitHorizontalIcon,
   sound: VolumeHighIcon, soundOff: VolumeMute02Icon,
 }
 

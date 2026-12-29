@@ -3,9 +3,8 @@ import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Dialog as Modal } from 'radix-ui'
 import { Icon } from '../../../../../packages/icons/index.jsx'
 import { Button, Tooltip } from '../../../../../packages/ui/index.jsx'
-import { still } from '../../../../../packages/ui/motion.mjs'
 import { pictureSource } from '../../../../../packages/client-api/canvas.mjs'
-import { useBoard, usePart } from '../context.jsx'
+import { useBoard, usePart, useSame } from '../context.jsx'
 import { keysOf } from '../keys.mjs'
 import { admit } from '../links.mjs'
 import { fileOf } from '../media.jsx'
@@ -13,45 +12,19 @@ import { formOf, groupOf } from '../model/form.mjs'
 import { present } from '../model/marks.mjs'
 import { modelAccess, modelLocked, modelsFor, resolveModel, unavailable } from '../model/models.mjs'
 import { keepForModel, operationOf, withChoice } from '../model/params.mjs'
-import { draftOf, inputOf, pictureNumber, referenceIssue, referencesOf, sentParameters } from '../model/submission.mjs'
+import { draftOf, pictureNumber, pricedAs, pricedVideos, referenceIssue, referencesOf } from '../model/submission.mjs'
 import { activeStatuses } from '../model/tasks.mjs'
 import { frameNames, isVideoGen, modesOf, openKinds, resolveMode, switchMode, videoOperation } from '../model/video.mjs'
 import { ModeChip, ModelChip } from './Models.jsx'
+import { Notice, noticeOf, shake } from './Notice.jsx'
 import { BasicParams, MoreParams, VideoParams } from './Params.jsx'
 import { Price, useQuote } from './Price.jsx'
 import { Prompt } from './Prompt.jsx'
 import { Adder, ReferenceList, References, thumbSize } from './References.jsx'
-import { credits, lockedOf, nameOfParam, placeFor } from './words.mjs'
+import { nameOfParam } from './words.mjs'
 
 const none = {}
 const OPENING = 24
-
-/** Reads a value that is made anew each time, and answers the same one for as long as it says the same. */
-function useSame(store, make) {
-  const held = useRef({})
-  return usePart(store, state => {
-    const next = make(state)
-    const sign = JSON.stringify(next)
-    if (sign !== held.current.sign) held.current = { sign, value: next }
-    return held.current.value
-  })
-}
-
-/** Why a press came to nothing, in words, and what helps. */
-function noticeOf({ reason, need, has, count, limit, model }, { say, account, document, generator, id }) {
-  const go = (label, place) => ({ label: say(label), run: () => account(place) })
-  if (reason === 'plan') return { words: lockedOf(say, need, model), action: go(need === 'paid' ? 'topUp' : 'upgrade', placeFor(need)) }
-  if (reason === 'credits') return { words: has !== null && need > has ? say('creditsShort', { need: credits(need), missing: credits(need - has) }) : say('creditsOut'), action: go('topUp', 'credits') }
-  if (reason === 'settingsUnread') return { words: say('hold.settingsUnread'), action: { label: say('retry'), run() { generator.dismiss(id); void document.readModels(0) } } }
-  return { words: say(reason.startsWith('canvas.') ? reason : 'hold.' + reason, { count, limit }) ?? say('hold.refused') }
-}
-
-function Notice({ words, action, quiet, onClose }) {
-  const { say } = useBoard()
-  return <div className="board-notice" data-quiet={quiet || undefined} role={quiet ? undefined : 'alert'}><Icon name="alert" size={16} /><p>{words}</p>
-    {action && <Button size="sm" onClick={action.run}>{action.label}</Button>}
-    {onClose && <button type="button" aria-label={say('close')} onClick={onClose}><Icon name="close" size={14} /></button>}</div>
-}
 
 export const Panel = memo(function Panel({ id }) {
   const board = useBoard()
@@ -78,9 +51,8 @@ export const Panel = memo(function Panel({ id }) {
   const pictures = linked.filter(item => item.kind === 'image')
   const editing = mode === 'edit'
   const waits = editing && !linked.some(item => item.slot === 'source' && item.asset)
-  // A video is priced by its settings and the length of the videos it is given.
-  const given = video && mode !== 'frames' ? linked.filter(item => item.kind === 'video' && item.asset).toSorted((a, b) => (b.slot === 'source') - (a.slot === 'source')) : []
-  const quote = useQuote(!op || waits ? null : { model, parameters: sentParameters(draft), ...(video ? { mode, ...(given.length && { inputs: given.map(item => inputOf(item, mode)) }) } : { references: pictures.length }) })
+  const given = pricedVideos(mode, linked)
+  const quote = useQuote(pricedAs(draft, linked))
   const models = settings ? modelsFor(settings, video ? 'video' : 'image') : []
   const issues = new Map()
   for (const item of linked) {
@@ -112,8 +84,8 @@ export const Panel = memo(function Panel({ id }) {
 
   const press = async () => {
     if (unread) generator.hold(id, { reason: 'input', edge: unread, issue: issues.get(unread) })
-    else if (await generator.generate(id, unpriced ? null : quote) || still()) return
-    if (generator.get().notices[id]) capsule.current?.animate([{ translate: '0' }, { translate: '-3px' }, { translate: '3px' }, { translate: '-2px' }, { translate: '0' }], { duration: 320, easing: 'ease-in-out' })
+    else if (await generator.generate(id, unpriced ? null : quote)) return
+    if (generator.get().notices[id]) shake(capsule.current)
   }
   const latest = useRef(press)
   latest.current = press

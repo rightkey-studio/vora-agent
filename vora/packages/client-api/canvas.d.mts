@@ -38,6 +38,10 @@ export type CanvasQuote = { amount: number; list: number; breakdown: { unit: str
   references: number; referenceAmount: number; seconds: number; referenceSeconds: number; prices: { conditions: Record<string, string>; amount: number; rate: number | null; referenceAmount: number }[] } | null }
 /** A refusal is certain: nothing was made or charged. A failed call says neither; sending the same token again is safe. */
 export type CanvasSubmission = { generation: CanvasRun; refusal?: undefined } | { generation?: undefined; refusal: { reason: string; [field: string]: any } }
+/** A setting an image tool declares. An empty `default` leaves it to the tool; it counts only while each setting in `when` has that value. */
+export type CanvasToolParameter = { name: string; kind: 'enum' | 'bool' | 'number'; values: string[]; min: number; max: number; step: number; default: string; when: Record<string, string> }
+export type CanvasTool = { tool: string; available: boolean; charged: boolean; parameters: CanvasToolParameter[] }
+type Refused = { refusal: { reason: string; [field: string]: any } }
 /** How far a download is: bytes of one file, with `total` null while unknown, or files of an archive. */
 export type CanvasTransfer = { type: 'canvas.transfer'; transferId: string; done: number; total: number | null }
 /** A file of the library by what it is there, whatever shows it. */
@@ -65,6 +69,13 @@ export interface CanvasCalls {
   'canvas/board/quote': [{ model: string; parameters: Record<string, string>; references?: number; mode?: CanvasVideoMode; inputs?: CanvasInput[] }, (CanvasQuote & { refusal?: undefined }) | { refusal: { reason: string; [field: string]: any } }]
   'canvas/board/generate': [{ canvasId: string; projectId: string; nodeId: string; clientToken: string; model: string; prompt: string; parameters: Record<string, string>; inputs: CanvasInput[]; mode?: CanvasVideoMode }, CanvasSubmission]
   'canvas/board/retry': [{ generationId: string; slot: number; clientToken: string }, CanvasSubmission]
+  'canvas/board/tools': [Empty, { tools: CanvasTool[] }]
+  /** `width` and `height` are those of the result. */
+  'canvas/board/tool-quote': [{ tool: string; source: { kind: 'upload' | 'generation'; id: string }; parameters: Record<string, string> }, (CanvasQuote & { width: number; height: number; refusal?: undefined }) | Refused]
+  /** As with a generation, a refusal is certain and the same token makes one run. */
+  'canvas/board/tool-run': [{ canvasId: string; projectId: string; nodeId: string; clientToken: string; tool: string; source: { kind: 'upload' | 'generation'; id: string }; parameters: Record<string, string> }, { task: CanvasRun; refusal?: undefined } | (Refused & { task?: undefined })]
+  /** Bytes the account may still store; null without a limit. */
+  'canvas/board/room': [Empty, { free: number | null }]
   'canvas/board/facts': [{ files: { kind: 'upload' | 'generation'; id: string }[] }, { files: { kind: string; id: string; size: number; type: string }[] }]
   'canvas/uploads/start': [{ name: string; type: string; size: number; width?: number; height?: number; durationMs?: number }, { uploadId: string }]
   'canvas/uploads/send': [{ uploadId: string; bytes: Uint8Array }, Empty]

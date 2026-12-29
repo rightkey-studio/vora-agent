@@ -50,6 +50,30 @@ export function DraggedLine({ fromNode, fromPosition, toX, toY }) {
 }
 
 /**
+ * From a picture to what was cut out of it. Nothing flows along these lines, so they are no links: they cannot be chosen or cut.
+ * A grid has one, to its group; a cell taken out of the group has its own.
+ */
+export function SourceLines() {
+  const { nameOf, say } = useBoard()
+  const lines = useStore(({ nodeLookup }) => {
+    const found = []
+    for (const node of nodeLookup.values()) {
+      const origin = node.data?.origin
+      const from = origin?.node && nodeLookup.get(origin.node)
+      if (!from || (node.parentId && nodeLookup.get(node.parentId)?.data?.origin?.node === origin.node)) continue
+      found.push([node.id, curve(nodeBoundary(from, 'right'), nodeBoundary(node, 'left'))[0], origin.op, nameOf(from)])
+    }
+    return found
+  }, sameLines)
+  if (!lines.length) return null
+  return <ViewportPortal><svg className="board-lines board-sources">{lines.map(([id, path, op, name]) => {
+    const label = say(op === 'split' ? 'fromSplit' : 'fromCrop', { name })
+    return <g key={id}><path d={path} /><Tooltip label={label}><path className="board-source-hit" d={path} role="img" aria-label={label} /></Tooltip></g>
+  })}</svg></ViewportPortal>
+}
+const sameLines = (a, b) => a.length === b.length && a.every((line, index) => line.every((part, at) => part === b[index][at]))
+
+/**
  * The one handle several selected nodes share. Dragged, it links all of them into one node; pressed, it adds a node they all feed.
  * @param {{ ids: string[], bounds: { right: number, top: number, bottom: number }, onHover: (event: PointerEvent | null) => void, onDrop: (event: PointerEvent) => void, onMenu: (at: DOMRect) => void }} props
  */

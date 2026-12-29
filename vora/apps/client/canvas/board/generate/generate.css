@@ -3,7 +3,6 @@
 /* Only the foot sizes the panel: the rest wraps in the width that gives. */
 .board-editor > :not(footer) { contain:inline-size }
 .board-editor button { font:inherit }
-.board-later { margin:0; padding:8px 14px; border-radius:var(--vora-radius-full); background:var(--vora-glass-panel); backdrop-filter:var(--vora-blur-panel); box-shadow:var(--vora-shadow); color:var(--vora-muted); font-size:var(--vora-caption) }
 .board-editor-stage { position:fixed; inset:0; z-index:var(--vora-z-modal); display:grid; place-items:center; padding:24px; outline:0; pointer-events:none }
 .board-editor-stage > .board-editor { width:min(960px,100%); max-width:none; min-width:0; pointer-events:auto }
 
@@ -204,3 +203,55 @@ button.board-record-tool:disabled { opacity:.6 }
 .board-record-look[data-side=bottom]::before { bottom:100% }
 :root[data-motion=reduced] :is(.board-records,.board-record-look,.board-record-thumb) { animation:none; transition:none }
 @media (prefers-reduced-motion:reduce) { .board-records, .board-record-look, .board-record-thumb { animation:none; transition:none } }
+
+/* An image tool */
+.board-tool { width:380px; min-width:0; gap:8px }
+.board-tool-row { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:32px }
+.board-tool-row > span:first-child { display:grid; min-width:0; color:var(--vora-muted) }
+.board-tool-row small { color:var(--vora-faint); font-size:var(--vora-micro); line-height:1.4 }
+.board-tool-row > output { display:flex; align-items:center; gap:6px; font-variant-numeric:tabular-nums }
+.board-tool-row > output > svg { color:var(--vora-faint) }
+.board-tool-row > :is(.vora-segmented,.vora-select) { flex:none }
+.board-tool-number { display:flex; flex:none; align-items:center; gap:4px }
+.board-tool-number[data-auto] input { opacity:.45 }
+.board-tool .setting-slider { width:204px }
+.board-tool .board-tool-number[data-free] > .setting-slider { width:152px }
+.board-tool-number[data-free] .setting-slider > output { display:none }
+.board-tool-number > output, .board-tool-number > button { display:flex; align-items:center; justify-content:flex-end; gap:3px; box-sizing:border-box; width:48px; height:24px; padding:0; border:0; background:none; color:var(--vora-muted); font-variant-numeric:tabular-nums; white-space:nowrap }
+.board-tool-number > button { color:var(--vora-ink) }
+.board-tool-number > button > svg { color:var(--vora-faint) }
+.board-tool-number > button:hover > svg { color:var(--vora-ink) }
+.board-tool-others { display:grid; gap:8px; max-height:200px; overflow-y:auto; scrollbar-width:thin }
+.board-tool-more { display:flex; align-items:center; justify-content:space-between; min-height:32px; padding:0; border:0; border-top:1px solid var(--vora-line); background:none; color:var(--vora-muted) }
+.board-tool-more:hover { color:var(--vora-ink) }
+.board-tool-more > svg { transition:rotate var(--vora-duration-feedback) }
+.board-tool-more[aria-expanded=true] > svg { rotate:180deg }
+.board-tool-source { width:36px; height:36px }
+.board-tool-note { min-width:0; margin:0; overflow:hidden; color:var(--vora-muted); font-size:var(--vora-caption); text-overflow:ellipsis; white-space:nowrap }
+.board-issue > footer { display:flex; gap:6px }
+
+/* The original over a result */
+.board-seam { position:absolute; inset:0; z-index:1; opacity:0; pointer-events:none; transition:opacity .15s }
+:is(.board-face:hover,.board-compare) > .board-seam, .board-compare > div > .board-seam, .board-seam[data-held], .board-seam:focus-within { opacity:1 }
+.board-seam-before { position:absolute; inset:0; clip-path:inset(0 calc(100% - var(--seam)) 0 0) }
+.board-seam-before > :is(img,canvas,.canvas-field) { position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
+.board-seam-before > span:last-child { position:absolute; top:8px; left:8px; height:22px; padding:0 8px; border-radius:var(--vora-radius-full); background:rgb(0 0 0/.55); color:var(--vora-on-media); font-size:var(--vora-micro); line-height:22px }
+.board-seam-line { position:absolute; top:0; bottom:0; left:var(--seam); width:20px; margin-left:-10px; outline:0; cursor:ew-resize; pointer-events:auto; touch-action:none }
+.board-seam-line::before { content:""; position:absolute; top:0; bottom:0; left:9px; width:2px; background:var(--vora-on-media); box-shadow:0 0 0 .5px rgb(0 0 0/.4) }
+.board-seam-line > span { position:absolute; top:50%; left:50%; display:flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:50%; background:rgb(0 0 0/.6); color:var(--vora-on-media); translate:-50% -50% }
+.board-seam-line:is(:hover,:focus-visible) > span { background:rgb(0 0 0/.8) }
+.board-seam-line:focus-visible > span { outline:2px solid var(--vora-on-media) }
+.board-compare { position:fixed; inset:0; z-index:var(--vora-z-modal); container-type:size; display:grid; place-items:center; padding:56px; outline:0 }
+.board-compare > div { position:relative; width:min(100cqw - 112px,(100cqh - 112px) * var(--ratio)); aspect-ratio:var(--ratio); overflow:hidden; border-radius:var(--vora-radius-button) }
+.board-compare > div > :is(img,canvas,.canvas-field) { position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
+.board-compare > .vora-button { position:absolute; top:12px; right:calc(12px + var(--vora-win-caption,0px)); -webkit-app-region:no-drag }
+
+/* Several nodes in one press */
+.board-actions > .board-batch { min-height:32px; margin:0 4px; border-radius:var(--vora-radius-full); font-variant-numeric:tabular-nums }
+.board-batch > small { opacity:.7; font-size:var(--vora-caption); font-weight:400 }
+.board-actions > .vora-button:not([data-size=icon]) { flex:none; white-space:nowrap; border-radius:var(--vora-radius-full) }
+.board-actions .board-chip > svg:first-child { color:var(--vora-muted) }
+.board-held { --most:320px; width:300px; padding:4px }
+.board-held .board-model small { white-space:normal }
+:root[data-motion=reduced] .board-seam { transition:none }
+@media (prefers-reduced-motion:reduce) { .board-seam { transition:none } }

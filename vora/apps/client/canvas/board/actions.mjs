@@ -6,7 +6,7 @@ import { reorderEdges } from './model/edges.mjs'
 import { isToolType, nodeId } from './model/nodes.mjs'
 import { isUploading } from './model/state.mjs'
 import { pixelScale } from './model/scale.mjs'
-import { isVideoFile } from './model/tasks.mjs'
+import { isVideoFile, nodePicture } from './model/tasks.mjs'
 import { swapFrames } from './model/video.mjs'
 import { admit, edgeOf } from './links.mjs'
 
@@ -14,6 +14,8 @@ export const NODE_WIDTH = 320
 const SWING = 750
 const BESIDE = 80
 const GAP = 24
+// The line from a picture to what was cut out of it needs room to be seen.
+const CUT_BESIDE = 110
 const sizeOf = node => ({ w: node.measured?.width ?? node.width ?? NODE_WIDTH, h: node.measured?.height ?? node.height ?? estimatedHeight(node, NODE_WIDTH) })
 
 /** Nodes that can be added empty, by name. */
@@ -248,6 +250,42 @@ export function createActions({ document, view, preferences, center, reveal, nam
       const position = freeSpot({ x: at.x, y: at.y + sizeOf(node).h + BESIDE }, { width: NODE_WIDTH, height }, document.nodes.filter(item => !item.parentId && present(item)), { width: NODE_WIDTH })
       document.add({ nodes: [{ ...picture, position }], keepSelection: true })
       say('takenOut')
+    },
+    /**
+     * Puts what was cut out of a picture beside it, clear of what is there.
+     * @param {string} id The picture's node.
+     * @param {object[]} made Nodes without a place, or one group first and then its members with their places in it.
+     * @param {{ width: number, height: number }} size What they take up.
+     */
+    placeCut(id, made, size) {
+      const { board: all, at, home, obstacles } = besideAnchor(document.nodes.filter(present), id)
+      const [first, ...members] = made
+      // Groups do not nest: a grid goes beside the group its picture is in.
+      const inside = isGroup(first) ? null : home
+      const spot = freeRow({ x: at.x + sizeOf(document.node(id)).w + CUT_BESIDE, y: at.y }, 0, inside ? obstacles : all, { ...size, away: 1 })
+      document.commit()
+      document.add({ nodes: [{ ...first, ...intoGroup(spot, inside), selected: true }, ...members] })
+    },
+    /**
+     * Has a reference converted to what its model takes: a 转格式 node of the picture takes its place, in the prompt too.
+     * @param {string} edgeId The link of the reference.
+     * @param {number} most Its size limit in MB.
+     * @returns {string | null} The new node, still to be run.
+     */
+    convertReference(edgeId, most) {
+      const edge = document.edges.find(item => item.id === edgeId)
+      const from = edge && document.node(edge.source)
+      if (!from || !nodePicture(from)) return null
+      const node = { ...fresh.convert(), data: { parameters: { max_mb: String(most) } } }
+      const { at, home, obstacles } = besideAnchor(document.nodes.filter(present), from.id)
+      const spot = freeRow({ x: at.x + sizeOf(from).w + BESIDE, y: at.y }, 0, obstacles, { width: NODE_WIDTH, height: sizeOf(from).h, away: 1 })
+      document.commit()
+      document.add({ nodes: [{ ...node, ...intoGroup(spot, home) }], edges: [edgeOf(from.id, node.id)], keepSelection: true })
+      document.setEdges(edges => edges.map(item => item.id === edgeId ? { ...item, id: nodeId('e'), source: node.id } : item))
+      document.setNodes(nodes => nodes.map(item => item.id !== edge.target || !item.data.draft?.segments ? item
+        : { ...item, data: { ...item.data, draft: { ...item.data.draft, segments: item.data.draft.segments.map(segment => segment?.ref === from.id ? { ...segment, ref: node.id } : segment) } } }))
+      document.commit()
+      return node.id
     },
     swapFrames: id => document.setEdges(edges => swapFrames(edges, id)),
     /** Sets the order a node reads its references in. */

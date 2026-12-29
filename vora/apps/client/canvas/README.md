@@ -27,6 +27,9 @@ Board.jsx（页面、画布名、询问） -> Flow.jsx（React Flow：拖动、�
 - 生成：[generate/Panel.jsx](board/generate/Panel.jsx)（输入面板）-> [generator.mjs](board/generator.mjs)（发出、重试、余额、报价） -> `canvas/board/generate`。能不能发由 [submission.mjs](board/model/submission.mjs) 先在页面里判断，后端再判断一次。
 - 视频的规则在 [video.mjs](board/model/video.mjs)：每种模式收哪些素材、各能放几个、参数怎么收窄。连线上存 `mode` 和 `slot`，只有当前模式的连线会发出去，其他模式的留着不删。没改过的参数不发给后端，由后端用默认值，和网页版一致。
 - 一次点击只算一次生成：`generator.mjs` 按「节点 + 内容」记住 `clientToken`，存在 localStorage 里一天。结果不明（断网、超时）时沿用同一个，明确拒绝或成功后才换。改这里时必须保住这一条，否则会重复扣积分。
+- 图片工具：[generate/ToolPanel.jsx](board/generate/ToolPanel.jsx) -> 同一个 `generator.mjs` -> `canvas/board/tool-run`，和生成共用一套防重复提交。参数名、取值和是否开放由后端给，[tools.mjs](board/model/tools.mjs) 只管哪些要显示、怎么收窄。
+- 批量：[Batch.jsx](board/Batch.jsx) 显示数量和总价，`generator.mjs` 的 `batchOf` 分出能生成的和不能生成的，`generateAll` 同时发 3 个，每个节点仍各用自己的 `clientToken`。相同设置只问一次价。
+- 裁剪和切分：[cut.mjs](board/cut.mjs) 在页面里切图，再走上传；存储放不下时一块都不保存。来源记在节点的 `origin` 里，虚线由它画出，不是连线。正在裁剪时在 `.board-frame` 上标 `data-cutting`。
 - 余额由外层 `index.jsx` 从账号会话读（`session.refreshCredits`），不走画布的接口：界面令牌读余额会被拒绝。
 - 提示词编辑器 [generate/prompt.mjs](board/generate/prompt.mjs) 直接读写 `contenteditable`；引用是不可编辑的小块，对应一条连线，删掉连线后显示「已断开的引用」。
 - 生成记录 [generate/Records.jsx](board/generate/Records.jsx) 画在画布里、随画布缩放，和输入面板不同时出现。

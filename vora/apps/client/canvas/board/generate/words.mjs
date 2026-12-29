@@ -21,3 +21,5 @@ export const placeFor = need => need === 'paid' ? 'credits' : 'plans'
 const FORMATS = { 'image/png': 'PNG', 'image/jpeg': 'JPEG', 'image/webp': 'WebP', 'image/gif': 'GIF', 'image/bmp': 'BMP', 'image/tiff': 'TIFF', 'image/heic': 'HEIC', 'image/heif': 'HEIF', 'image/avif': 'AVIF', 'video/mp4': 'MP4', 'video/quicktime': 'MOV', 'video/webm': 'WebM', 'audio/mpeg': 'MP3', 'audio/wav': 'WAV' }
 export const formatOf = type => FORMATS[type] ?? ''
 export const megabytes = bytes => { const size = bytes / (1 << 20); return size >= 10 ? String(Math.round(size)) : String(Math.round(size * 10) / 10) }
+/** A file's size with its unit. */
+export const weight = bytes => bytes < (1 << 20) / 10 ? Math.max(1, Math.round(bytes / 1024)) + ' KB' : megabytes(bytes) + ' MB'

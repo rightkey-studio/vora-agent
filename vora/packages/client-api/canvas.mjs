@@ -63,6 +63,8 @@ const videoMode = choice('reference', 'frames', 'edit')
 /** Files of a generation. For a video each says what it is there. */
 const inputs = some(100, shape({ kind: choice('upload', 'generation'), id }, { generationId: id, role: choice('first_frame', 'last_frame', 'edit_video', 'reference_image', 'reference_video', 'reference_audio') }))
 
+const stored = shape({ kind: choice('upload', 'generation'), id })
+
 export const canvasOperations = {
   'canvas/projects/list': shape(),
   'canvas/projects/create': shape({ clientToken: id, name, canvasName: name }),
@@ -83,7 +85,11 @@ export const canvasOperations = {
   'canvas/board/quote': shape({ model: mark, parameters: settings }, { references: count(100), mode: videoMode, inputs }),
   'canvas/board/generate': shape({ canvasId: id, projectId: id, nodeId: mark, clientToken: id, model: mark, prompt: words(200_000), parameters: settings, inputs }, { mode: videoMode }),
   'canvas/board/retry': shape({ generationId: id, slot: count(100), clientToken: id }),
-  'canvas/board/facts': shape({ files: some(100, shape({ kind: choice('upload', 'generation'), id })) }),
+  'canvas/board/tools': shape(),
+  'canvas/board/tool-quote': shape({ tool: mark, source: stored, parameters: settings }),
+  'canvas/board/tool-run': shape({ canvasId: id, projectId: id, nodeId: mark, clientToken: id, tool: mark, source: stored, parameters: settings }),
+  'canvas/board/room': shape(),
+  'canvas/board/facts': shape({ files: some(100, stored) }),
   'canvas/uploads/start': shape({ name: words(255), type: value => Object.hasOwn(mediaKinds, value), size: between(1, FILE_LIMIT) }, { width: between(1, 1e6), height: between(1, 1e6), durationMs: between(1, 86_400_000) }),
   'canvas/uploads/send': shape({ uploadId: id, bytes: value => ArrayBuffer.isView(value) && value.byteLength > 0 && value.byteLength <= PIECE }),
   'canvas/uploads/finish': shape({ uploadId: id }),
@@ -131,6 +137,10 @@ export const canvasExamples = {
   'canvas/board/quote': { model: 'image-1', parameters: { n: '2' }, references: 1 },
   'canvas/board/generate': { canvasId: 'c1', projectId: 'p1', nodeId: 'n1', clientToken: 'token', model: 'image-1', prompt: '一只猫', parameters: { n: '1' }, inputs: [{ kind: 'generation', id: 'f1', generationId: 'g1', role: 'reference_video' }], mode: 'reference' },
   'canvas/board/retry': { generationId: 'g1', slot: 0, clientToken: 'token' },
+  'canvas/board/tools': {},
+  'canvas/board/tool-quote': { tool: 'upscale', source: { kind: 'upload', id: 'u1' }, parameters: { factor: '2' } },
+  'canvas/board/tool-run': { canvasId: 'c1', projectId: 'p1', nodeId: 'n1', clientToken: 'token', tool: 'upscale', source: { kind: 'generation', id: 'f1' }, parameters: { factor: '2' } },
+  'canvas/board/room': {},
   'canvas/board/facts': { files: [{ kind: 'upload', id: 'u1' }] },
   'canvas/uploads/start': { name: '侧光.png', type: 'image/png', size: 3, width: 1, height: 1 },
   'canvas/uploads/send': { uploadId: 'u1', bytes: new Uint8Array([1, 2, 3]) },

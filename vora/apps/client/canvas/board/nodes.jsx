@@ -10,12 +10,16 @@ import { clock } from '../../../../packages/ui/player.jsx'
 import { NODE_WIDTH } from './actions.mjs'
 import { useBoard, usePart } from './context.jsx'
 import { elapsed, failureOf } from './failures.mjs'
+import { CutLayer } from './Cut.jsx'
 import { UploadFace, UploadStage } from './Files.jsx'
+import { Seam, useOriginal } from './generate/Compare.jsx'
+import { formatOf, weight } from './generate/words.mjs'
 import { NodePicture, NodeSound, NodeVideo, Seen } from './media.jsx'
 import { magneticOffset } from './model/graph.mjs'
 import { NODE_SIZE_MAX } from './model/nodes.mjs'
 import { pixelScale } from './model/scale.mjs'
 import { activeStatuses, isVideoFile, mainResult, nodePicture, openFailures, requestedWidth, resultCount, taskAspect, toolResult } from './model/tasks.mjs'
+import { compares } from './model/tools.mjs'
 import { isVideoGen, progressOf, videoAspect } from './model/video.mjs'
 
 const PORT_HIT = 80
@@ -135,7 +139,7 @@ const MediaNode = node(function MediaNode({ id, data, selected, width }) {
     <div className="board-face" style={{ aspectRatio: ratio }}>{coming ? <UploadFace id={id} sound={data.audio} /> : <Seen>
       {data.audio ? <NodeSound asset={data.asset} name={name || say('audio')} /> : data.video ? <NodeVideo asset={data.asset} onSize={learn} />
         : <NodePicture asset={data.asset} width={data.width} height={data.height} gif={data.gif} shownWidth={width || NODE_WIDTH} onSize={learn} />}
-    </Seen>}</div>
+    </Seen>}{selected && kind === 'image' && <CutLayer id={id} />}</div>
     <LinkFeedback id={id} /><Ports id={id} name={nameOf({ type: 'media', data })} input={false} />
   </div>
 })
@@ -178,7 +182,7 @@ export function Busy({ task, doing }) {
 function Failure({ task }) {
   const { say, minutes } = useBoard()
   const took = elapsed(task)
-  const after = task.error_code === 'prompt_blocked' ? say('notCharged') : [task.attempts > 1 && say('retriedOnce'), took > 0 && say('took', { time: minutes(took) }), say('refunded')].filter(Boolean).join(say('join'))
+  const after = task.error_code === 'prompt_blocked' ? say('notCharged') : [task.attempts > 1 && say('retriedOnce'), took > 0 && say('took', { time: minutes(took) }), task.tool !== 'convert' && say('refunded')].filter(Boolean).join(say('join'))
   return <div className="board-failure"><Icon name="alert" size={20} /><p>{say(failureOf(task))}</p><small>{after}</small></div>
 }
 
@@ -215,6 +219,7 @@ const GenerateNode = node(function GenerateNode({ id, data, selected }) {
         {active ? <span className="canvas-field" /> : main ? <Seen>{film ? <NodeVideo key={asset.id} asset={asset} onSize={(w, h) => { if (!(main.image.width > 0)) setSize({ id: main.image.file_id, width: w, height: h }) }} />
           : <NodePicture key={asset.id} asset={asset} width={main.image.width} height={main.image.height} gif={main.image.content_type === 'image/gif'} shownWidth={width} />}</Seen>
           : data.reading ? null : failed ? <Failure task={latest} /> : <Icon name={video ? 'video' : 'image'} size={28} />}
+        {selected && main && !film && <CutLayer id={id} />}
       </div>
       {(tasks.length > 1 || total > 1 || lost > 0) && <Tooltip label={lost ? say(video ? 'someVideosFailed' : 'someFailed', { count: lost }) : say('recordsTitle')}><button type="button" className="board-count nodrag" data-failed={lost ? '' : undefined} aria-label={say('recordsTitle')}
         onClick={() => view.set(({ records }) => ({ records: records === id ? null : id }))}><Icon name="layers" size={12} />{total}</button></Tooltip>}
@@ -222,6 +227,18 @@ const GenerateNode = node(function GenerateNode({ id, data, selected }) {
     <LinkFeedback id={id} /><Ports id={id} name={nameOf({ type: 'generate', data })} />
   </div>
 })
+
+/** What a conversion made of the file. */
+function Made({ asset }) {
+  const { generator } = useBoard()
+  const fact = usePart(generator, state => state.facts[asset.kind + ':' + asset.id])
+  useEffect(() => { generator.learn([{ kind: 'image', asset }]) }, [generator, asset.id])
+  return fact ? <><i>{weight(fact.size)}</i><i>{formatOf(fact.type)}</i></> : null
+}
+function NodeSeam({ id }) {
+  const original = useOriginal(id)
+  return original && <Seam asset={original} />
+}
 
 const ToolNode = node(function ToolNode({ id, type, data, selected }) {
   const { document, preferences, say, nameOf } = useBoard()
@@ -241,12 +258,16 @@ const ToolNode = node(function ToolNode({ id, type, data, selected }) {
   const failed = !active && !result && latest?.status === 'failed'
   const height = Math.round(width * (w > 0 && h > 0 ? h / w : 1))
   const factor = result?.task.parameters?.factor
+  // The original is read once the pointer first comes over the result, not for every node of the board.
+  const [peeked, setPeeked] = useState(false)
   return <div className="board-node" data-made="" data-selected={selected} style={{ width }}>
     <Caption {...{ id, data }} name={data.title || ''} fallback={say(type)} icon={type === 'upscale' ? 'hd' : 'convert'} lit>
-      {active ? <Busy task={active} doing={type === 'upscale' ? 'upscaling' : 'converting'} /> : result?.width > 0 && (factor ? factor + 'x · ' : '') + result.width + '×' + result.height}</Caption>
-    <div className="board-face" data-empty={!result && !active ? '' : undefined} style={failed ? { minHeight: height } : { height }}>
+      {active ? <Busy task={active} doing={type === 'upscale' ? 'upscaling' : 'converting'} /> : result?.width > 0 && <>{type === 'convert' ? <Made asset={result.asset} /> : factor && <i>{factor}x</i>}{result.width}×{result.height}</>}</Caption>
+    <div className="board-face" data-empty={!result && !active ? '' : undefined} style={failed ? { minHeight: height } : { height }} onPointerEnter={result && !active && compares(type) ? () => setPeeked(true) : undefined}>
       {active ? <span className="canvas-field" /> : result ? <Seen><NodePicture key={result.asset.id} asset={result.asset} width={result.width} height={result.height} shownWidth={width} /></Seen>
         : data.reading ? null : failed ? <Failure task={latest} /> : <Icon name={type === 'upscale' ? 'hd' : 'convert'} size={28} />}
+      {peeked && result && !active && <NodeSeam key={result.asset.id} id={id} />}
+      {selected && result && !active && <CutLayer id={id} />}
     </div>
     <LinkFeedback id={id} /><Ports id={id} name={nameOf({ type, data })} />
   </div>

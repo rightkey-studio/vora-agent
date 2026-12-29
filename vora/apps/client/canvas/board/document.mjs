@@ -398,11 +398,12 @@ export function createDocument({ canvasId, untitled, request, notify, view, stil
       if (live) set({ settings, settingsFailed: false })
     } catch { if (live && !state.settings) set({ settingsFailed: true }) }
   }
-  /** Puts a generation just made on its node. The newest one is what the node shows. */
-  function adopt(id, task) {
-    results.take(task)
+  /** Puts a run just made, a generation or one of an image tool, on its node. The newest one is what the node shows. */
+  function adopt(id, run) {
+    results.take(run)
+    const [field, runId] = run.generation_id ? ['generation_ids', run.generation_id] : ['task_ids', run.id]
     setNodes(old => old.map(node => node.id !== id ? node : results.dress({ ...node, data: { ...node.data,
-      generation_ids: [...(node.data.generation_ids ?? []).filter(item => item !== task.generation_id), task.generation_id], selected: undefined } })))
+      [field]: [...(node.data[field] ?? []).filter(item => item !== runId), runId], ...(run.generation_id && { selected: undefined }) } })))
     results.follow()
   }
   const updateData = (id, patch) => setNodes(old => old.map(node => node.id === id ? { ...node, data: { ...node.data, ...patch } } : node))

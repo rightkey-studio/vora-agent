@@ -76,7 +76,7 @@ test('Results are asked for a hundred at a time and come without storage names',
   const { generations, tasks } = await world.call('canvas/board/results', { generations: Array.from({ length: 130 }, (_, index) => 'g' + index), tasks: ['t'] })
   assert.deepEqual([generations.length, world.seen.vora.length], [130, 3])
   assert.deepEqual(generations[0], { generation_id: 'g0', status: 'succeeded', input: { n: 1, prompt: 'long', parameters: { resolution: '2K' } }, images: [{ file_id: 'f', content_type: 'image/png', width: 3, height: 4 }], failures: [] })
-  assert.deepEqual(tasks[0], { id: 't', tool: 'convert', status: 'succeeded', output_width: 3, result: { kind: 'upload', id: 'r' } })
+  assert.deepEqual(tasks[0], { id: 't', tool: 'convert', status: 'succeeded', output_width: 3, source: { kind: 'upload', id: 'u' }, result: { kind: 'upload', id: 'r' } })
 })
 
 test('The words of a text node are made once, however often they are asked for', async () => {

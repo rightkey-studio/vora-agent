@@ -59,7 +59,8 @@ export function createResults({ request, nodes, show, finished, ended = () => {}
       const answer = await request('canvas/board/results', { generations: [...ask.generations], tasks: [...ask.tasks] })
       if (!live()) return
       const done = new Set()
-      const over = answer.generations.some(task => activeStatuses.has(made.get(task.generation_id)?.status) && !activeStatuses.has(task.status))
+      const ends = (was, task) => activeStatuses.has(was?.status) && !activeStatuses.has(task.status)
+      const over = answer.generations.some(task => ends(made.get(task.generation_id), task)) || answer.tasks.some(task => ends(worked.get(task.id), task))
       for (const task of answer.generations) if (recordTask(made, task)) done.add(task.generation_id)
       for (const task of answer.tasks) worked.set(task.id, task)
       for (const id of ask.generations) if (!made.has(id)) missing.add(id)
@@ -78,8 +79,11 @@ export function createResults({ request, nodes, show, finished, ended = () => {}
 
   return {
     dress,
-    /** A generation just made: its node shows it before it is first asked for. */
-    take(task) { if (!made.has(task.generation_id)) made.set(task.generation_id, task) },
+    /** A run just made: its node shows it before it is first asked for. */
+    take(run) {
+      const [book, id] = run.generation_id ? [made, run.generation_id] : [worked, run.id]
+      if (!book.has(id)) book.set(id, run)
+    },
     /** Reads what is not known yet at once, and keeps asking while something runs. */
     follow() {
       if (busy || !live()) return

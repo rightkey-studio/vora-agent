@@ -8,13 +8,16 @@ import { still } from '../../../../packages/ui/motion.mjs'
 import { createActions } from './actions.mjs'
 import { pngOf } from './clipboard.mjs'
 import { BoardContext, usePart } from './context.jsx'
+import { createCut } from './cut.mjs'
 import { createDocument } from './document.mjs'
 import { Filing, Look, Transfers } from './Files.jsx'
 import { Flow } from './Flow.jsx'
+import { Compare } from './generate/Compare.jsx'
 import { createGenerator } from './generator.mjs'
 import { createMaterials } from './materials.mjs'
 import { fileOf } from './media.jsx'
 import { acceptOf, nodesWithFiles, shownFile } from './model/files.mjs'
+import { cutPicture } from './model/cut.mjs'
 import { isGroup } from './model/groups.mjs'
 import { generationNodeName, isToolType } from './model/nodes.mjs'
 import { isVideoGen } from './model/video.mjs'
@@ -52,7 +55,7 @@ const namer = say => (node, own = false) => {
 }
 
 /** What is open over a canvas, and the tool in hand: gone whenever it is left. */
-const resting = { tool: 'select', hidden: false, target: null, flashes: {}, guides: [], renaming: null, writing: null, menu: null, press: null, records: null, ready: null, spot: null, look: null, filing: null, question: null }
+const resting = { tool: 'select', hidden: false, target: null, flashes: {}, guides: [], renaming: null, writing: null, menu: null, press: null, records: null, compare: null, ready: null, spot: null, look: null, filing: null, question: null }
 
 // Canvases left while files or a generation are still under way. Coming back finds them as they are.
 const left = new Map()
@@ -71,6 +74,7 @@ function createBoard({ canvasId, lang, notify, balance }) {
   const center = () => view.get().ready?.center() ?? { x: 0, y: 0 }
   const actions = createActions({ document, view, preferences, nameOf, say, ask: question => view.set({ question }), center, reveal: ids => view.get().ready?.reveal(ids) })
   const uploads = createUploads({ document, request, say, place(made, link) { const placed = actions.place(made, link); view.get().ready?.show(placed.map(node => node.id)); return placed }, sizeOf, previewOf })
+  const cut = createCut({ document, actions, uploads, request, words, sizing: () => preferences.get().sizing, cut: (asset, boxes) => cutPicture(pictureSource(fileOf(asset)), boxes) })
   const transfers = createTransfers({ request, say })
   const materials = createMaterials({ request, say })
   const files = (ids = actions.chosenIds()) => nodesWithFiles(document.nodes, ids).map(node => ({ ...shownFile(node), name: nameOf(node) }))
@@ -84,7 +88,7 @@ function createBoard({ canvasId, lang, notify, balance }) {
     const file = chosen.length === 1 && shownFile(chosen[0])
     if (file && file.type === 'image') pngOf(pictureSource(fileOf(file.asset))).then(bytes => request('canvas/files/copy', { words, bytes })).catch(() => { /* The nodes are copied all the same. */ })
   }
-  return { document, actions, generator, uploads, transfers, materials, account, lang, view, preferences, nameOf, say: words, copyPicture, openMenu: (at, link) => view.get().ready.openMenu(at, link),
+  return { document, actions, generator, uploads, cut, transfers, materials, account, lang, view, preferences, nameOf, say: words, copyPicture, openMenu: (at, link) => view.get().ready.openMenu(at, link),
     minutes(ms) { const seconds = Math.floor(ms / 1000); return text[lang].minutes(Math.floor(seconds / 60), seconds % 60) },
     copyWords: words => navigator.clipboard.writeText(words).then(() => say('copied'), () => say('copyFailed')),
     copyNodes() { const names = actions.copy(); if (names) navigator.clipboard.writeText(names).then(() => copyPicture(names), () => say('copyFailed')) },
@@ -112,6 +116,7 @@ function createBoard({ canvasId, lang, notify, balance }) {
     async leave() {
       const mine = turn = {}
       view.set(resting)
+      cut.stop()
       left.set(canvasId, this)
       document.leave()
       await Promise.all([generator.idle(), uploads.idle()])
@@ -162,7 +167,7 @@ export default function Board({ canvasId, lang, visible, balance, rename, back }
           {phase === 'ended' ? <Button onClick={back}>{say('back')}</Button> : <Button onClick={() => document.reload()}>{say('retry')}</Button>}</div>}
     </div>
     {writing && phase === 'ready' && <Writer key={writing} id={writing} onClose={closeWriter} />}
-    <Look /><Filing />
+    <Look /><Compare /><Filing />
     {question && <Dialog open title={say('removeGroup', { name: question.name || say('newGroup'), count: question.count })} description={say('removeGroupHint')} closeLabel={say('cancel')} onOpenChange={next => { if (!next) forgo() }}
       footer={<><Button onClick={forgo}>{say('cancel')}</Button><Button onClick={answer(() => actions.ungroup(question.ids))}>{say('ungroupOnly')}</Button>
         <Button variant="danger" onClick={answer(() => actions.removeNow(question.ids))}>{say('removeAll')}</Button></>} />}

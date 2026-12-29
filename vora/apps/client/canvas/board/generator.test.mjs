@@ -17,19 +17,21 @@ beforeEach(() => {
 })
 async function request(operation, payload) {
   if (operation === 'canvas/board/facts') { vora.facts.push(payload.files); return { files: payload.files.map(file => ({ ...file, size: 5, type: 'image/png' })) } }
+  if (operation === 'canvas/board/tools') return { tools: [{ tool: 'convert', available: true, charged: false, parameters: [{ name: 'format', kind: 'enum', values: ['auto', 'png'], default: 'auto', when: {} }, { name: 'max_mb', kind: 'number', default: '15', when: {} }] }] }
   if (operation === 'canvas/board/quote') { vora.sent.push(payload); return { amount: 3, list: 3, breakdown: null } }
   vora.sent.push(payload)
   if (vora.lose === 'before') throw coded('offline')
   if (vora.refuse) return { refusal: vora.refuse }
-  if (!vora.made.has(payload.clientToken)) vora.made.set(payload.clientToken, { generation_id: 'g' + (vora.made.size + 1), status: 'queued' })
+  const tool = operation === 'canvas/board/tool-run'
+  if (!vora.made.has(payload.clientToken)) vora.made.set(payload.clientToken, { [tool ? 'id' : 'generation_id']: (tool ? 't' : 'g') + (vora.made.size + 1), status: 'queued' })
   if (vora.lose > 0) { vora.lose--; throw coded('offline') }
-  return { generation: vora.made.get(payload.clientToken) }
+  return { [tool ? 'task' : 'generation']: vora.made.get(payload.clientToken) }
 }
 function setup(more = {}) {
   const node = { id: 'n', type: 'generate', data: { draft: { segments: ['猫'] } } }
   const page = { nodes: [node], edges: [] }
   const adopted = []
-  const document = { canvasId: 'c', node: id => page.nodes.find(item => item.id === id), getSnapshot: () => ({ ...page, settings, canvas: { projectId: 'p' } }), adopt: (id, task) => adopted.push([id, task.generation_id]), readModels: async () => { page.read = true } }
+  const document = { canvasId: 'c', get nodes() { return page.nodes }, node: id => page.nodes.find(item => item.id === id), getSnapshot: () => ({ ...page, settings, canvas: { projectId: 'p' } }), adopt: (id, task) => adopted.push([id, task.generation_id ?? task.id]), readModels: async () => { page.read = true } }
   return { page, node, adopted, generator: createGenerator({ document, request, balance: async () => { vora.reads++; return vora.balance }, label: n => '图' + n, storage, waits: [1, 1], ...more }) }
 }
 
@@ -137,4 +139,47 @@ test('A price and the facts of a file are asked for once', async () => {
   generator.learn([file])
   await turn()
   assert.deepEqual([vora.facts, generator.get().facts], [[[{ kind: 'upload', id: 'u' }]], { 'upload:u': { size: 5, type: 'image/png' } }])
+})
+
+const twin = id => ({ id, type: 'generate', data: { draft: { segments: ['猫'] } } })
+
+test('Several nodes are counted and priced before they are sent, each once', async () => {
+  const { generator, page, adopted } = setup()
+  page.nodes.push(twin('b'), twin('c'), { id: 'empty', type: 'generate', data: {} }, { ...twin('busy'), data: { ...twin('busy').data, tasks: [{ status: 'running' }] } }, { id: 't', type: 'text', data: {} })
+  const { ready, held, running } = generator.batchOf(page.nodes.map(node => node.id))
+  assert.deepEqual([ready.map(item => item.id), held, running], [['n', 'b', 'c'], [{ id: 'empty', refusal: { reason: 'noPrompt' } }], 1])
+  const prices = await Promise.all(ready.map(item => generator.quote(item.priced)))
+  assert.equal(vora.sent.length, 1)
+  const list = ready.map((item, index) => ({ id: item.id, price: prices[index] }))
+  vora.lose = 1
+  const [first, second] = await Promise.all([generator.generateAll(list), generator.generateAll(list)])
+  assert.deepEqual([first, second], [{ made: 3, failed: 0 }, { made: 0, failed: 0 }])
+  assert.deepEqual([vora.made.size, adopted.map(([id]) => id).toSorted()], [3, ['b', 'c', 'n']])
+})
+
+test('A group stands for the nodes in it, and one that fails leaves the others', async () => {
+  const { generator, page } = setup()
+  page.nodes = [{ id: 'g', type: 'group', data: {} }, { ...twin('a'), parentId: 'g' }, { ...twin('b'), parentId: 'g' }, twin('out')]
+  const { ready } = generator.batchOf(['g'])
+  assert.deepEqual(ready.map(item => item.id), ['a', 'b'])
+  vora.balance = 5
+  await generator.credits()
+  // The second one costs more than there is.
+  assert.deepEqual(await generator.generateAll([{ id: 'a', price: { amount: 3 } }, { id: 'b', price: { amount: 9 } }]), { made: 1, failed: 1 })
+  assert.equal(generator.get().notices.b.reason, 'credits')
+})
+
+test('An image tool is run once a press too, and its node gets the run', async () => {
+  const { generator, page, adopted } = setup()
+  page.nodes = [{ id: 'a', type: 'media', data: { asset: { kind: 'upload', id: 'u' }, width: 9, height: 9 } }, { id: 'x', type: 'convert', data: { parameters: { format: 'png', factor: '4' } } }]
+  assert.equal(await generator.generate('x'), false)
+  assert.equal(generator.get().notices.x.reason, 'toolsUnread')
+  await generator.readTools()
+  await generator.generate('x')
+  assert.equal(generator.get().notices.x.reason, 'toolNeedsSource')
+  page.edges.push({ id: 'e', source: 'a', target: 'x' })
+  vora.lose = 1
+  assert.deepEqual(await Promise.all([generator.generate('x'), generator.generate('x')]), [true, false])
+  assert.deepEqual([vora.sent.length, vora.made.size, adopted], [2, 1, [['x', 't1']]])
+  assert.deepEqual([vora.sent[0].tool, vora.sent[0].source, vora.sent[0].parameters], ['convert', { kind: 'upload', id: 'u' }, { format: 'png', max_mb: '15' }])
 })

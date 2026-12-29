@@ -14,6 +14,7 @@ const HOLD = 220
 const SLIP = 4
 
 /** The width to read a small picture at: one that is not larger than a thumbnail has none. */
+const MOST_MB = 64
 export const thumbSize = ({ asset, width, gif }, size = 256) => hasThumbnail({ asset, width, gif }) ? size : undefined
 export function Still({ item, size }) {
   if (item.kind === 'text') return <Icon name="words" size={18} />
@@ -73,24 +74,33 @@ function useReorder(bar, keys, onMove) {
 }
 
 /** What is wrong with a reference for the model, under its picture. */
-function Issue({ issue, name, model, onRemove }) {
+function Issue({ issue, name, model, onRemove, onConvert }) {
   const { say } = useBoard()
   const large = issue.reason === 'too_large'
   const format = formatOf(issue.type)
+  const [busy, setBusy] = useState(false)
   const remove = <Button size="sm" onClick={onRemove}>{say('take')}</Button>
   if (issue.reason === 'unreadable') return <div className="board-issue" onPointerDown={event => event.stopPropagation()}><b>{say('inputUnreadable', { name })}</b><p>{say('inputUnreadableHint')}</p>{remove}</div>
   return <div className="board-issue" onPointerDown={event => event.stopPropagation()}>
     <b>{large ? say('inputTooLarge', { name, model }) : say('inputType', { name, type: format })}</b>
     {large ? <>{issue.size > 0 && issue.limit > 0 && <i aria-hidden="true"><i style={{ width: issue.limit / issue.size * 100 + '%' }} /></i>}
       <p>{issue.size > 0 && <span>{megabytes(issue.size)} MB {format}</span>}{issue.limit > 0 && <span>{say('inputLimit', { size: megabytes(issue.limit) })}</span>}</p></> : <p>{say('inputTypeHint', { model })}</p>}
-    {remove}
+    <footer>{onConvert && <Button size="sm" variant="primary" busy={busy} onClick={async () => { setBusy(true); try { await onConvert() } finally { setBusy(false) } }}>{say('inputConvert')}</Button>}{remove}</footer>
   </div>
 }
 
 /** One reference: its picture, what it is, and what is wrong with it. `at` is its place in the row; without one it cannot be moved. */
 function Thumb({ item, at, reorder, issue, pinned, model, hint }) {
-  const { document, view, say } = useBoard()
+  const { document, actions, generator, view, say } = useBoard()
   const remove = () => document.remove([], [item.edge])
+  // A conversion takes whole megabytes only.
+  const most = Math.min(MOST_MB, Math.floor((issue?.limit ?? 0) / 2 ** 20))
+  const convert = issue?.reason === 'too_large' && item.kind === 'image' && item.asset && most >= 1 ? async () => {
+    await generator.readTools()
+    const made = actions.convertReference(item.edge, most)
+    // Its own panel says why nothing came of it.
+    if (made && !await generator.generate(made)) document.select([made])
+  } : undefined
   const moves = at !== undefined
   // A video in the card over its thumb is read, and plays, only while the card is looked at.
   const [looked, setLooked] = useState(false)
@@ -104,7 +114,7 @@ function Thumb({ item, at, reorder, issue, pinned, model, hint }) {
     {item.tag && <span className="board-reference-tag" aria-hidden="true">{item.slotName ?? item.tag}</span>}
     <button type="button" className="board-reference-off" aria-label={say('takeReference', { name: item.label })} onClick={remove}><Icon name="close" size={10} /></button>
     {issue && <span className="board-problem" role="img" aria-label={say('inputProblem')}>!</span>}
-    {issue && <Issue {...{ issue, model }} name={item.tag ?? item.label} onRemove={remove} />}
+    {issue && <Issue {...{ issue, model }} name={item.tag ?? item.label} onRemove={remove} onConvert={convert} />}
     <div className="board-look" data-kind={item.kind}>
       {item.kind === 'text' ? <><b>{item.label}</b><p>{item.text.trim() || say('textEmpty')}</p></> : item.pending ? <p>{say('pendingReference')}</p> : item.kind === 'audio' ? <p>{item.label}</p>
         : item.kind === 'video' ? looked && <Picture asset={fileOf(item.asset, true)} autoPlay={!still()} loop fallback={<Icon name="alert" size={18} />} /> : <Still item={item} size={1024} />}
