@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "recommendLead": 2,
   "welcome": {
     "bubble": { "zh": "你好，我是 Vora。先问几个简单的==问题==，为你匹配合适的==界面==和==默认设置==。", "en": "Hi, I’m Vora. A few quick ==questions== first, so I can pick the right ==layout== and ==defaults== for you." },
@@ -14,13 +14,13 @@
   "questions": [
     {
       "id": "job",
-      "title": { "zh": "你平时主要在哪个领域？", "en": "What field are you mostly in?" },
-      "multiple": false,
+      "title": { "zh": "你平时主要在哪些领域？", "en": "What fields are you mostly in?" },
+      "multiple": true,
       "columns": 3,
       "showPrivacy": true,
       "moods": ["question", "happy"],
       "prompts": [
-        { "default": true, "text": { "zh": "先认识一下，你平时主要在==哪个领域==？", "en": "Let’s get to know each other. ==What field== are you mostly in?" } }
+        { "default": true, "text": { "zh": "先认识一下，你平时主要在==哪些领域==？", "en": "Let’s get to know each other. ==What fields== are you mostly in?" } }
       ],
       "options": [
         { "id": "design", "icon": "paint", "label": { "zh": "设计 / 美术", "en": "Design / art" }, "score": { "canvas": 2, "work": 0 } },
@@ -41,6 +41,7 @@
       "columns": 2,
       "moods": ["happy", "question"],
       "prompts": [
+        { "fromQuestion": "job", "atLeast": 2, "text": { "zh": "这几个领域我都能搭把手，想先让我帮你==做哪几件事==？", "en": "I can lend a hand in all of these. ==What should I help with== first?" } },
         { "fromQuestion": "job", "hasAny": ["design"], "text": { "zh": "设计工作对画面要求高，想先让我帮你==做哪几件事==？", "en": "Design asks a lot of every picture. ==What should I help with== first?" } },
         { "fromQuestion": "job", "hasAny": ["film"], "text": { "zh": "影视创作流程长、素材也多，想先让我帮你==做哪几件事==？", "en": "Film takes many steps and a lot of footage. ==What should I help with== first?" } },
         { "fromQuestion": "job", "hasAny": ["media"], "text": { "zh": "做内容既要追节奏也要保质量，想先让我帮你==做哪几件事==？", "en": "Content has to be both fast and good. ==What should I help with== first?" } },

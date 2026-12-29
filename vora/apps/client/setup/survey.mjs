@@ -24,9 +24,9 @@ export function recommend(answers) {
 export function lineOf(page, answers, lang) {
   if (page === 'welcome') return survey.welcome.bubble[lang]
   if (page === 'choose') return survey.choose.bubbles[recommend(answers).mode ?? 'tie'][lang]
-  return QUESTIONS[page].prompts.find(({ fromQuestion, hasAny, andAny }) => {
+  return QUESTIONS[page].prompts.find(({ fromQuestion, atLeast = 0, hasAny, andAny }) => {
     const chosen = answers[fromQuestion] ?? [], meets = ids => !ids || ids.some(id => chosen.includes(id))
-    return meets(hasAny) && meets(andAny)
+    return chosen.length >= atLeast && meets(hasAny) && meets(andAny)
   }).text[lang]
 }
 

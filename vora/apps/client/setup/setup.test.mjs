@@ -227,7 +227,7 @@ async function open(t, { storage = {} } = {}) {
 async function answer({ press, text }, ...answers) {
   await press('开始')
   for (const [at, chosen] of answers.entries()) {
-    await until(() => text().includes(['哪个领域', '想先让我帮你', '用 AI 多吗', '从哪里知道'][at]))
+    await until(() => text().includes(['哪些领域', '想先让我帮你', '用 AI 多吗', '从哪里知道'][at]))
     for (const name of [chosen].flat()) await press(name)
     await press('继续')
   }
@@ -257,9 +257,11 @@ test('From the questions to an engine without an account', async t => {
   await press('继续')
   await until(() => text().includes('做内容既要追节奏'))
   await press('返回')
-  await until(() => document.querySelector('[role=radio][aria-checked=true]')?.textContent === '自媒体', 'the answer is kept')
+  await until(() => document.querySelector('[role=checkbox][aria-checked=true]')?.textContent === '自媒体', 'the answer is kept')
   await press('技术开发')
+  await until(() => document.querySelectorAll('[role=checkbox][aria-checked=true]').length === 2, 'the first question takes several')
   await press('继续')
+  await until(() => text().includes('这几个领域我都能搭把手'))
   await press('随便看看')
   await press('编程与软件')
   await until(() => document.querySelectorAll('[role=checkbox][aria-checked=true]').length === 1, 'looking around stands alone')
@@ -273,7 +275,7 @@ test('From the questions to an engine without an account', async t => {
   assert.equal(state.calls.filter(call => call.startsWith('partners/')).length, 0, 'the engines are not looked for yet')
   await press('进入全能模式')
   await until(() => text().includes('推荐先装'))
-  assert.deepEqual(sent, [{ version: 1, answers: { job: ['dev'], want: ['code'], aiLevel: ['advanced'], from: ['friend'] }, lang: 'zh' }])
+  assert.deepEqual(sent, [{ version: 2, answers: { job: ['media', 'dev'], want: ['code'], aiLevel: ['advanced'], from: ['friend'] }, lang: 'zh' }])
   assert.equal(stage(), null, 'and nobody is asked to sign in afterwards')
   assert.ok(state.calls.includes('account/session/skip'))
   assert.equal(document.querySelectorAll('.setup-engine[data-phase=known]').length, 5)
@@ -307,7 +309,7 @@ test('The language is changed on any page, with everything chosen so far kept', 
   await press('开始')
   await press('技术开发')
   await speak('English')
-  await until(() => document.querySelector('[role=radio][aria-checked=true]') && !/\p{Script=Han}/u.test(text()), 'the answer is kept')
+  await until(() => document.querySelector('[role=checkbox][aria-checked=true]') && !/\p{Script=Han}/u.test(text()), 'the answer is kept')
   await speak('中文')
   await press('继续')
   await press('编程与软件')
@@ -449,6 +451,8 @@ test('Every question has words, an icon and a line for every answer before it', 
 test('The mode is suggested by a clear lead, and more choices give no advantage', () => {
   assert.equal(recommend({ job: ['film'], want: ['picture'] }).mode, 'canvas')
   assert.equal(recommend({ job: ['dev'], want: ['code', 'docs', 'auto'] }).work, 6)
+  assert.deepEqual(recommend({ job: ['design', 'film', 'media'], want: ['look'] }), { canvas: 2, work: 0, mode: 'canvas' })
+  assert.equal(recommend({ job: ['design', 'dev'], want: ['look'] }).mode, null)
   assert.equal(recommend({ job: ['other'], want: ['picture', 'code'] }).mode, null)
   assert.equal(recommend({ job: ['media'], want: ['look'] }).mode, null)
 })
