@@ -84,6 +84,13 @@ export async function runWorkspace({ window, run, check, waitFor, root }) {
     await ready()
     await output('vora-project')
     await key('c', 'KeyC', 67, true)
+    if (process.platform === 'win32') {
+      // The Windows shell drops what is typed before its prompt is back, and an early Ctrl-C may miss the program.
+      const prompt = `[...document.querySelectorAll('#terminal-screen .xterm-rows > div')].map(row => row.textContent.replaceAll('\\u00a0', ' ').trim()).filter(Boolean).at(-1)?.endsWith('>')`
+      for (const deadline = Date.now() + 5000; Date.now() < deadline && !await run(prompt);) await new Promise(resolve => setTimeout(resolve, 100))
+      if (!await run(prompt)) await key('c', 'KeyC', 67, true)
+      await waitFor(prompt)
+    }
     await command(`node -p "12*345"`)
     await output('4140')
     await click('.project-page:not([hidden]) [data-type=terminal] .tab-close')
