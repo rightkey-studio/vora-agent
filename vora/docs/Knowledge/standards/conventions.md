@@ -61,13 +61,16 @@ Vora Agent 同时发布 macOS 与 Windows，各模块、共用脚本和检查默
 **进程与网络**
 
 - `npm`、`codex` 这类 `.cmd` 脚本不能不经 shell 直接启动。优先找到真正的可执行文件；只有参数固定时才用 `shell: true`，用户输入不得进入 shell（KB-284、KB-310）。
+- 在 Windows 上选过外部运行时的版本后，检查和启动都用选定的绝对路径。对桌面程序分别测系统环境和开发工具附加 PATH 的环境（KB-400）。
 - 经 `cross-spawn` 启动的程序不存在时，Windows 要等外壳退出才报 `ENOENT`，不能只看启动那一步的结果（KB-363）。
 - 启动子进程设 `windowsHide: true`，否则会闪出控制台窗口。
 - 解包固定用 `%SystemRoot%\System32\tar.exe`，PATH 里可能先找到 Git 自带的 tar，它会把盘符当成远程主机（KB-284、KB-314）。
 - 下载外部资源要支持环境变量代理和 Windows 系统代理；访问本机回环地址不走代理（KB-314）。
+- 打包原生依赖时核验目标平台实际加载的动态库。Windows 的 NSIS 外层校验只覆盖更新元数据和摘要，导出前还要校验 `win-unpacked` 里的程序和依赖（KB-394）。
 
 **窗口外壳**
 
+- 置顶窗口在 Windows 上要检查实际窗口层级和 `WS_EX_TOPMOST` 标志。多个同级浮窗还要验证每次打开时的前后顺序（KB-399）。
 - 侧栏、会话头、工作区面板和菜单的 React 代码两个平台共用，改一处即可。平台差异集中在三处：`apps/client/shell.css` 里 `:root[data-mac-desktop]` 与 `:root[data-windows-titlebar]` 两组标题栏布局样式，`apps/desktop/main.mjs` 的窗口选项（macOS 红绿灯与半透明，Windows 无边框标题栏与 `titleBarOverlay`），`apps/desktop/preload.cjs` 给根元素加的平台标记。
 - 改动碰到窗口顶部那一行时（加按钮、挪位置、侧栏折叠前后的布局、拖拽区），两组样式都要检查并同步。只改了一边的，交付时说明另一边是否受影响。
 - 窗口拖拽只由 `index.html` 里第一个元素 `.window-band` 提供，两个平台共用 `apps/client/window.css`；双击缩放由系统在同一区域完成，不另写代码。压在顶带上的控件在这份样式里声明 `no-drag`，别处一律不写 `app-region`：Electron 只看元素的几何位置和 DOM 顺序，不管层级、裁切和滚动，滚到顶带后面的按钮照样会把它挖空（KB-368）。

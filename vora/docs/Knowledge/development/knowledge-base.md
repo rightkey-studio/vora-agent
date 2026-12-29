@@ -3758,9 +3758,9 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 没有人说话的片段，SenseVoice 会输出 `그.` 之类的字，要过滤。
 - 模型文件内容损坏时，sherpa-onnx 在加载时抛出 C++ 异常，整个进程以 SIGABRT 退出，JS 里接不到错误（2026-12-28 用全零文件实测）。所以识别放在单独的进程里，文件要大小和 SHA-256 都对才改成正式名字。
 - 不是流式的模型也能边说边出字：只重识别还没定下来的一段，段落太长时在安静处切开。
-- speech.cpp 0.20.3（2026-12-28，macOS arm64 实测）：`speech worker <模型>` 用一行一个 JSON 收发，协议版本 4，输出 24 kHz；mac 的 `speech` 不依赖同包的 dylib，单独一个文件就能跑；Windows 包要带上全部 dll（未在 Windows 上运行）；没有 Intel Mac 版。
-- 预编译的原生库可能带着包许可证没写的组件：`sherpa-onnx-node` 标的是 Apache-2.0，文件里却有 GPL-3.0 的 espeak-ng。登记第三方代码时要看编译选项和二进制内容，不能只看包的许可证。安装包里换成了 `independent/speech-library.mjs` 编译的版本：关掉 `SHERPA_ONNX_ENABLE_TTS` 后仍导出 Node 插件要的全部名字，所以只换 `libsherpa-onnx-c-api.dylib` 一个文件。搜二进制要用 `espeak-ng`，只搜 `espeak` 会误中 `OfflineSpeaker`。
-- 回归验证：`node --test packages/speech/speech.test.mjs`、`apps/host/voice/model.test.mjs`、`apps/client/conversation/dictation.test.mjs`。Intel Mac 和 Windows 未验证。
+- speech.cpp 0.20.3 的 `speech worker <模型>` 用一行一个 JSON 收发，协议版本 4，输出 24 kHz。macOS arm64 的 `speech` 可单独运行。Windows x64 要带上同包的 DLL。没有 Intel Mac 版。
+- `sherpa-onnx-node` 标的是 Apache-2.0，预编译库却带有 GPL-3.0 的 espeak-ng。检查二进制时搜 `espeak-ng`，只搜 `espeak` 会误中 `OfflineSpeaker`。关闭 `SHERPA_ONNX_ENABLE_TTS` 后仍导出 Node 插件需要的符号，只替换 macOS 的 `libsherpa-onnx-c-api.dylib` 或 Windows 的 `sherpa-onnx-c-api.dll` 即可。Visual Studio 多配置生成器要指定 `--config Release`，DLL 在 `bin/Release`，`lib/Release` 下是导入库。
+- Windows x64 实测中英文短句经 speech.cpp 合成、转为 16 kHz 单声道后，随包 SenseVoice 识别进程能还原文本。回归时用 `independent/verify-installer.test.mjs` 的 Windows 样例检查缺库和含 espeak-ng 的情形，再按[打包与校验](../../../independent/README.md#windows-打包与校验)核验实物。麦克风权限和扬声器播放需另测。
 
 ## KB-395：判断登录页是否离开，不能在首次渲染时读
 
@@ -3791,3 +3791,15 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 同一份登录只认原来的来源地址，经本机代理换端口会在授权最后一步失败。要模拟断网，启动时加 `--inspect`，把主进程的 `globalThis[Symbol.for('undici.globalDispatcher.1')]` 换成总是报错的分发器，并销毁原来的；恢复时换回新的 `Agent`。这个属性只能赋值，不能重新定义。
 - 在 git worktree 里打包：从主目录克隆 `.build/independent/mac-arm64` 下的 `runtime` 和 `engine`，并设 `NODE_PATH=<主目录>/apps/desktop/node_modules`，否则找不到 electron-builder。打包输出接管道时要单独看退出码。
 - 配合 `--use-mock-keychain` 和单独的 `VORA_INDEPENDENT_HOME`，不弹钥匙串，也不碰日常数据。
+
+## KB-399：Windows 上的桌面伙伴要检查原生置顶状态
+
+- Windows 11 x64、Electron 44.7.0 实测，同一个透明窗口设置 `setAlwaysOnTop(true, 'floating')` 时没有 `WS_EX_TOPMOST`，改为 `pop-up-menu` 后该位为 1，切回 `floating` 又变为 0。只验证调用参数不能确认窗口是否真的置顶。
+- [桌面伙伴窗口](../../../apps/desktop/companion/clear-window.mjs)与菜单在 Windows 上都用 `pop-up-menu`，每次展开菜单时调用 `moveTop()`。macOS 保留伙伴 `floating`、菜单 `pop-up-menu` 两级。
+- 回归时运行 `node --test apps/desktop/companion/companion.test.mjs`，再在 Windows 打包版检查伙伴窗口的扩展样式，切到普通窗口后复核遮挡顺序，反复打开菜单确认它仍在伙伴上方。
+
+## KB-400：Windows 上 Pi 的版本检查和实际启动必须选同一个 Node.js
+
+- Windows 的桌面程序继承启动进程的 PATH。在机器和用户 PATH 上只找到 Node.js 20.12.2，同一份旧安装包从开发工具启动时还找到 24.24.0，因此同一台电脑上可能分别出现「下载 Node.js」和「复制安装命令」。Electron 自带的运行时没有作为外部 `node.exe` 被探测。
+- 旧脚本版 Pi 的入口存在时，安装前检查会选符合 22.19 要求的版本，启动却曾选到 PATH 中第一个过旧的版本。[Pi 启动程序](../../../packages/partners/core/pi/cli.js) 将通过检查的目录放到 PATH 首位，再用该目录中的 `node.exe` 检查版本和启动 RPC。由 Vora 安装的原生 `pi.exe` 可直接运行。
+- 回归时分别使用不含 Node.js、只有旧版本和旧版本排在新版本之前的 PATH。既要检查引擎行的状态，也要在应用重启后核对实际执行文件和版本。Windows 安装流程见[引擎安装](../../features/assistant.md#windows-引擎安装)。
