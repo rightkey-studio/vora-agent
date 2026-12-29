@@ -161,7 +161,7 @@ MOSS 没有公布开口门槛和提前发送的默认值。没有做成设置的
 - MOSS 转写的准确度和快慢。
 - Windows 上的麦克风权限和通话。
 
-**安装包里的识别引擎是自己编译的**：npm 上 `sherpa-onnx-node` 1.13.8 的预编译库带着 espeak-ng（GPL-3.0），只给它自带的语音合成用，我们用不到。打包时由 `independent/speech-library.mjs` 从同一版本的源码编译一份不含语音合成的库换上，约 1 分钟，需要 `cmake`；安装包检查发现 espeak-ng 就停下。目前只做了 `mac-arm64`，恢复 Windows 或 Intel Mac 前要先补上。开发版直接用 npm 的库，不对外分发。
+**安装包里的识别引擎由源码编译。** npm 上 `sherpa-onnx-node` 1.13.8 的预编译库带着 espeak-ng（GPL-3.0），只有它自带的语音合成用到。打包 `mac-arm64` 和 `win-x64` 时，[speech-library.mjs](../../independent/speech-library.mjs) 用 CMake 从固定提交编译不含语音合成的库，安装包检查发现 espeak-ng 就停下。语音消息仍由独立的 speech.cpp 合成。Intel Mac 暂未适配。开发版直接用 npm 的库，不对外分发。
 
 ## 声纹
 

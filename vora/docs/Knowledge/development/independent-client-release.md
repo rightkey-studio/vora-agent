@@ -39,7 +39,7 @@ GitHub 发布记录列出未签名的 mac-arm64 DMG、ZIP 和 ZIP blockmap，以
 
 桌面依赖包含 node-pty 1.2.0-beta.15、koffi 3.1.1、sharp 0.35.5 和 LibreOffice Kit 0.2.3。语音插件使用 @roamhq/wrtc 0.10.0、sherpa-onnx-node 1.13.8 和 onnxruntime-node 1.30.0。mac-arm64 还使用 @deepseek-ai/node-addon-system 0.1.2 的 darwin-arm64 二进制。安装版中 ONNX Runtime 与 LibreOffice 的 frame-forwarding 仍包含多个平台的预编译模块。
 
-Windows 的 node-pty 保留 win32-x64 预编译文件与 ConPTY，排除调试符号。Koffi 排除导入库 `koffi.lib`。sharp、LibreOffice Kit、wrtc 使用 win32-x64 变体。sherpa 使用 `sherpa-onnx-win-x64`，其中的库带 GPL-3.0 的 espeak-ng，安装包检查会拒绝；恢复 Windows 前先在 `independent/speech-library.mjs` 里补上自己编译的版本（mac-arm64 已这样做）。内容浏览器使用 WebView2 SDK 1.0.3537.50。Windows 版本依据锁文件和包内清单记录。
+Windows 的 node-pty 保留 win32-x64 预编译文件与 ConPTY，排除调试符号。Koffi 排除导入库 `koffi.lib`。sharp、LibreOffice Kit、wrtc 使用 win32-x64 变体。独立客户端打包时会替换 `sherpa-onnx-win-x64` 的识别库，见 [Windows 打包与校验](../../../independent/README.md#windows-打包与校验)。内容浏览器使用 WebView2 SDK 1.0.3537.50。Windows 版本依据锁文件和包内清单记录。
 
 ## 构建目录
 

@@ -528,6 +528,12 @@ export async function packageTarget(options) {
     return { target, version: rel.version, outputDir: unpackedDir, dir: true, artifacts: [] }
   }
 
+  // The artifacts verifier reads NSIS metadata only. Audit the Windows payload before exporting it.
+  if (!skipVerify && parsed.os === 'win32') {
+    const { verifyInstaller } = await import('./verify-installer.mjs')
+    verifyInstaller(join(builderOut, 'win-unpacked'))
+  }
+
   rmSync(finalOut, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 })
   mkdirSync(finalOut, { recursive: true })
   const published = selectPublishedArtifacts(builderOut, rel.version)
