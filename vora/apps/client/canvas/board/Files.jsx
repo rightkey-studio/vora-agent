@@ -37,7 +37,7 @@ export function UploadFace({ id, sound }) {
 export function DropSpot() {
   const { view, say } = useBoard()
   const spot = usePart(view, state => state.spot)
-  return spot && <div className="board-spot" style={{ width: spot.size, height: spot.size, transform: `translate(${spot.x - spot.size / 2}px,${spot.y - spot.size / 2}px)` }}><span>{say('dropFiles')}</span></div>
+  return spot && <div className="board-spot" style={{ width: spot.size, height: spot.height ?? spot.size, transform: `translate(${spot.x - spot.size / 2}px,${spot.y - (spot.height ?? spot.size) / 2}px)` }}>{!spot.material && <span>{say('dropFiles')}</span>}</div>
 }
 
 /** The downloads under way, in the canvas's own band. */

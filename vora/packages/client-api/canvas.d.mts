@@ -8,7 +8,9 @@ export type CanvasNode = { id: string; type: string; title: string; text: string
 export type CanvasPreview = { canvasId: string; nodes: CanvasNode[]; states: Record<string, 'running' | 'failed' | 'waiting'> }
 export type CanvasFile = { kind: string; id: string; name: string; type: string; asset: CanvasAsset | null; width: number | null; height: number | null; durationMs: number | null; createdAt: number }
 /** A picture inside a subject. An unnamed one goes by the section it is kept in. */
-export type CanvasSubjectPicture = { id: string; subjectId: string; name: string; asset: CanvasAsset }
+export type CanvasSubjectPicture = { id: string; subjectId: string; name: string; asset: CanvasAsset; width: number | null; height: number | null
+  /** The file of the library behind it, as a canvas node keeps it; null when there is none. */
+  stored: { kind: 'upload' | 'generation'; id: string; generation_id?: string } | null }
 export type CanvasFolder = { id: string; name: string; parentId: string | null }
 export type CanvasSubject = { id: string; name: string; type: string; cover: CanvasAsset | null }
 /** The same words in both languages; one that is missing repeats the other. */
@@ -47,6 +49,8 @@ export type CanvasTransfer = { type: 'canvas.transfer'; transferId: string; done
 /** A file of the library by what it is there, whatever shows it. */
 export type CanvasMaterial = { kind: 'upload' | 'generation' | 'text'; id: string }
 type Page = { cursor: string | null }
+/** Whether anyone with the link may open a canvas, and what they may do there. `allowed`: whether this account may share at all. `link` is null until it was open once. */
+export type CanvasShare = { allowed: boolean; on: boolean; link: string | null; prompt: boolean; download: boolean; clone: boolean }
 
 export interface CanvasCalls {
   'canvas/projects/list': [Empty, { projects: CanvasProject[] }]
@@ -55,7 +59,10 @@ export interface CanvasCalls {
   'canvas/canvases/list': [{ projectId: string }, { canvases: Canvas[] }]
   'canvas/canvases/create': [{ projectId: string; clientToken: string; name: string }, { canvas: Canvas }]
   'canvas/canvases/rename': [{ canvasId: string; name: string }, { canvas: Canvas }]
+  'canvas/canvases/delete': [{ canvasId: string }, Empty]
   'canvas/canvases/preview': [{ canvasId: string; width: number }, CanvasPreview]
+  'canvas/share/read': [{ canvasId: string }, { share: CanvasShare }]
+  'canvas/share/set': [{ canvasId: string; on: boolean; prompt: boolean; download: boolean; clone: boolean }, { share: Omit<CanvasShare, 'allowed'> }]
   'canvas/board/read': [{ canvasId: string }, { canvas: Canvas; revision: number; nodes: CanvasBoardNode[]; edges: CanvasBoardEdge[]; viewport: { x: number; y: number; zoom: number } | null; history: string }]
   'canvas/board/commit': [{ canvasId: string; ops: CanvasBoardChange[]; viewport?: { x: number; y: number; zoom: number } }, { event: CanvasBoardEvent | null }]
   'canvas/board/history': [{ canvasId: string; history: string }, Empty]

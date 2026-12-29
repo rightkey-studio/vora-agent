@@ -39,6 +39,9 @@ export function readCanvas(message) {
     canvas: { name: found[1], projectId: found[2], canvasId: found[3], references: files ? files[1].trim().split('\n').map(readReference) : [] } }
 }
 
+/** @param {{ text?: string }[]} said Contents of messages, oldest first. @returns {string | undefined} The canvas a conversation turned to last. */
+export const lastCanvas = said => said.reduceRight((found, content) => found ?? readCanvas(content.text ?? '')?.canvas.canvasId, undefined)
+
 /** A canvas is named after the first words asked of it. */
 export const nameFrom = (text, fallback) => Array.from(text.trim().replace(/\s+/gu, ' ')).slice(0, 10).join('').trim() || fallback
 

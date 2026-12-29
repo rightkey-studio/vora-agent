@@ -49,7 +49,7 @@ import { CrewProvider, FromGroup, GroupFaceOf } from './groups/parts.jsx'
 import { FaceStrip, Few, GroupedTasks, gathered } from './rail-rows.jsx'
 import { turnPage } from './page-turn.mjs'
 import { useRevealed } from './rail-reveal.mjs'
-import { CrewFace, crewMenu, teamMenu } from './partners/crew.jsx'
+import { CrewFace, CrewPicker, crewMenu, teamMenu } from './partners/crew.jsx'
 import { RequiredBanner, RequiredPage, UpdateCard, UpdateRow, WhatsNew, firstRun } from './updates/index.jsx'
 import { openingLanguage } from './languages.mjs'
 import { strings } from './locale.mjs'
@@ -77,6 +77,8 @@ const setupStart = beginSetup(firstRun, session)
 const storageKey = 'vora.shell.v1'
 // How a group stands where otherwise the ID of a chat does.
 const GROUP = 'group:'
+// Room for 资产, a canvas and a conversation side by side.
+const THREE = 1280
 const focus = id => requestAnimationFrame(() => document.getElementById(id)?.focus({ preventScroll: true }))
 
 function readPreferences() {
@@ -441,9 +443,23 @@ function Shell() {
   // Where the conversation stands when the board leads: a tab of the workspace, or the small window over the board, which is
   // all a window too narrow for the workspace has room for. The last choice stays.
   const [spot, setSpot] = useState(() => localStorage.boardChat === 'window' ? 'window' : 'side')
-  const compact = Boolean(inContent && panel)
-  const windowed = compact && boardLeads && (spot === 'window' || !canSplit)
-  const beside = compact && boardLeads && !windowed
+  // A group takes the conversation's place on its page; the conversation stays as it is behind it.
+  const [groupId, setGroupId] = useState(() => localStorage.activeGroup || null)
+  const desk = canvas.useDesk({ active, chat: groupId ? { chatId: GROUP + groupId } : context, show(id, chatId) {
+    if (chatId?.startsWith(GROUP)) enterGroup(chatId.slice(GROUP.length))
+    else if (chatId) {
+      enterGroup(null)
+      if (chatId !== localStorage.activeChat) setTarget({ chatId })
+    }
+    visit(id)
+  } })
+  // An open canvas leads the page as the board does, with a partner's chat beside it.
+  const canvasId = active === 'canvas' && desk.place.kind === 'canvas' ? desk.place.canvasId : null
+  const leads = boardLeads || Boolean(canvasId)
+  const compact = Boolean((inContent || canvasId) && panel)
+  const [came, setCame] = useState(false)
+  const windowed = compact && leads && (spot === 'window' || !canSplit)
+  const beside = compact && leads && !windowed
   // Whether the conversation is the tab in front there; a file it opened may be.
   const [chatInFront, setChatInFront] = useState(true)
   const holder = useRef(null)
@@ -451,8 +467,10 @@ function Shell() {
   // The conversation opened from the board beside it: the board comes along (`boardWith`), and the page stays as it is (`quiet`).
   const [boardWith, setBoardWith] = useState(null)
   const quiet = useRef(null)
-  // A group takes the conversation's place on its page; the conversation stays as it is behind it.
-  const [groupId, setGroupId] = useState(() => localStorage.activeGroup || null)
+  // The conversation asked for beside what leads the page, the canvas on screen, and whether its chat is wanted even where it covers it.
+  const brought = useRef(null), canvasNow = useRef(null), summoned = useRef(false)
+  canvasNow.current = canvasId
+  const [crew, setCrew] = useState([])
   const [groupContext, setGroupContext] = useState({})
   // The group whose work was opened, and the conversation it is done in, for the way back.
   const [cameFrom, setCameFrom] = useState(null)
@@ -503,14 +521,6 @@ function Shell() {
     if (pages.some(page => page.companion && page.id === id)) setMounted(ids => ids.includes(id) ? ids : [...ids, id])
     setActive(id); setPanel(false); setBack(false); setEdit(false)
   }
-  const desk = canvas.useDesk({ active, chat: groupId ? { chatId: GROUP + groupId } : context, show(id, chatId) {
-    if (chatId?.startsWith(GROUP)) enterGroup(chatId.slice(GROUP.length))
-    else if (chatId) {
-      enterGroup(null)
-      if (chatId !== localStorage.activeChat) setTarget({ chatId })
-    }
-    visit(id)
-  } })
   // A partner's dialogs open over the canvas page; whatever they lead to opens the chat itself.
   function manage(next) { quiet.current = null; setTarget(next); if (active !== 'canvas') openTask() }
   // On the page a conversation needs no window of its own.
@@ -567,8 +577,13 @@ function Shell() {
   }
   /** Shows the conversation of a task where conversations stand now; what leads the page goes on leading it. */
   function openFromBoard(chat) {
+    setBoardWith(chat.startsWith(GROUP) ? chat.slice(GROUP.length) : chat)
+    bring(chat)
+    if (boardLeads) setPanel(true)
+  }
+  function bring(chat) {
     const id = chat.startsWith(GROUP) ? chat.slice(GROUP.length) : chat
-    setBoardWith(id)
+    brought.current = id
     if (id !== chat) {
       quiet.current = null
       enterGroup(id)
@@ -577,14 +592,36 @@ function Shell() {
       quiet.current = id
       setTarget({ chatId: id })
     }
-    if (!boardLeads) return
-    setPanel(true)
-    if (id === inSight) setWorkspacePage({ action: 'chat' })
+    if (leads && id === inSight) setWorkspacePage({ action: 'chat' })
   }
-  /** Vora, the default partner, is who the board's own button talks to. */
-  async function voraChat() {
+  /** Vora, the default partner, is who the board's own button talks to; a canvas remembers who worked on it. */
+  async function voraChat(...wanted) {
     const { partners } = await request('partners/list', {}).catch(() => ({ partners: [] }))
-    return (partners.find(row => row.kind === 'default') ?? partners[0])?.id ?? context.chatId
+    setCrew(partners)
+    return (wanted.map(id => partners.find(row => row.id === id)).find(Boolean) ?? partners.find(row => row.kind === 'default') ?? partners[0])?.id ?? context.chatId
+  }
+  /** The chat beside the open canvas. One that came with the canvas leaves the keyboard to it. */
+  async function openCanvasChat(asked = true) {
+    const id = canvasId
+    const chatId = await voraChat(localStorage.getItem('canvasChat:' + id), localStorage.canvasPartner)
+    if (canvasNow.current !== id || !chatId) return
+    localStorage.canvasPanel = '1'
+    setCame(!asked)
+    bring(chatId)
+    setPanel(true)
+  }
+  function chooseForCanvas(chatId) {
+    localStorage.setItem('canvasChat:' + canvasId, chatId)
+    setCame(false)
+    bring(chatId)
+  }
+  /** Opens a canvas with this conversation beside it. */
+  function workOn({ projectId, id }, chatId) {
+    if (chatId) localStorage.setItem('canvasChat:' + id, chatId)
+    localStorage.canvasPanel = '1'
+    if (canvasId === id) return void openCanvasChat()
+    summoned.current = true
+    desk.go({ kind: 'canvas', projectId, canvasId: id })
   }
   async function openVora() { openFromBoard(await voraChat()) }
   /** From the figure on the desktop: her chat takes the page, whatever was there. */
@@ -646,20 +683,46 @@ function Shell() {
   const inSight = place.groupId ?? place.chatId
   // One that was open before has its own tabs already; the board comes forward among them.
   useLayoutEffect(() => {
-    if (!boardWith || boardWith !== inSight) return
-    if (workspaceOpen) setWorkspacePage({ action: 'show', page: { type: 'board' } })
+    if (brought.current !== inSight || !inSight) return
+    if (workspaceOpen && boardWith === inSight) setWorkspacePage({ action: 'show', page: { type: 'board' } })
     else if (beside) setWorkspacePage({ action: 'chat' })
   }, [inSight])
   useEffect(() => { if (beside) setWorkspaceMounted(true) }, [beside])
+  // A canvas opens with its chat where there is room for both, unless the user closed it last time.
+  useEffect(() => {
+    const asked = summoned.current
+    summoned.current = false
+    if (canvasId && (asked || localStorage.canvasPanel !== '0' && canSplit && spot === 'side')) void openCanvasChat(asked)
+  }, [canvasId])
+  useEffect(() => {
+    const open = ({ detail }) => workOn({ projectId: detail.projectId, id: detail.canvasId }, context.partner && !groupId ? context.chatId : null)
+    window.addEventListener('vora:open-canvas', open)
+    return () => window.removeEventListener('vora:open-canvas', open)
+  })
+  // 资产, the canvas and the chat do not all fit in most windows: the one opened last stays.
+  const assetsOpen = Boolean(desk.assets), had = useRef({ assetsOpen, beside })
+  useEffect(() => {
+    const before = had.current
+    had.current = { assetsOpen, beside }
+    if (!canvasId || !assetsOpen || !beside || document.querySelector('.canvas-area').clientWidth >= THREE) return
+    if (before.beside && !before.assetsOpen) setPanel(false)
+    else desk.showAssets(null)
+  }, [canvasId, assetsOpen, beside])
   const canDock = canSplit && taskVisible && (!compact || beside)
   const onPage = taskVisible && !groupId ? context.chatId : null
   useEffect(() => { if (onPage) setFloating(old => old?.chatId === onPage ? null : old) }, [onPage])
-  function closePanel() { setPanel(false); focus('panel-toggle') }
+  function closePanel() {
+    if (canvasId) localStorage.canvasPanel = '0'
+    setPanel(false)
+    focus('panel-toggle')
+  }
   function command(action) {
     if (desk.mode === 'canvas') {
       if (action === 'newChat') return desk.go({ kind: 'home' })
       // These act on a chat or a local project, and the canvas pages have neither.
-      if (action === 'addWorkspace' || active === 'canvas' && !['collapse', 'settings', 'search'].includes(action)) return false
+      if (canvasId && action === 'toggleRight') return panel ? closePanel() : void openCanvasChat()
+      const usable = ['collapse', 'settings', 'search', ...compact ? ['focus', 'closePage', 'refreshPage', 'rename'] : [], ...beside ? ['files', 'browser', 'terminal'] : []]
+      if (action === 'addWorkspace' || active === 'canvas' && !usable.includes(action)) return false
     }
     switch (action) {
       case 'collapse': return update({ collapsed: !collapsed })
@@ -752,11 +815,11 @@ function Shell() {
   useEffect(() => {
     const resize = () => {
       setSmall(narrow.matches)
-      if (narrow.matches && panel && !boardLeads) expand()
+      if (narrow.matches && panel && !leads) expand()
     }
     narrow.addEventListener('change', resize)
     return () => narrow.removeEventListener('change', resize)
-  }, [panel, boardLeads])
+  }, [panel, leads])
   useEffect(playForCompanion, [])
   useEffect(() => {
     let disconnected = false
@@ -783,14 +846,15 @@ function Shell() {
       if (event.key !== 'Escape' || event.target.closest?.('.project-terminal')) return
       if (edit) { setEdit(false); focus('nav-more') }
       else if (workspaceOpen) { openTask(); requestAnimationFrame(() => focus('open-workspace')) }
-      else if (panel) closePanel()
+      // Beside a canvas only from within: on the canvas it lets go of what is selected.
+      else if (panel) { if (canvasId && !event.target.closest?.('#conversation, .workspace-panel')) return; closePanel() }
       else if (back) { visit(back); focus('panel-toggle') }
       else return
       event.preventDefault()
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [settings, collapsed, panel, edit, back, workspaceOpen])
+  }, [settings, collapsed, panel, edit, back, workspaceOpen, canvasId])
   const boardProps = { lang: preferences.lang, notify, chat: place.groupId ? GROUP + place.groupId : place.chatId, openChat: openFromBoard, layout: `${canSplit} ${compact && spot} ${collapsed}` }
   return <GeneralProvider {...{ preferences, notify, update }} onCommand={command} onPage={showPage}>
     <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
@@ -800,9 +864,9 @@ function Shell() {
       desk={{ ...desk, place: active === 'canvas' ? desk.place : null }}
       lang={preferences.lang} target={targetChat} openProject={context.projectId} renew={renew} hidden={collapsed} />
     {!collapsed && <RailDivider lang={preferences.lang} />}
-    <canvas.Area {...{ desk, active, workspaceOpen }} lang={preferences.lang}><main className="app-stage" data-panel={compact && !boardLeads} data-split={split || beside} data-lead={beside ? 'board' : undefined} data-full={(workspaceOpen && !split) || undefined} data-banded={active === 'schedules' || active === 'remote' || workspaceOpen || boardLeads || active === 'canvas' || undefined}>
+    <canvas.Area {...{ desk, active, workspaceOpen }} lang={preferences.lang}><main className="app-stage" data-panel={compact && !leads} data-split={split || beside} data-lead={beside ? 'board' : undefined} data-full={(workspaceOpen && !split) || undefined} data-banded={active === 'schedules' || active === 'remote' || workspaceOpen || boardLeads || active === 'canvas' || undefined}>
       {desk.opened && <section className="content-page canvas-page" hidden={active !== 'canvas'}>
-        <Recover t={t}><canvas.Page lang={preferences.lang} place={desk.place} labels={t} visible={active === 'canvas'} go={desk.go} showAssets={desk.showAssets} openChat={targetChat} manage={manage} settingsOpen={settings}
+        <Recover t={t}><canvas.Page lang={preferences.lang} place={desk.place} labels={t} visible={active === 'canvas'} go={desk.go} showAssets={desk.showAssets} work={workOn} talk={canvasId && !compact ? () => void openCanvasChat() : null} manage={manage} settingsOpen={settings}
           openProviders={() => { setSettingsTab('providers'); setSettings(true) }} /></Recover>
       </section>}
       {pages.filter(page => page.companion && mounted.includes(page.id)).map(product =>
@@ -813,7 +877,9 @@ function Shell() {
           </Button>}
         </section>)}
       <div ref={holder} id="conversation" className={windowed ? 'task-holder preview-window' : 'task-holder'} style={windowPlace} hidden={!taskVisible} data-compact={compact} data-board={beside ? 'tab' : windowed ? 'window' : undefined}>
-        {portal && <Recover t={t}><Task canvas={canvas} onContext={setContext} edits={edits} lang={preferences.lang} settingsOpen={settings}
+        {portal && <Recover t={t}><Task canvas={canvas} onCanvas={compact && canvasId ? desk.canvas : null} calm={Boolean(compact && canvasId && came)} onContext={setContext}
+          lead={compact && canvasId && context.partner ? <CrewPicker id="canvas-partner" side="bottom" none={false} lang={preferences.lang} partners={crew} linked={crew} current={crew.find(row => row.id === context.chatId) ?? context.face} onChoose={chooseForCanvas} /> : undefined}
+          edits={edits} lang={preferences.lang} settingsOpen={settings}
           openProviders={() => { setSettingsTab('providers'); setSettings(true) }} visible={taskVisible && !groupId} compact={compact}
           workspaceOpen={workspaceOpen}
           onVisit={groupId ? undefined : visit} roomy={canSplit}
@@ -822,7 +888,7 @@ function Shell() {
           onGone={() => enterGroup(null)} settingsRequest={groupSettings} /></Recover>}
         {compact && <div className="panel-tools">
           {windowed && canSplit && <Tool id="panel-dock" label={t.group.openBeside} icon="panelRight" action={() => placeChat('side')} />}
-          <Tool id="panel-expand" label={boardLeads ? t.group.enterChat : t.full} icon="expand" action={boardLeads ? leaveBoard : expand} />
+          <Tool id="panel-expand" label={leads ? t.group.enterChat : t.full} icon="expand" action={boardLeads ? leaveBoard : expand} />
           {beside ? <Tool id="panel-float" label={t.group.openWindow} icon="pip" action={() => placeChat('window')} /> : <Tool id="panel-close" label={t.close} icon="close" action={closePanel} />}
         </div>}
         {windowed && <i className="preview-corner" aria-hidden="true" />}

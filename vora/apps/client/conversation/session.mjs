@@ -57,8 +57,9 @@ const leftOver = new Map()
  * @param {(destination?: string | object) => void} onOpen Another conversation is asked for; a view that stays with its own opens nothing itself.
  * @param {() => boolean} active Whether the view is in sight.
  * @param {{ chatId?: string, root?: () => ParentNode }} [own] `chatId` is the one conversation this view stays with, `root` what it is drawn in.
+ * @param {{ put(text: string): string, take(text: string): string }} [about] Adds to a message what it is about, and takes it off words that go back into the composer.
  */
-export function taskSession(render, onOpen, active, { chatId: only, root = () => document } = {}) {
+export function taskSession(render, onOpen, active, { chatId: only, root = () => document } = {}, about = { put: text => text, take: text => text }) {
   const request = window.vora.request
   let view = initial
   let chatId = only ?? localStorage.getItem('activeChat')
@@ -368,7 +369,7 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
       if (!current(turn)) return
       localStorage.setItem('lastSend:' + id, clientId)
       localStorage.setItem('pending:' + id, clientId)
-      await request('partners/send', { chatId: id, clientId, text: view.text, ...(begins ? { taskId: begins.taskId } : {}),
+      await request('partners/send', { chatId: id, clientId, text: about.put(view.text), ...(begins ? { taskId: begins.taskId } : {}),
         ...(files.length ? { files: files.map(withoutMeta) } : {}),
         ...(images.length ? { images: images.map(withoutMeta) } : {}),
         ...(quote ? { quote: { messageId: quote.messageId } } : {}) })
@@ -408,7 +409,7 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     clearExtras()
     update({ status: '' })
     void save('').catch(() => { /* `save` reports it. */ })
-    return outbox.add({ text, files, images, quote, queues, begins })
+    return outbox.add({ text: about.put(text), files, images, quote, queues, begins })
   }
   /** Sends one again that did not go out. Its files may be gone since, and then its words are written again. */
   async function again(clientId) {
@@ -416,7 +417,7 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     if (view.text.trim() || store.draft(chatId).edit) return update({ status: 'finishDraft' })
     const { text, begins } = outbox.drop(clientId)
     if (begins) setBegins(chatId, begins)
-    void save(text).catch(() => { /* `save` reports it. */ })
+    void save(about.take(text)).catch(() => { /* `save` reports it. */ })
   }
   const drop = async clientId => outbox.drop(clientId)
   async function retry(message) {

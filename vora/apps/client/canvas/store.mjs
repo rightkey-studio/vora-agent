@@ -111,6 +111,18 @@ export function createProjects(request) {
       version++
       set({ projects: state.projects.map(item => item.id === projectId ? { ...item, name: project.name } : item) })
     },
+    /** Gone for good, with everything on it. */
+    async removeCanvas(projectId, canvasId) {
+      const owner = account
+      await request('canvas/canvases/delete', { canvasId })
+      if (owner !== account) return
+      version++
+      const items = state.canvases[projectId]?.items
+      set({
+        projects: state.projects.map(item => item.id === projectId ? { ...item, canvasIds: item.canvasIds.filter(id => id !== canvasId) } : item),
+        ...(items && { canvases: { ...state.canvases, [projectId]: { items: items.filter(item => item.id !== canvasId), failed: false } } }),
+      })
+    },
     async renameCanvas(projectId, canvasId, name) {
       const owner = account
       const { canvas } = await request('canvas/canvases/rename', { canvasId, name })

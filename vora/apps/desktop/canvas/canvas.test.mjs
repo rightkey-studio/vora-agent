@@ -78,6 +78,19 @@ test('A new project comes with its first canvas, whose token repeats when the re
   assert.deepEqual(world.seen.vora.map(item => item.body.client_token), ['once', 'first:p', 'once', 'first:p'])
 })
 
+test('Sharing a canvas gives its link, and an account that may not share is told so', async () => {
+  const world = setup({
+    'GET /canvases/c/public': () => json({ turns: [], can_share: false }),
+    'PUT /canvases/c/public': body => json({ public: { ...body, token: 'open/1' } }),
+    'DELETE /canvases/c': () => json({}),
+  })
+  assert.deepEqual(await world.call('canvas/share/read', { canvasId: 'c' }), { share: { allowed: false, on: false, link: null, prompt: true, download: false, clone: true } })
+  const { share } = await world.call('canvas/share/set', { canvasId: 'c', on: true, prompt: false, download: true, clone: false })
+  assert.equal(new URL(share.link).pathname, '/canvas/open%2F1')
+  assert.deepEqual([share.on, share.prompt, share.download, share.clone], [true, false, true, false])
+  assert.deepEqual(await world.call('canvas/canvases/delete', { canvasId: 'c' }), {})
+})
+
 test('Renaming a project starts from its current revision', async () => {
   const world = setup({
     'GET /projects/p': () => json({ project: { project_id: 'p', name: 'old', revision: 7 } }),
@@ -97,6 +110,7 @@ test('A text is read by itself, and a subject brings its pictures, unnamed ones 
   const { pictures } = await world.call('canvas/subjects/read', { subjectId: 's1' })
   assert.deepEqual(pictures.map(item => [item.id, item.name]), [['i1', '定妆照'], ['i2', '侧脸']])
   assert.deepEqual(pictures[0].asset, { kind: 'character', id: 's1', file: 'i1', video: false })
+  assert.deepEqual(pictures[1].stored, { kind: 'upload', id: 'u2' })
 })
 
 test('A work of 精选 brings all its files, says what is missing in the other language and is asked for page by page', async () => {

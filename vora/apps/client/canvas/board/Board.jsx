@@ -5,7 +5,9 @@ import '@xyflow/react/dist/base.css'
 import { pictureSource } from '../../../../packages/client-api/canvas.mjs'
 import { Button, Dialog, Input, Tooltip, useToast } from '../../../../packages/ui/index.jsx'
 import { still } from '../../../../packages/ui/motion.mjs'
+import { nodesOf } from '../carry.mjs'
 import { createActions } from './actions.mjs'
+import { BandEnd } from './Band.jsx'
 import { pngOf } from './clipboard.mjs'
 import { BoardContext, usePart } from './context.jsx'
 import { createCut } from './cut.mjs'
@@ -59,6 +61,8 @@ const resting = { tool: 'select', hidden: false, target: null, flashes: {}, guid
 
 // Canvases left while files or a generation are still under way. Coming back finds them as they are.
 const left = new Map()
+// What was selected on each canvas when it was last looked at.
+const picked = new Map()
 
 /** Everything behind an open canvas, whether or not it is looked at. */
 function createBoard({ canvasId, lang, notify, balance }) {
@@ -88,9 +92,21 @@ function createBoard({ canvasId, lang, notify, balance }) {
     const file = chosen.length === 1 && shownFile(chosen[0])
     if (file && file.type === 'image') pngOf(pictureSource(fileOf(file.asset))).then(bytes => request('canvas/files/copy', { words, bytes })).catch(() => { /* The nodes are copied all the same. */ })
   }
-  return { document, actions, generator, uploads, cut, transfers, materials, account, lang, view, preferences, nameOf, say: words, copyPicture, openMenu: (at, link) => view.get().ready.openMenu(at, link),
+  /** Something of the library, put beside a node as its reference or at a place. */
+  async function bring(tile, link = null) {
+    let made
+    try { made = await nodesOf(tile, request) } catch { return say('materialFailed', { name: tile.name }) }
+    if (!made.length) return say(tile.type === 'subject' ? 'subjectEmpty' : 'materialFailed', { name: tile.name })
+    const placed = actions.place(made, link)
+    // A reference shows in the panel of the node it is for, so that node stays where it is.
+    view.get().ready?.show([...placed.map(node => node.id), ...(link?.nodeId ? [link.nodeId] : [])])
+    // The next reference is for the same node.
+    if (link?.nodeId) document.select([link.nodeId])
+  }
+  return { document, request, bring, sayAloud: say, actions, generator, uploads, cut, transfers, materials, account, lang, view, preferences, nameOf, say: words, copyPicture, openMenu: (at, link) => view.get().ready.openMenu(at, link),
     minutes(ms) { const seconds = Math.floor(ms / 1000); return text[lang].minutes(Math.floor(seconds / 60), seconds % 60) },
     copyWords: words => navigator.clipboard.writeText(words).then(() => say('copied'), () => say('copyFailed')),
+    copyLink: link => navigator.clipboard.writeText(link).then(() => say('linkCopied'), () => say('copyFailed')),
     copyNodes() { const names = actions.copy(); if (names) navigator.clipboard.writeText(names).then(() => copyPicture(names), () => say('copyFailed')) },
     /** Files chosen in the system's own window, of these kinds only if any are named. A place of its own takes one. */
     pick(link = null, kinds) {
@@ -110,11 +126,16 @@ function createBoard({ canvasId, lang, notify, balance }) {
       left.delete(canvasId)
       open.add(write)
       stop ??= window.vora.subscribe(event => { if (event.type === 'canvas.board') document.receive(event); else if (event.type === 'canvas.transfer') transfers.receive(event) })
-      void document.open()
+      void document.open().then(() => {
+        const before = picked.get(canvasId)
+        picked.delete(canvasId)
+        if (before?.length && !actions.chosenIds().length) document.select(before)
+      })
     },
     /** What is under way ends first: a generation finds its node, and a file its place. */
     async leave() {
       const mine = turn = {}
+      picked.set(canvasId, actions.chosenIds())
       view.set(resting)
       cut.stop()
       left.set(canvasId, this)
@@ -130,8 +151,8 @@ function createBoard({ canvasId, lang, notify, balance }) {
   }
 }
 
-/** @param {{ canvasId: string, lang: 'zh' | 'en', visible: boolean, balance: () => Promise<number | null>, rename: (name: string) => Promise<void>, back: () => void }} props `balance` reads the account's credits now. */
-export default function Board({ canvasId, lang, visible, balance, rename, back }) {
+/** @param {{ canvasId: string, lang: 'zh' | 'en', visible: boolean, balance: () => Promise<number | null>, name?: string, rename: (name: string) => Promise<void>, talk: (() => void) | null, back: () => void, lost: () => void }} props `lost` is told when this computer may no longer read canvases, so the page around says what to do; `balance` reads the account's credits now; `name` is the canvas's in the project list, once read. */
+export default function Board({ canvasId, lang, visible, balance, name, rename, talk, back, lost }) {
   const notify = useToast()
   const board = useMemo(() => {
     const kept = left.get(canvasId)
@@ -151,6 +172,8 @@ export default function Board({ canvasId, lang, visible, balance, rename, back }
     return () => removeEventListener('focus', back)
   }, [visible, document, generator])
   const phase = usePart(document, state => state.phase)
+  const out = usePart(document, state => state.phase === 'failed' && ['signed-out', 'locked'].includes(state.code))
+  useEffect(() => { if (out) lost() }, [out])
   const writing = usePart(view, state => state.writing)
   const closeWriter = useCallback(() => view.set({ writing: null }), [view])
   const question = usePart(view, state => state.question)
@@ -158,12 +181,12 @@ export default function Board({ canvasId, lang, visible, balance, rename, back }
   const answer = act => () => { forgo(); act() }
   return <BoardContext.Provider value={board}>
     <header className="content-band board-band">
-      <Title {...{ rename }} /><Saving /><Transfers />
+      <Title {...{ rename }} listed={name} /><Saving /><Transfers /><BandEnd talk={talk} />
     </header>
     <div className="board-page">
       {phase === 'loading' ? <div className="board-wait canvas-field" role="status" aria-label={say('loading')} />
         : phase === 'ready' ? <ReactFlowProvider><Flow key={canvasId} {...{ visible, canvasId }} /></ReactFlowProvider>
-        : <div className="share-stage canvas-blank"><p>{say(phase === 'ended' ? 'gone' : 'failed')}</p>
+        : <div className="share-stage canvas-blank"><p>{say(phase === 'ended' ? 'gone' : out ? 'signedOut' : 'failed')}</p>
           {phase === 'ended' ? <Button onClick={back}>{say('back')}</Button> : <Button onClick={() => document.reload()}>{say('retry')}</Button>}</div>}
     </div>
     {writing && phase === 'ready' && <Writer key={writing} id={writing} onClose={closeWriter} />}
@@ -174,13 +197,15 @@ export default function Board({ canvasId, lang, visible, balance, rename, back }
   </BoardContext.Provider>
 }
 
-function Title({ rename }) {
+function Title({ listed, rename }) {
   const { document, say } = React.useContext(BoardContext)
   const notify = useToast()
   const stored = usePart(document, state => state.canvas?.name ?? '')
   const [given, setGiven] = useState(null)
   const [editing, setEditing] = useState(false)
-  const name = given ?? stored
+  // Renamed in the sidebar, it is renamed here too.
+  useEffect(() => { if (listed) setGiven(null) }, [listed])
+  const name = given ?? listed ?? stored
   if (!editing) return <h1><Tooltip label={say('renameHint')} side="bottom"><button type="button" className="board-title" onDoubleClick={() => setEditing(true)}
     onKeyDown={event => { if (event.key === 'Enter' || event.key === 'F2') { event.preventDefault(); setEditing(true) } }}>{name}</button></Tooltip></h1>
   async function save(event) {

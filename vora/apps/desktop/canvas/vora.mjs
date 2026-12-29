@@ -14,6 +14,9 @@ export const accountAddress = (place, origin = voraOrigin()) => new URL(place ==
 /** Where a canvas opens on the website. */
 export const canvasAddress = (projectId, canvasId, origin = voraOrigin()) => new URL(`/projects/${encodeURIComponent(projectId)}/canvases/${encodeURIComponent(canvasId)}`, origin).href
 
+/** Where anyone may open a shared canvas. */
+export const sharedAddress = (token, origin = voraOrigin()) => new URL(`/canvas/${encodeURIComponent(token)}`, origin).href
+
 /**
  * @param {object} options
  * @param {{ view(): object, accessToken(): Promise<string> }} options.account Who is signed in and their interface token (token.mjs).

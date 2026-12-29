@@ -28,7 +28,7 @@
 
 错误码：`signed-out` 需要重新登录，`locked` 是系统没有给出钥匙串里的密钥（令牌还在。用户还没同意时给「授权」，在系统弹窗里拒绝过则要重新打开应用，见 [KB-353](../../../docs/Knowledge/development/knowledge-base.md)），`offline` 连不上网络，`vora-unavailable` 是 Vora 没有正常响应。
 
-令牌有花积分、删除和对外公开的权限。这里只用它花积分（第 12 条），没有做永久删除和对外公开。界面令牌只能调后端名单里的画布接口，账户接口（含积分余额）只认 Host 的 MCP 令牌，见 [KB-399](../../../docs/Knowledge/development/knowledge-base.md)。删除画布里的节点是对画布的修改，可以撤销。
+令牌有花积分、删除和对外公开的权限。这里用它花积分（第 12 条）、删除画布和设置公开分享，都只在用户点击时由页面发出；分享链接由主进程拼好后交给页面。界面令牌只能调后端名单里的画布接口，账户接口（含积分余额）只认 Host 的 MCP 令牌，见 [KB-399](../../../docs/Knowledge/development/knowledge-base.md)。删除画布里的节点是对画布的修改，可以撤销。
 
 登录时签发的界面令牌也供[Vora 移动端](../remote/README.md)使用。
 

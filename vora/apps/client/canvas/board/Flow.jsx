@@ -4,6 +4,7 @@ import { applyEdgeChanges, applyNodeChanges, Background, NodeToolbar, Position, 
 import { Icon } from '../../../../packages/icons/index.jsx'
 import { Button, Menu, Tooltip } from '../../../../packages/ui/index.jsx'
 import { still } from '../../../../packages/ui/motion.mjs'
+import { MATERIAL, carry, probeOf } from '../carry.mjs'
 import { NODE_WIDTH } from './actions.mjs'
 import { Batch } from './Batch.jsx'
 import { useBoard, usePart } from './context.jsx'
@@ -126,7 +127,7 @@ function Actions({ ids, single, items, content }) {
 }
 
 export function Flow({ visible, canvasId }) {
-  const { document: board, actions, uploads, cut, materials, view, preferences, say, copyNodes, copyPicture, pick, download, file } = useBoard()
+  const { document: board, actions, uploads, cut, materials, view, preferences, say, bring, copyNodes, copyPicture, pick, download, file } = useBoard()
   const nodes = usePart(board, state => state.nodes)
   const edges = usePart(board, state => state.edges)
   const settings = usePart(board, state => state.settings)
@@ -464,10 +465,38 @@ export function Flow({ visible, canvasId }) {
     view.set({ menu: { x: event.clientX, y: event.clientY, nodes: true } })
   }
 
-  // --- Files dragged in from the computer ---
+  // --- Files dragged in, from the computer or from 资产 ---
 
   const carries = event => event.dataTransfer.types.includes('Files')
+  const holds = event => event.dataTransfer.types.includes(MATERIAL) && carry.held()
+  /** The node under the pointer that would take what is dragged. */
+  function aim(event, tile) {
+    const id = under(event, [])
+    return id && actions.takes(probeOf(tile), id) ? id : null
+  }
+  function dragMaterial(event, tile) {
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
+    const id = aim(event, tile), box = frame.current.getBoundingClientRect(), size = NODE_WIDTH * flow.getZoom()
+    if (view.get().target?.id !== id) view.set({ target: id ? { id, valid: true } : null })
+    view.set({ spot: id ? null : { x: event.clientX - box.left, y: event.clientY - box.top, size, height: tile.ratio ? size / tile.ratio : tile.type === 'text' ? size * .6 : size, material: true } })
+  }
+  function dropMaterial(event, tile) {
+    event.preventDefault()
+    const id = aim(event, tile)
+    calm()
+    carry.drop()
+    void bring(tile, id ? { nodeId: id, side: 'left' } : { near: flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }) })
+    frame.current.focus?.({ preventScroll: true })
+  }
+  // Leaving one node for the next names no element it goes to.
+  const within = ({ clientX, clientY }) => { const box = frame.current.getBoundingClientRect(); return clientX > box.left && clientX < box.right && clientY > box.top && clientY < box.bottom }
+  const calm = () => view.set({ spot: null, ...(carry.held() && { target: null }) })
+  useEffect(() => visible ? carry.onto(tile => void bring(tile)) : undefined, [visible, bring])
   function dragFiles(event) {
+    if (cut.get().mode) return
+    const tile = holds(event)
+    if (tile) return dragMaterial(event, tile)
     if (!carries(event)) return
     event.preventDefault()
     event.dataTransfer.dropEffect = 'copy'
@@ -475,13 +504,16 @@ export function Flow({ visible, canvasId }) {
     view.set({ spot: { x: event.clientX - box.left, y: event.clientY - box.top, size: NODE_WIDTH * flow.getZoom() } })
   }
   function dropFiles(event) {
+    if (cut.get().mode) return
+    const tile = holds(event)
+    if (tile) return dropMaterial(event, tile)
     if (!carries(event)) return
     event.preventDefault()
     view.set({ spot: null })
     void uploads.take([...event.dataTransfer.files], { near: flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }) })
   }
 
-  return <div ref={frame} className="board-frame" data-tool={tool} data-cutting={cutting.mode ? '' : undefined} onDragOver={dragFiles} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget)) view.set({ spot: null }) }} onDrop={dropFiles}
+  return <div ref={frame} className="board-frame" data-tool={tool} data-cutting={cutting.mode ? '' : undefined} onDragOver={dragFiles} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget) && !within(event)) calm() }} onDrop={dropFiles}
     onPointerMove={event => { pointer.current = { x: event.clientX, y: event.clientY } }} onPointerLeave={() => { pointer.current = null }}
     onDoubleClick={event => { if (event.target.classList.contains('react-flow__pane')) openMenu({ x: event.clientX, y: event.clientY }) }}>
     <ReactFlow nodes={shown} edges={links} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={nodesChange} onEdgesChange={edgesChange}

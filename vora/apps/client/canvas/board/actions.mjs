@@ -95,6 +95,9 @@ export function createActions({ document, view, preferences, center, reveal, nam
     return count
   }
 
+  /** Whether this node takes something that is not on the board yet. */
+  const takes = (source, id) => !admit(source, document.node(id), board()).refusal
+
   /**
    * Puts new nodes on the board: beside a node and linked to it, at a point, or at the free spot nearest `near` or the middle.
    * @param {object[]} created Nodes without a position.
@@ -237,6 +240,7 @@ export function createActions({ document, view, preferences, center, reveal, nam
   }
 
   return {
+    takes,
     chosenIds, connect, connectAll, countInto, place, remove, removeNow, duplicate, copy, holds, paste, pasteWords, group, ungroup, tidy,
     canPaste: () => held !== null,
     canLink: (source, target) => !admit(document.node(source), document.node(target), board()).refusal,

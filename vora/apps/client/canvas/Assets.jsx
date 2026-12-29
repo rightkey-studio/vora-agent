@@ -3,7 +3,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalSto
 import { Button, Input, ScrollArea, Segmented, Select, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { hoverPlay } from '../../../packages/ui/player.jsx'
-import { Face, useReadOn } from './Tile.jsx'
+import { Face, dragged, useLabel, useReadOn } from './Tile.jsx'
 import { Viewer } from './Viewer.jsx'
 import { FolderTree, WaitingRows } from './Folders.jsx'
 import { createFolderLists, createPages, fileTile, pictureTile, subjectTile } from './library.mjs'
@@ -54,9 +54,9 @@ function Wall({ t, state, pages, empty, open, use, lead }) {
   return <>
     <ul className="canvas-files" aria-busy={busy || undefined}>
       {tiles ? tiles.map(tile => <li key={tile.key} data-tile={tile.key}>
-        <button type="button" className="canvas-file" onClick={() => open(tile)} {...hoverPlay}>
+        <button type="button" className="canvas-file" onClick={() => open(tile)} {...hoverPlay} {...dragged(use, tile)}>
           <Face tile={tile} /><span><b>{tile.name}</b>{tile.type === 'subject' && <small>{t.subjectTypes[tile.subject]}</small>}</span></button>
-        {use && <Tooltip label={use.has(tile) ? t.unuse : t.use}><Button size="icon" className="canvas-file-use" aria-label={t.use + ' ' + tile.name} aria-pressed={use.has(tile)} onClick={() => use.toggle(tile)}>
+        {use && <Tooltip label={useLabel(t, use, tile)}><Button size="icon" className="canvas-file-use" aria-label={useLabel(t, use, tile) + ' ' + tile.name} aria-pressed={use.drags ? undefined : use.has(tile)} onClick={() => use.toggle(tile)}>
           <Icon name={use.has(tile) ? 'check' : 'plus'} size={16} /></Button></Tooltip>}
       </li>) : Array.from({ length: 6 }, (_, index) => <li key={index} className="canvas-file-waiting canvas-field" aria-hidden="true" />)}
     </ul>
@@ -117,7 +117,7 @@ function Library({ t, visible, use }) {
   const inside = tab === 'folders' && here?.kind !== 'subject' && folders.folders?.some(folder => folder.parentId === parent)
   const opened = { has: id => unfolded.has(id), toggle: id => setUnfolded(old => { const next = new Set(old); if (!next.delete(id)) next.add(id); return next }) }
   const options = (types, names) => [{ value: 'all', label: t.allTypes }, ...types.map(value => ({ value, label: names[value] }))]
-  const wall = tile => use && { label: use.has(tile) ? t.unuse : t.use, act: () => use.toggle(tile) }
+  const wall = tile => use && { label: useLabel(t, use, tile), act: () => { use.toggle(tile); if (use.drags) setViewed(null) } }
   const current = viewed && files.find(tile => tile.key === viewed.key), action = current && wall(current)
   return <div className="share-stage canvas-assets-body">
     <Segmented label={t.assets} value={tab} onValueChange={next => { setTab(next); setPath([]) }}
@@ -145,7 +145,7 @@ function Library({ t, visible, use }) {
  * @param {(next: 'side' | 'full' | null) => void} props.setOpen
  * @param {{ say: string, does: string, act: () => void } | undefined} props.stop What keeps the library from being read.
  * @param {string | null | undefined} props.account Whose library it is.
- * @param {{ has(tile: object): boolean, toggle(tile: object): void } | null} props.use Takes files along with what is written on the page.
+ * @param {{ drags?: boolean, has(tile: object): boolean, toggle(tile: object): void } | null} props.use Takes files along with what is written on the page. `drags`: they are put on the open canvas instead, also by dragging.
  */
 export function Assets({ t, open, setOpen, stop, account, use }) {
   // Opened once, it keeps its place in the list while it is closed.

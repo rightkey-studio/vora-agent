@@ -7,7 +7,7 @@ import { createDownloads } from './downloads.mjs'
 import { createPictures } from './pictures.mjs'
 import { createThumbnails } from './thumbnails.mjs'
 import { createUploads } from './uploads.mjs'
-import { canvasAddress, createVora } from './vora.mjs'
+import { canvasAddress, createVora, sharedAddress } from './vora.mjs'
 
 const PAGE = 60
 const PROJECT_PAGE = 100
@@ -46,6 +46,8 @@ const subject = dto => ({
   id: dto.character_id, name: text(dto.name), type: dto.type,
   cover: dto.cover ? { kind: 'character', id: dto.character_id, file: dto.cover.id, video: false } : null,
 })
+/** The library file behind a picture of a subject, as a canvas node keeps it. */
+const stored = dto => dto?.kind === 'upload' ? { kind: 'upload', id: dto.id } : dto?.kind === 'generation' && dto.generation_id ? { kind: 'generation', id: dto.id, generation_id: dto.generation_id } : null
 const words = (zh, en) => ({ zh: text(zh) || text(en), en: text(en) || text(zh) })
 const crop = box => box?.w > 0 && box.h > 0 ? { x: box.x || 0, y: box.y || 0, w: box.w, h: box.h } : null
 /** @returns {object | null} A work of 精选, or null for one without files. */
@@ -94,6 +96,10 @@ export function createCanvas({ account, folder, emit = () => {}, follow, settle,
   const uploads = createUploads({ vora, lease, still, ...transport })
   const downloads = createDownloads({ pictures, choosePath, emit, still, retries: transport.retries })
 
+  // What a canvas that was never shared starts from is Vora's own choice for the website.
+  const shared = dto => ({ on: Boolean(dto?.on), link: dto?.token ? sharedAddress(dto.token, transport.origin) : null,
+    prompt: dto?.allow_prompt ?? true, download: dto?.allow_download ?? false, clone: dto?.allow_clone ?? true })
+
   const react = kind => async ({ caseId, on }, signal) => ({
     case: featured((await vora.request('/cases/' + path(caseId) + '/' + kind, { method: on ? 'PUT' : 'DELETE', signal })).case),
   })
@@ -130,6 +136,19 @@ export function createCanvas({ account, folder, emit = () => {}, follow, settle,
     },
     async 'canvases/rename'({ canvasId, name }, signal) {
       return { canvas: canvas((await vora.request('/canvases/' + path(canvasId), { method: 'PATCH', body: { name: name.trim() }, signal })).canvas) }
+    },
+    /** For good, with its history. The files on it stay in the library. */
+    async 'canvases/delete'({ canvasId }, signal) {
+      await vora.request('/canvases/' + path(canvasId), { method: 'DELETE', signal })
+      return {}
+    },
+    async 'share/read'({ canvasId }, signal) {
+      const answer = await vora.request('/canvases/' + path(canvasId) + '/public', { signal })
+      return { share: { allowed: Boolean(answer.can_share), ...shared(answer.public) } }
+    },
+    async 'share/set'({ canvasId, on, prompt, download, clone }, signal) {
+      const answer = await vora.request('/canvases/' + path(canvasId) + '/public', { method: 'PUT', body: { on, allow_prompt: prompt, allow_download: download, allow_clone: clone }, signal })
+      return { share: shared(answer.public) }
     },
     async 'canvases/preview'({ canvasId, width }, signal) {
       const { canvas: { nodes }, files, states } = await vora.request('/canvases/' + path(canvasId) + '/preview' + query({ thumbnail_width: width }), { signal })
@@ -178,6 +197,7 @@ export function createCanvas({ account, folder, emit = () => {}, follow, settle,
       const { sections, content } = (await vora.request('/characters/' + path(subjectId), { signal })).character
       return { pictures: list(sections).flatMap(section => list(content?.[section.id]?.items).map(item => ({
         id: item.id, subjectId, name: text(item.name) || text(section.name), asset: { kind: 'character', id: subjectId, file: item.id, video: false },
+        width: number(item.width), height: number(item.height), stored: stored(item.asset),
       }))) }
     },
     // What is marked 18+ is left out by Vora unless it is asked for, and nothing here asks.

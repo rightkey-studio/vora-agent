@@ -1,6 +1,6 @@
 /** 画布 mode of the shell: the switch, its navigation and its pages. Projects, canvases and assets all live in the cloud. */
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Button, ContextMenu, Dialog, Input, Menu, Segmented, Tooltip, useToast } from '../../../packages/ui/index.jsx'
+import { Button, ClippedText, ContextMenu, Dialog, Input, Menu, Segmented, Tooltip, useToast } from '../../../packages/ui/index.jsx'
 import { attachMenuHighlight } from '../../../packages/ui/menu-highlight.mjs'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { session } from '../account/index.jsx'
@@ -16,6 +16,7 @@ import { Picture } from './Picture.jsx'
 import { Home, emptyDraft } from './Home.jsx'
 import { Face } from './Tile.jsx'
 import { remake } from './cases.mjs'
+import { carry } from './carry.mjs'
 import { readCanvas } from './handover.mjs'
 import { createProjects } from './store.mjs'
 import { text } from './text.mjs'
@@ -58,18 +59,15 @@ function useProjects(visible) {
 }
 
 /** Everything the mode's parts do with a project or canvas, each answering the user when it fails. */
-function useActions(lang, go) {
+function useActions(lang, go, place) {
   const t = text[lang]
   const notify = useToast()
   const { state: keys } = useKeychain()
   const [dialog, setDialog] = useState(null)
   const [busy, setBusy] = useState(null)
   const attempt = async work => { try { return await work() } catch { notify(t.error) } }
-  // The canvas itself is still the website's.
-  function open(projectId, canvasId) {
-    localStorage.setItem('canvasLast:' + projectId, canvasId)
-    return attempt(() => window.vora.request('desktop/canvas/open', { projectId, canvasId }))
-  }
+  const open = (projectId, canvasId) => go({ kind: 'canvas', projectId, canvasId })
+  const openWeb = (projectId, canvasId) => attempt(() => window.vora.request('desktop/canvas/open', { projectId, canvasId }))
   // A project opens on the canvas it was left on.
   function canvasOf({ id, canvasIds }) {
     const last = localStorage.getItem('canvasLast:' + id)
@@ -80,7 +78,7 @@ function useActions(lang, go) {
     setBusy(key)
     const canvas = await attempt(work)
     setBusy(null)
-    if (canvas) await open(canvas.projectId, canvas.id)
+    if (canvas) open(canvas.projectId, canvas.id)
     return canvas
   }
   const copy = name => () => navigator.clipboard.writeText(name).then(() => notify(t.copied), () => notify(t.error))
@@ -99,16 +97,38 @@ function useActions(lang, go) {
     projectMenu: project => [
       ...(project.system ? [] : [{ label: t.rename, onSelect: () => setDialog({ title: t.renameProject, name: project.name, save: name => projects.renameProject(project.id, name) }) }]),
       { label: t.copyName, onSelect: copy(project.name) },
-      ...(project.canvasIds.length ? [{ label: t.openWeb, onSelect: () => actions.openProject(project) }] : []),
+      ...(project.canvasIds.length ? [{ label: t.openWeb, onSelect: () => openWeb(project.id, canvasOf(project)) }] : []),
     ],
     canvasMenu: canvas => [
       { label: t.rename, onSelect: () => setDialog({ title: t.renameCanvas, name: canvas.name, save: name => projects.renameCanvas(canvas.projectId, canvas.id, name) }) },
       { label: t.copyName, onSelect: copy(canvas.name) },
-      { label: t.openHere, onSelect: () => go({ kind: 'canvas', projectId: canvas.projectId, canvasId: canvas.id }) },
-      { label: t.openWeb, onSelect: () => open(canvas.projectId, canvas.id) },
+      { label: t.openWeb, onSelect: () => openWeb(canvas.projectId, canvas.id) },
+      { separator: true },
+      { label: t.deleteCanvas, danger: true, onSelect: () => setDialog({ remove: canvas }) },
     ],
   }
-  return [actions, dialog && <Rename {...{ t, ...dialog }} close={() => setDialog(null)} />]
+  async function remove({ projectId, id }) {
+    // Whoever looks at it goes elsewhere first: what it still has to write is written while it is there.
+    if (place?.canvasId === id) go({ kind: 'all' })
+    await projects.removeCanvas(projectId, id)
+    for (const key of ['vora-canvas-view:', 'canvasChat:']) localStorage.removeItem(key + id)
+  }
+  const close = () => setDialog(null)
+  return [actions, dialog && (dialog.remove ? <Remove {...{ t, close }} canvas={dialog.remove} remove={() => remove(dialog.remove)} /> : <Rename {...{ t, ...dialog, close }} />)]
+}
+
+function Remove({ t, canvas, remove, close }) {
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function confirm() {
+    setBusy(true)
+    setFailed(false)
+    try { await remove(); close() } catch { setFailed(true); setBusy(false) }
+  }
+  return <Dialog open title={t.deleteTitle(canvas.name)} description={t.deleteHint} closeLabel={t.cancel} onOpenChange={open => { if (!open) close() }}
+    footer={<><Button onClick={close}>{t.cancel}</Button><Button variant="danger" busy={busy} onClick={confirm}>{t.deleteCanvas}</Button></>}>
+    {failed && <p role="alert" className="canvas-field-error">{t.error}</p>}
+  </Dialog>
 }
 
 function Rename({ t, title, name: before, save, close }) {
@@ -196,7 +216,7 @@ function CanvasRow({ canvas, actions, current }) {
   const menu = actions.canvasMenu(canvas)
   return <div className="chat-item">
     <ContextMenu items={menu}><Button variant="ghost" className="nav-row" data-menu-row="" aria-current={current ? 'page' : undefined} onClick={() => actions.open(canvas.projectId, canvas.id)}>
-      <Icon name="canvas" size={16} absoluteStrokeWidth={false} /><Tooltip label={actions.t.openWeb} side="right"><span>{canvas.name}</span></Tooltip></Button></ContextMenu>
+      <Icon name="canvas" size={16} absoluteStrokeWidth={false} /><ClippedText text={canvas.name} /></Button></ContextMenu>
     <Menu align="end" items={menu} trigger={<Button size="icon" variant="ghost" aria-label={actions.t.canvasMenu}><Icon name="more" size={14} /></Button>} />
   </div>
 }
@@ -218,7 +238,7 @@ const Waiting = ({ rows }) => Array.from({ length: rows }, (_, index) => <span k
 /** Cloud projects in the sidebar, where the work mode has its local ones. */
 function Projects({ lang, place, go }) {
   const state = useProjects(true)
-  const [actions, dialog] = useActions(lang, go)
+  const [actions, dialog] = useActions(lang, go, place)
   const { t, busy } = actions
   const [open, setOpen] = useOpen('group', true)
   const { phase } = state
@@ -241,12 +261,15 @@ function Projects({ lang, place, go }) {
   </section>
 }
 
+/** The canvas a page shows, as the project list knows it. */
+const canvasAt = ({ canvases }, { projectId, canvasId }) => canvases[projectId]?.items?.find(item => item.id === canvasId) ?? null
+
 /** The mode's page in the main area. */
 function Page({ lang, place, labels, visible, ...shell }) {
   const kept = [useSyncExternalStore(draft.subscribe, draft.get), draft.set]
   const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   const state = useProjects(visible)
-  const [actions, dialog] = useActions(lang, shell.go)
+  const [actions, dialog] = useActions(lang, shell.go, place)
   const { t } = actions
   const account = accountOf(useSyncExternalStore(session.subscribe, session.getSnapshot))
   const stop = actions.stop(place.kind)
@@ -261,10 +284,11 @@ function Page({ lang, place, labels, visible, ...shell }) {
     draft.set(next)
     shell.go({ kind: 'home' })
   }
+  useEffect(() => { if (place.kind === 'canvas' && account) void projects.readCanvases(place.projectId) }, [place, account])
   const header = <header className="content-band"><h1>{title}</h1></header>
   const page = place.kind === 'home' ? <AvatarCache.Provider value={avatars}><Home {...{ lang, state, actions, visible, kept }} {...shell} /></AvatarCache.Provider>
     : stop ? <>{header}<div className="share-stage canvas-blank"><p>{stop.page ?? stop.say}</p><Button onClick={stop.act}>{stop.does}</Button></div></>
-    : place.kind === 'canvas' ? <Board key={place.canvasId} canvasId={place.canvasId} {...{ lang, visible, balance }} rename={name => projects.renameCanvas(place.projectId, place.canvasId, name)} back={() => shell.go({ kind: 'all' })} />
+    : place.kind === 'canvas' ? <Board key={place.canvasId} canvasId={place.canvasId} {...{ lang, visible, balance }} name={canvasAt(state, place)?.name} talk={shell.talk} rename={name => projects.renameCanvas(place.projectId, place.canvasId, name)} back={() => shell.go({ kind: 'all' })} lost={() => void projects.retry()} />
     : place.kind === 'all' ? <AllProjects {...{ state, actions, labels }} />
     : !account && <>{header}<div className="share-stage" /></>
   return <>
@@ -290,6 +314,8 @@ function useDesk({ active, chat, show }) {
   const [opened, setOpened] = useState(starts)
   const [assets, showAssets] = useState(null)
   const work = useRef(null)
+  const list = useSyncExternalStore(projects.subscribe, projects.getSnapshot)
+  const at = place.kind === 'canvas' ? canvasAt(list, place) : null
   // A partner's page belongs to neither mode, so returning to one shows its own last page.
   useEffect(() => {
     if (mode === 'work' && active !== 'canvas' && chat.chatId && !(chat.partner && ['partners', 'workspace'].includes(active))) {
@@ -308,7 +334,15 @@ function useDesk({ active, chat, show }) {
   return {
     mode, place, opened, enter, assets,
     showAssets(next) { showAssets(next); if (next) read() },
-    go(next) { setPlace(next); enter('canvas'); show('canvas'); read() },
+    /** The open canvas by name, once the list has it: `{ name, url, id }`. */
+    canvas: at && { id: at.id, url: at.url, name: [list.projects.find(item => item.id === at.projectId)?.name, at.name].filter(Boolean).join(' / ') },
+    go(next) {
+      if (next.kind === 'canvas') localStorage.setItem('canvasLast:' + next.projectId, next.canvasId)
+      setPlace(next)
+      enter('canvas')
+      show('canvas')
+      read()
+    },
     change(next) {
       enter(next)
       if (next === 'canvas') { show('canvas'); read() }
@@ -318,11 +352,13 @@ function useDesk({ active, chat, show }) {
 }
 
 const NARROW = 820
+/** Beside an open canvas nothing is chosen: a file goes onto it, by a press or by dragging. */
+const onCanvas = { drags: true, has: () => false, toggle: carry.put }
 
 /** The page and, in the 画布 mode, 资产 beside it. */
 function Area({ lang, desk, active, workspaceOpen, children }) {
   const { mode, place, assets, showAssets } = desk
-  const [actions] = useActions(lang)
+  const [actions] = useActions(lang, desk.go, place)
   const account = accountOf(useSyncExternalStore(session.subscribe, session.getSnapshot))
   const references = useSyncExternalStore(draft.subscribe, draft.references)
   const area = useRef(null)
@@ -341,6 +377,8 @@ function Area({ lang, desk, active, workspaceOpen, children }) {
     function key(event) {
       if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || document.querySelector('[role=menu],[role=listbox],[role=dialog]')) return
       if (event.target.closest?.('.canvas-assets input')?.value) return
+      // On an open canvas it lets go of what is selected.
+      if (event.target.closest?.('.board-page')) return
       event.preventDefault()
       showAssets(null)
     }
@@ -350,7 +388,7 @@ function Area({ lang, desk, active, workspaceOpen, children }) {
   const use = open === 'side' && active === 'canvas' && place.kind === 'home' ? {
     has: tile => references.some(item => item.key === tile.key),
     toggle: tile => draft.set({ ...draft.value, references: use.has(tile) ? references.filter(item => item.key !== tile.key) : [...references, tile] }),
-  } : null
+  } : open && active === 'canvas' && place.kind === 'canvas' ? onCanvas : null
   return <div ref={area} className="canvas-area" data-assets={open ?? undefined}>
     <Assets {...{ open, account, use }} t={actions.t} setOpen={showAssets} stop={actions.stop('assets')} />
     {children}
@@ -360,10 +398,9 @@ function Area({ lang, desk, active, workspaceOpen, children }) {
 /** What a message was handed over with, in its conversation: the canvas and the files taken along. */
 function Place({ lang, canvas: { name, projectId, canvasId, references } }) {
   const t = text[lang] ?? text.zh
-  const notify = useToast()
   const files = references.map((tile, index) => <Tooltip key={index} label={tile.name}><span className="canvas-reference"><Face tile={{ ...tile, type: !tile.asset ? 'text' : tile.asset.video ? 'video' : 'image' }} size={256} /></span></Tooltip>)
-  return <div className="canvas-handed">{files}<Tooltip label={t.openWeb}><Button size="sm" variant="ghost" className="canvas-place"
-    onClick={() => window.vora.request('desktop/canvas/open', { projectId, canvasId }).catch(() => notify(t.error))}><Icon name="canvas" size={14} /><span>{name}</span></Button></Tooltip></div>
+  return <div className="canvas-handed">{files}<Tooltip label={t.open}><Button size="sm" variant="ghost" className="canvas-place"
+    onClick={() => window.dispatchEvent(new CustomEvent('vora:open-canvas', { detail: { projectId, canvasId } }))}><Icon name="canvas" size={14} /><span>{name}</span></Button></Tooltip></div>
 }
 
 export default { starts, useDesk, ModeSwitch, Rows, Projects, Page, Area, Place, readCanvas }

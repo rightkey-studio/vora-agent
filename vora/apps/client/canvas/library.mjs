@@ -6,14 +6,17 @@
  * @property {string} name
  * @property {string} type `image`, `gif`, `video`, `audio`, `text` or `subject`.
  * @property {object | null} asset What to draw; null when there is no picture.
+ * @property {number | null} [width]
+ * @property {number | null} [height]
  * @property {number | null} [ratio] Width by height, when Vora knows it.
+ * @property {object | null} [stored] The library file behind a picture of a subject, as a canvas keeps it.
  * @property {number | null} [durationMs]
  * @property {object} source How a partner finds the same thing with the Vora tools.
  */
 
 /** @returns {Tile} */
 export function fileTile({ kind, id, name, type, asset, width, height, durationMs }) {
-  return { key: kind + ':' + id, name, type, asset, ratio: width && height ? width / height : null, durationMs,
+  return { key: kind + ':' + id, name, type, asset, width, height, ratio: width && height ? width / height : null, durationMs,
     source: { kind, id, ...(kind === 'generation' && { generation_id: asset?.id }), ...(!['image', 'text'].includes(type) && { media_type: type }) } }
 }
 
@@ -21,7 +24,7 @@ export function fileTile({ kind, id, name, type, asset, width, height, durationM
 export const subjectTile = ({ id, name, type, cover }) => ({ key: 'subject:' + id, id, name, type: 'subject', subject: type, asset: cover, source: { subject_id: id } })
 
 /** @returns {Tile} */
-export const pictureTile = ({ id, subjectId, name, asset }) => ({ key: subjectId + ':' + id, name, type: 'image', asset, source: { subject_id: subjectId, item_id: id } })
+export const pictureTile = ({ id, subjectId, name, asset, stored, width, height }) => ({ key: subjectId + ':' + id, name, type: 'image', asset, stored, width, height, source: { subject_id: subjectId, item_id: id } })
 
 /** Draws a file again from what a message says about it. @returns {object | null} */
 export function assetOf({ kind, id, generation_id: generation, subject_id: subject, item_id: item, case_id: work, file_id: file, media_type: type }) {

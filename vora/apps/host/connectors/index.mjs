@@ -69,6 +69,13 @@ function offered(tools) {
   return { tools: kept, omitted: tools.length - kept.length }
 }
 
+// Vora has an agent ask for a run with a sheet, which its website shows on the canvas. This app has no such sheet: the user runs the nodes beside the conversation.
+const SHEETS = new Set(['request_approval', 'get_approval'])
+const RUNS = ' In this app there is no request_approval. Only the user runs nodes: when they are ready, say in the conversation which ones you laid out and ask the user to run them on the canvas.'
+/** Vora's own tools as partners here have them. */
+const withoutSheets = tools => tools.filter(tool => !SHEETS.has(tool.name)).map(tool => tool.name === 'edit_canvas' || tool.description?.includes('request_approval')
+  ? { ...tool, description: (tool.description ?? '').slice(0, DESCRIPTION_MAX - RUNS.length) + RUNS } : tool)
+
 /** A result no longer than a model should be handed at once. Pictures stay whole. */
 function clipped(result) {
   let left = TEXT_MAX
@@ -149,6 +156,8 @@ export function createConnectors({ dataHome, file = join(resolveDataHome(dataHom
     } }
   }
 
+  const serves = (item, tools) => offered(item.row.id === VORA_CONNECTOR ? withoutSheets(tools) : tools)
+
   // Ends whatever the entry is doing. The program of a local connector is gone before the next one starts.
   async function drop(item) {
     clearTimeout(item.timer)
@@ -178,7 +187,7 @@ export function createConnectors({ dataHome, file = join(resolveDataHome(dataHom
       const opening = open(specOf(item.row), {
         signal: controller.signal,
         onClose: () => { if (current()) lost(item) },
-        onTools: tools => { if (current()) { Object.assign(item, offered(tools)); changed() } },
+        onTools: tools => { if (current()) { Object.assign(item, serves(item, tools)); changed() } },
       })
       item.opening = opening.then(late => { if (!current()) return late.close() }, () => {})
       link = await opening
@@ -193,7 +202,7 @@ export function createConnectors({ dataHome, file = join(resolveDataHome(dataHom
       return retry(item, failed)
     }
     if (!current()) return
-    Object.assign(item, { link, opening: null, ...offered(link.tools), since: Date.now(), served: true, misses: 0 })
+    Object.assign(item, { link, opening: null, ...serves(item, link.tools), since: Date.now(), served: true, misses: 0 })
     set(item, 'on')
   }
 

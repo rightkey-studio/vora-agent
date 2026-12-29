@@ -1,6 +1,6 @@
 # 画布模式
 
-左上角「画布 / 工作」切换两套导航。画布侧的项目、画布和资产都在 Vora 云端，由[桌面主进程](../../desktop/canvas/README.md)读取，界面不保存副本。画布本身在 [board/](board/)，设计和分批见[画布设计说明](../../../docs/canvas/README.md)。第三批完成之前，点画布仍打开网页版；画布右键菜单的「在客户端打开」进入新的画布。
+左上角「画布 / 工作」切换两套导航。画布侧的项目、画布和资产都在 Vora 云端，由[桌面主进程](../../desktop/canvas/README.md)读取，界面不保存副本。画布本身在 [board/](board/)，设计和分批见[画布设计说明](../../../docs/canvas/README.md)。点画布在客户端里打开，右键菜单里可以改去网页版。
 
 ## 结构
 
@@ -13,7 +13,15 @@
 - [handover.mjs](handover.mjs)：把新画布交给伙伴。先建画布，再给伙伴发一条消息，消息末尾写明画布名称和网址，伙伴的 Vora 连接器据此找到它；对话里这一行显示成可点的画布标签。消息没发出时保留输入，重试用同一张画布。伙伴只排好画布，生成仍由用户在画布上确认。
 - [Picture.jsx](Picture.jsx)：云端图片。视频没有缩略图，显示首帧。加载动效在 [picture.css](picture.css)：点阵扫光，图片解码完再显影，同一张图只显影一次；列表还在读取时，占位用同一套点阵（`canvas-field`）。读取失败时先显示占位，由 [recover.mjs](recover.mjs) 在 2、8、30 秒后再问，文件不存在就不再问。
 
-「打开画布」集中在 `useActions` 的 `open`，在系统浏览器里打开网页端的画布。
+「打开画布」集中在 `useActions` 的 `open`；`openWeb` 才去系统浏览器。对话里的画布标签发 `vora:open-canvas` 事件，由 [main.jsx](../main.jsx) 打开画布并保留这段对话。
+
+## 和对话、资产的配合
+
+- 画布旁边的对话由 [main.jsx](../main.jsx) 的 `openCanvasChat` 打开，布局沿用任务看板那一套（`data-lead=board`）。用的是伙伴自己的聊天，`canvasChat:<画布>` 记住每张画布上次是谁。自动带出的对话不抢光标（`calm`）。
+- [about.mjs](about.mjs) 决定下一条消息要不要写明画布：这段对话最近提到的已经是这张画布时不再写，用户移除后也不写。写法和 [handover.mjs](handover.mjs) 相同。
+- [carry.mjs](carry.mjs) 接住从资产拖出或点「放到画布」的东西，换成画布节点。主体换成它的图片，按图片背后的文件存；文字先读正文。落点和高亮在 [Flow.jsx](board/Flow.jsx)。
+- 标题栏右侧在 [Band.jsx](board/Band.jsx)；分享由 [share.mjs](board/share.mjs) 逐次提交，连续改动时最后的样子会留下。
+- 去别的页面再回来，画布的位置由 `vora-canvas-view:<画布>` 恢复，选中由 [Board.jsx](board/Board.jsx) 的 `picked` 恢复。
 
 ## 画布
 

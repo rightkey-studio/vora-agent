@@ -359,7 +359,8 @@ function QuestionCard({ interaction, onAnswer }) {
 // partner's own chat every message waits its turn (2026-12-29).
 // `onContinue` goes on in a new conversation while another program holds this one's engine session; absent where there is
 // no other conversation to go on in (a partner's own chat).
-function QueuePanel({ chat, store, chatId, edit, live, onContinue }) {
+// `wordsOf` takes off a message what was added to it on the way out.
+function QueuePanel({ chat, store, chatId, edit, live, onContinue, wordsOf = text => text }) {
   const [moving, setMoving] = useState(false)
   const { paused, steerable } = chat.queue
   // Those on their way show in the timeline.
@@ -382,7 +383,7 @@ function QueuePanel({ chat, store, chatId, edit, live, onContinue }) {
       const fixed = input.id === editingId && edit.phase !== 'editing'
       return h('li', { key: input.id, className: 'pc-queue-item', 'data-editing': input.id === editingId ? 'true' : undefined },
         h(Images, { store, chatId, images: input.content.images }),
-        h('span', { className: 'pc-queue-text' }, input.content.text || [input.content.images?.length ? `${input.content.images.length} 张图片` : '', input.content.files?.length ? `${input.content.files.length} 个文件` : ''].filter(Boolean).join('，')),
+        h('span', { className: 'pc-queue-text' }, wordsOf(input.content.text) || [input.content.images?.length ? `${input.content.images.length} 张图片` : '', input.content.files?.length ? `${input.content.files.length} 个文件` : ''].filter(Boolean).join('，')),
         !chat.partner && live && steerable && !paused && !input.content.voice && input.id !== editingId
           ? h(IconButton, { label: '立即发送', onClick: () => store.steerQueued(chatId, input.id) }, h(SteerIcon)) : null,
         input.content.approved ? null : h(IconButton, { label: '编辑这条消息', 'aria-disabled': locked ? 'true' : undefined, onClick: () => { if (!locked) store.startEdit(chatId, input) } }, h(EditIcon)),
