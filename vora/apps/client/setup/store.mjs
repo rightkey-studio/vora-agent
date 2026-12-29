@@ -21,7 +21,7 @@ const TASKS = { install: 'installing', update: 'updating', login: 'signing-in' }
  * @param {(account: object) => string} options.accountText A ChatGPT account in words.
  */
 export function createSetup({ request, account, accountText }) {
-  let view = { engines: { dsh: null, chatgpt: null, opencode: null, antigravity: null, pi: null }, defaults: null, unlisted: 0, last: null, waiting: null, stopping: null, region: null }
+  let view = { engines: { dsh: null, chatgpt: null, opencode: null, antigravity: null, pi: null }, defaults: null, failed: false, unlisted: 0, last: null, waiting: null, stopping: null, region: null }
   const listeners = new Set()
   const timers = {}
   // An answer counts only while nothing newer was asked or started for that engine.
@@ -42,11 +42,11 @@ export function createSetup({ request, account, accountText }) {
   async function readDefaults() {
     const turn = asked.defaults = (asked.defaults ?? 0) + 1
     clearTimeout(timers.defaults)
-    let { defaults } = view
-    try { defaults = await request('preferences/default-model', {}) } catch { /* Asked again below, and the page says when that does not help. */ }
+    let { defaults } = view, failed = false
+    try { defaults = await request('preferences/default-model', {}) } catch { failed = true }
     if (!running || turn !== asked.defaults) return
     const waits = usableOf({ ...view, defaults }).length > 0 && !defaults?.current
-    set({ defaults, unlisted: waits ? view.unlisted + 1 : 0 })
+    set({ defaults, failed, unlisted: waits ? view.unlisted + 1 : 0 })
     if (waits) later('defaults', MODELS_MS, readDefaults)
     const now = JSON.stringify([usableOf(view), defaults?.current ?? null])
     if (now !== told) {
@@ -65,11 +65,14 @@ export function createSetup({ request, account, accountText }) {
     const before = view.engines[id]
     // Installed but not signed in to is another state than before: the user goes on from there.
     const waiting = view.waiting === id && engine.state === before?.state && !engine.node?.ready
-    set({ engines: { ...view.engines, [id]: engine }, ...(view.waiting === id && !waiting && { waiting: null }) })
+    // Every return to the window asks again; the same answer redraws nothing.
+    if (JSON.stringify(engine) !== JSON.stringify(before) || view.waiting === id && !waiting) {
+      set({ engines: { ...view.engines, [id]: engine }, ...(view.waiting === id && !waiting && { waiting: null }) })
+    }
     if (isRunning(engine) && id !== 'dsh') later(id, TASK_MS, () => read(id))
     else if (waiting && id === 'chatgpt') later(id, OUTSIDE_MS, () => read(id))
     // Pi is asked for as installed: whether one of the keys runs on it is what the default models say.
-    const now = JSON.stringify(Object.entries(view.engines).filter(([, engine]) => isConnected(engine)).map(([id, { signedIn, keys, plan, account, names }]) => [id, signedIn, keys, plan, account, names]))
+    const now = JSON.stringify(Object.entries(view.engines).filter(([, engine]) => isConnected(engine)).map(([id, { signedIn, keys, plan, account, names, ownConfig }]) => [id, signedIn, keys, plan, account, names, ownConfig]))
     if (now === usable) return settle()
     usable = now
     set({ unlisted: 0 })
@@ -199,6 +202,24 @@ export function createSetup({ request, account, accountText }) {
       if (task === 'node') return node(url)
       if (task === 'cancel' || task === 'restore') return program(id, task, {})
       return program(id, 'start', { task }, task)
+    },
+    /**
+     * What the settings do with an engine besides.
+     * @param {string} id Any engine but DeepSeek Harness.
+     * @param {'disconnect' | 'own-config'} path
+     * @param {object} [payload]
+     */
+    async change(id, path, payload = {}) {
+      if (id !== 'chatgpt') return program(id, path, payload)
+      try { await request('partners/engines/codex/' + path, payload) }
+      catch { return notify('failed') }
+      return read(id)
+    },
+    /** Something else than an engine changed what can be chosen: a key, or the choice itself. */
+    readDefaults,
+    async star(route, favorite) {
+      const { favorites } = await request('partners/model/favorite', { ...route, favorite })
+      if (view.defaults) set({ defaults: { ...view.defaults, favorites } })
     },
     /** @returns {Promise<boolean>} Whether the key was kept. */
     async saveKey(key) {

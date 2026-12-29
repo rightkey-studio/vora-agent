@@ -57,7 +57,7 @@ test('One page holds the default model, every engine with its models, and the ke
   let serial = 0
   let companion = { enabled: false }
   let codex = { state: 'disconnected' }
-  let opencode = { state: 'connected', version: '2.6.7', account: false, names: [], usage: null, ownConfig: false, failure: null }
+  let opencode = { state: 'missing', installable: true, failure: null }
   let pi = { state: 'missing', installable: true, node: { version: '24.9.0', ready: true }, failure: null }
   let chosen = null
   let favorites = []
@@ -164,10 +164,10 @@ test('One page holds the default model, every engine with its models, and the ke
   // The Vora credits wear the account's picture.
   await until(() => find('[data-sources=keys] .vora-account-picture')?.src === source)
   await until(() => document.querySelectorAll('[data-engine]').length === 5)
-  assert.deepEqual([...document.querySelectorAll('[data-engine]')].map(row => row.dataset.engine), ['dsh', 'opencode', 'codex', 'antigravity', 'pi'])
+  assert.deepEqual([...document.querySelectorAll('[data-engine]')].map(row => row.dataset.engine), ['dsh', 'opencode', 'chatgpt', 'antigravity', 'pi'])
   const harness = () => find('[data-engine=dsh]')
   await until(() => harness().querySelector('.setting-status').textContent === '要登录')
-  assert.match(harness().textContent, /内置，登录 DeepSeek 账号或填写密钥后可用/)
+  assert.match(harness().textContent, /内置.*已内置，登录 DeepSeek 账号或填写密钥后可用/)
   // Nothing chosen and nothing usable: no model is shown, so none looks like a broken choice.
   await until(() => find('#default-model')?.textContent === '暂无可用模型')
   assert.equal(find('#default-model').disabled, true)
@@ -186,7 +186,7 @@ test('One page holds the default model, every engine with its models, and the ke
   assert.equal(sent('preferences/key')[0][1].key, 'synthetic-credential')
   assert.equal(document.body.textContent.includes('synthetic-credential'), false)
   await until(() => !find('#default-model').disabled && find('#default-model').textContent === 'Fixture A')
-  await until(() => harness().textContent.includes('内置，运行 1 个密钥') && harness().querySelector('.setting-status').textContent === '已连接')
+  await until(() => harness().querySelector('small').textContent === '运行 1 个密钥' && harness().querySelector('.setting-status').textContent === '已连接')
   window.Element.prototype.scrollIntoView = () => {}
   find('#default-model').dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'ArrowDown' }))
   const other = await until(() => [...document.querySelectorAll('[role=option]')].find(option => option.textContent === 'Fixture B'))
@@ -265,7 +265,7 @@ test('One page holds the default model, every engine with its models, and the ke
   phase = 'succeeded'
   await until(() => sent('preferences/models').length > polls)
   window.providers(true)
-  await until(() => harness()?.textContent.includes('内置，DeepSeek 账号余额 ¥ 10.00，运行 1 个密钥'))
+  await until(() => harness()?.querySelector('small').textContent === 'DeepSeek 账号余额 ¥ 10.00，运行 1 个密钥')
   assert.equal(document.querySelectorAll('[data-sources=keys] .setting-item').length, 2)
   harness().querySelector('.setting-item-toggle').click()
   // A long list shows its first eight and folds the rest; the key's models stay with the key.
@@ -290,14 +290,16 @@ test('One page holds the default model, every engine with its models, and the ke
   await until(() => !find('.vora-account-picture'))
   await click('恢复使用')
   await until(() => defaultError() === 'DeepSeek API 现在不可用，先用 GPT')
-  ;(await until(() => find('[data-engine=codex] .setting-item-toggle'))).click()
-  await until(() => find('[data-engine=codex] [data-model=gpt] small')?.textContent === '快速实惠，适合简单任务')
-  ;(await until(() => find('[data-engine=codex] [role=switch]'))).click()
+  ;(await until(() => find('[data-engine=chatgpt] .setting-item-toggle'))).click()
+  await until(() => find('[data-engine=chatgpt] [data-model=gpt] small')?.textContent === '快速实惠，适合简单任务')
+  ;(await until(() => find('[data-engine=chatgpt] [role=switch]'))).click()
   await until(() => codex.ownConfig)
-  ;[...find('[data-engine=codex]').querySelectorAll('button')].find(node => node.textContent === '断开').click()
+  ;[...find('[data-engine=chatgpt]').querySelectorAll('button')].find(node => node.textContent === '断开').click()
   await until(() => defaultError() === 'DeepSeek API 现在不可用，请换一个模型')
   assert.equal(codex.state, 'disconnected')
   // OpenCode runs without an account too: signing in is offered in its details, with the code to confirm in the browser.
+  opencode = { state: 'connected', version: '2.6.7', account: false, names: [], usage: null, ownConfig: false, failure: null }
+  window.dispatchEvent(new window.Event('focus'))
   const row = text => [...document.querySelectorAll('[data-sources=engines] .setting-item')].find(item => item.textContent.includes('OpenCode') && item.textContent.includes(text))
   ;(await until(() => row('正在用免费模型'))).querySelector('.setting-item-toggle').click()
   ;(await until(() => [...row('OpenCode 账号')?.querySelectorAll('button') ?? []].find(node => node.textContent === '登录'))).click()
@@ -305,9 +307,9 @@ test('One page holds the default model, every engine with its models, and the ke
   assert.deepEqual(sent('partners/engines/opencode/start')[0][1], { task: 'login' })
   const listed = sent('preferences/default-model').length
   opencode = { ...opencode, state: 'connected', step: null, account: true, names: ['OpenCode'], usage: [{ label: '5 小时额度', usedPercent: 12.5, resetsAt: null }] }
-  ;(await until(() => row('已接入 OpenCode')?.querySelector('.setting-item-toggle'))).click()
+  ;(await until(() => row('已登录 OpenCode 账号')?.querySelector('.setting-item-toggle'))).click()
   await until(() => row('5 小时额度'))
-  assert.ok(!row('OpenCode 账号'))
+  assert.ok(!row('登录后可用你的套餐和余额'), 'signed in, it is not offered again')
   assert.ok(sent('preferences/default-model').length > listed, 'what the account adds is read')
   assert.equal(button('开通').getAttribute('aria-disabled'), 'true')
 })

@@ -3482,7 +3482,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 
 ## KB-360：设置里的一行只能给当前状态生成文案
 
-- 适用范围为“模型供应商”里的本机应用各行（`packages/partners/ui/program-source.js`）。
+- 适用范围为“模型供应商”里的本机应用各行（`apps/client/setup/engines.mjs` 的 `rowOf` 和 `apps/client/models/EngineRows.jsx`）。
 - 症状：有一个引擎还没安装时，打开“模型供应商”整页崩溃，报 `Cannot read properties of undefined`。
 - 根因：文案写成“状态 → 文字”的对象，每次渲染会把所有状态的文字都算一遍，而 Host 只返回当前状态才有的字段。只用“已连接”的数据测页面时发现不了。
 - 规则：对象里放函数，只调用当前状态那一个；新增状态或字段时，用只带该状态字段的数据测一遍每一行。

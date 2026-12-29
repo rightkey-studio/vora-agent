@@ -3,8 +3,6 @@
  * the shortest way to a first model, and the default model is settled (docs/onboarding).
  */
 import React, { useEffect, useState, useSyncExternalStore } from 'react'
-import { AntigravityMark, CodexMark, OpencodeMark, PiMark } from '../../../packages/partners/ui/avatars.js'
-import { ModelLogo } from '../../../packages/partners/ui/icons.js'
 import { Button, Input } from '../../../packages/ui/index.jsx'
 import { SettingItem } from '../../../packages/ui/settings.jsx'
 import { still } from '../../../packages/ui/motion.mjs'
@@ -14,9 +12,9 @@ import { DefaultModel } from '../models/index.jsx'
 import { ENGINES, buttonOf, isReady, isRunning, isStuck, isUsable, lineOf, nameOf, recommended, rowOf, usableOf } from './engines.mjs'
 import { useExtras } from './Extras.jsx'
 import { labels } from './labels.mjs'
+import { Edge, MARKS } from './Mark.jsx'
 import { engineSetup as setup } from './session.mjs'
 
-const MARKS = { dsh: ModelLogo({ provider: 'deepseek', name: 'DeepSeek' }), chatgpt: <CodexMark />, opencode: <OpencodeMark />, antigravity: <AntigravityMark />, pi: <PiMark /> }
 const LOOK = 2000, GATHER = 720, CHECK = 520
 // Where the marks stand while she looks: the built-in engine in the middle, the others around it. In pixels of the list, whose rows are `--row` high.
 const MIDDLE = 250, RADIUS = 120, ANGLES = [null, -90, 0, 90, 180]
@@ -37,9 +35,6 @@ function useReveal(active) {
   }, [active, at])
   return at
 }
-
-/** A light that runs along the edge of a mark while its engine is looked for or worked on, and closes once when it is ready. */
-const Edge = ({ tone }) => <svg className="setup-edge" data-tone={tone} viewBox="0 0 38 38" aria-hidden="true"><rect x="1" y="1" width="36" height="36" rx="11" pathLength="100" /></svg>
 
 function KeyForm({ t, save }) {
   const [key, setKey] = useState(''), [busy, setBusy] = useState(false)

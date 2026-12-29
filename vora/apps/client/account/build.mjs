@@ -46,16 +46,7 @@ function modelSources() {
 }
 
 function codexSource() {
-  const file = join(dir, '../partners/ui/codex-source.js')
-  return readFileSync(file, 'utf8')
-    .replace("from './avatars.js'", "from '../partners/ui/avatars.js'")
-    .replace("window.open(CHATGPT_DOWNLOAD, '_blank', 'noopener')", "call('desktop/codex/download', {})")
-}
-
-function programSource() {
-  return readFileSync(join(dir, '../partners/ui/program-source.js'), 'utf8')
-    .replace("from './avatars.js'", "from '../partners/ui/avatars.js'")
-    .replace("from './codex-source.js'", "from 'vora-account:codex'")
+  return readFileSync(join(dir, '../partners/ui/codex-source.js'), 'utf8')
 }
 
 function avatar() {
@@ -78,9 +69,9 @@ export function accountClientPlugin(checkSource) {
   return { name: namespace, setup(build) {
     build.onResolve({ namespace, filter: /^\.\/avatar\.js$/ }, () => ({ path: 'avatar', namespace }))
     build.onResolve({ filter: /^vora-account:picture$/ }, () => ({ path: join(import.meta.dirname, 'picture.mjs') }))
-    build.onResolve({ filter: /^vora-account:(entry|stage|styles|models|codex|programs)$/ }, ({ path }) => ({ path: path.split(':')[1], namespace }))
+    build.onResolve({ filter: /^vora-account:(entry|stage|styles|models|codex)$/ }, ({ path }) => ({ path: path.split(':')[1], namespace }))
     build.onLoad({ namespace, filter: /.*/ }, ({ path }) => {
-      const contents = path === 'entry' ? account() : path === 'models' ? modelSources() : path === 'avatar' ? avatar() : path === 'codex' ? codexSource() : path === 'programs' ? programSource() : adaptTextSizes(source(path))
+      const contents = path === 'entry' ? account() : path === 'models' ? modelSources() : path === 'avatar' ? avatar() : path === 'codex' ? codexSource() : adaptTextSizes(source(path))
         .replaceAll('var(--dsh-composer-side-clearance,0px)', '0px')
         .replace(/--dsw-alias-([\w-]+)/gu, (key, name) => aliases[name] ? '--vora-' + aliases[name] : key)
       checkSource('apps/client/account/' + path + '.js', contents)
