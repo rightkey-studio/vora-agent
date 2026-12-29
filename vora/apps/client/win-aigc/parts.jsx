@@ -27,7 +27,7 @@ export function Shot({ item, playing, original }) {
     {video && playing && <video className="wn-moving" src={fileOf(item)} autoPlay muted loop playsInline />}</>
 }
 
-export const nextOf = (item, act) => act.flows.filter(flow => !issueOf(flow) && flow.inputs.length)
+export const nextOf = (item, act) => act.shelves.flatMap(group => group.rows).filter(flow => !issueOf(flow) && flow.inputs.length)
   .map(flow => ({ label: flow.name, icon: glyph(flow.icon), onSelect: () => act.use(item, flow) }))
 export function Next({ item, act, size = 16 }) {
   const items = nextOf(item, act)

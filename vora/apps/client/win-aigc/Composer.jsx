@@ -8,7 +8,7 @@ import { ReferenceButton, ReferenceRow } from '../canvas/board/generate/Referenc
 import { shake } from '../canvas/board/generate/Notice.jsx'
 import { call, readImageFileForImport } from './api.mjs'
 import { useAssets } from './data.jsx'
-import { applies, current, issueOf, keep, loraLabels, loraName, placeOf, savedOf, switchTo, valueOf } from './flows.mjs'
+import { applies, current, issueOf, keep, loraLabels, loraName, placeOf, savedOf, switchTo, titleOf, valueOf } from './flows.mjs'
 import { MainParams, MoreParams } from './Fields.jsx'
 import { glyph, LoraFace, Shot, Small } from './parts.jsx'
 
@@ -21,19 +21,16 @@ function Kinds({ kind, onPick }) {
       <Icon name={glyph} size={16} /><span><b><span>{words}</span></b></span>{id === kind && <Icon name="check" size={14} />}</button>)}</div>}</Popup>
 }
 
-/** Workflows under the model each runs on; the user's own come last. */
-export function shelvesOf(flows) {
-  const shelves = new Map()
-  for (const flow of flows.toSorted((a, b) => Boolean(a.own) - Boolean(b.own))) { const name = flow.own ? '我的' : flow.model?.name ?? '通用'; shelves.set(name, [...shelves.get(name) ?? [], flow]) }
-  return [...shelves]
-}
-function Flows({ flows, flow, onPick, bring }) {
-  const model = flow.model
-  // A model with one workflow needs no second name.
-  const alone = !flow.own && model && flows.filter(one => one.model?.id === flow.model.id && !one.own).length === 1
-  const words = flow.own || !model ? [flow.name] : alone ? [model.name] : [model.name, flow.name]
-  return <Popup label="工作流" hint={'工作流 · ' + words.join(' ')} value={words.join(' ')} rows sheet="wn-pick wn-flows" chip="board-chip wn-flow-chip" face={<><Icon name={glyph(flow.icon)} size={14} /><span className="board-summary">{words.map(word => <span key={word}>{word}</span>)}</span><Icon name="chevronDown" size={14} /></>}>
-    {close => <><div role="radiogroup" aria-label="工作流">{shelvesOf(flows.filter(one => one.kind === flow.kind)).map(([name, rows]) => <section key={name}><p className="vora-menu-label">{name}</p>{rows.map(row => { const off = issueOf(row)
+function Flows({ shelves, flow, onPick, bring }) {
+  const groups = shelves.map(group => ({ ...group, rows: group.rows.filter(row => row.kind === flow.kind) })).filter(group => group.rows.length)
+  const model = !flow.own && flow.model
+  const alone = model && groups.some(group => group.rows.length === 1 && group.rows[0].id === flow.id)
+  const title = titleOf(flow)
+  return <Popup label="工作流" hint={'工作流 · ' + title} value={title} rows sheet="wn-pick wn-flows" chip="board-chip wn-flow-chip" face={<>
+    <Icon name={glyph(flow.icon)} size={14} />
+    <span className="board-summary">{model && !alone && <span className="wn-model-name">{model.name}</span>}<span>{alone ? model.name : flow.name}</span></span>
+    <Icon name="chevronDown" size={14} /></>}>
+    {close => <><div role="radiogroup" aria-label="工作流">{groups.map(({ key, name, rows }) => <section key={key}><p className="vora-menu-label">{name}</p>{rows.map(row => { const off = issueOf(row)
       return <div key={row.id} className="wn-flow"><button type="button" role="radio" className="board-model" data-menu-row="" aria-checked={row.id === flow.id} aria-disabled={off ? true : undefined} data-disabled={off ? true : undefined} onClick={() => { if (!off) { close(); onPick(row) } }}>
         <Icon name={glyph(row.icon)} size={18} /><span><b><span>{row.name}</span></b><small>{off || row.about}</small></span>{row.id === flow.id && <Icon name="check" size={14} />}</button>
         {row.editable && <Small icon="edit" size={14} label="编辑" onClick={() => { close(); bring(row) }} />}</div> })}</section>)}</div>
@@ -174,9 +171,9 @@ export function Composer({ flows, flow, draft, setDraft, loras, pictures, focus,
     <footer>
       <Kinds kind={flow.kind} onPick={kind => pick(current(flows, draft, kind))} />
       <i className="wn-line" aria-hidden="true" />
-      <Flows {...{ flows, flow }} onPick={pick} bring={act.bring} />
+      <Flows shelves={act.shelves} flow={flow} onPick={pick} bring={act.bring} />
       {!issue && <MainParams {...{ flow, params }} onChange={param} />}
-      {!issue && lora && placeOf(lora) === 'main' && <Popup label={lora.label} hint={lora.label} value={names.join('、')} sheet="wn-lora-sheet" chip="board-chip wn-lora-chip" face={<>{names.length ? <span className="wn-stack">{chosen.slice(0, 3).map(({ name }) => <LoraFace key={name} sample={act.loraInfo.get(name)?.sample} />)}</span> : <Icon name="layers" size={14} />}
+      {!issue && lora && placeOf(lora) === 'main' && <Popup label={lora.label} hint={names.join('、') || lora.label} value={names.join('、')} sheet="wn-lora-sheet" chip="board-chip wn-lora-chip" face={<>{names.length ? <span className="wn-stack">{chosen.slice(0, 3).map(({ name }) => <LoraFace key={name} sample={act.loraInfo.get(name)?.sample} />)}</span> : <Icon name="layers" size={14} />}
         <span className="board-summary"><span>{names.length > 1 ? names.length + ' 个 LoRA' : names[0] ?? lora.label}</span></span><Icon name="chevronDown" size={14} /></>}>
         {() => editor}</Popup>}
       <span className="board-editor-end">{!issue && <MoreParams {...{ flow, params }} onChange={param}

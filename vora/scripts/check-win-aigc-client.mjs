@@ -425,7 +425,7 @@ function makeFakeBackend() {
           }
         }
         case 'options/get':
-          return { ok: true, value: { workflows, loras, lora_info: [
+          return { ok: true, value: { workflows: state.workflows ?? workflows, loras, lora_info: [
             { name: loras[1], sample: state.sample },
             { name: loras[2], family: 'Z-Image', incompatible: ['krea2_turbo'] },
           ] } }
@@ -785,7 +785,7 @@ const openWork = async id => {
   await settle(3, 10)
   viewer = await openWork('ast_img_1')
   await tap('接着做', viewer)
-  assert.deepEqual(all('[role=menuitem]').map(textOf).sort(), ['图生图', '图生视频', '高清放大'].sort())
+  assert.deepEqual(all('[role=menuitem]').map(textOf), ['图生图', '图生视频', '高清放大'])
   await click(find('[role=menuitem]', '图生视频'))
   find('.board-reference')
   await click(find('.board-reference-off'))
@@ -831,6 +831,30 @@ const openWork = async id => {
   const fixed = { ...conditional, params: [{ type: 'seed', key: 'noise', default: 0 }] }
   assert.deepEqual(submission(fixed, { params: {} }).params, { noise: 0 })
   assert.deepEqual(submission(fixed, { params: { noise: '' } }).params, { noise: '' })
+}
+{
+  // The directory order puts general and imported entries between models and the default after its sibling.
+  const [image, other, video, redraw, scale] = workflows
+  const own = { ...redraw, id: 'mine', name: '自定义工作流'.repeat(12), own: true }
+  await mount({ workflows: [own, redraw, scale, image, other, video] })
+  const chipWords = () => all('.wn-flow-chip .board-summary > span').map(textOf)
+  assert.deepEqual(chipWords(), [image.model.name, image.name])
+  await pointerClick(chip('工作流'))
+  assert.deepEqual(all('.wn-flows section').map(group => [
+    textOf(find('.vora-menu-label', undefined, group)), all('.board-model b', group).map(textOf),
+  ]), [
+    [image.model.name, [image.name, redraw.name]], [other.model.name, [other.name]], ['通用', [scale.name]], ['我的', [own.name]],
+  ])
+  await click(find('.wn-flow [role=radio]', /图生图/))
+  assert.deepEqual(chipWords(), [redraw.model.name, redraw.name])
+  assert.equal(chip('工作流').ariaLabel, '工作流: ' + redraw.model.name + ' ' + redraw.name)
+  await pointerClick(chip('工作流'))
+  await click(find('.wn-flow [role=radio]', /自定义工作流/))
+  assert.deepEqual(chipWords(), [own.name])
+  await tap('接着做')
+  assert.deepEqual(all('[role=menuitem]').map(textOf), [redraw.name, video.name, scale.name, own.name])
+  await click(find('[role=menuitem]', scale.name))
+  assert.deepEqual(chipWords(), [scale.name])
 }
 {
   const pair = { id: 'pair', name: '两张图', engine: 'comfyui', kind: 'image', own: true, prompt: null,

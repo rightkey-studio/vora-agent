@@ -5,7 +5,7 @@ import { call } from './api.mjs'
 import { Intro, Pill, Prepare, Settings, ready, reason } from './Computer.jsx'
 import { Create, records } from './Create.jsx'
 import { useAssets, useComputer } from './data.jsx'
-import { current, emptyDraft, issueOf, keep, restore, savedOf, select, submission, switchTo } from './flows.mjs'
+import { current, emptyDraft, issueOf, keep, restore, savedOf, select, shelvesOf, submission, switchTo } from './flows.mjs'
 import { Import } from './Import.jsx'
 import { Guide } from './Guide.jsx'
 import { clock, Small } from './parts.jsx'
@@ -28,6 +28,7 @@ export function WinAigc({ visible = true, talk, canvas }) {
   const [sending, setSending] = useState(false), submitting = useRef(false), timer = useRef(null)
   const [bringing, setBringing] = useState(null)
   const flows = pc.options?.workflows ?? [], loras = pc.options?.loras ?? [], flow = current(flows, draft)
+  const shelves = useMemo(() => shelvesOf(pc.options?.workflows ?? []), [pc.options?.workflows])
   const loraInfo = useMemo(() => new Map(pc.options?.lora_info?.map(item => [item.name, item])), [pc.options])
   const enabled = visible && history.loaded
   const filters = useMemo(() => criteria(filter, gone), [filter, gone])
@@ -93,7 +94,7 @@ export function WinAigc({ visible = true, talk, canvas }) {
     refresh()
   })
   const act = {
-    flows, send, again, notify, recheck, release, loraInfo, revision,
+    shelves, send, again, notify, recheck, release, loraInfo, revision,
     bring: flow => setBringing({ flow }),
     sample: (name, assetId) => run(() => sample(name, assetId)),
     folder: (engine, category) => run(async () => {

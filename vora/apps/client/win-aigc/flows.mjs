@@ -2,6 +2,17 @@
 const controls = new Set(['number', 'count', 'ratio', 'text', 'choice', 'switch', 'seed', 'loras'])
 export const issueOf = flow => flow.reason || (flow.inputs.some(input => input.type !== 'image') || flow.params.some(spec => !controls.has(spec.type)) ? '更新 Vora 后可用' : flow.disabled ? '工作流不可用' : '')
 export const titleOf = flow => [flow.model?.name, flow.name].filter(Boolean).join(' ')
+
+/** Keep model groups in discovery order. Each group's default comes first. */
+export function shelvesOf(flows) {
+  const groups = Map.groupBy(flows, flow => flow.own ? 'own' : flow.model ? 'model:' + flow.model.id : 'general')
+  const rank = key => key === 'own' ? 2 : key === 'general' ? 1 : 0
+  return [...groups].sort(([a], [b]) => rank(a) - rank(b)).map(([key, rows]) => ({
+    key, name: rows[0].own ? '我的' : rows[0].model?.name ?? '通用',
+    rows: rows.sort((a, b) => Boolean(b.default) - Boolean(a.default)),
+  }))
+}
+
 export const placeOf = spec => spec.group ?? 'main'
 export const loraName = file => file.split(/[\\/]/).at(-1).replace(/\.[^.]+$/, '')
 export function loraLabels(names) {

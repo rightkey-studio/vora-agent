@@ -94,6 +94,7 @@
 
 /* Workflows and what they declare */
 .wn-flows { width:340px; max-width:none } .wn-flows p { margin:0; padding:6px 10px 4px } .wn-flows section + section { margin-top:4px } .wn-flows [role=radiogroup] { display:block }
+.wn-flow-chip .board-summary > span:last-child { flex:none; max-width:100% }
 .wn-flow { position:relative } .wn-flow + .wn-flow { margin-top:2px }
 .wn-name { display:inline-flex; align-items:center; gap:2px } .wn-name .vora-help { width:20px; height:20px; min-height:20px; color:var(--vora-faint) }
 .wn-box .board-param-row > .setting-slider { width:100% } .wn-box .board-param-row > .vora-switch { justify-self:end }
@@ -194,6 +195,10 @@
   .wn-box > footer .board-anchor > :is(.board-params,.wn-lora-sheet) { right:0; left:auto; max-width:100%; max-height:calc(var(--room) - 136px) }
   .wn-lora .wn-lora-face { aspect-ratio:1 }
 }
+.wn-box > footer > .board-anchor:not(:has(> .wn-flow-chip)) { flex:none; max-width:32% }
+@container wn (width >= 600px) {
+  .wn-box > footer > .board-anchor:has(> .wn-lora-chip) { flex-shrink:2; min-width:96px; max-width:22% }
+}
 @container wn (width < 600px) {
   .wn-box > footer { gap:0 } .wn-box > footer .board-chip { padding:0 8px } .wn-box > footer .board-summary:not(:empty) + svg { display:none }
   .wn-box > footer > .board-anchor:first-child .board-summary, .wn-lora-chip .board-summary { display:none } .wn-box .board-editor-end { padding-left:0 }
@@ -244,12 +249,17 @@
   .wn-start { padding-inline:12px }
   .wn-made:not([data-count="1"]) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
 }
-@container wn (width < 400px) {
+@container wn (width < 450px) {
   .wn-box .board-param-row { grid-template-columns:68px minmax(0,1fr) }
   .wn-box .board-editor-end { gap:2px }
-  .wn-box .wn-flow-chip .board-summary > span + span { display:none }
-}
-@container wn (width < 350px) {
-  .wn-box .wn-flow-chip .board-summary { display:none }
   .wn-box > footer .board-chip { padding-inline:5px }
+  .wn-box > footer .board-summary { gap:5px }
+  .wn-box .wn-flow-chip > svg, .wn-stack > * + * { display:none }
+}
+@container wn (width < 375px) {
+  .wn-box .wn-model-name { display:none }
+}
+@container wn (width < 315px) {
+  .wn-box > footer .board-chip { padding-inline:3px }
+  .wn-box .board-chip:not(.wn-flow-chip) .board-summary > span + span { display:none }
 }
