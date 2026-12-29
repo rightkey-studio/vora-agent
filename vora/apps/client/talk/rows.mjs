@@ -1,6 +1,6 @@
 /** A partner's own chat as the bubbles of a talk: what was said, and behind each reply the work it took. */
 import { everyStep, opensTurn, toolName, toolState } from '../../../packages/partners/ui/timeline.js'
-import { picturesIn, presented, producedImages, sameFile } from '../conversation/files.mjs'
+import { picturesIn, presented, producedImages, sameFile } from '../conversation/pictures.mjs'
 import { describeTool, toolKind } from '../conversation/work-text.mjs'
 import { failedAt } from '../schedules/words.mjs'
 

@@ -3,20 +3,15 @@ import { createChatStore } from '../../../packages/partners/ui/chat-store.js'
 import { ApiError } from '../../../packages/client-api/index.mjs'
 import { withReference } from '../../../packages/partners/core/conversations/link.js'
 import { REFUSED, outboxOf, withoutMeta } from '../talk/outbox.mjs'
+import { mergePage } from './pages.mjs'
 import { clearScreen, restoreScreen, screenStart } from '../talk/screen.mjs'
 import { beginsOf, setBegins } from '../board/begin.mjs'
 
 export const initial = { connection: 'connecting', text: '', chat: null, ready: false, status: '', opened: 0 }
 export function rosterChanged() { window.dispatchEvent(new Event('vora:roster-change')) }
 
-export function mergePage(messages, page) {
-  const byId = new Map(messages.map(row => [row.id, row]))
-  for (const row of page) byId.set(row.id, row)
-  return [...byId.values()].sort((a, b) => a.seq - b.seq)
-}
-
 const imageTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
-export { REFUSED, withoutMeta }
+export { REFUSED, mergePage, withoutMeta }
 
 /** File grants from the desktop carry names and sizes. Never accept a native path from a message. */
 export async function readGrant(request, file) {
