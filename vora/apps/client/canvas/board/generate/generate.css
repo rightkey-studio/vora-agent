@@ -244,7 +244,7 @@ button.board-record-tool:disabled { opacity:.6 }
 .board-compare { position:fixed; inset:0; z-index:var(--vora-z-modal); container-type:size; display:grid; place-items:center; padding:56px; outline:0 }
 .board-compare > div { position:relative; width:min(100cqw - 112px,(100cqh - 112px) * var(--ratio)); aspect-ratio:var(--ratio); overflow:hidden; border-radius:var(--vora-radius-button) }
 .board-compare > div > :is(img,canvas,.canvas-field) { position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
-.board-compare > .vora-button { position:absolute; top:12px; right:calc(12px + var(--vora-win-caption,0px)); -webkit-app-region:no-drag }
+.board-compare > .vora-button { position:absolute; top:12px; right:calc(12px + var(--vora-win-caption,0px)) }
 
 /* Several nodes in one press */
 .board-actions > .board-batch { min-height:32px; margin:0 4px; border-radius:var(--vora-radius-full); font-variant-numeric:tabular-nums }

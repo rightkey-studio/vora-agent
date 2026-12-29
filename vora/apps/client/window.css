@@ -16,6 +16,7 @@
 /* Menus, dialogs and side sheets keep what they cover; the scrim beside them still moves the window. The login stage and the first-run page keep the band free. */
 :root:is([data-mac-desktop],[data-windows-titlebar]) :is([role=dialog]:not(.vora-stage,.setup),[role=alertdialog],[role=menu],[role=listbox],[data-radix-popper-content-wrapper],[data-sheet=true]) { -webkit-app-region:no-drag }
 :root:is([data-mac-desktop],[data-windows-titlebar]) :is([role=dialog]:not(.vora-stage,.setup),[role=alertdialog],[role=menu],[role=listbox],[data-radix-popper-content-wrapper],[data-sheet=true]) > * { -webkit-app-region:initial }
+:root:is([data-mac-desktop],[data-windows-titlebar]) .board-compare > .vora-button { -webkit-app-region:no-drag }
 /* The viewer covers the band and its controls, so its own header drags in their place. */
 :root:is([data-mac-desktop],[data-windows-titlebar]) .vora-viewer > header { -webkit-app-region:drag }
 :root:is([data-mac-desktop],[data-windows-titlebar]) .vora-viewer > header :is(button,a) { -webkit-app-region:no-drag }
