@@ -80,3 +80,5 @@ export function draftParameters(draft = {}) {
   for (const [key, value] of Object.entries(draft.parameters || {})) if (value !== undefined && value !== null && value !== '') out[key] = String(value)
   return out
 }
+/** Drops the fields drafts carried before parameters. */
+export const withoutLegacy = (draft = {}) => Object.fromEntries(Object.entries(draft).filter(([key]) => !LEGACY_KEYS.includes(key)))

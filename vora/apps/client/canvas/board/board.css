@@ -100,7 +100,7 @@
 .board-back { position:absolute; inset:0; padding:0; border:0; border-radius:16px; background:var(--vora-surface); box-shadow:inset 0 0 0 1px var(--vora-line-strong); transform:translate(calc(var(--layer)*4px),calc(var(--layer)*4px)) scale(calc(1 - .035*var(--layer))); transform-origin:100% 100%; transition:transform .32s cubic-bezier(.22,1,.36,1) }
 .board-node[data-selected=true] .board-back { transform:translate(calc(var(--layer)*12px),calc(var(--layer)*4px)) rotate(calc(var(--layer)*5deg)) scale(calc(1 - .035*var(--layer))); cursor:pointer }
 .board-node:not([data-selected=true]) .board-back { pointer-events:none }
-.board-count { position:absolute; top:8px; right:8px; display:flex; align-items:center; gap:4px; height:28px; padding:0 10px; border-radius:var(--vora-radius-full); background:rgb(0 0 0/.45); color:var(--vora-on-media); font-size:12px; font-variant-numeric:tabular-nums; pointer-events:none }
+.board-count { position:absolute; top:8px; right:8px; display:flex; align-items:center; gap:4px; height:28px; padding:0 10px; border-radius:var(--vora-radius-full); background:rgb(0 0 0/.45); color:var(--vora-on-media); font-size:12px; font-variant-numeric:tabular-nums }
 
 .react-flow__resize-control.board-resize { width:24px; height:24px; border:0; background:none }
 .react-flow__resize-control.board-resize::after { content:""; position:absolute; inset:7px; border:2px solid var(--vora-muted); border-radius:3px; background:var(--vora-raised); opacity:0; transition:opacity var(--vora-duration-feedback) }

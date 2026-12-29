@@ -1,0 +1,157 @@
+/** What a node is given to read: the row of its references, and the list of what the canvas has to add. */
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Icon } from '../../../../../packages/icons/index.jsx'
+import { Button, Tooltip } from '../../../../../packages/ui/index.jsx'
+import { still } from '../../../../../packages/ui/motion.mjs'
+import { Picture } from '../../Picture.jsx'
+import { useBoard } from '../context.jsx'
+import { fileOf } from '../media.jsx'
+import { hasThumbnail } from '../model/detail.mjs'
+import { Sheet, useOutside } from './Popup.jsx'
+import { formatOf, megabytes } from './words.mjs'
+
+const HOLD = 220
+const SLIP = 4
+
+/** The width to read a small picture at: one that is not larger than a thumbnail has none. */
+export const thumbSize = ({ asset, width, gif }, size = 256) => hasThumbnail({ asset, width, gif }) ? size : undefined
+export function Still({ item, size }) {
+  if (item.kind === 'text') return <Icon name="words" size={18} />
+  if (item.kind === 'audio') return <Icon name="music" size={18} />
+  if (item.pending) return <Icon name={item.kind === 'video' ? 'video' : 'image'} size={18} />
+  return <Picture asset={fileOf(item.asset, item.kind === 'video')} size={item.kind === 'video' ? undefined : thumbSize(item, size)} fallback={<Icon name="alert" size={16} />} />
+}
+
+/** Holding or dragging a thumb moves it along the row, and the others make room. Alt with the arrow keys does the same. */
+function useReorder(bar, keys, onMove) {
+  const [drag, setDrag] = useState(null)
+  const settling = useRef(null)
+  const order = keys.join(' ')
+  useLayoutEffect(() => {
+    const settle = settling.current
+    settling.current = null
+    if (settle && !still()) bar.current.querySelector(`[data-key="${CSS.escape(settle.key)}"]`)?.animate([{ transform: `translateX(${settle.offset}px)` }, { transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.25,1,.5,1)' })
+  }, [order, bar])
+  function move(from, to, offset = 0) {
+    if (from === to) return
+    const next = keys.toSpliced(from, 1).toSpliced(to, 0, keys[from])
+    settling.current = offset ? { key: keys[from], offset } : null
+    onMove(next)
+  }
+  function slide(at) {
+    if (!drag) return 0
+    if (at === drag.from) return drag.dx
+    return drag.from < at && at <= drag.to ? -drag.step : drag.to <= at && at < drag.from ? drag.step : 0
+  }
+  function press(event, at) {
+    if (event.button !== 0 || event.target.closest('button, .board-look, .board-issue')) return
+    const element = event.currentTarget
+    const { clientX: x, clientY: y, pointerId } = event
+    const thumbs = bar.current.querySelectorAll('[data-key]')
+    const step = thumbs.length > 1 ? thumbs[1].offsetLeft - thumbs[0].offsetLeft : element.offsetWidth
+    let held = null
+    const lift = () => { clearTimeout(timer); held = { key: keys[at], from: at, to: at, dx: 0, step }; element.setPointerCapture(pointerId); setDrag(held) }
+    const timer = setTimeout(lift, HOLD)
+    const stop = new AbortController()
+    const end = kept => { clearTimeout(timer); stop.abort(); if (!held) return; setDrag(null); if (kept) move(held.from, held.to, (held.from - held.to) * step + held.dx) }
+    element.addEventListener('pointermove', next => {
+      if (!held) { if (Math.hypot(next.clientX - x, next.clientY - y) <= SLIP) return; lift() }
+      const dx = next.clientX - x
+      held = { ...held, dx, to: Math.max(0, Math.min(keys.length - 1, Math.round(at + dx / step))) }
+      setDrag(held)
+    }, { signal: stop.signal })
+    element.addEventListener('pointerup', () => end(true), { signal: stop.signal })
+    element.addEventListener('pointercancel', () => end(false), { signal: stop.signal })
+  }
+  function nudge(event, at) {
+    const to = event.altKey && event.target === event.currentTarget ? { ArrowLeft: at - 1, ArrowRight: at + 1 }[event.key] : undefined
+    if (to === undefined || to < 0 || to >= keys.length) return
+    event.preventDefault()
+    move(at, to)
+  }
+  return { drag, slide, press, nudge }
+}
+
+/** What is wrong with a reference for the model, under its picture. */
+function Issue({ issue, name, model, onRemove }) {
+  const { say } = useBoard()
+  const large = issue.reason === 'too_large'
+  const format = formatOf(issue.type)
+  return <div className="board-issue" onPointerDown={event => event.stopPropagation()}>
+    <b>{large ? say('inputTooLarge', { name, model }) : say('inputType', { name, type: format })}</b>
+    {large ? <>{issue.size > 0 && issue.limit > 0 && <i aria-hidden="true"><i style={{ width: issue.limit / issue.size * 100 + '%' }} /></i>}
+      <p>{issue.size > 0 && <span>{megabytes(issue.size)} MB {format}</span>}{issue.limit > 0 && <span>{say('inputLimit', { size: megabytes(issue.limit) })}</span>}</p></> : <p>{say('inputTypeHint', { model })}</p>}
+    <Button size="sm" onClick={onRemove}>{say('take')}</Button>
+  </div>
+}
+
+/**
+ * @param {object} props
+ * @param {object[]} props.references With `label`, the name each is shown under.
+ * @param {Map<string, object>} props.issues What is wrong, by link.
+ * @param {string} props.pinned The link whose problem held a press back: its card stays open.
+ */
+export function References({ references, issues, pinned, model, children }) {
+  const { document, actions, view, say } = useBoard()
+  const bar = useRef(null)
+  const reorder = useReorder(bar, references.map(item => item.edge), actions.orderReferences)
+  return <div ref={bar} className="board-references" data-dragging={reorder.drag ? '' : undefined}>
+    {references.map((item, at) => {
+      const issue = issues.get(item.edge)
+      const remove = () => document.remove([], [item.edge])
+      return <div key={item.edge} className="board-reference" data-key={item.edge} data-kind={item.kind} data-issue={issue ? '' : undefined} data-pinned={issue && pinned === item.edge ? '' : undefined} data-held={reorder.drag?.key === item.edge ? '' : undefined}
+        style={reorder.drag ? { transform: `translateX(${reorder.slide(at)}px)` } : undefined} tabIndex={0} role="group" aria-label={item.label} aria-description={references.length > 1 ? say('reorderHint') : undefined}
+        onPointerDown={event => reorder.press(event, at)} onKeyDown={event => reorder.nudge(event, at)}>
+        <Still item={item} />
+        <button type="button" className="board-reference-off" aria-label={say('takeReference', { name: item.label })} onClick={remove}><Icon name="close" size={10} /></button>
+        {issue && <span className="board-problem" role="img" aria-label={say('inputProblem')}>!</span>}
+        {issue && <Issue {...{ issue, model }} name={item.label} onRemove={remove} />}
+        <div className="board-look" data-kind={item.kind}>
+          {item.kind === 'text' ? <><b>{item.label}</b><p>{item.text.trim() || say('textEmpty')}</p></> : item.pending ? <p>{say('pendingReference')}</p> : item.kind === 'audio' ? <p>{item.label}</p> : <Still item={item} size={1024} />}
+          <Tooltip label={say('locate')}><button type="button" aria-label={say('locate')} onClick={() => view.get().ready.reveal([item.id])}><Icon name="locate" size={16} /></button></Tooltip>
+        </div>
+      </div>
+    })}
+    {children}
+  </div>
+}
+
+/**
+ * What can be cited or added, by name or by its number.
+ * @param {object} props
+ * @param {object[]} props.references What is linked already.
+ * @param {object[]} props.others Nodes of the canvas that could be linked, drawn like references.
+ * @param {(item: object) => void} props.onPick
+ */
+export function ReferenceList({ references, others, onPick, close, label }) {
+  const { say } = useBoard()
+  const [query, setQuery] = useState('')
+  const root = useRef(null)
+  const search = useRef(null)
+  useOutside(root, true, () => close(false))
+  useEffect(() => { search.current.focus({ preventScroll: true }) }, [])
+  const words = query.trim().toLowerCase()
+  const fits = (item, number) => !words || item.label.toLowerCase().includes(words) || String(number) === words || item.kind === 'text' && item.text.toLowerCase().includes(words)
+  const linked = references.map((item, index) => ({ item, number: index + 1 })).filter(({ item, number }) => fits(item, number))
+  const free = others.filter(item => fits(item, 0))
+  function key(event) {
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return }
+    const rows = [...root.current.querySelectorAll('[data-menu-row]')]
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
+    if (step) {
+      event.preventDefault()
+      const at = rows.indexOf(document.activeElement) + step
+      if (at < 0) search.current.focus(); else rows[Math.min(at, rows.length - 1)]?.focus()
+    } else if (event.key === 'Enter' && event.target === search.current && !event.nativeEvent.isComposing) { event.preventDefault(); rows[0]?.click() }
+  }
+  const row = (item, number) => <button key={item.id} type="button" className="board-row" data-menu-row="" onClick={() => onPick(item)}>
+    <span className="board-row-still"><Still item={item} /></span><span>{item.label}</span>{number && <small>{number}</small>}</button>
+  return <span ref={root} className="board-list-host" onKeyDown={key}><Sheet label={label} className="board-reference-list" rows>
+    <label className="board-search"><Icon name="search" size={16} /><input ref={search} value={query} placeholder={say(references.length ? 'pickReference' : 'searchNodes')} aria-label={say('searchNodes')} onChange={event => setQuery(event.target.value)} /></label>
+    <div className="board-list">
+      {linked.length > 0 && <p className="vora-menu-label">{say('linkedReferences')}</p>}{linked.map(({ item, number }) => row(item, number))}
+      {free.length > 0 && <p className="vora-menu-label">{say('onCanvas')}</p>}{free.map(item => row(item))}
+      {!linked.length && !free.length && <p className="board-none">{say(words ? 'referenceNone' : 'nothingToAdd')}</p>}
+    </div>
+  </Sheet></span>
+}

@@ -334,6 +334,14 @@ try {
     assert.equal(vora.last('/oauth/token').body.grant_type, 'refresh_token')
     assert.match(readFileSync(file('r'), 'utf8'), new RegExp(await a), 'the new tokens are kept')
 
+    const reads = () => vora.calls.filter(call => call.path === '/api/v1/credits/account').length
+    await session.get()
+    const before = reads()
+    await session.get()
+    assert.equal(reads(), before, 'read again only after a minute')
+    await Promise.all([session.get({ fresh: true }), session.get()])
+    assert.equal(reads(), before + 1, 'credits just spent are read at once, and a read that meets that one waits for it')
+
     clock += 120_000
     tokens.offline = true
     assert.equal((await quietly(() => session.get())).status, 'signed-in', 'an unreachable Vora keeps the user signed in')
@@ -380,7 +388,7 @@ try {
     assert.equal(cancelled.waiting, undefined); assert.ok(cancelled.methods, 'every signed-out answer carries the ways in')
     for (const result of [await handle('session/nope', {}), await handle('session/get', null), await handle('session/send-code', { email: 'x' })]) assert.deepEqual(Object.keys(result.error).sort(), ['code', 'details', 'message'], 'the envelope DSH validates: code, message, details')
     for (const endpoint of ['session/delete', 'toString', '__proto__', 'constructor']) assert.equal((await handle(endpoint, {})).error.code, 'unknown-endpoint', endpoint)
-    for (const [endpoint, payload] of [['session/get', null], ['session/get', []], ['session/get', 'x'], ['session/get', { force: true }], ['session/sign-in', { method: 'password' }], ['session/sign-in', { method: 'browser', provider: 'wechat' }], ['session/cancel', { now: 1 }]]) {
+    for (const [endpoint, payload] of [['session/get', null], ['session/get', []], ['session/get', 'x'], ['session/get', { force: true }], ['session/get', { fresh: true, force: true }], ['session/sign-in', { method: 'password' }], ['session/sign-in', { method: 'browser', provider: 'wechat' }], ['session/cancel', { now: 1 }]]) {
       assert.equal((await handle(endpoint, payload)).error.code, 'bad-request', `${endpoint} ${JSON.stringify(payload)}`)
     }
     const failing = createRpcHandler(new VoraSession({ file: file('g'), provider: { id: 'mock', signIn: async () => { throw new Error('token endpoint 500 /secret/path') } } }))

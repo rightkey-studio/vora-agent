@@ -24,6 +24,11 @@ Board.jsx（页面、画布名、询问） -> Flow.jsx（React Flow：拖动、�
 
 - [document.mjs](board/document.mjs) 不依赖 React。拖动中只调用 `show`，松手才用 `setNodes` 记录并排队保存；打开时编组自动贴合这类调整用 `adjust`，会保存，但不算用户的一步。
 - [model/](board/model/) 是从网页版搬来的计算，连同测试。改了存储格式或提交规则时，两边都要改。
+- 生成：[generate/Panel.jsx](board/generate/Panel.jsx)（输入面板）-> [generator.mjs](board/generator.mjs)（发出、重试、余额、报价） -> `canvas/board/generate`。能不能发由 [submission.mjs](board/model/submission.mjs) 先在页面里判断，后端再判断一次。
+- 一次点击只算一次生成：`generator.mjs` 按「节点 + 内容」记住 `clientToken`，存在 localStorage 里一天。结果不明（断网、超时）时沿用同一个，明确拒绝或成功后才换。改这里时必须保住这一条，否则会重复扣积分。
+- 余额由外层 `index.jsx` 从账号会话读（`session.refreshCredits`），不走画布的接口：界面令牌读余额会被拒绝。
+- 提示词编辑器 [generate/prompt.mjs](board/generate/prompt.mjs) 直接读写 `contenteditable`；引用是不可编辑的小块，对应一条连线，删掉连线后显示「已断开的引用」。
+- 生成记录 [generate/Records.jsx](board/generate/Records.jsx) 画在画布里、随画布缩放，和输入面板不同时出现。
 - 界面自己的状态（工具、菜单、正在改名的节点）放在 [store.mjs](board/store.mjs)，组件只订阅用到的部分。节点内容只在数据、选中和尺寸变化时重画。
 - [near.mjs](board/near.mjs) 只让视野附近的连线进入 React Flow。每一步拖动都会通知所有画出来的连线，1,428 条全画时拖动约 50 帧，这样之后约 80 帧。
 - 连线的端点由端口位置直接推算（`PORT_REACH`），改端口的命中范围时要一起改。

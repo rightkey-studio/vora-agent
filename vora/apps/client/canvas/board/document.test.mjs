@@ -244,3 +244,18 @@ test('a canvas is followed while it is open, and one left before it was read is 
   await opening
   assert.deepEqual(server.following, ['unfollow'])
 })
+
+test('A generation just made is on its node at once, is the one shown, and is saved', async () => {
+  const server = vora({ nodes: [{ id: 'g', type: 'generate', position: { x: 0, y: 0 }, data: { generation_ids: ['old'], selected: 'f' } }] })
+  server.runs.set('old', { generation_id: 'old', status: 'succeeded', images: [{ file_id: 'f' }] })
+  const { page } = await open(server)
+  await settle()
+  server.runs.set('new', { generation_id: 'new', status: 'queued', images: [] })
+  page.adopt('g', { generation_id: 'new', status: 'queued', images: [] })
+  assert.deepEqual([page.node('g').data.tasks.map(task => task.status), page.node('g').data.selected], [['succeeded', 'queued'], undefined])
+  // The same answer again, after one was lost, changes nothing.
+  page.adopt('g', { generation_id: 'new', status: 'queued', images: [] })
+  await pause()
+  assert.deepEqual(server.board.nodes[0].data.generation_ids, ['old', 'new'])
+  await page.close()
+})

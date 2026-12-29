@@ -8,6 +8,7 @@ import { createActions } from './actions.mjs'
 import { BoardContext, usePart } from './context.jsx'
 import { createDocument } from './document.mjs'
 import { Flow } from './Flow.jsx'
+import { createGenerator } from './generator.mjs'
 import { generationNodeName, isToolType } from './model/nodes.mjs'
 import { isVideoGen } from './model/video.mjs'
 import { createPreferences, createStore } from './store.mjs'
@@ -40,32 +41,45 @@ const namer = say => (node, own = false) => {
   return typeof data.title === 'string' && data.title.trim() || (own ? '' : say(kind))
 }
 
-/** @param {{ canvasId: string, lang: 'zh' | 'en', visible: boolean, rename: (name: string) => Promise<void>, back: () => void }} props */
-export default function Board({ canvasId, lang, visible, rename, back }) {
+/** @param {{ canvasId: string, lang: 'zh' | 'en', visible: boolean, balance: () => Promise<number | null>, rename: (name: string) => Promise<void>, back: () => void }} props `balance` reads the account's credits now. */
+export default function Board({ canvasId, lang, visible, balance, rename, back }) {
   const notify = useToast()
   const [question, setQuestion] = useState(null)
   const board = useMemo(() => {
     const words = speaker(lang)
     const say = (kind, values) => notify(words(kind, values))
-    const view = createStore({ tool: 'select', hidden: false, target: null, flashes: {}, guides: [], renaming: null, writing: null, menu: null, ready: null })
+    const view = createStore({ tool: 'select', hidden: false, target: null, flashes: {}, guides: [], renaming: null, writing: null, menu: null, press: null, records: null, ready: null })
     const nameOf = namer(words)
-    const document = createDocument({ canvasId, untitled: words('textNode'), request, notify: say, view: () => view.get().ready?.viewport() ?? null, still })
+    // A run that failed has given its credits back.
+    const document = createDocument({ canvasId, untitled: words('textNode'), request, notify: say, view: () => view.get().ready?.viewport() ?? null, still, ended: () => void generator.credits() })
+    const generator = createGenerator({ document, request, balance, label: n => words('pictureNumber', { n }) })
+    /** Opens where credits or a membership are bought. */
+    const account = place => void request('desktop/canvas/account', { place }).catch(() => say('accountFailed'))
     const actions = createActions({ document, view, preferences, nameOf, say, ask: setQuestion, center: () => view.get().ready.center(), reveal: ids => view.get().ready?.reveal(ids) })
-    return { document, actions, view, preferences, nameOf, say: words, openMenu: (at, link) => view.get().ready.openMenu(at, link),
+    return { document, actions, generator, account, lang, view, preferences, nameOf, say: words, openMenu: (at, link) => view.get().ready.openMenu(at, link),
       minutes(ms) { const seconds = Math.floor(ms / 1000); return text[lang].minutes(Math.floor(seconds / 60), seconds % 60) },
+      copyWords: words => navigator.clipboard.writeText(words).then(() => say('copied'), () => say('copyFailed')),
       copyNodes: () => navigator.clipboard.writeText(actions.copy()).catch(() => say('copyFailed')) }
-  }, [canvasId, lang, notify])
-  const { document, view, actions, say } = board
+  }, [canvasId, lang, notify, balance])
+  const { document, view, actions, generator, say } = board
   useEffect(() => {
     answerLeaving()
-    open.add(document)
+    const leaving = { async flush() { await generator.idle(); await document.flush() } }
+    open.add(leaving)
     const stop = window.vora.subscribe(event => { if (event.type === 'canvas.board') document.receive(event) })
     void document.open()
     return () => {
-      const done = () => { open.delete(document); stop() }
-      document.close().then(done, done)
+      const done = () => { open.delete(leaving); stop() }
+      generator.idle().then(() => document.close()).then(done, done)
     }
-  }, [document])
+  }, [document, generator])
+  // Credits and memberships are bought in a browser: what they change is read again on the way back.
+  useEffect(() => {
+    if (!visible) return
+    const back = () => { generator.forgetPrices(); void generator.credits(); void document.readModels(5000) }
+    addEventListener('focus', back)
+    return () => removeEventListener('focus', back)
+  }, [visible, document, generator])
   const phase = usePart(document, state => state.phase)
   const writing = usePart(view, state => state.writing)
   const closeWriter = useCallback(() => view.set({ writing: null }), [view])

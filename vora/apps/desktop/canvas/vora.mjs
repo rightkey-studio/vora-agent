@@ -7,6 +7,9 @@ const TIMEOUT_MS = 15_000
 const reasons = { 23005: 'version-conflict', 23009: 'invalid-reference', 23010: 'too-large', 23013: 'group-running' }
 const refusals = { 413: 'too-large', 400: 'invalid-argument', 401: 'signed-out', 403: 'access-denied', 404: 'not-found', 409: 'version-conflict' }
 
+/** Where credits are bought and a membership is taken on the website. */
+export const accountAddress = (place, origin = voraOrigin()) => new URL(place === 'plans' ? '/account/membership' : '/account/bills', origin).href
+
 /** Where a canvas opens on the website. */
 export const canvasAddress = (projectId, canvasId, origin = voraOrigin()) => new URL(`/projects/${encodeURIComponent(projectId)}/canvases/${encodeURIComponent(canvasId)}`, origin).href
 
@@ -17,7 +20,8 @@ export const canvasAddress = (projectId, canvasId, origin = voraOrigin()) => new
  * @param {typeof globalThis.fetch} [options.fetch] Transport, replaced in tests.
  * @returns {{ owner(): string, request(path: string, options?: object): Promise<object>,
  *   stream(path: string, options: { signal: AbortSignal }): Promise<ReadableStream<Uint8Array>> }} `owner` is the signed-in
- *   account; `request` returns the answer's data; `stream` the body of an event stream, open until `signal`. All throw coded
+ *   account; `request` returns the answer's data, and what Vora refused carries `refused` (status, code, message), which stays in
+ *   this process; `stream` the body of an event stream, open until `signal`. All throw coded
  *   failures without addresses or tokens.
  */
 export function createVora({ account, origin = voraOrigin(), fetch = globalThis.fetch }) {
@@ -34,9 +38,9 @@ export function createVora({ account, origin = voraOrigin(), fetch = globalThis.
 
   const refusal = (status, answer) => reasons[answer?.code] ?? refusals[status] ?? 'vora-unavailable'
 
-  async function request(path, { method = 'GET', body, signal } = {}) {
+  async function request(path, { method = 'GET', body, signal, timeout = TIMEOUT_MS } = {}) {
     const authorization = await credential()
-    const timer = AbortSignal.timeout(TIMEOUT_MS)
+    const timer = AbortSignal.timeout(timeout)
     let status, answer
     try {
       const response = await fetch(origin + '/api/v1/vora' + path, {
@@ -52,7 +56,7 @@ export function createVora({ account, origin = voraOrigin(), fetch = globalThis.
       throw failure(status ? 'vora-unavailable' : 'offline')
     }
     if (status === 200 && answer?.code === 0) return answer.data ?? {}
-    throw failure(refusal(status, answer))
+    throw Object.assign(failure(refusal(status, answer)), { refused: { status, code: answer?.code, message: typeof answer?.message === 'string' ? answer.message : '' } })
   }
 
   async function stream(path, { signal }) {

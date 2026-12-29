@@ -17,6 +17,9 @@ const marks = value => Array.isArray(value) && value.length <= 10_000 && value.e
 const words = limit => value => typeof value === 'string' && value.length <= limit
 const revision = value => Number.isSafeInteger(value) && value >= 0
 const operations = value => Array.isArray(value) && value.length > 0 && value.every(item => record(item) && typeof item.op === 'string')
+const settings = value => record(value) && Object.keys(value).length <= 100 && Object.values(value).every(words(4000))
+const some = (limit, check) => value => Array.isArray(value) && value.length <= limit && value.every(check)
+const count = limit => value => Number.isInteger(value) && value >= 0 && value <= limit
 const viewport = shape({ x: Number.isFinite, y: Number.isFinite, zoom: value => Number.isFinite(value) && value > 0 })
 const caseKind = choice('image', 'video')
 const stream = shape({ streamId: value => typeof value === 'string' && /^[a-f0-9]{32}$/u.test(value) })
@@ -63,6 +66,11 @@ export const canvasOperations = {
   'canvas/board/follow': shape({ canvasId: id, after: revision }),
   'canvas/board/unfollow': shape({ canvasId: id }),
   'canvas/board/settled': shape(),
+  'canvas/board/quote': shape({ model: mark, parameters: settings, references: count(100) }),
+  'canvas/board/generate': shape({ canvasId: id, projectId: id, nodeId: mark, clientToken: id, model: mark, prompt: words(200_000), parameters: settings,
+    images: some(100, shape({ kind: choice('upload', 'generation'), id }, { generationId: id })) }),
+  'canvas/board/retry': shape({ generationId: id, slot: count(100), clientToken: id }),
+  'canvas/board/facts': shape({ files: some(100, shape({ kind: choice('upload', 'generation'), id })) }),
   'canvas/files/list': shape({}, { type: choice('image', 'gif', 'video', 'audio', 'text'), projectId: id, keyword, cursor }),
   'canvas/texts/read': shape({ textId: id }),
   'canvas/folders/list': shape(),
@@ -96,6 +104,10 @@ export const canvasExamples = {
   'canvas/board/follow': { canvasId: 'c1', after: 4 },
   'canvas/board/unfollow': { canvasId: 'c1' },
   'canvas/board/settled': {},
+  'canvas/board/quote': { model: 'image-1', parameters: { n: '2' }, references: 1 },
+  'canvas/board/generate': { canvasId: 'c1', projectId: 'p1', nodeId: 'n1', clientToken: 'token', model: 'image-1', prompt: '一只猫', parameters: { n: '1' }, images: [{ kind: 'generation', id: 'f1', generationId: 'g1' }] },
+  'canvas/board/retry': { generationId: 'g1', slot: 0, clientToken: 'token' },
+  'canvas/board/facts': { files: [{ kind: 'upload', id: 'u1' }] },
   'canvas/files/list': { type: 'image', keyword: '侧光' },
   'canvas/texts/read': { textId: 't1' },
   'canvas/folders/list': {},

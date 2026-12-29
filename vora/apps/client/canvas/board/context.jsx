@@ -2,8 +2,8 @@
 import { createContext, useContext, useSyncExternalStore } from 'react'
 
 /**
- * @type {React.Context<{ document: object, actions: object, view: object, preferences: object, say: (kind: string, values?: object) => string,
- *   nameOf: (node: object) => string, openMenu: (at: { x: number, y: number }, link?: object) => void }>}
+ * @type {React.Context<{ document: object, actions: object, generator: object, account: (place: 'credits' | 'plans') => void, lang: 'zh' | 'en', view: object, preferences: object, say: (kind: string, values?: object) => string,
+ *   nameOf: (node: object) => string, copyWords: (words: string) => void, openMenu: (at: { x: number, y: number }, link?: object) => void }>}
  */
 export const BoardContext = createContext(null)
 export const useBoard = () => useContext(BoardContext)

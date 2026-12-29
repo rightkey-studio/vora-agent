@@ -22,6 +22,13 @@ import { text } from './text.mjs'
 import './canvas.css'
 import './home.css'
 
+/** The account's credits now. The Host holds the token that reads them; the interface token a canvas works with is refused. */
+async function balance() {
+  await session.refreshCredits()
+  const credits = session.getSnapshot().session?.credits
+  return Number.isFinite(credits) ? credits : null
+}
+
 const projects = createProjects(window.vora.request)
 /** What is typed and attached on 新建画布: kept while another page is open, and filled from 资产 beside it. */
 const draft = {
@@ -257,7 +264,7 @@ function Page({ lang, place, labels, visible, ...shell }) {
   const header = <header className="content-band"><h1>{title}</h1></header>
   const page = place.kind === 'home' ? <AvatarCache.Provider value={avatars}><Home {...{ lang, state, actions, visible, kept }} {...shell} /></AvatarCache.Provider>
     : stop ? <>{header}<div className="share-stage canvas-blank"><p>{stop.page ?? stop.say}</p><Button onClick={stop.act}>{stop.does}</Button></div></>
-    : place.kind === 'canvas' ? <Board key={place.canvasId} canvasId={place.canvasId} {...{ lang, visible }} rename={name => projects.renameCanvas(place.projectId, place.canvasId, name)} back={() => shell.go({ kind: 'all' })} />
+    : place.kind === 'canvas' ? <Board key={place.canvasId} canvasId={place.canvasId} {...{ lang, visible, balance }} rename={name => projects.renameCanvas(place.projectId, place.canvasId, name)} back={() => shell.go({ kind: 'all' })} />
     : place.kind === 'all' ? <AllProjects {...{ state, actions, labels }} />
     : !account && <>{header}<div className="share-stage" /></>
   return <>

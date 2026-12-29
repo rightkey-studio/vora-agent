@@ -2,6 +2,7 @@
 import { boardTidyLayout, duplicateNodes, estimatedHeight, freeRow, freeSpot, groupTidyLayout, markLayout, spotChanges } from './model/graph.mjs'
 import { absolute, besideAnchor, groupable, groupNodes, intoGroup, isGroup, settleGroups, ungroupNodes, withMembers } from './model/groups.mjs'
 import { present } from './model/marks.mjs'
+import { reorderEdges } from './model/edges.mjs'
 import { isToolType, nodeId } from './model/nodes.mjs'
 import { pixelScale } from './model/scale.mjs'
 import { admit, edgeOf } from './links.mjs'
@@ -226,6 +227,26 @@ export function createActions({ document, view, preferences, center, reveal, nam
     canPaste: () => held !== null,
     canLink: (source, target) => !admit(document.node(source), document.node(target), board()).refusal,
     addNode: (kind, link) => place([fresh[kind]()], link)[0],
+    /** One picture of a generation as a node of its own, below the node that made it. The selection stays, so that several can be taken. */
+    takeOut(id, asset, image) {
+      const node = document.node(id)
+      const at = absolute(document.nodes).get(id)
+      const picture = { id: nodeId('n'), type: 'media', data: { title: node.data.title || '', asset, width: image.width, height: image.height, ...(image.content_type === 'image/gif' && { gif: true }) } }
+      const height = image.width > 0 && image.height > 0 ? Math.round(NODE_WIDTH * image.height / image.width) : NODE_WIDTH
+      const position = freeSpot({ x: at.x, y: at.y + sizeOf(node).h + BESIDE }, { width: NODE_WIDTH, height }, document.nodes.filter(item => !item.parentId && present(item)), { width: NODE_WIDTH })
+      document.add({ nodes: [{ ...picture, position }], keepSelection: true })
+      say('takenOut')
+    },
+    /** Sets the order a node reads its references in. */
+    orderReferences: ids => document.setEdges(edges => reorderEdges(edges, ids)),
+    /** A setting tied to an option of the group: the other nodes tied to it follow. */
+    shareParameter(id, name, value) {
+      const { parentId, data } = document.node(id)
+      const key = data.bind?.[name]
+      if (!parentId || !key) return
+      document.setNodes(nodes => nodes.map(node => node.id !== id && node.parentId === parentId && node.type === 'generate' && node.data.bind?.[name] === key && node.data.draft
+        ? { ...node, data: { ...node.data, draft: { ...node.data.draft, parameters: { ...node.data.draft.parameters, [name]: value } } } } : node))
+    },
     settle: ids => document.setNodes(nodes => settleGroups(nodes, ids)),
     rename(id, title) {
       const node = document.node(id)

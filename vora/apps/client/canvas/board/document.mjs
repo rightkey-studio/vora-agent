@@ -58,8 +58,9 @@ const pageChange = change => change.node ? { ...change, node: nodeIn(change.node
  * @param {(kind: string, values?: object) => void} options.notify Says something to the user by its name in the texts.
  * @param {() => { x: number, y: number, zoom: number } | null} options.view Where the board is looked at, saved along with a change.
  * @param {() => boolean} [options.still] Whether motion is off.
+ * @param {() => void} [options.ended] A generation the page watched came to its end, well or not.
  */
-export function createDocument({ canvasId, untitled, request, notify, view, still = () => false }) {
+export function createDocument({ canvasId, untitled, request, notify, view, still = () => false, ended }) {
   let state = { phase: 'loading', code: null, canvas: null, viewport: null, nodes: [], edges: [], save: 'saved', undo: false, redo: false, settings: null }
   const listeners = new Set()
   const timers = new Set()
@@ -263,6 +264,7 @@ export function createDocument({ canvasId, untitled, request, notify, view, stil
     show(dress) { set({ nodes: state.nodes.map(dress) }) },
     // A finished generation has written the words of its text node on the server.
     finished(ids) { texts.reread(ids) },
+    ended,
     later, live: () => live,
   })
   const texts = createTexts({
@@ -382,6 +384,23 @@ export function createDocument({ canvasId, untitled, request, notify, view, stil
     notify(direction < 0 ? 'undone' : 'redone', { kind: taken.entry.kind, count: taken.entry.count })
   }
 
+  let modelsAt = 0
+  /** The models and what this account may use change while a canvas is open: a copy older than `age` is read again. What was read stays in use while it cannot be. */
+  async function readModels(age = 60_000) {
+    if (state.settings && Date.now() - modelsAt < age) return
+    modelsAt = Date.now()
+    try {
+      const { settings } = await request('canvas/board/models', {})
+      if (live) set({ settings, settingsFailed: false })
+    } catch { if (live && !state.settings) set({ settingsFailed: true }) }
+  }
+  /** Puts a generation just made on its node. The newest one is what the node shows. */
+  function adopt(id, task) {
+    results.take(task)
+    setNodes(old => old.map(node => node.id !== id ? node : results.dress({ ...node, data: { ...node.data,
+      generation_ids: [...(node.data.generation_ids ?? []).filter(item => item !== task.generation_id), task.generation_id], selected: undefined } })))
+    results.follow()
+  }
   const updateData = (id, patch) => setNodes(old => old.map(node => node.id === id ? { ...node, data: { ...node.data, ...patch } } : node))
 
   return {
@@ -393,13 +412,13 @@ export function createDocument({ canvasId, untitled, request, notify, view, stil
     node: id => state.nodes.find(node => node.id === id),
     get moving() { return Boolean(gliding) },
     open: () => {
-      request('canvas/board/models', {}).then(({ settings }) => { if (live) set({ settings }) }, () => { /* Links into a video node then follow the default limits. */ })
+      void readModels()
       return enqueue(() => load({}))
     },
     reload: () => { set({ phase: 'loading' }); return enqueue(() => load({})) },
     /** Shown only: selecting and measuring change nothing in the canvas. */
     show(nodes, edges = state.edges) { if (nodes !== state.nodes || edges !== state.edges) set({ nodes, edges }) },
-    setNodes, setEdges, adjust, updateData, select, add, remove, glide, travel, commit,
+    setNodes, setEdges, adjust, updateData, adopt, readModels, select, add, remove, glide, travel, commit,
     editText: texts.edit,
     /** Writes what is due now; also what 重试 does. Settles once everything asked so far has been answered. */
     async flush() {

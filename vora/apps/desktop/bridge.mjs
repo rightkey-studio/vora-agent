@@ -7,7 +7,7 @@ import { createUserTerminals } from './user-terminal.mjs'
 import { createReplyFiles } from '../../packages/runtime-adapter/reply-files.mjs'
 import { localAddress, publicAddress, webLink } from '../../packages/client-api/addresses.mjs'
 import { createPreview } from './preview.mjs'
-import { canvasAddress } from './canvas/vora.mjs'
+import { accountAddress, canvasAddress } from './canvas/vora.mjs'
 import { ApiError } from '../../packages/client-api/index.mjs'
 import { failure, ownsFrame } from './security.mjs'
 
@@ -77,6 +77,12 @@ export function createBridge({ window, workspace, supervisor, canvas, sites, run
         const { projectId, canvasId } = payload
         if (Object.keys(payload).length !== 2 || !identifier(projectId) || !identifier(canvasId)) reject('invalid-argument')
         await (await import('electron')).shell.openExternal(canvasAddress(projectId, canvasId))
+        return true
+      }
+      case 'desktop/canvas/account': {
+        const { place } = payload
+        if (Object.keys(payload).length !== 1 || !['credits', 'plans'].includes(place)) reject('invalid-argument')
+        await (await import('electron')).shell.openExternal(accountAddress(place))
         return true
       }
       case 'desktop/window/size':

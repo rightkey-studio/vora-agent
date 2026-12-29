@@ -12,10 +12,11 @@ const idsOf = node => (isToolType(node.type) ? node.data?.task_ids : node.type =
  * @param {() => object[]} options.nodes Nodes of the board now.
  * @param {(dress: (node: object) => object) => void} options.show Puts what was read on the nodes. It is never saved.
  * @param {(nodeIds: string[]) => void} options.finished Nodes with a run that ended well while it was watched.
+ * @param {() => void} [options.ended] A watched run came to its end, well or not.
  * @param {(run: () => void, delay: number) => any} options.later
  * @param {() => boolean} options.live
  */
-export function createResults({ request, nodes, show, finished, later, live }) {
+export function createResults({ request, nodes, show, finished, ended = () => {}, later, live }) {
   const made = new Map()
   const worked = new Map()
   // Asked for and not answered: these no longer exist.
@@ -58,14 +59,16 @@ export function createResults({ request, nodes, show, finished, later, live }) {
       const answer = await request('canvas/board/results', { generations: [...ask.generations], tasks: [...ask.tasks] })
       if (!live()) return
       const done = new Set()
+      const over = answer.generations.some(task => activeStatuses.has(made.get(task.generation_id)?.status) && !activeStatuses.has(task.status))
       for (const task of answer.generations) if (recordTask(made, task)) done.add(task.generation_id)
       for (const task of answer.tasks) worked.set(task.id, task)
       for (const id of ask.generations) if (!made.has(id)) missing.add(id)
       for (const id of ask.tasks) if (!worked.has(id)) missing.add(id)
       wait = POLL
       show(dress)
-      const ended = nodes().filter(node => idsOf(node).some(id => done.has(id))).map(node => node.id)
-      if (ended.length) finished(ended)
+      const fresh = nodes().filter(node => idsOf(node).some(id => done.has(id))).map(node => node.id)
+      if (fresh.length) finished(fresh)
+      if (over) ended()
     } catch { wait = Math.min(SLOWEST, wait * 2) }
     finally { busy = false }
     if (!live()) return
@@ -75,6 +78,8 @@ export function createResults({ request, nodes, show, finished, later, live }) {
 
   return {
     dress,
+    /** A generation just made: its node shows it before it is first asked for. */
+    take(task) { if (!made.has(task.generation_id)) made.set(task.generation_id, task) },
     /** Reads what is not known yet at once, and keeps asking while something runs. */
     follow() {
       if (busy || !live()) return

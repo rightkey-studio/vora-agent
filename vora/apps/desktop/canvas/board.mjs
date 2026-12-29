@@ -1,4 +1,5 @@
 /** Operations of an open canvas: read it, write what the user changed and follow what others change. */
+import { createGenerations } from './generate.mjs'
 import { followCanvas } from './stream.mjs'
 
 const LOOKUP = 100
@@ -9,9 +10,9 @@ const path = value => encodeURIComponent(value)
 const pick = (dto, ...names) => Object.fromEntries(names.filter(name => dto?.[name] !== undefined && dto[name] !== null).map(name => [name, dto[name]]))
 
 const generation = dto => ({
-  ...pick(dto, 'generation_id', 'status', 'stage', 'error_code', 'model', 'retry_of', 'retry_slot', 'text', 'created_at', 'started_at', 'completed_at', 'duration_ms'),
-  input: pick(dto.input, 'n', 'mode', 'parameters'),
-  images: list(dto.images).map(image => pick(image, 'file_id', 'content_type', 'width', 'height', 'slot', 'duration_ms')),
+  ...pick(dto, 'generation_id', 'status', 'stage', 'error_code', 'model', 'retry_of', 'retry_slot', 'text', 'created_at', 'started_at', 'completed_at', 'duration_ms', 'attempts'),
+  input: pick(dto.input, 'n', 'mode', 'parameters', 'prompt'),
+  images: list(dto.images).map(image => pick(image, 'file_id', 'content_type', 'width', 'height', 'slot', 'duration_ms', 'size_bytes')),
   failures: list(dto.failures).map(failure => pick(failure, 'slot', 'error_code')),
 })
 const task = dto => ({
@@ -42,6 +43,7 @@ export function createBoard({ vora, canvas, emit, follow, settle: patience = SET
   }
 
   const actions = {
+    ...createGenerations({ vora, generation }),
     // Nodes and links go to the page as they are stored: it has to write back what it does not know. They name files, never addresses.
     async 'board/read'({ canvasId }, signal) {
       opened = true
@@ -65,7 +67,7 @@ export function createBoard({ vora, canvas, emit, follow, settle: patience = SET
       return { generations: made.map(generation), tasks: worked.map(task) }
     },
     async 'board/models'(_, signal) {
-      return { settings: pick((await vora.request('/generation-settings', { signal })).settings, 'capabilities', 'retired_models') }
+      return { settings: pick((await vora.request('/generation-settings', { signal })).settings, 'capabilities', 'retired_models', 'enabled', 'paused', 'model', 'max_references') }
     },
     // The words of a text node live in the library. Its token follows from the node, so asking again makes no second one.
     async 'board/text'({ canvasId, nodeId, title, body }, signal) {

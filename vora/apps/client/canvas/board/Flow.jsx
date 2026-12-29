@@ -15,10 +15,13 @@ import { EXITING, present } from './model/marks.mjs'
 import { isToolType } from './model/nodes.mjs'
 import { sizedNodes, unsizedChanges } from './model/scale.mjs'
 import { createNodeContent, readView, writeView } from './model/state.mjs'
-import { edgeLive, videoModes } from './model/video.mjs'
+import { edgeLive, isVideoGen, videoModes } from './model/video.mjs'
 import { MAX_ZOOM, MIN_ZOOM, viewWriter, wheelDevice, wheelFrames } from './model/wheel.mjs'
 import { areaOf, covers, nearEdges } from './near.mjs'
 import { nodeTypes, UNKNOWN } from './nodes.jsx'
+import { Panel } from './generate/Panel.jsx'
+import { Records } from './generate/Records.jsx'
+import './generate/generate.css'
 import { addItems, Toolbar } from './Toolbar.jsx'
 
 const edgeTypes = { default: BoardEdge }
@@ -28,6 +31,7 @@ const TILT = 7
 const FOCUS_PADDING = .15
 const pointerHabits = { wheel: 'zoom', trackpad: 'pan', zoomSpeed: 5, panSpeed: 5 }
 const typing = element => element instanceof Element && Boolean(element.closest('input, textarea, [contenteditable="true"]'))
+const inPanel = element => element instanceof Element && Boolean(element.closest('.board-editor'))
 const covered = () => Boolean(document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]'))
 const boxOf = node => ({ w: node.measured?.width ?? node.width ?? NODE_WIDTH, h: node.measured?.height ?? node.height ?? estimatedHeight(node, NODE_WIDTH) })
 const close = (a, b) => a && Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1 && Math.abs(a.zoom - b.zoom) < .001
@@ -204,6 +208,12 @@ export function Flow({ visible, canvasId }) {
   const single = chosen.length === 1 ? chosen[0] : null
   const can = { group: ids.length > 1 && !groupable(nodes, ids), ungroup: chosen.some(isGroup) }
 
+  const records = usePart(view, state => state.records)
+  const reading = records !== null && single?.id === records
+  useEffect(() => { if (records && !reading) view.set({ records: null }) }, [records, reading, view])
+  const below = !single || reading || tool !== 'select' ? null : single.type === 'generate' && !isVideoGen(single) ? <Panel key={single.id} id={single.id} />
+    : (single.type === 'generate' || isToolType(single.type)) && !(single.data.generation_ids ?? single.data.task_ids)?.length ? <p className="board-later">{say(isToolType(single.type) ? 'toolLater' : 'videoLater')}</p> : null
+
   // --- Looking around ---
 
   const motion = duration => ({ duration: still() ? 0 : duration })
@@ -340,6 +350,7 @@ export function Flow({ visible, canvasId }) {
     all: () => board.select(nodes.filter(present).map(node => node.id)), duplicate: () => actions.duplicate(), group: () => actions.group(), ungroup: () => actions.ungroup(),
     tidy: () => actions.tidy(), tidyMarks: () => actions.tidy({ byMark: true }), snap: () => preferences.set({ snap: !preferences.get().snap }),
     zoomIn: () => void flow.zoomIn(motion(150)), zoomOut: () => void flow.zoomOut(motion(150)), zoomReset: () => void flow.zoomTo(1, motion(150)), fit,
+    generate: () => void view.get().press?.(),
     fitChosen() { if (ids.length) view.get().ready.reveal(ids) },
   }
   const latest = useRef(null)
@@ -349,8 +360,11 @@ export function Flow({ visible, canvasId }) {
     const loosen = event => { free.current = event.metaKey || event.ctrlKey }
     function key(event) {
       loosen(event)
-      if (event.defaultPrevented || event.isComposing || typing(event.target) || covered()) return
-      const act = latest.current[commandOf(event)]
+      if (event.defaultPrevented || event.isComposing) return
+      const command = commandOf(event)
+      // The panel under a node keeps its keys, but for the one that generates.
+      if (inPanel(event.target) ? command !== 'generate' : typing(event.target) || covered()) return
+      const act = latest.current[command]
       // Copying and pasting are the clipboard's own events.
       if (!act) return
       event.preventDefault()
@@ -419,6 +433,8 @@ export function Flow({ visible, canvasId }) {
       proOptions={{ hideAttribution: true }}>
       <Background gap={20} size={1.2} color="var(--vora-line)" />
       <NodeToolbar nodeId={ids} isVisible={ids.length > 0 && !dragging} position={Position.Top} offset={36}><Actions {...{ ids, single }} items={can} /></NodeToolbar>
+      {below && <NodeToolbar nodeId={single.id} isVisible={!dragging} position={Position.Bottom} offset={12}>{below}</NodeToolbar>}
+      {reading && !dragging && <Records key={records} id={records} />}
       <Guides />
       {ids.length > 1 && !dragging && tool === 'select' && <SelectionLink ids={ids} bounds={actions.bounds(ids)} onHover={sharedHover} onDrop={sharedDrop} onMenu={sharedMenu} />}
     </ReactFlow>

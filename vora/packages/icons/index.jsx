@@ -4,7 +4,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import {
   AddCircleIcon, AiMagicIcon, Archive03Icon, HelpCircleIcon, BubbleChatIcon, FolderAddIcon, HistoryIcon, MapsIcon, PaintBoardIcon, PuzzleIcon, SparklesIcon,
   Clock01Icon, Folder01Icon, FolderOpenIcon, PlusSignIcon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon,
-  ArrowRight01Icon, ArrowUp02Icon, Cancel01Icon, ArrowExpand01Icon, ArrowShrink01Icon, Attachment01Icon, Mic01Icon, Link01Icon,
+  ArrowRight01Icon, ArrowUp02Icon, Cancel01Icon, CenterFocusIcon, ArrowExpand01Icon, ArrowShrink01Icon, Attachment01Icon, Mic01Icon, Link01Icon,
   Message01Icon, MoreHorizontalIcon, PanelLeftIcon, PanelRightIcon, ArrowReloadHorizontalIcon,
   Search01Icon, Settings02Icon, StopIcon, ThumbsDownIcon, ThumbsUpIcon, Tick02Icon, ArrowTurnBackwardIcon, Wrench01Icon,
   Call02Icon, Login03Icon, Logout03Icon, MicOff01Icon, UserIcon, UserAccountIcon, PencilEdit02Icon, UngroupItemsIcon, CopyPlusIcon, BrainIcon, Upload02Icon, SlidersHorizontalIcon, ComputerTerminal01Icon, Globe02Icon, CheckListIcon,
@@ -30,7 +30,7 @@ const glyphs = {
   addCircle: AddCircleIcon, model: AiMagicIcon, archive: Archive03Icon, help: HelpCircleIcon, chat: BubbleChatIcon, folderAdd: FolderAddIcon, history: HistoryIcon, maps: MapsIcon,
   paint: PaintBoardIcon, puzzle: PuzzleIcon, smile: SmileIcon, shirt: TShirtIcon, eye: ViewIcon, sparkles: SparklesIcon,
   schedule: Clock01Icon, tasks: CheckListIcon, folder: Folder01Icon, folderOpen: FolderOpenIcon, panelLeft: PanelLeftIcon, panelRight: PanelRightIcon, settings: Settings02Icon, message: Message01Icon,
-  link: Link01Icon, openOutside: LinkSquare02Icon, pip: PictureInPictureOnIcon, more: MoreHorizontalIcon, close: Cancel01Icon, expand: ArrowExpand01Icon, arrowUp: ArrowUp02Icon,
+  link: Link01Icon, openOutside: LinkSquare02Icon, pip: PictureInPictureOnIcon, more: MoreHorizontalIcon, close: Cancel01Icon, locate: CenterFocusIcon, expand: ArrowExpand01Icon, arrowUp: ArrowUp02Icon,
   arrowDown: ArrowDown02Icon, chevronLeft: ArrowLeft01Icon, chevronRight: ArrowRight01Icon, chevronDown: ArrowDown01Icon,
   check: Tick02Icon, alert: AlertCircleIcon, refresh: ArrowReloadHorizontalIcon, undo: ArrowTurnBackwardIcon, plus: PlusSignIcon, stop: StopIcon,
   play: PlaySolid, pause: PauseSolid, thumbUp: ThumbsUpIcon, thumbDown: ThumbsDownIcon,

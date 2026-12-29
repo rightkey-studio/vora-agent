@@ -181,7 +181,7 @@ const validators = {
   'partners/engines/codex/disconnect': empty,
   'partners/engines/codex/own-config': shape({ enabled: booleanFlag }),
   'account/avatar': shape({ ticket: value => typeof value === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u.test(value) }),
-  'account/session/get': empty,
+  'account/session/get': shape({}, { fresh: booleanFlag }),
   'account/session/send-code': shape({ email: id }),
   'account/session/sign-in': value => shape({ method: v => v === 'email', email: id, code: id })(value) || shape({ method: v => v === 'browser' }, { provider: id })(value),
   'account/session/skip': empty,

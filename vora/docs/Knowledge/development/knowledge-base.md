@@ -3791,3 +3791,18 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 同一份登录只认原来的来源地址，经本机代理换端口会在授权最后一步失败。要模拟断网，启动时加 `--inspect`，把主进程的 `globalThis[Symbol.for('undici.globalDispatcher.1')]` 换成总是报错的分发器，并销毁原来的；恢复时换回新的 `Agent`。这个属性只能赋值，不能重新定义。
 - 在 git worktree 里打包：从主目录克隆 `.build/independent/mac-arm64` 下的 `runtime` 和 `engine`，并设 `NODE_PATH=<主目录>/apps/desktop/node_modules`，否则找不到 electron-builder。打包输出接管道时要单独看退出码。
 - 配合 `--use-mock-keychain` 和单独的 `VORA_INDEPENDENT_HOME`，不弹钥匙串，也不碰日常数据。
+
+## KB-399：替身会盖住权限问题，花积分的接口要用「一定被拒绝」的请求核对
+
+- 适用：客户端新接一个 Vora 接口，尤其是不能真的调用的接口（生成、重试）。
+- 现象：画布的积分余额在测试页里正常，在真实应用里读不到。后端按令牌分了两份名单：界面令牌（`vui_at_`）只能调画布接口，账户、积分、订阅只认 MCP 令牌（`vmcp_at_`），用错的那种一律返回 403 `agent token is not accepted here`。单元测试和测试页都用替身，看不出来。
+- 做法：接口归哪种令牌，先查 micro-service 的 `internal/handler/agent_client.go`（`AgentUIRoutes`、`AgentAccountRoutes`）。再在真实应用里直连后端，发一个一定不会成立的请求，例如不存在的模型、不存在的生成 ID：返回 400 说明权限通过、走到了业务校验，返回 403 说明令牌不对。这样不花积分。
+- 走完整流程时，只把花积分的两个接口和查进度的接口转给替身，其余仍连真实后端，并在前后各读一次余额。换回真实连接时要新建原始的 `Agent`，不能用替身那个类的构造函数，否则请求还是发给了替身。
+- 替身的图片要有横有竖：缩略图用网格居中而没有写死行高时，竖图会撑出方框，只有横图时看不出来。
+- 账号会话的余额一分钟内只读一次。刚花过或刚充值时用 `account/session/get` 的 `fresh`，否则会用旧余额误报「积分不足」。
+- 回归验证：`node vora/scripts/check-vora.mjs`、`node --test vora/apps/client/canvas/board/generator.test.mjs`。
+
+## KB-400：隔离测试数据要用 `VORA_INDEPENDENT_HOME`，`VORA_DATA_HOME` 不够
+
+- `VORA_DATA_HOME` 只换数据目录，不换 Electron 的 `userData`。打包应用这样启动会和本机正式版抢同一把单实例锁，自己以退出码 0 退出，并把正式版的窗口唤到前面。
+- `VORA_INDEPENDENT_HOME` 同时换掉数据、引擎目录和 `userData`。启动后看该目录下有没有 `desktop/SingletonLock`，就知道隔离是否生效。

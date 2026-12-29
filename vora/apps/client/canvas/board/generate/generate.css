@@ -1,0 +1,195 @@
+/* The panel under a picture node. It keeps its size while the canvas zooms. */
+.board-editor { display:flex; flex-direction:column; gap:10px; box-sizing:border-box; width:max-content; min-width:500px; max-width:min(860px,100vw - 32px); padding:12px; border-radius:var(--vora-radius-composer); background:var(--vora-raised); box-shadow:inset 0 0 0 1px var(--vora-edge-card),var(--vora-shadow); color:var(--vora-ink); font-size:var(--vora-text); cursor:default; animation:vora-fade .16s }
+/* Only the foot sizes the panel: the rest wraps in the width that gives. */
+.board-editor > :not(footer) { contain:inline-size }
+.board-editor button { font:inherit }
+.board-later { margin:0; padding:8px 14px; border-radius:var(--vora-radius-full); background:var(--vora-glass-panel); backdrop-filter:var(--vora-blur-panel); box-shadow:var(--vora-shadow); color:var(--vora-muted); font-size:var(--vora-caption) }
+.board-editor-stage { position:fixed; inset:0; z-index:var(--vora-z-modal); display:grid; place-items:center; padding:24px; outline:0; pointer-events:none }
+.board-editor-stage > .board-editor { width:min(960px,100%); max-width:none; min-width:0; pointer-events:auto }
+
+.board-notice { display:flex; align-items:center; gap:8px; padding:8px 8px 8px 10px; border-radius:var(--vora-radius-button); background:var(--vora-error-soft); line-height:1.5 }
+.board-notice > svg { flex:none; color:var(--vora-error) }
+.board-notice > p { flex:1; min-width:0; margin:0; overflow-wrap:anywhere }
+.board-notice > .vora-button { flex:none }
+.board-notice > button:not(.vora-button) { display:grid; flex:none; place-items:center; width:24px; height:24px; padding:0; border:0; border-radius:var(--vora-radius-sm); background:none; color:var(--vora-muted) }
+.board-notice > button:not(.vora-button):hover { background:var(--vora-hover); color:var(--vora-ink) }
+.board-notice[data-quiet] { background:var(--vora-hover) }
+.board-notice[data-quiet] > svg { color:var(--vora-muted) }
+
+/* References */
+.board-references { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
+.board-reference { position:relative; display:grid; grid-template:100% / 100%; place-items:center; width:44px; height:44px; border-radius:var(--vora-radius-button); background:var(--vora-surface); color:var(--vora-muted); outline-offset:2px; touch-action:none; user-select:none }
+.board-reference > :is(img,video,canvas,.canvas-field), .board-row-still > :is(img,video,canvas,.canvas-field) { width:100%; height:100%; border-radius:inherit; object-fit:cover; -webkit-user-drag:none }
+.board-reference::after { content:""; position:absolute; inset:0; border-radius:inherit; box-shadow:inset 0 0 0 1px var(--vora-edge-card); pointer-events:none }
+.board-reference[data-issue]::after { box-shadow:inset 0 0 0 1.5px var(--vora-error) }
+.board-references[data-dragging] .board-reference { transition:transform 180ms var(--vora-ease-enter) }
+.board-references[data-dragging] .board-reference[data-held] { z-index:3; transition:none; cursor:grabbing; box-shadow:var(--vora-shadow) }
+.board-reference-off { position:absolute; top:-5px; right:-5px; z-index:2; display:grid; place-items:center; width:18px; height:18px; padding:0; border:0; border-radius:50%; background:var(--vora-ink); color:var(--vora-canvas); opacity:0 }
+.board-reference:is(:hover,:focus-visible) > .board-reference-off, .board-reference-off:focus-visible { opacity:1 }
+.board-problem { position:absolute; right:-4px; bottom:-4px; z-index:1; display:grid; place-items:center; width:16px; height:16px; border-radius:50%; background:var(--vora-error); color:var(--vora-on-media); font-size:11px; font-weight:600; line-height:1 }
+.board-reference-add { display:grid; place-items:center; width:44px; height:44px; padding:0; border:1px dashed var(--vora-line-strong); border-radius:var(--vora-radius-button); background:none; color:var(--vora-muted) }
+.board-reference-add:is(:hover,[aria-expanded=true]) { background:var(--vora-hover); color:var(--vora-ink) }
+.board-editor-size { align-self:flex-start; margin-left:auto }
+:is(.board-look,.board-issue) { position:absolute; left:0; z-index:5; box-sizing:border-box; visibility:hidden; opacity:0; border-radius:var(--vora-radius-card); background:var(--vora-raised); box-shadow:inset 0 0 0 1px var(--vora-edge-card),var(--vora-shadow); color:var(--vora-ink); cursor:default; transition:opacity .15s,visibility .15s }
+.board-look { bottom:calc(100% + 8px); display:grid; place-items:center; width:280px; height:240px; padding:8px }
+.board-look[data-kind=text] { place-content:start stretch; gap:6px; height:auto; max-height:240px; padding:12px 44px 12px 12px; overflow:hidden }
+.board-look[data-kind=audio] { height:auto; padding:12px 44px 12px 12px }
+.board-look > :is(img,video) { max-width:100%; max-height:100%; min-width:0; min-height:0; border-radius:var(--vora-radius-sm); object-fit:contain }
+.board-look > b { overflow:hidden; font-weight:500; text-overflow:ellipsis; white-space:nowrap }
+.board-look > p { margin:0; color:var(--vora-muted); line-height:1.6; overflow-wrap:anywhere; white-space:pre-line }
+.board-look > button { position:absolute; top:12px; right:12px; display:grid; place-items:center; width:28px; height:28px; padding:0; border:0; border-radius:var(--vora-radius-sm); background:var(--vora-raised); color:var(--vora-muted) }
+.board-look > button:hover { background:var(--vora-overlay); color:var(--vora-ink) }
+/* The gap to a card is bridged, so that the pointer can reach it. */
+.board-look::after { content:""; position:absolute; inset:100% 0 auto; height:10px }
+.board-issue { top:calc(100% + 8px); display:grid; gap:8px; justify-items:start; width:260px; padding:12px; line-height:1.5 }
+.board-issue::after { content:""; position:absolute; inset:auto 0 100%; height:10px }
+.board-issue > b { font-weight:500; overflow-wrap:anywhere }
+.board-issue > p { display:flex; justify-content:space-between; width:100%; margin:0; color:var(--vora-muted); font-size:var(--vora-caption) }
+.board-issue > i { width:100%; height:4px; overflow:hidden; border-radius:var(--vora-radius-full); background:var(--vora-error) }
+.board-issue > i > i { display:block; height:100%; background:var(--vora-ink) }
+.board-references:not([data-dragging]) .board-reference:is(:hover,:focus-within) > :is(.board-look,.board-issue), .board-reference[data-pinned] > .board-issue { visibility:visible; opacity:1 }
+.board-references:not([data-dragging]) .board-reference:hover > :is(.board-look,.board-issue) { transition-delay:.2s }
+
+/* Prompt */
+.board-prompt { position:relative }
+.board-prompt-words { box-sizing:border-box; min-height:72px; max-height:220px; padding:2px; overflow-y:auto; outline:0; font-size:var(--vora-body); line-height:1.7; overflow-wrap:anywhere; white-space:pre-wrap; cursor:text; user-select:text; scrollbar-width:thin }
+.board-editor[data-expanded] .board-prompt-words { min-height:min(420px,46dvh); max-height:46dvh }
+.board-prompt-words:empty::before { content:attr(data-placeholder); color:var(--vora-faint); pointer-events:none }
+.board-cite { display:inline-flex; align-items:center; gap:4px; max-width:180px; height:22px; margin:0 1px; padding:0 6px 0 4px; overflow:hidden; border-radius:var(--vora-radius-sm); background:var(--vora-hover); font-size:var(--vora-caption); line-height:22px; vertical-align:middle; white-space:nowrap; user-select:all }
+.board-cite > img { flex:none; width:16px; height:16px; border-radius:var(--vora-radius-xs); object-fit:cover }
+.board-cite > svg { flex:none; width:14px; height:14px; stroke:currentColor; stroke-width:1.5; stroke-linecap:round }
+.board-cite[data-missing] { background:var(--vora-error-soft); color:var(--vora-error); padding-left:6px }
+.board-slot { padding:2px 4px; border-radius:var(--vora-radius-xs); background:var(--vora-selected); box-decoration-break:clone }
+.board-slot[data-empty]::after { content:attr(data-hint); color:var(--vora-faint) }
+.board-mention { position:absolute; width:0; pointer-events:none }
+.board-mention > * { pointer-events:auto }
+
+/* Foot */
+.board-editor > footer { display:flex; align-items:center; gap:6px }
+.board-editor-end { display:flex; align-items:center; gap:6px; margin-left:auto; padding-left:12px }
+.board-anchor { position:relative; display:inline-flex; min-width:0 }
+.board-chip { display:inline-flex; align-items:center; gap:6px; min-width:0; height:32px; padding:0 10px; border:0; border-radius:var(--vora-radius-full); background:none; color:var(--vora-ink); white-space:nowrap }
+.board-chip:is(:hover,[aria-expanded=true]):not(:disabled) { background:var(--vora-hover) }
+.board-chip:disabled { color:var(--vora-faint) }
+.board-chip > svg { flex:none; color:var(--vora-muted) }
+.board-chip-icon { justify-content:center; width:32px; padding:0 }
+:is(.board-chip,.board-model b,.board-pricing header) em { flex:none; padding:1px 5px; border-radius:var(--vora-radius-xs); background:var(--vora-hover); color:var(--vora-muted); font-size:var(--vora-micro); font-style:normal; font-weight:400 }
+.board-summary { display:flex; gap:8px; min-width:0; overflow:hidden; font-variant-numeric:tabular-nums }
+.board-summary > span { overflow:hidden; text-overflow:ellipsis }
+.board-member { display:inline-grid; flex:none; place-items:center; color:var(--vora-warning) }
+.board-send { display:flex; align-items:center; gap:8px; padding:3px; border-radius:var(--vora-radius-full); background:var(--vora-hover) }
+.board-send .vora-button[data-size=icon] { width:32px; height:32px; min-height:32px; border-radius:50% }
+.board-price { display:inline-flex; align-items:center; gap:4px; height:28px; padding:0 4px 0 10px; border:0; border-radius:var(--vora-radius-full); background:none; color:var(--vora-ink); font-weight:500; line-height:28px; font-variant-numeric:tabular-nums; white-space:nowrap }
+:is(.board-price,.board-pricing) small { color:var(--vora-muted); font-size:var(--vora-micro); font-weight:400 }
+:is(.board-price,.board-pricing) s { color:var(--vora-faint); font-size:var(--vora-micro); font-weight:400 }
+.board-send-word { padding-right:2px; color:var(--vora-muted); font-size:var(--vora-caption); white-space:nowrap }
+
+/* Cards the chips open */
+.board-sheet { --most:640px; position:absolute; max-height:min(var(--most),var(--room,640px)); left:0; z-index:10; box-sizing:border-box; overflow-y:auto; scrollbar-width:none; border-radius:var(--vora-radius-card); background:var(--vora-raised); box-shadow:inset 0 0 0 1px var(--vora-edge-card),var(--vora-shadow); color:var(--vora-ink); text-align:left; animation:vora-fade .12s }
+.board-sheet[data-end] { right:0; left:auto }
+.board-sheet[data-side=top] { bottom:calc(100% + 8px) }
+.board-sheet[data-side=bottom] { top:calc(100% + 8px) }
+.board-params { display:grid; gap:14px; width:440px; padding:14px }
+.board-params-more { gap:8px; width:320px }
+.board-params-more > .board-chip { justify-self:start; margin-left:-10px; color:var(--vora-muted) }
+.board-param > p { display:flex; justify-content:space-between; margin:0 0 6px; color:var(--vora-muted); font-size:var(--vora-caption) }
+.board-param > p > span { font-variant-numeric:tabular-nums }
+.board-param > .vora-segmented { display:flex; width:100% }
+.board-param > .vora-segmented > button { flex:1; min-width:0; padding:0 6px }
+.board-param-row { display:grid; grid-template-columns:96px minmax(0,1fr); align-items:center; gap:12px; min-height:32px }
+.board-param-row > span { color:var(--vora-muted) }
+.board-ratios { display:grid; grid-template-columns:repeat(var(--columns),minmax(0,1fr)); gap:4px }
+.board-ratios > button { display:grid; justify-items:center; align-content:center; gap:4px; height:52px; padding:0; border:0; border-radius:var(--vora-radius-button); background:none; color:var(--vora-muted); font-size:var(--vora-micro); font-variant-numeric:tabular-nums }
+.board-ratios > button:hover { background:var(--vora-hover); color:var(--vora-ink) }
+.board-ratios > button[aria-checked=true] { background:var(--vora-selected); color:var(--vora-ink) }
+.board-ratios > button[aria-disabled=true] { opacity:.4 }
+.board-ratios > button[aria-expanded=true] > svg { rotate:180deg }
+.board-models { --most:420px; width:380px; padding:4px }
+.board-reference-list { --most:320px; width:280px; padding:4px }
+.board-search { position:sticky; top:-4px; z-index:1; display:flex; align-items:center; gap:8px; height:36px; margin:-4px -4px 4px; padding:0 14px; border-bottom:1px solid var(--vora-edge-inner); background:var(--vora-raised); color:var(--vora-muted) }
+.board-search > input { flex:1; min-width:0; padding:0; border:0; outline:0; background:none; color:var(--vora-ink); font:inherit }
+.board-search > input::placeholder { color:var(--vora-faint) }
+:is(.board-model,.board-row) { position:relative; display:flex; align-items:center; gap:10px; width:100%; padding:8px 10px; border:0; border-radius:var(--vora-radius-button); outline:0; background:none; color:var(--vora-ink); text-align:left }
+.board-model > svg { flex:none; color:var(--vora-muted) }
+.board-model > span { display:grid; flex:1; gap:2px; min-width:0 }
+.board-model b { display:flex; align-items:center; gap:6px; min-width:0; font-weight:500 }
+:is(.board-model b > span:first-child,.board-model small,.board-row > span:not(.board-row-still)) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.board-model small, .board-row small { color:var(--vora-muted); font-size:var(--vora-caption) }
+.board-model[data-disabled] { opacity:.45 }
+.board-row { padding:4px 8px }
+.board-row > span:not(.board-row-still) { flex:1; min-width:0 }
+.board-row-still { display:grid; grid-template:100% / 100%; flex:none; place-items:center; width:32px; height:32px; overflow:hidden; border-radius:var(--vora-radius-sm); background:var(--vora-surface); color:var(--vora-muted) }
+.board-none { margin:0; padding:24px 12px; color:var(--vora-muted); text-align:center }
+.board-pricing { width:300px; padding:14px }
+.board-pricing > header { display:flex; align-items:center; gap:6px; margin-bottom:10px }
+.board-pricing > header > b { min-width:0; overflow:hidden; font-weight:500; text-overflow:ellipsis; white-space:nowrap }
+.board-pricing > ul { display:grid; gap:2px; margin:0 -6px 10px; padding:0 0 10px; border-bottom:1px solid var(--vora-edge-inner); list-style:none }
+.board-pricing li { display:grid; grid-template-columns:72px minmax(0,1fr) auto; align-items:center; gap:8px; min-height:26px; padding:0 6px; border-radius:var(--vora-radius-sm); color:var(--vora-muted); font-size:var(--vora-caption); font-variant-numeric:tabular-nums }
+.board-pricing li[aria-current] { background:var(--vora-selected); color:var(--vora-ink) }
+.board-pricing li > i { height:4px; border-radius:var(--vora-radius-full); background:var(--vora-hover) }
+.board-pricing li > i > i { display:block; height:100%; border-radius:inherit; background:var(--vora-faint) }
+.board-pricing li[aria-current] > i > i { background:var(--vora-ink) }
+.board-pricing li > span:last-child { display:flex; align-items:baseline; gap:4px }
+.board-pricing > dl { display:grid; grid-template-columns:auto 1fr; gap:6px 12px; margin:0 }
+.board-pricing dt { color:var(--vora-muted) }
+.board-pricing dd { display:flex; align-items:baseline; justify-content:end; gap:4px; margin:0; font-variant-numeric:tabular-nums }
+.board-pricing dd > b { font-weight:600 }
+
+:root[data-motion=reduced] :is(.board-editor,.board-sheet,.board-reference) { animation:none; transition:none!important }
+@media (prefers-reduced-motion:reduce) { .board-editor, .board-sheet, .board-reference { animation:none; transition:none!important } }
+
+/* Records: on the board beside their node, so they scale with it */
+.board-count { cursor:pointer; border:0; font-family:inherit }
+.board-count:hover { background:rgb(0 0 0/.65) }
+.board-count[data-failed]::after { content:"!"; position:absolute; top:-3px; right:-3px; display:grid; place-items:center; width:14px; height:14px; border-radius:50%; background:var(--vora-error); color:var(--vora-on-media); font-size:10px; font-weight:600 }
+.board-records { position:absolute; top:0; left:0; z-index:1010; display:flex; flex-direction:column; width:640px; max-height:680px; border-radius:var(--vora-radius-card); background:var(--vora-raised); box-shadow:inset 0 0 0 1px var(--vora-edge-card),var(--vora-shadow); color:var(--vora-ink); font-size:13px; cursor:default; pointer-events:all; animation:vora-fade .16s }
+.board-records button { font:inherit }
+.board-records > header { display:flex; flex:none; align-items:center; gap:12px; height:52px; padding:0 10px 0 18px }
+.board-records > header > h3 { display:flex; align-items:baseline; gap:6px; margin:0 auto 0 0; font-size:14px; font-weight:600 }
+.board-records > header > h3 > span { color:var(--vora-faint); font-size:12px; font-weight:400; font-variant-numeric:tabular-nums }
+:is(.board-record-grid,.board-record-list) { min-height:0; margin:0; padding:0 14px 14px; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; list-style:none }
+.board-record-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:18px 14px }
+.board-record-card { display:grid; gap:10px; min-width:0 }
+.board-record-frame { position:relative; display:grid; place-items:center; aspect-ratio:1; overflow:hidden; border-radius:var(--vora-radius-button); background:var(--vora-surface); color:var(--vora-muted) }
+.board-record-frame > :is(img,.board-video,.canvas-field), .board-record-look > :is(img,.board-video) { position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+.board-record-frame[data-main]::after, .board-record-thumb[data-main]::after { content:""; position:absolute; inset:0; border-radius:inherit; box-shadow:inset 0 0 0 1.5px var(--vora-ink); pointer-events:none }
+.board-record-state { display:grid; justify-items:center; align-content:center; gap:6px; box-sizing:border-box; width:100%; height:100%; padding:16px 44px; background:var(--vora-error-soft); color:var(--vora-error); text-align:center }
+.board-record-state > p { margin:0; color:var(--vora-ink) }
+.board-record-state > small { color:var(--vora-muted); font-size:12px }
+.board-record-tools { position:absolute; top:8px; right:8px; z-index:3; display:flex; gap:6px }
+.board-record-tool { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-width:30px; height:30px; padding:0 8px; border:0; border-radius:var(--vora-radius-input); background:rgb(0 0 0/.45); color:var(--vora-on-media); white-space:nowrap }
+button.board-record-tool:hover:not(:disabled) { background:rgb(0 0 0/.72) }
+button.board-record-tool:disabled { opacity:.6 }
+.board-record-step { position:absolute; top:calc(50% - 15px); left:8px; z-index:3; padding:0; border-radius:50% }
+.board-record-step[data-next] { right:8px; left:auto }
+.board-record-count { position:absolute; top:8px; left:8px; z-index:3; padding:0 8px; border-radius:var(--vora-radius-full); background:rgb(0 0 0/.45); color:var(--vora-on-media); font-size:12px; line-height:22px; font-variant-numeric:tabular-nums }
+.board-record-frame > :is(.board-record-step,.board-record-tools) { opacity:0; transition:opacity var(--vora-duration-feedback) }
+.board-record-frame:is(:hover,:focus-within) > :is(.board-record-step,.board-record-tools) { opacity:1 }
+@media (hover:none) { .board-record-frame > :is(.board-record-step,.board-record-tools) { opacity:1 } }
+.board-record-facts { display:grid; gap:6px; min-width:0 }
+.board-record-facts > p { display:flex; align-items:baseline; gap:8px; min-width:0; margin:0 }
+.board-record-facts > p > b { overflow:hidden; font-weight:600; text-overflow:ellipsis; white-space:nowrap }
+.board-record-facts > p > span { flex:none; color:var(--vora-faint) }
+.board-record-facts > p > time { flex:none; margin-left:auto; color:var(--vora-faint); font-size:11px; font-variant-numeric:tabular-nums }
+.board-record-facts > .board-record-prompt { display:block; overflow:hidden; color:var(--vora-muted); font-size:12px; text-overflow:ellipsis; white-space:nowrap }
+.board-record-facts > .board-record-why { color:var(--vora-error); font-size:12px }
+.board-record-facts > div { display:flex; flex-wrap:wrap; gap:4px }
+.board-record-facts > div > :is(span,button) { display:inline-flex; align-items:center; gap:4px; height:20px; padding:0 7px; border:0; border-radius:var(--vora-radius-full); background:var(--vora-hover); color:var(--vora-muted); font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap }
+.board-record-facts > div > button:hover { background:var(--vora-selected); color:var(--vora-ink) }
+.board-record-facts > .board-busy { color:var(--vora-muted); font-size:12px }
+.board-record-row { display:grid; grid-template-columns:99px minmax(0,1fr); align-items:center; gap:16px; padding:12px 4px; border-top:1px solid var(--vora-edge-inner) }
+.board-record-row:first-child { padding-top:4px; border-top:0 }
+.board-record-row > .board-record-facts { transition:opacity .2s }
+.board-record-row[data-open] > .board-record-facts { opacity:.12; pointer-events:none }
+.board-record-stack { position:relative; z-index:2; height:72px }
+.board-record-stack > i { position:absolute; top:-6px; bottom:-6px; left:0 }
+.board-record-thumb { position:absolute; top:0; left:0; display:grid; place-items:center; width:72px; height:72px; padding:0; overflow:hidden; border:0; border-radius:var(--vora-radius-sm); background:var(--vora-control); box-shadow:0 0 0 1px var(--vora-edge-card); color:var(--vora-muted); transition:transform .28s cubic-bezier(.22,1,.36,1) }
+.board-record-thumb > :is(img,.board-video,.canvas-field) { position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
+.board-record-thumb[data-failed] { background:var(--vora-error-soft); color:var(--vora-error) }
+.board-record-look { position:absolute; z-index:20; overflow:visible; border-radius:var(--vora-radius-button); background:var(--vora-surface); box-shadow:var(--vora-shadow); animation:vora-fade .12s }
+.board-record-look > :is(img,.board-video,.board-record-state) { border-radius:inherit }
+.board-record-look::before { content:""; position:absolute; right:0; left:0; height:14px }
+.board-record-look[data-side=top]::before { top:100% }
+.board-record-look[data-side=bottom]::before { bottom:100% }
+:root[data-motion=reduced] :is(.board-records,.board-record-look,.board-record-thumb) { animation:none; transition:none }
+@media (prefers-reduced-motion:reduce) { .board-records, .board-record-look, .board-record-thumb { animation:none; transition:none } }

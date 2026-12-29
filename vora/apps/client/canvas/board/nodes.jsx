@@ -1,4 +1,4 @@
-/** The nodes of a canvas. What a run made is shown; nothing here starts one. */
+/** The nodes of a canvas. What a run made is shown; the panel under a node starts one. */
 import React, { memo, useEffect, useRef, useState } from 'react'
 import { Handle, NodeResizeControl, NodeResizer, Position } from '@xyflow/react'
 import Markdown from 'react-markdown'
@@ -14,7 +14,7 @@ import { NodePicture, NodeSound, NodeVideo, Seen } from './media.jsx'
 import { magneticOffset } from './model/graph.mjs'
 import { NODE_SIZE_MAX } from './model/nodes.mjs'
 import { pixelScale } from './model/scale.mjs'
-import { activeStatuses, isVideoFile, mainResult, nodePicture, requestedWidth, resultCount, taskAspect, toolResult } from './model/tasks.mjs'
+import { activeStatuses, isVideoFile, mainResult, nodePicture, openFailures, requestedWidth, resultCount, taskAspect, toolResult } from './model/tasks.mjs'
 import { isVideoGen, videoAspect } from './model/video.mjs'
 
 const PORT_HIT = 80
@@ -162,7 +162,7 @@ const TextNode = node(function TextNode({ id, data, selected }) {
 const runningOf = data => data.reading ? null : data.tasks?.findLast(task => activeStatuses.has(task.status)) ?? null
 
 /** What a run is doing and for how long, counted each second here alone. */
-function Busy({ task, doing }) {
+export function Busy({ task, doing }) {
   const { say, minutes } = useBoard()
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
@@ -180,7 +180,7 @@ function Failure({ task }) {
 }
 
 const GenerateNode = node(function GenerateNode({ id, data, selected }) {
-  const { document, preferences, say, nameOf } = useBoard()
+  const { document, preferences, view, say, nameOf } = useBoard()
   const resolution = usePart(preferences, state => state.sizing === 'resolution')
   const [size, setSize] = useState(null)
   const video = isVideoGen({ type: 'generate', data })
@@ -190,6 +190,7 @@ const GenerateNode = node(function GenerateNode({ id, data, selected }) {
   const main = mainResult(tasks, data.selected)
   const file = main && (main.image.width > 0 ? main.image : { ...main.image, ...(size?.id === main.image.file_id && size) })
   const total = resultCount(tasks)
+  const lost = tasks.reduce((sum, task) => sum + openFailures(task, tasks).length, 0)
   const width = resolution ? Math.round(NODE_WIDTH * pixelScale(active ? requestedWidth(active) ?? file?.width : main ? file.width : requestedWidth({ input: data.draft }))) : NODE_WIDTH
   const shape = active ? taskAspect(active) ?? (file?.width > 0 ? file.height / file.width : video ? 9 / 16 : 1)
     : main ? isVideoFile(file) ? videoAspect(file, taskAspect(main.task)) : file.width > 0 ? file.height / file.width : 1
@@ -212,7 +213,8 @@ const GenerateNode = node(function GenerateNode({ id, data, selected }) {
           : <NodePicture key={asset.id} asset={asset} width={main.image.width} height={main.image.height} gif={main.image.content_type === 'image/gif'} shownWidth={width} />}</Seen>
           : data.reading ? null : failed ? <Failure task={latest} /> : <Icon name={video ? 'video' : 'image'} size={28} />}
       </div>
-      {!active && total > 1 && <span className="board-count" role="img" aria-label={say('records', { count: total })}><Icon name="layers" size={12} />{total}</span>}
+      {(tasks.length > 1 || total > 1 || lost > 0) && <Tooltip label={lost ? say('someFailed', { count: lost }) : say('recordsTitle')}><button type="button" className="board-count nodrag" data-failed={lost ? '' : undefined} aria-label={say('recordsTitle')}
+        onClick={() => view.set(({ records }) => ({ records: records === id ? null : id }))}><Icon name="layers" size={12} />{total}</button></Tooltip>}
     </div>
     <LinkFeedback id={id} /><Ports id={id} name={nameOf({ type: 'generate', data })} />
   </div>

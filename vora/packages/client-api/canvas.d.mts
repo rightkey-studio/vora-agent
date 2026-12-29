@@ -30,6 +30,11 @@ export type CanvasRun = { status: string; [field: string]: any }
 /** `leaving`: the app is about to quit; the page writes what is due and answers with `canvas/board/settled`. */
 export type CanvasBoardMessage = { type: 'canvas.board'; kind: 'leaving' } | { type: 'canvas.board'; canvasId: string } & (
   { kind: 'event'; event: CanvasBoardEvent & { actor: { kind: string; id: string } | null } } | { kind: 'presence'; presence: Record<string, any> } | { kind: 'ended'; code: string })
+/** `amount` is what is held, `list` what it would be without a discount. */
+export type CanvasQuote = { amount: number; list: number; breakdown: { unit: string; unitAmount: number; unitList: number; rate: number | null; count: number; conditions: Record<string, string>
+  references: number; referenceAmount: number; prices: { conditions: Record<string, string>; amount: number; rate: number | null; referenceAmount: number }[] } | null }
+/** A refusal is certain: nothing was made or charged. A failed call says neither; sending the same token again is safe. */
+export type CanvasSubmission = { generation: CanvasRun; refusal?: undefined } | { generation?: undefined; refusal: { reason: string; [field: string]: any } }
 type Page = { cursor: string | null }
 
 export interface CanvasCalls {
@@ -44,11 +49,15 @@ export interface CanvasCalls {
   'canvas/board/commit': [{ canvasId: string; ops: CanvasBoardChange[]; viewport?: { x: number; y: number; zoom: number } }, { event: CanvasBoardEvent | null }]
   'canvas/board/history': [{ canvasId: string; history: string }, Empty]
   'canvas/board/results': [{ generations?: string[]; tasks?: string[] }, { generations: CanvasRun[]; tasks: CanvasRun[] }]
-  'canvas/board/models': [Empty, { settings: { capabilities?: string; retired_models?: Record<string, string> } }]
+  'canvas/board/models': [Empty, { settings: { capabilities?: string; retired_models?: Record<string, string>; enabled?: boolean; paused?: boolean; model?: string; max_references?: number } }]
   'canvas/board/text': [{ canvasId: string; nodeId: string; title: string; body: string }, { text: { id: string; title: string; body: string } }]
   'canvas/board/follow': [{ canvasId: string; after: number }, Empty]
   'canvas/board/unfollow': [{ canvasId: string }, Empty]
   'canvas/board/settled': [Empty, Empty]
+  'canvas/board/quote': [{ model: string; parameters: Record<string, string>; references: number }, CanvasQuote]
+  'canvas/board/generate': [{ canvasId: string; projectId: string; nodeId: string; clientToken: string; model: string; prompt: string; parameters: Record<string, string>; images: { kind: 'upload' | 'generation'; id: string; generationId?: string }[] }, CanvasSubmission]
+  'canvas/board/retry': [{ generationId: string; slot: number; clientToken: string }, CanvasSubmission]
+  'canvas/board/facts': [{ files: { kind: 'upload' | 'generation'; id: string }[] }, { files: { kind: string; id: string; size: number; type: string }[] }]
   'canvas/files/list': [{ type?: string; projectId?: string; keyword?: string; cursor?: string }, Page & { files: CanvasFile[] }]
   'canvas/texts/read': [{ textId: string }, { text: string }]
   'canvas/folders/list': [Empty, { folders: CanvasFolder[] }]
