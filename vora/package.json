@@ -13,14 +13,8 @@
     "build:clients": "node scripts/build-clients.mjs",
     "dev:mac": "node scripts/dev-mac.mjs",
     "check": "node scripts/run-checks.mjs check",
-    "setup:call-local": "node scripts/setup-call-local.mjs",
-    "check:health": "node scripts/run-checks.mjs check:health",
     "check:context": "node scripts/run-checks.mjs check:context",
-    "setup:call-diagnostics": "node scripts/setup-call-diagnostics.mjs",
-    "check:upgrade": "node scripts/run-checks.mjs check:upgrade",
-    "check:news": "node scripts/run-checks.mjs check:news",
-    "setup:call-companion": "node scripts/setup-call-companion.mjs",
-    "check:call-companion": "node scripts/run-checks.mjs check:call-companion"
+    "check:upgrade": "node scripts/run-checks.mjs check:upgrade"
   },
   "workspaces": [
     "packages/*"

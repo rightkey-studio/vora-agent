@@ -5,14 +5,14 @@
  *   node vora/scripts/changelog.mjs check   every entry is valid and the newest one is release.json's version
  *   node vora/scripts/changelog.mjs notes   prints that entry as Markdown for the GitHub release notes
  *
- * Entries live in vora/packages/dsh-hub/changelog/; format: its README.md. A version may have one highlight clip,
- * changelog/media/<version>.mp4 or .webp, which the update card plays.
+ * Entries live in vora/packages/changelog/entries/; format: the README.md beside it. A version may have one highlight clip,
+ * vora/packages/changelog/media/<version>.mp4 or .webp, which the update card plays.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MAX_CHANGES, MAX_MEDIA_BYTES, MEDIA_TYPES } from '../apps/desktop/update-manifest.mjs'
-import { CHANGELOG_DIR, readChangelog } from '../packages/dsh-hub/dsh/changelog.js'
+import { MEDIA_DIR, readChangelog } from '../packages/changelog/index.mjs'
 
 const VORA = join(dirname(fileURLToPath(import.meta.url)), '..')
 const { version } = JSON.parse(readFileSync(join(VORA, 'release.json'), 'utf8'))
@@ -21,7 +21,7 @@ const { version } = JSON.parse(readFileSync(join(VORA, 'release.json'), 'utf8'))
 export function releaseEntry() {
   const entries = readChangelog()
   const entry = entries.find(item => item.version === version)
-  if (!entry) throw Error(`changelog: no entry for ${version}; add vora/packages/dsh-hub/changelog/${version}.md`)
+  if (!entry) throw Error(`changelog: no entry for ${version}; add vora/packages/changelog/entries/${version}.md`)
   if (entries[0] !== entry) throw Error(`changelog: ${entries[0].version}.md is newer than the release version ${version}`)
   return entry
 }
@@ -38,7 +38,7 @@ export function releaseChanges() {
  * @param {string} [directory] Where the clips are kept.
  * @returns {{ path: string, extension: string, type: string, size: number } | null}
  */
-export function releaseMedia(directory = join(CHANGELOG_DIR, 'media')) {
+export function releaseMedia(directory = MEDIA_DIR) {
   const found = Object.entries(MEDIA_TYPES).map(([extension, type]) => ({ path: join(directory, `${version}.${extension}`), extension, type }))
     .filter(clip => existsSync(clip.path))
   if (found.length > 1) throw Error(`changelog: ${version} has ${found.length} highlight clips; keep one`)

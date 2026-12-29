@@ -325,18 +325,6 @@ function extractVoraSqliteSchemas(voraRoot) {
     file: 'vora/packages/partners/core/partners/schema.js',
     schemaVersion: readVersion('packages/partners/core/partners/schema.js', /export\s+const\s+SCHEMA_VERSION\s*=\s*(\d+)/u),
   }
-  // News is archived; keep schema read for legacy migration compatibility.
-  const newsStorePath = join(voraRoot, 'packages/dsh-news/dsh/store.js')
-  let newsVersion = null
-  if (existsSync(newsStorePath)) {
-    const newsText = normalizeText(readFileSync(newsStorePath, 'utf8'))
-    const migrationNums = [...newsText.matchAll(/^\s*\[(\d+)\s*,/gmu)].map(m => Number(m[1]))
-    newsVersion = migrationNums.length ? Math.max(...migrationNums) : null
-  }
-  schemas.news = {
-    file: 'vora/packages/dsh-news/dsh/store.js',
-    schemaVersion: newsVersion,
-  }
   schemas.content = {
     file: 'vora/packages/app-content/social-session-state.mjs',
     sessionStateVersion: readVersion('packages/app-content/social-session-state.mjs', /version\s*:\s*(\d+)/u),

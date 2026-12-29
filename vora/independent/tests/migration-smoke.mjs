@@ -13,12 +13,13 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { createRequire } from 'node:module'
+import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { SQLITE_SPECS } from '../../packages/migration/inventory.mjs'
 import { rollbackMigration, runMigration } from '../../packages/migration/index.mjs'
 import { PartnerDatabase } from '../../packages/partners/core/partners/database.js'
-import { NewsStore } from '../../packages/dsh-news/dsh/store.js'
 import { createPartnerRpc } from '../../packages/partners/index.mjs'
 import { createPartnersHost } from '../../packages/runtime-adapter/partners-host.mjs'
 
@@ -115,12 +116,12 @@ function seedM0Fixtures(root) {
   }
 
   // News SQLite with 1 article
-  const newsStore = new NewsStore(join(P, 'news', 'news.sqlite'))
+  mkdirSync(join(P, 'news'), { recursive: true })
+  const news = new DatabaseSync(join(P, SQLITE_SPECS.news.relPath))
   try {
-    const source = newsStore.sources()[0]
-    newsStore.ingest(source, { title: 'M0 Release', url: 'https://example.com/m0' })
+    news.exec(`PRAGMA application_id = ${SQLITE_SPECS.news.applicationId}; PRAGMA user_version = 1; CREATE TABLE items (title TEXT); INSERT INTO items VALUES ('M0 Release')`)
   } finally {
-    newsStore.close()
+    news.close()
   }
 
   // Content download ledger

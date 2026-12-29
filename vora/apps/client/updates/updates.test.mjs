@@ -4,7 +4,6 @@ import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
-import { preferencesClientPlugin } from '../preferences/build.mjs'
 import { checkSource } from '../../../independent/client.mjs'
 
 /** Bundle `jsx` with the update components and run it in a window whose desktop answers with `initial`. */
@@ -18,7 +17,7 @@ async function open(t, jsx, initial, storage = {}) {
       window.closePage = () => root.unmount()
       root.render(<>${jsx}</>)
     `, resolveDir: import.meta.dirname, loader: 'jsx' },
-    plugins: [preferencesClientPlugin(checkSource)], write: false, bundle: true, outdir: 'out',
+    write: false, bundle: true, outdir: 'out',
     platform: 'browser', format: 'iife', minify: true, loader: { '.ttf': 'file', '.woff2': 'file' },
   })
   const script = result.outputFiles.find(file => file.path.endsWith('.js')).text

@@ -109,7 +109,6 @@ function createSyntheticRuntime(runtimeDir, target = 'mac-arm64') {
     'LICENSE.dsh',
     'LICENSE.system',
     'boot.mjs',
-    'profile/node_modules/@dsh-plugins/dsh-call/prompts/rules.json',
     'node_modules/@deepseek-ai/dsh-typert-protocol/lib/types/remote-info.js',
     'node_modules/@deepseek-ai/dsh-api-workspace-controller/lib/typert.host.js',
     `${pty}/${mac ? 'pty.node' : 'conpty.node'}`,

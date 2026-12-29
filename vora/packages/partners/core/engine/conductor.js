@@ -1808,7 +1808,7 @@ export class PartnerConductor {
     if (this.registry.findMessage(sessionId, clientId)) return null
     const content = voiceCallContent(lines)
     if (!content.lines.length) return null
-    const message = this.registry.appendMessage(sessionId, { clientId, role: 'notice', content, source: 'dsh-call', engine: this.routeFor(this.registry.session(sessionId)).engine })
+    const message = this.registry.appendMessage(sessionId, { clientId, role: 'notice', content, source: 'voice-call', engine: this.routeFor(this.registry.session(sessionId)).engine })
     this.lanes.get(partnerId)?.outdate()
     this.emit(partnerId, { type: 'message', message })
     return message

@@ -189,11 +189,7 @@ export function createPlugins({ ctx, home, runtime, partners }) {
     if (!pluginOperations[operation](payload)) throw failure('invalid-argument')
     if (signal.aborted) throw failure('cancelled')
     if (operation === 'plugins/context') {
-      const provider = payload.channel === '/dsh-assistant'
-        ? (partners?.context ?? ctx.get('assistantContext'))
-        : payload.channel === '/dsh-call'
-          ? ctx.get('callContext')
-          : null
+      const provider = partners?.context ?? ctx.get('assistantContext')
       if (!provider?.dispatch) throw failure('request-failed')
       const result = await provider.dispatch(payload.method, payload.payload, signal)
       if (result?.ok === true) return result.value

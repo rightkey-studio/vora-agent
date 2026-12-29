@@ -14,9 +14,9 @@ import {
   verifySnapshot,
 } from './index.mjs'
 import { detectPendingOperations, rmWithRetry } from './lock.mjs'
+import { SQLITE_SPECS } from './inventory.mjs'
 import { verifyAssistantIntegrity } from './verify.mjs'
 import { PartnerDatabase } from '../partners/core/partners/database.js'
-import { NewsStore } from '../dsh-news/dsh/store.js'
 
 async function withTempWorkspace(fn) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'vora-mig-test-')))
@@ -204,12 +204,12 @@ function seedFixture(root, { version = '0.1.8', includeLegacyInspiration = false
   writeFileSync(join(P, 'workbench', 'workbench.sqlite'), RETIRED)
 
   // News SQLite
-  const newsStore = new NewsStore(join(P, 'news', 'news.sqlite'))
+  mkdirSync(join(P, 'news'), { recursive: true })
+  const news = new DatabaseSync(join(P, SQLITE_SPECS.news.relPath))
   try {
-    const src = newsStore.sources()[0]
-    newsStore.ingest(src, { title: 'Migration News', url: 'https://example.com/mig' })
+    news.exec(`PRAGMA application_id = ${SQLITE_SPECS.news.applicationId}; PRAGMA user_version = 1; CREATE TABLE items (title TEXT); INSERT INTO items VALUES ('Migration News')`)
   } finally {
-    newsStore.close()
+    news.close()
   }
 
   // Content (or legacy inspiration for 0.1.7)

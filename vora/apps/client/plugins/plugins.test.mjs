@@ -7,7 +7,6 @@ import { JSDOM } from 'jsdom'
 import { checkSource } from '../../../independent/client.mjs'
 import { pluginOperations, pluginExamples } from '../../../packages/client-api/plugins.mjs'
 import { choosePlugin } from '../../desktop/plugin-install.mjs'
-import { preferencesClientPlugin } from '../preferences/build.mjs'
 
 test('the plugin broker rejects path injection and arbitrary RPC selection', () => {
   for (const [operation, validate] of Object.entries(pluginOperations)) {
@@ -56,7 +55,7 @@ test('local plugins save a revision, explain a rejected package and are removed 
       root.render(<UIProvider><Page /></UIProvider>)
       window.dispose = () => root.unmount()
     ` },
-    loader: { '.ttf': 'file', '.woff2': 'file' }, plugins: [preferencesClientPlugin(checkSource)],
+    loader: { '.ttf': 'file', '.woff2': 'file' },
     write: false, format: 'iife', bundle: true, platform: 'browser', outdir: 'out', minify: true,
   })
   for (const file of output.outputFiles) if (/\.(?:js|css)$/u.test(file.path)) assert.doesNotMatch(file.text, /__ModuleLoader__|--(?:dsw|dsh|sdsh)-/)

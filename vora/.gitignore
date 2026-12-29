@@ -60,12 +60,8 @@ Thumbs.db
 *.temp
 *~
 
-# 内容解析's service binaries, built from packages/dsh-content/resolver & packages/app-content/resolver
-/packages/dsh-content/native/content-parse/
+# 内容解析's service binaries, built from packages/app-content/resolver
 /packages/app-content/native/content-parse/
-
-# Prepared local speech resources (installed per machine)
-/packages/dsh-call/local-voice/runtime/
 
 # External source clones for reference only (see references/README.md); kept local, never committed.
 /references/t3code/

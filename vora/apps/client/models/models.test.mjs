@@ -6,7 +6,6 @@ import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import sharp from 'sharp'
 import { accountClientPlugin } from '../account/build.mjs'
-import { preferencesClientPlugin } from '../preferences/build.mjs'
 import { checkSource } from '../../../independent/client.mjs'
 import { modelAccount } from './account.mjs'
 
@@ -33,7 +32,7 @@ test('One page holds the default model, every engine with its models, and the ke
       window.providers = open => root.render(<UIProvider><Account />{open && <Models lang="zh" notify={value => window.messages.push(value)} />}</UIProvider>)
       window.providers(true)
     `, resolveDir: import.meta.dirname, loader: 'jsx' },
-    plugins: [accountClientPlugin(checkSource), preferencesClientPlugin(checkSource)], write: false, bundle: true, outdir: 'out',
+    plugins: [accountClientPlugin(checkSource)], write: false, bundle: true, outdir: 'out',
     platform: 'browser', format: 'iife', minify: true, loader: { '.ttf': 'file', '.woff2': 'file' },
   })
   const script = result.outputFiles.find(file => file.path.endsWith('.js')).text

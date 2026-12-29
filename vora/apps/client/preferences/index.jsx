@@ -1,7 +1,7 @@
 /** Personal settings and release notes use the independent desktop broker. */
 import React, { useEffect, useState } from 'react'
-import { SETTINGS_CSS } from 'vora-preferences:controls'
-import { ChangelogList, compareVersions, UPDATES_CSS } from 'vora-preferences:changes'
+import { SETTINGS_CSS } from './controls.js'
+import { ChangelogList, compareVersions, UPDATES_CSS } from './changes.js'
 import { version } from '../../../release.json'
 import { Button } from '../../../packages/ui/index.jsx'
 import { SettingAlert } from '../../../packages/ui/settings.jsx'

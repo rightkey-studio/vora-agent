@@ -5,7 +5,6 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { createRequire } from 'node:module'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
-import { preferencesClientPlugin } from './build.mjs'
 import { checkSource } from '../../../independent/client.mjs'
 
 const require = createRequire(import.meta.url)
@@ -26,7 +25,7 @@ test('Personal settings and rules save as they change, a way of working is chose
       window.changes = () => root.render(<UIProvider><Changes lang="zh" /></UIProvider>)
       root.render(<UIProvider><Personalization lang="zh" notify={message => window.messages.push(message)} /></UIProvider>)
     `, resolveDir: import.meta.dirname, loader: 'jsx' },
-    plugins: [preferencesClientPlugin(checkSource)], write: false, bundle: true, outdir: 'out',
+    write: false, bundle: true, outdir: 'out',
     platform: 'browser', format: 'iife', minify: true, loader: { '.ttf': 'file', '.woff2': 'file' },
   })
   const script = result.outputFiles.find(file => file.path.endsWith('.js')).text

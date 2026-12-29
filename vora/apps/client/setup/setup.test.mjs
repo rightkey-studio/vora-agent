@@ -6,7 +6,6 @@ import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import { accountClientPlugin } from '../account/build.mjs'
 import { appearanceClientPlugin } from '../appearance/build.mjs'
-import { preferencesClientPlugin } from '../preferences/build.mjs'
 import { buttonOf, harnessOf, lineOf, noticeOf, recommended, rowOf, waitingLine } from './engines.mjs'
 import { createSetup } from './store.mjs'
 import { MODES, QUESTIONS, lineOf as surveyLine, recommend } from './survey.mjs'
@@ -277,7 +276,7 @@ const page = () => build({
       window.leave = () => root.unmount()
     }
   `, resolveDir: import.meta.dirname, loader: 'jsx' },
-  plugins: [accountClientPlugin, appearanceClientPlugin, preferencesClientPlugin].map(plugin => plugin(() => {})), jsx: 'automatic',
+  plugins: [accountClientPlugin, appearanceClientPlugin].map(plugin => plugin(() => {})), jsx: 'automatic',
   write: false, bundle: true, outdir: 'out', platform: 'browser', format: 'iife', loader: { '.ttf': 'file', '.woff2': 'file', '.svg': 'file', '.png': 'file', '.webp': 'file', '.mp4': 'file' },
 })
 const bundled = page().then(result => result.outputFiles.find(file => file.path.endsWith('.js')).text)

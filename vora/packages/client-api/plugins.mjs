@@ -23,9 +23,9 @@ export const pluginOperations = Object.freeze({
   'plugins/install': shape({ path: directory, digest: hash }),
   'plugins/config': shape({ plugin: value => text(value) && field(value), revision: hash, config }),
   'plugins/context': shape({
-    channel: value => ['/dsh-assistant','/dsh-call'].includes(value),
+    channel: value => value === '/dsh-assistant',
     method: value => ['context/preview','context/usage'].includes(value),
-    payload: value => record(value) && Object.keys(value).every(key => ['model','date','callId'].includes(key) && text(value[key])),
+    payload: value => record(value) && Object.keys(value).every(key => ['model','date'].includes(key) && text(value[key])),
   }),
 })
 export const pluginExamples = {

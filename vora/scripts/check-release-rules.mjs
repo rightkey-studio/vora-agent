@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MAX_CHANGES, MAX_MEDIA_BYTES } from '../apps/desktop/update-manifest.mjs'
-import { parseEntry } from '../packages/dsh-hub/dsh/changelog.js'
+import { parseEntry } from '../packages/changelog/index.mjs'
 import { releaseChanges, releaseMedia } from './changelog.mjs'
 import { checkMinimumVersion, parseRelease, productRelease } from './release-rules.mjs'
 

@@ -4,7 +4,7 @@ import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, ren
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { applyConfigPatch } from '../../packages/dsh-hub/dsh/config-patch.js'
+import { applyConfigPatch } from './plugins/config-patch.mjs'
 import { failure } from './state.mjs'
 import { readAssistantRules } from '../../packages/partners/context.js'
 import partnersManifest from '../../packages/partners/package.json' with { type: 'json' }

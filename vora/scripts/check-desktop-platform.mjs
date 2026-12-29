@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { findCodex } from '../packages/partners/core/codex/discovery.js'
 import { mergeNoProxy, parseWindowsProxyOverride, parseWindowsProxyServer, readWindowsSystemProxy, resolveCodexProxyEnv } from '../packages/partners/core/codex/proxy.js'
-import { PresentationStore } from '../packages/dsh-call/dsh/presentation-store.js'
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'vora desktop ')))
 process.env.DSH_PLUGINS_HOME = join(root, 'plugins')
@@ -14,7 +13,6 @@ try {
   const { ensureAssistantHome } = await import('../packages/partners/config.js')
   const { ensureContentRoot, ensureOwnedDirectory } = await import('../packages/app-content/config.mjs')
   const { loadSessionState, saveSessionState } = await import('../packages/app-content/social-session-state.mjs')
-  const { readHomeConfig } = await import('../packages/dsh-home/dsh/home.js')
   const linked = join(root, 'linked')
   mkdirSync(linked)
   symlinkSync(linked, process.env.DSH_PLUGINS_HOME, windows ? 'junction' : 'dir')
@@ -37,18 +35,10 @@ try {
   symlinkSync(linked, profile, windows ? 'junction' : 'dir')
   assert.throws(() => ensureOwnedDirectory(profile))
   assert.throws(() => loadSessionState(content, 'bad'))
-  const config = join(content, 'config.json')
-  writeFileSync(config, '{"home":{"enabled":true}}', { mode: 0o600 })
-  assert.deepEqual(await readHomeConfig(config), { enabled: true })
   if (!windows) {
-    chmodSync(config, 0o644)
-    await assert.rejects(readHomeConfig(config))
     chmodSync(join(content, 'test', 'login.json'), 0o644)
     assert.throws(() => loadSessionState(content, 'test'))
   }
-  const file = join(root, 'presentation.json')
-  const saved = await new PresentationStore(file).update({ patch: { appScale: 1.5 } })
-  assert.deepEqual((await new PresentationStore(file).load()).snapshot(), saved)
 
   const bin = join(root, 'OpenAI', 'Codex', 'bin')
   const env = { LOCALAPPDATA: root, PATH: ['relative', root].join(delimiter) }
