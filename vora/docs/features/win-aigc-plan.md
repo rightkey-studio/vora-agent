@@ -408,7 +408,7 @@ uv run --project vora/packages/app-win-aigc/core win-aigc doctor
 | 包 | `packages/dsh-win-aigc`，`dsh/index.js` 注册 RPC、媒体路由和工具 | `packages/app-win-aigc`，`createWinAigcApp({ pluginsRoot, capabilities })` 返回 `dispatch`、`openMedia`、工具和 `close` |
 | 页面通信 | Connection RPC `/dsh-win-aigc` | `window.vora.request('win-aigc/<操作>')`，操作清单在 [client-api](../../packages/client-api/win-aigc.mjs)，Host 适配在 [apps/host/win-aigc](../../apps/host/win-aigc/index.mjs) |
 | 媒体 | Host 回环端口 `/dsh-win-aigc/media/` | `vora-ui://app/win-aigc/media/<编号>/(file\|thumb)[/deleted]`，桌面主进程经 `win-aigc/media/open\|read\|close` 分块读取，与内容运营共用 [apps/host/media.mjs](../../apps/host/media.mjs) |
-| 页面构建 | `dsh/client.source.js` 编译成 `client.js` | 独立客户端用 [esbuild 插件](../../apps/client/win-aigc/build.mjs) 打包 `ui/`，经源码检查；导航放在「更多」，所有平台都注册 |
+| 页面构建 | `dsh/client.source.js` 编译成 `client.js` | [页面 JSX](../../apps/client/win-aigc/) 直接参加独立客户端构建和源码检查；导航放在「更多」，所有平台都注册 |
 | 设置 | Hub 的插件设置，存在 `config.json` | 页面内的「引擎设置」弹窗，存在 `win-aigc/settings.json`；首次打开导入一次旧插件设置 |
 | macOS | 页面只显示一句不支持 | 介绍页：运行要求、已有功能和即将推出（一键安装、模型下载、远程控制）；不启动核心，不提供 Agent 工具 |
 | 核心启动 | 插件加载时在后台拉起 | 核心在本机跑过一次后，开机后台拉起并恢复队列；第一次由页面或 Agent 工具按需拉起，避免没装引擎的 Windows 用户在启动时下载 uv 和 Python |

@@ -5,15 +5,17 @@ Vora Agent 内置 App。在装有 NVIDIA 显卡的 Windows x64 电脑上，用�
 ## 结构
 
 - `core/`：独立的 Python 生成核心（Python 3.12 + `uv.lock`）。负责环境检测、单卡 FIFO 队列、显存调度、崩溃恢复、SQLite、成品存储，以及本机回环 HTTP API（`/v1/*`）。不依赖 Vora Agent，可以单独从命令行运行。
-- `index.mjs`：`createWinAigcApp({ pluginsRoot, capabilities })` 返回 `dispatch`（页面操作）、`openMedia`（媒体流）、`capabilities.tools`（Agent 工具）和 `close`。它不引用 Cordis 或 DSH，由 [App 边界检查](../../independent/check-app-boundary.mjs) 把关。
+- `index.mjs`：`createWinAigcApp({ dataHome, capabilities })` 返回 `dispatch`（页面操作）、`openMedia`（媒体流）、`capabilities.tools`（Agent 工具）和 `close`。它不引用 Cordis 或 DSH，由 [App 边界检查](../../independent/check-app-boundary.mjs) 把关。
 - `core-process.js`、`uv.js`：查找 `uv`，共四级；缺失时按 SHA-256 校验下载。另负责核心子进程的保活与退出回收，以及把媒体请求转发到核心（支持分段读取）。
 - `paths.js`：管理数据目录、引擎设置的读写与校验，以及成品目录迁移。
 - `rpc.js`、`tools.js`：页面操作和 7 个 Agent 工具。
-- `ui/`：页面源码，由独立客户端的 esbuild 插件 [apps/client/win-aigc](../../apps/client/win-aigc/build.mjs) 打包并做源码检查，不随安装包分发。
+- [apps/client/win-aigc](../../apps/client/win-aigc/) 直接参加客户端 JSX 构建和源码检查。弹出菜单、比例、图片位、提示、媒体预览和查看器与画布共用，右侧对话由宿主的伙伴标签页提供。
 
 页面操作经 [Host 适配](../../apps/host/win-aigc/index.mjs) 和 [`win-aigc/*` 操作清单](../client-api/win-aigc.mjs) 进入 `dispatch`。页面里的图片和视频地址是 `vora-ui://app/win-aigc/media/<asset_id>/(file|thumb)[/deleted]`，桌面主进程用 `win-aigc/media/open|read|close` 分块读取。
 
 ## 生成核心
+
+`settings/get` 返回 `supported`。不支持的平台只读设置并显示说明。支持的平台先做环境检查，再取工作流清单和记录，第一次可以生成时显示一次四步引导。页面切到后台即停止轮询。
 
 首次启动时，核心在数据目录下用 uv 建 Python 环境，所以只在页面或 Agent 工具第一次用到时启动。启动过一次之后，Vora Agent 每次打开都在后台启动核心，接着处理上次排队的任务。关闭 Vora Agent 会结束核心进程。
 
@@ -52,7 +54,7 @@ uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow mi
 
 `jobs/submit` 和 `POST /v1/jobs` 接受 `{request_id,workflow_id,prompt,params,inputs,source}`，类型来自声明。输入写成 `{"frame":"ast_1234"}`，来源用 `{"by":"me"}` 或 `{"by":"vora"}`。原来的顶层尺寸、参数、类型及单图字段均已移除。旧命令行的 `image` 和 `video` 统一改用上面的 `generate`。
 
-`batches/list` 对应 `GET /v1/batches`，传 `limit` 和 `cursor`，返回 `{batches:[{batch_id,jobs}],next_cursor}`。整批倒序，批内按提交顺序排列。运行中 `progress: null` 表示进度未知。`assets/list` 对应 `GET /v1/assets`，在分页前应用 `kind`、`workflow_id`、`lora`（文件名或 `none`）、`ratio`、`source`（`me` 或 `vora`）、`origin`（`generated` 或 `imported`）、`since`、`until`、`q` 和 `deleted` 筛选。时间为 Unix 秒。
+`batches/list` 对应 `GET /v1/batches`，传 `limit` 和 `cursor`，返回 `{batches:[{batch_id,jobs}],next_cursor}`。整批倒序，批内按提交顺序排列。每项任务的 `asset` 只带成品编号、尺寸、时长、缩略图标记和删除时间，无成品时为 `null`。运行中 `progress: null` 表示进度未知。`assets/list` 对应 `GET /v1/assets`，在分页前应用 `kind`、`workflow_id`、`lora`（文件名或 `none`）、`ratio`、`source`（`me` 或 `vora`）、`origin`（`generated` 或 `imported`）、`since`、`until`、`q` 和 `deleted` 筛选。时间为 Unix 秒。
 
 数据库 v3 在同一事务内保存批次、具名图片、已解析参数和按 `workflow_hash` 去重的声明及图。任务和生成的成品带当时的公开声明 `workflow`。重试单张使用历史快照，再次编辑按当前声明核对参数。v1/v2 升级前先备份到同目录的 `.v1.bak` 或 `.v2.bak`。旧库没有声明全文，根据已保存的工作流编号、参数和尺寸补建历史声明，原有自定义尺寸和采样器只加入对应的历史版本。
 
@@ -65,7 +67,7 @@ uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow mi
 - `assets\`：默认成品目录。
 - `settings.json`：引擎设置。
 
-引擎设置在页面右上角的环境胶囊或环境检查清单里打开，可以改 ComfyUI 地址、ComfyUI 安装目录、Tela 程序、H3 模型目录和成品目录。修改成品目录时队列必须为空，旧文件会自动迁移。修改其余引擎设置后，核心会重启并重新检测环境。`settings.json` 不存在时，App 会把旧版插件在 `config.json` 里的 `win-aigc` 设置导入一次。
+本机的 `assets/folder` 只打开当前配置的作品目录，不接收路径。引擎设置在页面右上角的本机状态或首次使用的准备清单里打开，可以改 ComfyUI 地址、ComfyUI 安装目录、Tela 程序、H3 模型目录和成品目录。修改成品目录时队列必须为空，旧文件会自动迁移。修改其余引擎设置后，核心会重启并重新检测环境。`settings.json` 不存在时，App 会把旧版插件在 `config.json` 里的 `win-aigc` 设置导入一次。
 
 ## Agent 工具
 
@@ -82,7 +84,7 @@ uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow mi
 ## 检查
 
 - `node scripts/check-win-aigc.mjs`：在 mock 核心上运行 uv 探测与下载、设置、核心启停与双开锁、页面操作、桌面媒体路径、Agent 工具，以及 App 的打开和关闭。
-- `node scripts/check-win-aigc-client.mjs`：在 jsdom 里运行打包后的页面，覆盖 macOS 介绍页、引擎设置、环境清单、生成、查看器和环境胶囊。
+- `node scripts/check-win-aigc-client.mjs`：在 jsdom 里运行客户端 JSX，覆盖说明页、引擎设置、准备清单、按声明生成的控件和图片位、提交和队列、历史回填、查看器、作品翻页与筛选、回收站、轮询与本机状态。
 - `cd core && uv run pytest`：生成核心的单元测试。
 
 真实 ComfyUI、Tela 和显卡行为需要在 Windows 实机上验收。

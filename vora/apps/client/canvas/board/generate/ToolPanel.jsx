@@ -82,7 +82,7 @@ export const ToolPanel = memo(function ToolPanel({ id, type }) {
   const size = source?.width > 0 && source.height > 0 ? source.width + '×' + source.height : ''
   const run = say(`tool.${type}.${result ? 'again' : 'run'}`)
   return <section className="board-editor board-tool nodrag nopan" aria-label={say(type)} onDoubleClick={event => event.stopPropagation()}>
-    {notice && <Notice {...notice} />}
+    {notice && <Notice closeLabel={say('close')} {...notice} />}
     {shown.filter(parameter => isMain(type, parameter.name)).map(setting)}
     <div className="board-tool-row"><span>{say('resultSize')}</span><output>{size && quote?.width > 0 ? <>{size}<Icon name="arrowRight" size={12} />{quote.width}×{quote.height}</> : size || '--'}</output></div>
     {others.length > 0 && <button type="button" className="board-tool-more" aria-expanded={more} onClick={() => setMore(!more)}>{say('moreParams')}<Icon name="chevronDown" size={14} /></button>}

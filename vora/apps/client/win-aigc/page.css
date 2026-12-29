@@ -1,0 +1,203 @@
+/* The shell supplies the window insets. The heading and state chip share the title bar. */
+.wn-band { position:relative; z-index:3; container:wn-band/inline-size }
+.wn-band > .wn-views { flex:none }
+@container wn-band (width < 320px) { .wn-band > h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) } }
+@container wn-band (width < 270px) { .wn-end .wn-state > span { display:none } }
+.app-stage[data-lead=board]:has(> .wn-page:not([hidden])) { grid-template-columns:clamp(260px,var(--chat-width,66%),100% - 340px) 0 minmax(0,1fr) }
+.wn-end { display:flex; align-items:center; gap:4px; margin-left:auto }
+.app-shell .content-band > .wn-end { padding:0; background:none }
+.wn-stage { position:relative; min-width:0; min-height:0; container:wn/inline-size }
+.app-stage > .wn-page > .wn-stage { border-color:transparent; background:transparent }
+
+/* This computer */
+.wn-state > i { flex:none; width:8px; height:8px; border-radius:50%; background:var(--vora-success) }
+.wn-state > i[data-tone=warn] { background:var(--vora-warning) } .wn-state > i[data-tone=error] { background:var(--vora-error) }
+.wn-state > i[data-tone=busy] { background:var(--vora-brand); animation:wn-breathe 1.6s ease-in-out infinite alternate }
+@keyframes wn-breathe { to { opacity:.3 } }
+.wn-computer { width:460px; padding:16px 16px 8px; font-size:var(--vora-text) }
+.wn-gpu { display:grid; gap:10px; padding-bottom:12px; border-bottom:1px solid var(--vora-edge-inner) }
+.wn-gpu > div:first-child { display:flex; align-items:center; justify-content:space-between; gap:12px } .wn-gpu b { font-weight:500 }
+.wn-gpu > p { margin:0; color:var(--vora-warning); font-size:var(--vora-caption) }
+.wn-memory > p { display:flex; justify-content:space-between; margin:0 0 6px; color:var(--vora-muted); font-size:var(--vora-caption); font-variant-numeric:tabular-nums }
+:is(.wn-memory > i,.wn-load) { display:block; height:4px; overflow:hidden; border-radius:99px; background:var(--vora-hover) }
+:is(.wn-memory > i,.wn-load) > b { display:block; height:100%; border-radius:inherit; background:var(--vora-ink); transition:width .3s }
+.wn-memory b[data-high] { background:var(--vora-warning) }
+.wn-parts > .setting-item:last-child { border-bottom:0 }
+.wn-files { display:grid; gap:4px; margin:0; padding:0 0 4px; list-style:none } .wn-files li { display:flex; justify-content:space-between } .wn-files small { color:var(--vora-muted) }
+.wn-queue { display:flex; align-items:center; justify-content:space-between; min-height:48px; border-top:1px solid var(--vora-edge-inner); color:var(--vora-muted) }
+.wn-problem { display:grid; justify-items:center; gap:8px; padding:20px 12px; text-align:center } .wn-problem > svg { color:var(--vora-warning) }
+.wn-problem p { margin:0 0 8px; color:var(--vora-muted); line-height:1.6; white-space:pre-line; text-wrap:balance }
+
+/* Nothing made yet */
+.wn-start { box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:safe center; gap:20px; height:100%; padding:32px 24px; overflow-y:auto; font-size:var(--vora-text) }
+.wn-start h2 { margin:0; font-size:22px; font-weight:600; line-height:1.4 }
+.wn-start > .wn-dock { position:relative; inset:auto; padding:0 }
+.wn-start > section:not(.wn-prepare) { width:min(820px,100%); margin-top:16px }
+.wn-start h3 { margin:0 0 10px; color:var(--vora-muted); font-size:var(--vora-caption); font-weight:500 }
+.wn-examples { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px }
+.wn-examples > button { padding:0; border:0; background:none; color:var(--vora-muted); font:inherit; text-align:left; cursor:pointer }
+.wn-examples span { display:block; aspect-ratio:3/4; overflow:hidden; border-radius:var(--vora-radius-card) }
+.wn-examples img { width:100%; height:100%; object-fit:cover; transition:scale .3s var(--vora-ease-enter) } .wn-examples > button:hover img { scale:1.03 }
+.wn-examples small { display:-webkit-box; overflow:hidden; margin-top:8px; font-size:var(--vora-caption); line-height:1.5; -webkit-box-orient:vertical; -webkit-line-clamp:2 } .wn-examples > button:hover small { color:var(--vora-ink) }
+.wn-prepare { display:grid; gap:16px; width:min(480px,100%) } .wn-prepare > h2 { text-align:center }
+.wn-prepare ol { display:grid; gap:4px; margin:0; padding:0; list-style:none }
+.wn-prepare li { display:flex; align-items:center; gap:12px; min-height:60px; padding:10px 14px; border-radius:var(--vora-radius-card); color:var(--vora-muted) }
+.wn-prepare li[data-now] { background:var(--vora-raised); box-shadow:inset 0 0 0 1px var(--vora-edge-card),var(--vora-shadow); color:var(--vora-ink) }
+.wn-prepare li > i { flex:none; display:grid; place-items:center; width:24px; height:24px; border-radius:50%; background:var(--vora-hover); font-size:var(--vora-caption); font-style:normal }
+.wn-prepare li[data-done] > i { background:color-mix(in srgb,var(--vora-success) 16%,transparent); color:var(--vora-success) }
+.wn-prepare li > div { flex:1; display:grid; gap:2px; min-width:0 } .wn-prepare li b { font-weight:500 } .wn-prepare li small { color:var(--vora-muted); font-size:var(--vora-caption) }
+.wn-load { margin-top:6px } .wn-share { font-variant-numeric:tabular-nums }
+.wn-aside { margin:0; color:var(--vora-muted); font-size:var(--vora-caption); text-align:center } .wn-aside button { padding:0; border:0; background:none; color:var(--vora-ink); font:inherit; text-decoration:underline; text-underline-offset:3px; cursor:pointer }
+
+/* The stream ends at the input; nothing runs under it. */
+.wn-create { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; height:100%; font-size:var(--vora-text) }
+.wn-stream { min-height:0 } .wn-stream .vora-scroll-view > div { display:block!important; height:auto }
+.wn-list { box-sizing:border-box; width:min(868px,100%); margin:0 auto; padding:16px 24px 28px }
+.wn-day { margin:20px 0 12px; color:var(--vora-muted); font-size:var(--vora-caption); text-align:center }
+.wn-batch { display:grid; gap:12px; padding:14px 0 18px }
+.wn-asked { display:grid; justify-items:end; gap:6px; justify-self:end; max-width:min(620px,86%) }
+.wn-asked > div { display:flex; flex-wrap:wrap; align-items:flex-start; gap:10px; padding:12px 14px; border-radius:var(--vora-radius-card); background:var(--vora-hover) }
+.wn-asked p { flex:1 1 200px; margin:0; line-height:1.65; overflow-wrap:anywhere; user-select:text } .wn-asked p:not([data-open]) { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:4 }
+.wn-frame { flex:none; display:block; width:44px; height:44px; padding:0; border:0; border-radius:var(--vora-radius-sm); overflow:hidden; background:none; cursor:zoom-in } .wn-frame img { width:100%; height:100%; object-fit:cover }
+.wn-asked > small { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px 12px; color:var(--vora-muted); font-size:var(--vora-caption); font-variant-numeric:tabular-nums } .wn-asked > small > span { display:inline-flex; align-items:center; gap:4px } .wn-by { color:var(--vora-ink) }
+.wn-made { display:flex; gap:6px }
+.wn-made:is([data-count="5"],[data-count="6"],[data-count="7"],[data-count="8"]) { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) }
+.wn-cell { position:relative; height:300px; aspect-ratio:var(--ratio); min-width:0; overflow:hidden; border-radius:var(--vora-radius-button) }
+.wn-made[data-count="1"] > .wn-cell { height:auto; width:min(100%,calc(400px * var(--ratio))) }
+/* Side by side they are as high as the column lets the widest row be. */
+.wn-made:not([data-count="1"]) > .wn-cell { flex:0 1 calc(300px * var(--ratio)); height:auto }
+.wn-open { display:block; width:100%; height:100%; padding:0; border:0; background:none; cursor:zoom-in } .wn-open > :is(img,video) { width:100%; height:100%; object-fit:cover }
+.wn-moving { position:absolute; inset:0; pointer-events:none; animation:vora-fade .2s }
+.wn-cell:not(:hover) > .canvas-case-tools:not(:has(:focus-visible)) { opacity:0 }
+:is(.wn-bad,.wn-off) { display:grid; place-content:center; justify-items:center; gap:6px; box-sizing:border-box; padding:12px; background:var(--vora-hover); color:var(--vora-muted); text-align:center }
+.wn-bad > svg { color:var(--vora-error) } .wn-bad b { color:var(--vora-ink); font-weight:500 } .wn-bad small { font-size:var(--vora-caption); line-height:1.5 }
+.wn-batch > footer { display:flex; align-items:center; gap:10px; min-height:28px; color:var(--vora-muted); font-variant-numeric:tabular-nums } .wn-batch > footer small { font-size:var(--vora-caption) }
+.wn-batch > footer > .vora-button:last-child { margin-left:auto }
+.wn-bar { position:relative; flex:none; width:72px; height:4px; overflow:hidden; border-radius:99px; background:var(--vora-hover) } .wn-bar::after { content:""; position:absolute; inset:0; border-radius:inherit; background:var(--vora-ink); scale:var(--part) 1; transform-origin:left; transition:scale .2s linear }
+.wn-acts { display:flex; gap:2px; margin-left:-7px; transition:opacity var(--vora-duration-feedback) } .wn-batch > footer > small + .wn-acts { margin-left:0 } .wn-batch:not([data-last],:hover,:focus-within) .wn-acts { opacity:0 }
+
+/* The input */
+.wn-dock { position:relative; box-sizing:border-box; display:grid; gap:8px; width:min(868px,100%); margin:0 auto; padding:0 24px 16px }
+.wn-start > .wn-dock { width:min(820px,100%) }
+.wn-box { position:relative; z-index:2; display:grid; gap:10px; min-width:0; padding:14px 12px 10px 14px; border-radius:var(--vora-radius-composer); background:var(--vora-raised); box-shadow:inset 0 0 0 1px var(--vora-edge-card),var(--vora-shadow); color:var(--vora-ink); font-size:var(--vora-text) }
+.wn-box[data-over] { box-shadow:inset 0 0 0 1.5px var(--vora-ink),var(--vora-shadow) } .wn-box button { font:inherit }
+.wn-words { box-sizing:border-box; width:100%; min-height:48px; max-height:200px; padding:0 2px; border:0; outline:0; resize:none; field-sizing:content; background:none; color:inherit; font:inherit; font-size:var(--vora-body); line-height:1.7 } .wn-words::placeholder { color:var(--vora-faint) }
+.wn-box > footer { display:flex; align-items:center; gap:2px; min-width:0; margin-left:-8px }
+.wn-line { flex:none; width:1px; height:16px; margin:0 6px; background:var(--vora-line) }
+.wn-go.vora-button { width:32px; height:32px; min-height:32px; border-radius:50% } .wn-go[data-hold] { opacity:.35 }
+.wn-pick { width:max-content; min-width:180px; max-width:340px; padding:4px }
+.wn-stack { display:flex; flex:none } .wn-stack > .wn-lora-face { width:20px; height:20px; aspect-ratio:auto; border-radius:6px; box-shadow:0 0 0 1.5px var(--vora-raised) } .wn-stack > * + * { margin-left:-6px }
+.wn-pill { position:absolute; z-index:4; left:50%; bottom:calc(100% + 8px); translate:-50% 0; display:flex; align-items:center; gap:4px; white-space:nowrap; animation:vora-fade .16s }
+.wn-dock > .wn-pill:not(.vora-button), .wn-gone { height:36px; padding:0 4px 0 14px; border-radius:99px; background:var(--vora-raised); box-shadow:inset 0 0 0 1px var(--vora-edge-card),var(--vora-shadow); font-size:var(--vora-text) }
+.wn-pill.vora-button { height:32px; border-radius:99px; background:var(--vora-raised); box-shadow:inset 0 0 0 1px var(--vora-edge-card),var(--vora-shadow) }
+.wn-start .wn-pill { bottom:calc(100% + 4px) } .wn-gone { bottom:20px }
+
+/* Workflows and what they declare */
+.wn-flows { width:340px; max-width:none } .wn-flows p { margin:0; padding:6px 10px 4px } .wn-flows section + section { margin-top:4px } .wn-flows [role=radiogroup] { display:block }
+.wn-flow { position:relative } .wn-flow + .wn-flow { margin-top:2px }
+.wn-name { display:inline-flex; align-items:center; gap:2px } .wn-name .vora-help { width:20px; height:20px; min-height:20px; color:var(--vora-faint) }
+.wn-box .board-param-row > .setting-slider { width:100% } .wn-box .board-param-row > .vora-switch { justify-self:end }
+.wn-more { width:340px } .wn-seed { display:flex; gap:4px } .wn-seed > .vora-input { flex:1; min-width:0 }
+.wn-given { display:flex; gap:14px } .wn-given h3 { margin-bottom:8px!important }
+:is(.wn-cell,.wn-card) > .canvas-case-tools:has([aria-expanded=true]) { opacity:1!important }
+
+/* LoRA: chosen by eye */
+.wn-lora-sheet { width:500px; max-height:calc(var(--room) - 50px); padding:12px }
+.wn-lora-sheet > header { display:flex; align-items:center; gap:8px; min-height:28px; margin-bottom:8px } .wn-lora-sheet > header b { font-weight:500 } .wn-lora-sheet > header small { color:var(--vora-muted); font-variant-numeric:tabular-nums }
+.wn-more .wn-lora-sheet { width:auto; padding:0; max-height:none }
+.wn-loras { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px }
+.wn-lora { position:relative } .wn-lora > button:first-child { position:relative; display:grid; gap:6px; width:100%; padding:0; border:0; background:none; color:var(--vora-ink); text-align:left; cursor:pointer }
+.wn-lora-face { display:grid; place-items:center; aspect-ratio:3/4; overflow:hidden; border-radius:var(--vora-radius-button); background:var(--vora-hover); color:var(--vora-faint) } .wn-lora-face > :is(img,video) { width:100%; height:100%; object-fit:cover }
+.wn-lora > button > span:last-child:not(.wn-lora-face) { overflow:hidden; font-size:var(--vora-caption); text-overflow:ellipsis; white-space:nowrap }
+.wn-lora > button[aria-checked] > .wn-lora-face { box-shadow:0 0 0 0 var(--vora-ink); transition:box-shadow var(--vora-duration-feedback) } .wn-lora > button[aria-checked=true] > .wn-lora-face { box-shadow:0 0 0 2px var(--vora-raised),0 0 0 3.5px var(--vora-ink) }
+.wn-lora > button > i { position:absolute; top:6px; right:6px; display:grid; place-items:center; width:20px; height:20px; border-radius:50%; background:var(--vora-ink); color:var(--vora-raised) }
+.wn-lora[data-off] > button { opacity:.4; cursor:default }
+.wn-weights { display:grid; gap:4px; margin:12px 0 0; padding:8px 0 0; border-top:1px solid var(--vora-edge-inner); list-style:none }
+.wn-weights li { display:flex; align-items:center; gap:10px; min-height:36px } .wn-weights .wn-lora-face, .wn-used .wn-lora-face { flex:none; width:28px; height:28px; aspect-ratio:auto; border-radius:var(--vora-radius-sm) } .wn-weights li > span:nth-child(2) { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+
+/* 作品 */
+.wn-works { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); height:100%; font-size:var(--vora-text) }
+.wn-filters { display:flex; align-items:center; gap:8px; min-height:52px; padding:0 12px } .wn-filters > b { font-weight:500 }
+.wn-filter-row { display:flex; flex:1; align-items:center; gap:2px; min-width:0; overflow-x:auto; scrollbar-width:none }
+.wn-filter.vora-select { flex:none; color:var(--vora-muted) } .wn-filter[data-set] { background:var(--vora-selected); color:var(--vora-ink) }
+.wn-search { flex:0 1 200px; display:flex; align-items:center; gap:8px; min-width:120px; height:32px; padding:0 12px; border-radius:99px; background:var(--vora-hover); color:var(--vora-muted) } .wn-search .vora-input { flex:1; min-width:0; min-height:0; height:100%; padding:0; border:0; background:none; box-shadow:none }
+.wn-wall { min-height:0 } .wn-wall .vora-scroll-view > div { display:block!important; height:auto } .wn-wall .vora-scroll-view > div > div { margin:0 12px 16px }
+.wn-row { display:flex; gap:6px; margin-bottom:6px } .wn-card { flex:none; overflow:hidden; border-radius:var(--vora-radius-button) }
+.wn-length { position:absolute; top:8px; left:8px; padding:0 6px; border-radius:var(--vora-radius-xs); background:color-mix(in srgb,black 55%,transparent); color:var(--vora-on-media); font-size:var(--vora-micro); line-height:18px; font-variant-numeric:tabular-nums; pointer-events:none }
+.wn-none { display:grid; place-content:center; justify-items:center; gap:12px; min-height:320px; color:var(--vora-muted) } .wn-none p { margin:0 }
+
+/* The viewer */
+.wn-about h3 { font-size:var(--vora-caption)!important; color:var(--vora-muted); font-weight:500 }
+.wn-about h3 button { padding:0; border:0; background:none; color:inherit; font:inherit; cursor:pointer }
+.wn-about h3 button:hover { color:var(--vora-ink) }
+.wn-about-prompt { display:grid; align-content:start; gap:10px; overflow-y:auto } .wn-about-prompt > p { color:var(--vora-ink) } .wn-about-prompt h3 { margin:10px 0 0 }
+.wn-used { display:grid; gap:6px; margin:0; padding:0; list-style:none; color:var(--vora-ink) } .wn-used li { display:flex; align-items:center; gap:10px } .wn-used small { margin-left:auto; color:var(--vora-muted) }
+.wn-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 12px; margin:0 } .wn-facts dt { color:var(--vora-muted); font-size:var(--vora-caption) } .wn-facts dd { margin:2px 0 0; color:var(--vora-ink); font-variant-numeric:tabular-nums }
+
+@container wn (width < 880px) { .wn-filter-row { mask-image:linear-gradient(to left,transparent,black 28px); padding-right:28px } .wn-search { flex-basis:132px } }
+@container wn (width < 640px) {
+  .wn-examples { grid-template-columns:repeat(2,minmax(0,1fr)) } .wn-list, .wn-dock { padding-inline:12px }
+  .wn-box .board-summary > span:nth-child(n+3), .wn-line { display:none }
+}
+@media (prefers-reduced-motion:reduce) { .wn-page *, .wn-state > i { animation:none!important } }
+
+/* Where a card would not fit beside its chip it lies over the whole input. Chips give up their words before any is cut. */
+@container wn (width < 1080px) {
+  .wn-box > footer .board-anchor:has(> :is(.board-params,.wn-lora-sheet)) { position:static }
+  .wn-box > footer .board-anchor > :is(.board-params,.wn-lora-sheet) { right:0; left:auto; max-width:100%; max-height:calc(var(--room) - 136px) }
+  .wn-lora .wn-lora-face { aspect-ratio:1 }
+}
+@container wn (width < 600px) {
+  .wn-box > footer { gap:0 } .wn-box > footer .board-chip { padding:0 8px } .wn-box > footer .board-summary:not(:empty) + svg { display:none }
+  .wn-box > footer > .board-anchor:first-child .board-summary, .wn-lora-chip .board-summary { display:none } .wn-box .board-editor-end { padding-left:0 }
+}
+
+.wn-older.vora-button { display:flex; margin:8px auto }
+.wn-queue { gap:8px }
+.wn-queue > span { margin-right:auto }
+.wn-bar[data-wait]::after { scale:.35 1; animation:wn-progress 1.2s ease-in-out infinite alternate }
+@keyframes wn-progress { to { translate:65% 0 } }
+.wn-asked, .wn-batch, .wn-asked > div, .wn-dock, .wn-end, .wn-box > footer, .wn-inputs { min-width:0 }
+.wn-asked p { white-space:pre-wrap }
+.wn-facts dd, .wn-used li span, .wn-files, .wn-asked small, .wn-bad, .wn-prepare { overflow-wrap:anywhere }
+.wn-files li { flex-wrap:wrap; gap:6px }
+.wn-pill { max-width:100% }
+.wn-pill > span { overflow:auto; white-space:normal; max-height:80px; overflow-wrap:anywhere }
+.wn-dock > .wn-pill:not(.vora-button), .wn-stage .wn-gone { height:auto; min-height:36px }
+.wn-bad { overflow-y:auto; align-content:safe center }
+.wn-batch > footer, .wn-given { flex-wrap:wrap }
+.wn-weights .setting-slider { max-width:55% }
+.wn-settings .setting-control { flex:1; width:auto }
+.wn-settings .setting-control .vora-input { width:100% }
+.wn-end .wn-state { height:28px; font:inherit }
+.wn-end .wn-computer { max-width:calc(100vw - 180px) }
+.wn-end .board-sheet button { font-family:inherit }
+.wn-inputs .board-reference-add { max-width:120px; overflow:hidden }
+.wn-inputs .board-list-host { font-size:var(--vora-text) }
+.wn-box .board-editor-end { flex:none }
+.wn-box .board-sheet { overscroll-behavior:contain }
+.wn-box .wn-name { min-width:0; overflow-wrap:anywhere }
+.wn-sheet, .wn-about { font-size:var(--vora-text) }
+.wn-box .wn-lora { min-width:0 }
+.wn-lora > button:first-child { grid-template-columns:minmax(0,1fr) }
+.wn-weights li > span:nth-child(2) { overflow-wrap:anywhere }
+.wn-flows .board-model small { white-space:normal; overflow-wrap:anywhere }
+.wn-start .board-sheet { max-height:min(var(--room),45vh) }
+@container wn (width < 560px) {
+  .wn-box .board-anchor:has(> .wn-flows), .wn-inputs .board-anchor:has(.board-reference-list) { position:static }
+  .wn-box :is(.wn-flows,.board-reference-list) { left:0; max-width:100% }
+  .wn-filters { flex-wrap:wrap; padding-block:8px }
+  .wn-filter-row { flex:1 1 100% }
+  .wn-filters .wn-search { flex:1 }
+  .wn-start { padding-inline:12px }
+  .wn-made:not([data-count="1"]) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@container wn (width < 400px) {
+  .wn-box .board-param-row { grid-template-columns:68px minmax(0,1fr) }
+  .wn-box .board-editor-end { gap:2px }
+  .wn-box .wn-flow-chip .board-summary > span + span { display:none }
+}
+@container wn (width < 350px) {
+  .wn-box .wn-flow-chip .board-summary { display:none }
+  .wn-box > footer .board-chip { padding-inline:5px }
+}

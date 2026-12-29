@@ -145,7 +145,7 @@ export const Panel = memo(function Panel({ id }) {
     : null
 
   const body = <section className="board-editor nodrag nopan" data-expanded={expanded || undefined} aria-label={say(video ? 'videoNode' : 'imageNode')} onDoubleClick={event => event.stopPropagation()}>
-    {notice && <Notice {...notice} />}
+    {notice && <Notice closeLabel={say('close')} {...notice} />}
     <References {...{ references, issues, pinned, places }} model={name} onSwap={() => actions.swapFrames(id)}>
       {mode !== 'frames' && <Adder label={say(video ? 'addFile' : 'addReference')} others={() => others(readable)} onPick={item => take(item)} onUpload={room.length ? () => upload(room) : undefined} none={room.length ? undefined : say('canvas.video.limitTotal', { count: Math.min(limits.total, limits.images + limits.videos + limits.audios + (editing ? 1 : 0)) })} />}
       <Tooltip label={say(expanded ? 'collapseEditor' : 'expandEditor')}><button type="button" className="board-chip board-chip-icon board-editor-size" aria-label={say(expanded ? 'collapseEditor' : 'expandEditor')} onClick={() => setExpanded(!expanded)}><Icon name={expanded ? 'shrink' : 'expand'} size={16} /></button></Tooltip>

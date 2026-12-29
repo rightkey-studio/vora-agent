@@ -43,6 +43,7 @@ export function createWinAigcApp({ dataHome, capabilities = null, env = process.
   function present(stored) {
     return {
       values: Object.fromEntries(SETTING_KEYS.map((key) => [key, stored[key] || (key === 'comfyuiUrl' ? SETTING_DEFAULTS.comfyuiUrl : '')])),
+      supported: core.isSupportedPlatform(),
       defaultAssetsDir: normalizeSettings({}, { dataDir }).effectiveAssetsDir,
     }
   }

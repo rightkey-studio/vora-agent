@@ -1,34 +1,152 @@
-/** The built-in 本地生成 page in the independent shell. */
-import React, { useRef } from 'react'
-import { createWinAigcApp } from 'vora-win-aigc:app'
-import { createCall } from 'vora-win-aigc:model'
-import { useBand } from '../product/Band.jsx'
-import 'vora-win-aigc:style'
+/** The shell owns navigation and the companion conversation. The generation page owns only its draft and results. */
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Button, Segmented, useToast } from '../../../packages/ui/index.jsx'
+import { call } from './api.mjs'
+import { Intro, Pill, Prepare, Settings, ready, reason } from './Computer.jsx'
+import { Create, records } from './Create.jsx'
+import { useAssets, useComputer } from './data.jsx'
+import { current, emptyDraft, issueOf, keep, restore, savedOf, select, submission } from './flows.mjs'
+import { Guide } from './Guide.jsx'
+import { clock, Small } from './parts.jsx'
+import { Look } from './Viewer.jsx'
+import { Works, allOf, criteria } from './Works.jsx'
+import '../canvas/featured.css'
+import '../canvas/board/generate/generate.css'
+import './page.css'
 
-const call = createCall(async (method, payload, signal) => {
-  signal?.throwIfAborted()
-  const id = crypto.randomUUID()
-  const cancel = () => {
-    window.vora.request('desktop/cancel', { id }).catch(() => { /* Window teardown already cancels outstanding requests. */ })
+const views = [{ value: 'make', label: '生成' }, { value: 'works', label: '作品' }]
+const requestId = () => 'ui_' + crypto.randomUUID()
+
+/** @param {object} props The shell mounts this page once and pauses its reads while hidden. */
+export function WinAigc({ visible = true, talk, canvas }) {
+  const notify = useToast()
+  const { pc, history, refresh, recheck, revision, changeAsset } = useComputer({ visible, notify })
+  const [view, setView] = useState('make'), [draft, setDraft] = useState(emptyDraft), [focus, setFocus] = useState(0)
+  const [query, setQuery] = useState(''), [filter, setFilter] = useState(allOf), [gone, setGone] = useState(false)
+  const [viewer, setViewer] = useState(null), [settings, setSettings] = useState(false), [hint, setHint] = useState(null)
+  const [sending, setSending] = useState(false), submitting = useRef(false), timer = useRef(null)
+  const flows = pc.options?.workflows ?? [], loras = pc.options?.loras ?? [], flow = current(flows, draft)
+  const enabled = visible && history.loaded
+  const filters = useMemo(() => criteria(filter, gone), [filter, gone])
+  const page = useAssets({ enabled: enabled && view === 'works', criteria: filters, revision, notify })
+  const { items: pictures } = useAssets({ enabled: enabled && view === 'make' && flow?.inputs.length > 0,
+    criteria: { kind: 'image', origin: 'generated' }, revision, notify, limit: 24 })
+  useEffect(() => {
+    const delay = setTimeout(() => setFilter(old => old.q === query.trim() ? old : { ...old, q: query.trim() }), 250)
+    return () => clearTimeout(delay)
+  }, [query])
+  useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => { if (!visible) { setViewer(null); setSettings(false) } }, [visible])
+
+  function tell(words, run) {
+    clearTimeout(timer.current)
+    setHint({ words, run })
+    timer.current = setTimeout(() => setHint(null), 6000)
   }
-  signal?.addEventListener('abort', cancel, { once: true })
-  try {
-    const result = await window.vora.request('win-aigc/' + method, payload, id)
-    signal?.throwIfAborted()
-    return result
-  } catch (error) {
-    if (signal?.aborted || error.code === 'cancelled') throw new DOMException('已取消', 'AbortError')
-    if (['timeout', 'unknown-outcome'].includes(error.code)) throw new Error('操作结果待确认，请刷新后检查')
-    throw new Error('无法连接本地生成，请稍后重试')
-  } finally { signal?.removeEventListener('abort', cancel) }
-})
-const Page = createWinAigcApp({ call })
-
-/** @param {object} props The shell owns companion chat and page visibility. The page copy is Chinese. */
-export function WinAigc({ visible = true }) {
-  const ref = useRef(null)
-  useBand(ref)
-  return <div ref={ref} className="vora-win-aigc-page" lang="zh-CN" style={{ width: '100%', height: '100%', minWidth: 0, minHeight: 0 }}>
-    <Page active={visible} />
-  </div>
+  async function run(action) {
+    try { await action(); return true }
+    catch (error) { notify(error.message); return false }
+  }
+  function put(next) {
+    setDraft(next)
+    setView('make')
+    setViewer(null)
+    setHint(null)
+    setFocus(count => count + 1)
+  }
+  function again(item) {
+    const result = restore(draft, item, flows, loras)
+    put(result.draft)
+    tell(result.note || '已换成 ' + clock(item.created_at) + ' 那次的设置', () => setDraft(draft))
+  }
+  async function send(flow, data) {
+    if (submitting.current) return false
+    submitting.current = true
+    setSending(true)
+    try {
+      const ok = await run(() => call('jobs/submit', { request_id: requestId(), ...submission(flow, data) }))
+      if (ok) {
+        setViewer(null)
+        setHint(null)
+        setView('make')
+      }
+      refresh()
+      return ok
+    } finally { submitting.current = false; setSending(false) }
+  }
+  async function change(item, deleted) {
+    await run(async () => {
+      const { asset } = await call(deleted ? 'assets/delete' : 'assets/restore', { id: item.id })
+      changeAsset(asset)
+      setViewer(null)
+      if (deleted) tell('已移到回收站', () => change(item, false))
+    })
+  }
+  const release = () => run(async () => {
+    const result = await call('engines/release', { id: pc.status.engine_mode === 'mock' ? 'mock' : 'comfyui' })
+    if (result.ok === false) throw new Error(result.message)
+    notify(result.message || '显存已释放')
+    refresh()
+  })
+  const act = {
+    flows, send, again, notify, recheck, release,
+    settings: () => setSettings(true),
+    pause: paused => run(async () => { await call(paused ? 'queue/pause' : 'queue/resume'); refresh() }),
+    stop: async jobs => {
+      for (const job of jobs.toReversed()) await run(() => call('jobs/cancel', { id: job.id }))
+      refresh()
+    },
+    retry: async (jobs, free) => {
+      if (free && !await release()) return
+      for (const job of jobs) await run(() => call('jobs/retry', { id: job.id, request_id: requestId() }))
+      refresh()
+    },
+    repeat: item => {
+      const next = restore(draft, item, flows, loras)
+      if (next.note) return again(item)
+      const target = current(flows, next.draft)
+      const { inputs, params } = savedOf(next.draft, target)
+      for (const spec of target.params) {
+        if (spec.type === 'seed') params[spec.key] = ''
+        if (item.job_id && spec.type === 'count') params[spec.key] = spec.min
+      }
+      void send(target, { prompt: item.prompt, params, inputs })
+    },
+    use(item, target) {
+      const { inputs } = savedOf(draft, target)
+      const slot = target.inputs.find(input => !inputs[input.key]) ?? target.inputs[0]
+      put(keep(select(draft, target), target, { inputs: { ...inputs, [slot.key]: item } }))
+    },
+    copy: words => run(async () => { await navigator.clipboard.writeText(words); notify('已复制') }),
+    reveal: item => run(() => item ? call('assets/reveal', { id: item.id }) : call('assets/folder')),
+    remove: item => change(item, true), restore: item => change(item, false),
+    look: id => {
+      const items = view === 'make' ? records(history.batches) : page.items
+      if (items.some(item => item.id === id)) setViewer({ items, id })
+      else void run(async () => {
+        const { asset } = await call('assets/get', { id, include_deleted: true })
+        setViewer({ items: [asset], id })
+      })
+    },
+  }
+  const workflows = [...new Map([...history.batches.map(row => row.jobs[0].workflow), ...flows].map(row => [row.id, row])).values()]
+  const undo = hint && <div className={'wn-pill' + (view === 'works' ? ' wn-gone' : '')} role="status"><span>{hint.words}</span>
+    <Button size="sm" variant="ghost" onClick={() => { hint.run(); setHint(null) }}>撤销</Button></div>
+  const prepared = history.loaded && flow && (ready(pc.doctor) || history.batches.length)
+  return <>
+    <header className="content-band wn-band" data-window-drag="" data-vora-band="">
+      <h1>本地 AI 创作</h1>
+      {!pc.unsupported && <><Segmented className="wn-views" label="看什么" value={view} onValueChange={setView} options={views} />
+        <span className="wn-end"><Pill {...{ pc, act }} />{talk && <Small icon="message" label="对话" onClick={talk} />}</span></>}
+    </header>
+    <div className="share-stage wn-stage">
+      {pc.unsupported ? <Intro canvas={canvas} />
+        : view === 'works' && history.loaded ? <><Works {...{ page, act, filter, setFilter, query, setQuery, gone, setGone, loras, workflows }} create={() => setView('make')} />{undo}</>
+          : prepared ? <Create {...{ act, history, flow, flows, draft, setDraft, focus, pictures, loras, sending }} paused={pc.status?.paused} blocked={reason(pc, flow)} hint={undo} />
+            : <div className="wn-start"><Prepare {...{ pc, act, canvas }} /></div>}
+    </div>
+    {visible && prepared && view === 'make' && ready(pc.doctor) && !issueOf(flow) && !pc.error && <Guide />}
+    {visible && settings && <Settings settings={pc.settings} act={act} close={() => setSettings(false)} />}
+    {visible && viewer && <Look items={viewer.items} at={viewer.id} go={id => setViewer({ ...viewer, id })} close={() => setViewer(null)} act={act} />}
+  </>
 }

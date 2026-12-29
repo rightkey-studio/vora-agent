@@ -1,0 +1,131 @@
+/** Page-owned reads. Queue polling never owns a request for works or references. */
+import { useEffect, useRef, useState } from 'react'
+import { call, isAbort } from './api.mjs'
+
+const inactive = { batches: [], cursor: null, loaded: false }
+const running = batch => batch.jobs.some(job => job.status === 'running' || job.status === 'queued')
+const stitch = (newer, older) => {
+  const seen = new Set(newer.map(row => row.batch_id))
+  return [...newer, ...older.filter(row => !seen.has(row.batch_id))]
+}
+
+/** @param {object} props Reconnect on activation or request, and poll more often while the queue has work. */
+export function useComputer({ visible, notify }) {
+  const [pc, setPc] = useState({ checking: true })
+  const [history, setHistory] = useState(inactive), [loading, setLoading] = useState(false)
+  const [check, recheck] = useState(0), [tick, update] = useState(0)
+  const [mutation, bump] = useState(0)
+  const latest = useRef(history), loadingPast = useRef(null)
+  latest.current = history
+  const patch = value => setPc(old => ({ ...old, ...value }))
+  useEffect(() => {
+    if (!visible) return
+    const abort = new AbortController(), { signal } = abort
+    async function inspect() {
+      patch({ checking: true })
+      try {
+        const settings = await call('settings/get', {}, signal)
+        if (settings.supported === false) return patch({ checking: false, unsupported: true })
+        patch({ settings })
+        const doctor = await call('doctor/run', {}, signal)
+        const options = await call('options/get', {}, signal)
+        patch({ doctor, options, checking: false, error: null, failed: false })
+      } catch (error) {
+        if (!isAbort(error)) patch({ checking: false, failed: true, error: error.message, unsupported: error.code === 'unsupported_platform' })
+      }
+    }
+    void inspect()
+    return () => abort.abort()
+  }, [visible, check])
+  const active = visible && !pc.checking && Boolean(pc.doctor) && !pc.unsupported && !pc.failed
+  useEffect(() => {
+    if (!active) return
+    const abort = new AbortController(), { signal } = abort
+    let timer
+    async function refresh() {
+      let busy = false
+      try {
+        // A newly queued batch can push an active one off the first page.
+        const current = latest.current.batches
+        const through = current.findLast(running) ?? current[0]
+        const rows = []
+        let cursor
+        do {
+          const page = await call('batches/list', { limit: 20, ...(cursor && { cursor }) }, signal)
+          rows.push(...page.batches)
+          cursor = page.next_cursor
+        } while (cursor && through && !rows.some(row => row.batch_id === through.batch_id))
+        busy = rows.some(running)
+        setHistory(old => ({
+          batches: stitch(rows, old.batches),
+          cursor: old.loaded && old.batches.some(row => !rows.some(next => next.batch_id === row.batch_id)) ? old.cursor : cursor, loaded: true,
+        }))
+        const status = await call('status/get', {}, signal)
+        patch({ status, error: null })
+        busy ||= status.queue.running + status.queue.queued > 0
+      } catch (error) {
+        if (!isAbort(error)) patch({ error: error.message })
+      } finally {
+        if (!signal.aborted) timer = setTimeout(refresh, busy ? 1100 : 4500)
+      }
+    }
+    void refresh()
+    return () => { clearTimeout(timer); abort.abort() }
+  }, [active, tick, pc.doctor])
+  useEffect(() => () => loadingPast.current?.abort(), [visible])
+  async function older() {
+    if (!history.cursor || loading) return
+    const abort = new AbortController()
+    loadingPast.current = abort
+    setLoading(true)
+    try {
+      const page = await call('batches/list', { limit: 20, cursor: history.cursor }, abort.signal)
+      setHistory(old => ({ ...old, batches: stitch(old.batches, page.batches), cursor: page.next_cursor }))
+    } catch (error) { if (!isAbort(error)) notify(error.message) }
+    finally { setLoading(false) }
+  }
+  const refresh = () => update(value => value + 1)
+  function changeAsset(asset) {
+    bump(value => value + 1)
+    setHistory(old => ({ ...old, batches: old.batches.map(batch => ({ ...batch,
+      jobs: batch.jobs.map(job => job.asset_id === asset.id ? { ...job, asset } : job),
+    })) }))
+    refresh()
+  }
+  const revision = mutation + ':' + history.batches.flatMap(row => row.jobs.filter(job => job.asset_id && !job.asset?.deleted_at).map(job => job.asset_id)).join(',')
+  return { pc, history: { ...history, batches: history.batches.toReversed(), loading, older }, changeAsset, revision, refresh, recheck: () => recheck(value => value + 1) }
+}
+
+/** @param {object} props A change of filter discards the previous cursor. Refreshing keeps the loaded page count. */
+export function useAssets({ enabled, criteria, revision, notify, limit = 36 }) {
+  const [state, setState] = useState({ items: [] }), [pages, setPages] = useState(1)
+  const criteriaKey = JSON.stringify(criteria)
+  const loaded = useRef({})
+  useEffect(() => {
+    if (!enabled) { loaded.current = {}; return }
+    const abort = new AbortController()
+    async function read() {
+      const old = loaded.current, next = old.criteriaKey !== criteriaKey
+      if (next && pages !== 1) { setPages(1); return }
+      const append = !next && old.revision === revision && old.pages < pages
+      setState(old => ({ ...(next ? { items: [] } : old), loading: true }))
+      try {
+        const items = append ? [...old.items] : []
+        let cursor = append ? old.cursor : null
+        for (let i = append ? old.pages : 0; i < pages; i++) {
+          const page = await call('assets/list', { ...criteria, limit, ...(cursor && { cursor }) }, abort.signal)
+          items.push(...page.items)
+          cursor = page.next_cursor
+          if (!cursor) break
+        }
+        loaded.current = { criteriaKey, revision, items, cursor, pages }
+        setState({ items, cursor, loading: false })
+      } catch (error) {
+        if (!isAbort(error)) { notify(error.message); setState(old => ({ ...old, loading: false })) }
+      }
+    }
+    void read()
+    return () => abort.abort()
+  }, [enabled, criteriaKey, revision, pages, limit])
+  return { ...state, more: () => setPages(count => count + 1) }
+}

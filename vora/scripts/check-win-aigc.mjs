@@ -740,6 +740,7 @@ test('App 打开、保存设置、关闭再打开：工具登记与撤回、设�
     capabilities: { provideCapabilities() { throw new Error('macOS must not offer 本地生成 tools') } },
   })
   assert.equal(mac.capabilities.tools.length, 0)
+  assert.equal((await mac.dispatch('settings/get', {})).value.supported, false)
   const macStatus = await mac.dispatch('status/get', {})
   assert.equal(macStatus.error.code, 'unsupported_platform')
   await mac.close()

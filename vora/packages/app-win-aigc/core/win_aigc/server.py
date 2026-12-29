@@ -111,15 +111,15 @@ _ASSET_ACTION_RE = re.compile(r"^/v1/assets/([^/]+)/(delete|restore|reveal|file|
 
 
 def _default_reveal_in_file_manager(file_path: pathlib.Path) -> None:
-    """Select an asset file in the local OS file manager (Windows Explorer / Finder / xdg-open)."""
+    """Open the assets folder or select an asset file in the local OS file manager (Windows Explorer / Finder / xdg-open)."""
     resolved = file_path.resolve()
     try:
         if sys.platform == "win32":
-            subprocess.Popen(["explorer.exe", "/select,", str(resolved)])
+            subprocess.Popen(["explorer.exe", *([] if resolved.is_dir() else ["/select,"]), str(resolved)])
         elif sys.platform == "darwin":
-            subprocess.Popen(["open", "-R", str(resolved)])
+            subprocess.Popen(["open", *([] if resolved.is_dir() else ["-R"]), str(resolved)])
         else:
-            subprocess.Popen(["xdg-open", str(resolved.parent)])
+            subprocess.Popen(["xdg-open", str(resolved if resolved.is_dir() else resolved.parent)])
     except OSError as exc:
         raise CoreError("reveal_failed", "无法打开文件管理器显示成品位置") from exc
 
@@ -224,7 +224,7 @@ def _serialize_asset(asset: dict[str, Any]) -> dict[str, Any]:
         "created_at": asset["created_at"],
         "deleted_at": asset["deleted_at"],
     }
-    for opt_key in ("prompt", "workflow_id", "engine", "inputs", "params", "source", "workflow", "workflow_hash", "batch_id"):
+    for opt_key in ("prompt", "workflow_id", "engine", "inputs", "params", "source", "workflow", "workflow_hash", "batch_id", "started_at", "finished_at"):
         if opt_key in asset:
             out[opt_key] = _strip_paths(asset[opt_key], details=False)
     return out
@@ -851,7 +851,7 @@ class CoreServer:
                     page = core.store.list_batches(cursor=query.get("cursor", [None])[0],
                                                    limit=self._query_int(query, "limit", 20))
                     for batch in page["batches"]:
-                        batch["jobs"] = [_serialize_job(job) for job in batch["jobs"]]
+                        batch["jobs"] = [{**_serialize_job(job), "asset": job["asset"]} for job in batch["jobs"]]
                     self._send_json(200, page)
                     return
 
@@ -948,6 +948,19 @@ class CoreServer:
                     return
 
                 # --- Assets ---
+                if path == "/v1/assets/folder":
+                    if method != "POST":
+                        raise CoreError("method_not_allowed", "该接口仅支持 POST 请求")
+                    if self._read_json(allow_empty=True):
+                        raise CoreError("invalid_params", "打开作品文件夹不接受参数")
+                    if not core._local_mode:
+                        raise CoreError("unsupported_operation", "远程模式不支持打开作品文件夹")
+                    if not core.config.assets_dir.is_dir():
+                        raise CoreError("asset_file_missing", "作品文件夹不存在")
+                    core._reveal_fn(core.config.assets_dir)
+                    self._send_json(200, {"ok": True})
+                    return
+
                 if path == "/v1/assets/import":
                     if method != "POST":
                         raise CoreError("method_not_allowed", "该接口仅支持 POST 请求")

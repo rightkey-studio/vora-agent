@@ -417,6 +417,10 @@ def test_asset_reveal_local_and_remote_mode(tmp_path: pathlib.Path) -> None:
             assert len(revealed) == 1
             assert revealed[0].is_file()
             assert asset_id in revealed[0].name
+            assert client.post("/v1/assets/folder", json={"path": str(tmp_path)}).status_code == 400
+            assert len(revealed) == 1
+            assert client.post("/v1/assets/folder").status_code == 200
+            assert revealed[1].is_dir() and revealed[1] in revealed[0].parents
 
             # Unknown asset returns 404
             r_missing = client.post("/v1/assets/ast_does_not_exist/reveal")
@@ -461,6 +465,7 @@ def test_asset_reveal_local_and_remote_mode(tmp_path: pathlib.Path) -> None:
             assert r_rev.status_code == 501
             assert r_rev.json()["code"] == "unsupported_operation"
             _assert_no_local_paths(r_rev.text, [tmp_path, remote_cfg.data_dir, remote_cfg.assets_dir])
+            assert client.post("/v1/assets/folder").status_code == 501
             assert remote_calls == []
     finally:
         remote_server.stop()

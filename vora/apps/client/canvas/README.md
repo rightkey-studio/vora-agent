@@ -50,8 +50,10 @@ Board.jsx（页面、画布名、询问） -> Flow.jsx（React Flow：拖动、�
 - 画布里不用 `:has()` 判断节点或端口的状态，改成在 `.board-frame` 或组件上打标记，否则拖动的每一步都会重算全部端口的样式（[KB-405](../../../docs/Knowledge/development/knowledge-base.md)）。
 - 连线的端点由端口位置直接推算（`PORT_REACH`），改端口的命中范围时要一起改。
 
+[本地 AI 创作](../win-aigc/) 与画布共用弹出菜单、比例选择、图片位、提示、图片显影和全屏查看器。画布侧由 `References`、`Adder` 和 `Picture` 提供画布操作与云端地址，通用的 `ReferenceRow`、`ReferenceButton` 和 `MediaPicture` 通过参数接收数据、预览组件和回调。
+
 ## 验证
 
 ```sh
-node --test vora/apps/client/canvas
+node --test --test-concurrency=1 "vora/apps/client/canvas/**/*.test.mjs"
 ```

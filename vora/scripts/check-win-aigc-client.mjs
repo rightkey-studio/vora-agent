@@ -1,24 +1,12 @@
-// Automated jsdom verification for the built-in 本地生成 page (`packages/app-win-aigc/ui`), bundled through the
-// independent client's esbuild plugin and source guard, sharing this process's React. Exercises:
-// - mount and clean teardown
-// - macOS introduction (requirements, features, upcoming) instead of the gallery
-// - engine settings dialog: load, field-level error, save and recheck
-// - first-run blocked environment checklist -> recheck -> auto-enter main gallery
-// - partial readiness warning (ComfyUI ready, Tela blocked)
-// - image generation with More Params (LoRA/steps/seed), live placeholder card, queue_reason, cancel & failed retry
-// - video generation with first-frame file import (`assets/import`) and viewer "生成视频" shortcut
-// - filter tabs, debounced search, cursor pagination
-// - asset viewer (custom VideoPlayer without native controls, spec grid, rerun new seed, use same params, reveal, delete + undo, trash restore)
-// - environment status capsule (pause/resume switch, release VRAM)
-// - layered Escape handling & zero native <select> elements
+/** Exercise the actual renderer and its operations with a deterministic desktop bridge. */
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { runInNewContext } from 'node:vm'
+import { compileFunction } from 'node:vm'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
-import { winAigcClientPlugin } from '../apps/client/win-aigc/build.mjs'
+import { emptyDraft, restore, savedOf, submission } from '../apps/client/win-aigc/flows.mjs'
 import { checkSource } from '../independent/client.mjs'
 
 const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', {
@@ -39,11 +27,23 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 globalThis.requestAnimationFrame = (cb) => setTimeout(() => cb(Date.now()), 0)
 globalThis.cancelAnimationFrame = (id) => clearTimeout(id)
 globalThis.ResizeObserver = class {
-  observe() {}
+  constructor(report) { this.report = report }
+  observe(target) { this.report([{ target, contentRect: target.getBoundingClientRect() }]) }
   unobserve() {}
   disconnect() {}
 }
-dom.window.ResizeObserver = globalThis.ResizeObserver
+window.ResizeObserver = globalThis.ResizeObserver
+Object.assign(globalThis, { innerWidth: 1280, innerHeight: 820, CSS: { escape: String, supports: () => false }, matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }) })
+window.matchMedia = matchMedia
+window.CSS = CSS
+window.PointerEvent ??= window.MouseEvent
+globalThis.PointerEvent = window.PointerEvent
+HTMLElement.prototype.scrollTo = function () {}
+HTMLElement.prototype.animate = () => ({ finished: Promise.resolve(), cancel() {} })
+HTMLMediaElement.prototype.play = async () => {}
+HTMLMediaElement.prototype.pause = function () {}
+HTMLMediaElement.prototype.load = function () {}
+localStorage.winAigcTour = '1'
 HTMLElement.prototype.scrollIntoView = function () {}
 HTMLElement.prototype.hasPointerCapture = () => false
 HTMLElement.prototype.setPointerCapture = function () {}
@@ -62,22 +62,25 @@ const consoleErrors = []
 const originalError = console.error
 console.error = (...args) => {
   const text = args.map(String).join(' ')
-  if (!/not wrapped in act/.test(text)) consoleErrors.push(text)
+  if (!/not wrapped in act/.test(text)) { consoleErrors.push(text); originalError(...args) }
 }
 
 const bundled = await build({
   absWorkingDir: resolve(import.meta.dirname, '..'),
   stdin: {
-    contents: "export { createWinAigcApp } from 'vora-win-aigc:app'\nexport { createCall } from 'vora-win-aigc:model'\nimport 'vora-win-aigc:style'\n",
+    contents: "export { WinAigc } from '../apps/client/win-aigc/index.jsx'\nexport { UIProvider } from '../packages/ui/index.jsx'",
     resolveDir: import.meta.dirname,
   },
   bundle: true, format: 'cjs', platform: 'browser', write: false, outdir: 'out',
   external: ['react', 'react-dom', 'react/jsx-runtime'],
-  plugins: [winAigcClientPlugin(checkSource)],
+  jsx: 'automatic', metafile: true, loader: { '.woff2': 'empty', '.ttf': 'empty', '.webp': 'dataurl', '.svg': 'empty', '.png': 'empty', '.mp4': 'empty' },
 })
-const pageCss = bundled.outputFiles.find((file) => file.path.endsWith('.css')).text
+for (const file of Object.keys(bundled.metafile.inputs)) if (file.startsWith('apps/client/win-aigc/') && /\.(mjs|jsx|css)$/.test(file)) {
+  checkSource(file, readFileSync(new URL('../' + file, import.meta.url), 'utf8'))
+}
+const pageCss = readFileSync(new URL('../apps/client/win-aigc/page.css', import.meta.url), 'utf8')
 const pageCode = bundled.outputFiles.find((file) => file.path.endsWith('.js')).text
-assert.match(pageCss, /\.vora-win-aigc \{/)
+assert.match(pageCss, /\.wn-box \{/)
 assert.doesNotMatch(pageCss, /--(?:dsw|dsh|sdsh)-/, 'the page reads only Vora tokens')
 {
   // A Vora variable read without a fallback must exist in the independent client, or the rule silently drops.
@@ -88,15 +91,8 @@ assert.doesNotMatch(pageCss, /--(?:dsw|dsh|sdsh)-/, 'the page reads only Vora to
 }
 assert.doesNotMatch(pageCode, /__ModuleLoader__|assistantApps\b|dsh-win-aigc/)
 const pageModule = { exports: {} }
-const context = {
-  console, document, window, AbortController, AbortSignal, crypto, Intl, URL, Blob, btoa, atob,
-  setTimeout, clearTimeout, setInterval, clearInterval, queueMicrotask,
-  ResizeObserver, requestAnimationFrame, cancelAnimationFrame, performance, TextEncoder, TextDecoder,
-  require, module: pageModule, exports: pageModule.exports,
-}
-for (const key of browserGlobals) context[key] = globalThis[key]
-runInNewContext(pageCode, context)
-const { createWinAigcApp, createCall } = pageModule.exports
+compileFunction(pageCode, ['module', 'exports', 'require'])(pageModule, pageModule.exports, require)
+const { WinAigc, UIProvider } = pageModule.exports
 
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms))
 async function settle(rounds = 5, ms = 0) {
@@ -144,6 +140,13 @@ async function typeInto(input, value) {
   })
   await settle(2)
 }
+
+const workflows = ['krea2_turbo', 'z_image_turbo', 'tela_h3_i2v', 'krea2_i2i', 'upscale'].map(name => {
+  const file = new URL('../packages/app-win-aigc/core/win_aigc/workflows/' + name + '.spec.json', import.meta.url)
+  return JSON.parse(readFileSync(existsSync(file) ? file : new URL('mock/' + name + '.spec.json', file)))
+})
+const flow = id => workflows.find(row => row.id === id)
+const loras = ['anime_line.safetensors']
 
 function makeFakeBackend() {
   const now = Math.floor(Date.now() / 1000)
@@ -285,13 +288,19 @@ function makeFakeBackend() {
     },
   }
 
+  state.extraPageAsset = { ...state.assets[0], ...state.extraPageAsset, origin: 'generated', workflow_id: workflows[0].id, workflow: workflows[0], params: {} }
+  for (const item of state.assets) {
+    item.workflow = flow(item.workflow_id)
+    item.params = state.jobDetails[item.job_id]?.params ?? {}
+    state.jobs.push({ ...item, id: item.job_id, batch_id: item.job_id, status: 'succeeded', asset_id: item.id })
+  }
   const rpc = {
     async call(endpoint, payload, signal) {
       assert.ok(payload !== undefined && typeof payload === 'object', `${endpoint} payload must be plain object (KB-313)`)
       state.calls.push({ endpoint, payload: structuredClone(payload), aborted: Boolean(signal?.aborted) })
       if (signal?.aborted) return { ok: false, error: { code: 'aborted', message: 'aborted', details: { domainCode: 'aborted', issues: [] } } }
 
-      if (state.unsupportedPlatform) {
+      if (state.unsupportedPlatform && endpoint !== 'settings/get') {
         return {
           ok: false,
           error: {
@@ -404,43 +413,18 @@ function makeFakeBackend() {
           }
         }
         case 'options/get':
-          return {
-            ok: true,
-            value: {
-              api_version: 'v1',
-              workflows: [
-                {
-                  id: 'krea2_turbo',
-                  name: 'Krea-2 Turbo 文生图',
-                  engine: 'comfyui',
-                  kind: 'image',
-                  default: true,
-                  inputs: [], params: [{ key: 'steps', default: 8, min: 4, max: 30 }, { key: 'cfg', default: 1 }, { key: 'loras', max: 4 }],
-                },
-                {
-                  id: 'z_image_turbo',
-                  name: 'Z-Image Turbo 文生图',
-                  engine: 'comfyui',
-                  kind: 'image',
-                  default: false,
-                  inputs: [], params: [{ key: 'steps', default: 8, min: 4, max: 30 }, { key: 'cfg', default: 1 }, { key: 'loras', max: 4 }],
-                },
-                {
-                  id: 'minimax_h3_i2v',
-                  name: 'MiniMax-H3 INT4 图生视频',
-                  engine: 'tela',
-                  kind: 'video',
-                  default: true,
-                  inputs: [{ key: 'frame' }], params: [{ key: 'frames', options: [['97', '4 秒'], ['121', '5 秒']], default: '97' }, { key: 'audio', default: true }],
-                },
-              ],
-              models: {},
-              loras: ['anime_line.safetensors', 'cinematic_lighting.safetensors'],
-            },
+          return { ok: true, value: { workflows, loras } }
+        case 'batches/list': {
+          const batches = new Map()
+          for (const job of state.jobs) {
+            const id = job.batch_id
+            if (!batches.has(id)) batches.set(id, { batch_id: id, jobs: [] })
+            batches.get(id).jobs.push({ ...job, workflow: flow(job.workflow_id), asset: state.assets.find(item => item.id === job.asset_id) })
           }
-        case 'jobs/list':
-          return { ok: true, value: { jobs: state.jobs, server_time: Math.floor(Date.now() / 1000) } }
+          return { ok: true, value: { batches: [...batches.values()], next_cursor: null } }
+        }
         case 'jobs/submit': {
+          const batchId = 'batch_' + state.nextJobSeq
           const count = payload.params.count || 1
           const created = []
           for (let i = 0; i < count; i++) {
@@ -448,7 +432,7 @@ function makeFakeBackend() {
             const job = {
               id,
               request_id: `${payload.request_id}:${i}`,
-              batch_id: `batch_${state.nextJobSeq}`,
+              batch_id: batchId,
               kind: payload.workflow_id === 'minimax_h3_i2v' ? 'video' : 'image',
               engine: payload.workflow_id === 'minimax_h3_i2v' ? 'tela' : 'comfyui',
               workflow_id: payload.workflow_id,
@@ -485,7 +469,7 @@ function makeFakeBackend() {
           const retried = {
             ...prev,
             id: `job_retry_${state.nextJobSeq++}`,
-            status: 'queued',
+            batch_id: 'retry_' + state.nextJobSeq, status: 'queued',
             progress: 0,
             error_code: null,
             error_detail: null,
@@ -511,7 +495,7 @@ function makeFakeBackend() {
           if (payload.cursor === 'page_2') {
             return { ok: true, value: { items: [state.extraPageAsset], next_cursor: null } }
           }
-          let items = state.assets.filter((a) => (trash ? a.deleted_at !== null : a.deleted_at === null))
+          let items = state.assets.filter(item => !payload.origin || payload.origin === item.origin).filter((a) => (trash ? a.deleted_at !== null : a.deleted_at === null))
           if (payload.kind) items = items.filter((a) => a.kind === payload.kind)
           if (payload.q) items = items.filter((a) => (a.prompt || '').includes(payload.q))
           const nextCursor = (!trash && !payload.kind && !payload.q) ? 'page_2' : null
@@ -553,7 +537,7 @@ function makeFakeBackend() {
           return { ok: true, value: { asset } }
         }
         case 'settings/get':
-          return { ok: true, value: { values: { ...state.settings }, defaultAssetsDir: 'C:\\Vora\\win-aigc\\assets' } }
+          return { ok: true, value: { supported: !state.unsupportedPlatform, values: { ...state.settings }, defaultAssetsDir: 'C:\\Vora\\win-aigc\\assets' } }
         case 'settings/update':
           if (!/^https?:\/\//.test(payload.values.comfyuiUrl)) {
             return { ok: false, error: { code: 'invalid_params', message: '请填写以 http:// 开头的 ComfyUI 地址', details: { domainCode: 'invalid_params', issues: [], field: 'comfyuiUrl' } } }
@@ -571,290 +555,289 @@ function makeFakeBackend() {
 }
 
 const root = createRoot(document.getElementById('app'))
-
-async function mountWithBackend(backend) {
-  const style = document.createElement('style')
-  style.textContent = pageCss
-  document.head.appendChild(style)
-  const Page = createWinAigcApp({ call: createCall((endpoint, payload, signal) => backend.rpc.call(endpoint, payload, signal)) })
-  await act(async () => {
-    root.render(h('section', { key: Math.random() }, h(Page, { active: true })))
-  })
-  await settle(6)
-
-  return async () => {
-    await act(async () => { root.render(null) })
-    await settle(2)
-    style.remove()
-  }
+let key = 0
+const button = (label, scope = document) => find('button[aria-label="' + label + '"]', undefined, scope)
+const chip = name => find('button[aria-label^="' + name + '"]')
+const tap = (name, scope) => pointerClick(button(name, scope))
+const press = (name, scope) => pointerClick(find('button', name, scope))
+async function mount(config = {}) {
+  const backend = makeFakeBackend()
+  Object.assign(backend.state, config)
+  const pending = new Map()
+  window.vora = { async request(method, payload, id) {
+    if (method === 'desktop/cancel') return pending.get(payload.id)?.abort()
+    const abort = new AbortController()
+    pending.set(id, abort)
+    try { return structuredClone(await backend.rpc.call(method.split('/').slice(1).join('/'), structuredClone(payload), abort.signal)) }
+    finally { pending.delete(id) }
+  } }
+  await act(async () => root.render(h(UIProvider, { key: ++key }, h('section', { className: 'board-frame' }, h(WinAigc)))))
+  await settle(4, 6)
+  return backend.state
+}
+const last = (state, endpoint) => state.calls.findLast(row => row.endpoint === endpoint)?.payload
+async function esc(node) {
+  const event = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })
+  await act(async () => { node.dispatchEvent(event) })
+  await settle()
+  return event.defaultPrevented
 }
 
-// 1. macOS introduction
 {
-  const backend = makeFakeBackend()
-  backend.state.unsupportedPlatform = true
-  const unmount = await mountWithBackend(backend)
-  const intro = find('.wa-intro')
-  assert.equal(textOf(find('h2', '本地 AI 创作', intro)), '本地 AI 创作')
-  assert.match(textOf(intro), /macOS 暂不支持本地运行/)
-  assert.match(textOf(intro), /远程控制/)
-  assert.deepEqual(all('.wa-intro-req dt', intro).map(textOf), ['系统', '显卡', '图片引擎', '视频引擎'])
-  assert.deepEqual(all('.wa-intro-grid', intro)[0].querySelectorAll('.wa-intro-card-title').length, 6)
-  assert.deepEqual(all('.wa-intro-grid', intro)[1].querySelectorAll('.wa-intro-card-title').length, 3)
-  assert.doesNotMatch(textOf(intro), /·|——/, 'introduction copy uses no dot or dash separators')
-  assert.ok(!document.querySelector('.wa-tabs'), 'gallery filters must not render on unsupported platform')
-  assert.ok(!document.querySelector('.wa-composer'), 'composer must not render on unsupported platform')
-  assert.ok(!document.querySelector('.wa-checklist'), 'checklist must not render on unsupported platform')
-  await unmount()
+  const state = await mount({ unsupportedPlatform: true })
+  assert.match(textOf(document.body), /只能在 Windows 上用/)
+  assert.match(textOf(document.body), /Mac 上可以用画布/)
+  assert.ok(!document.querySelector('.wn-box, .wn-views, .wn-state'))
+  assert.deepEqual(state.calls.map(row => row.endpoint), ['settings/get'])
 }
-
-// 2. First-run blocked checklist -> fix -> Recheck auto-enters gallery
 {
-  const backend = makeFakeBackend()
-  backend.state.doctorOk = false
-  const unmount = await mountWithBackend(backend)
-  assert.match(textOf(document.body), /环境检查清单/)
+  const state = await mount({ doctorOk: false, jobs: [] })
+  assert.match(textOf(document.body), /先把这台电脑准备好/)
   assert.match(textOf(document.body), /krea2_turbo_fp8_scaled\.safetensors/)
   assert.match(textOf(document.body), /models\/diffusion_models/)
-  assert.ok(!document.querySelector('.wa-composer'), 'composer hidden while blocked')
-
-  backend.state.doctorOk = true
-  await click(find('button', /重新检测/))
-  assert.ok(document.querySelector('.wa-composer'), 'recheck transitions automatically into main gallery')
-  assert.ok(document.querySelector('[data-asset-id="ast_img_1"]'), 'gallery renders assets after readiness')
-  await unmount()
+  assert.ok(!document.querySelector('.wn-box'))
+  await press('引擎设置')
+  const dialog = find('.wn-settings')
+  assert.match(textOf(dialog), /引擎设置/)
+  const input = byLabel('ComfyUI 地址', dialog)
+  assert.equal(input.value, 'http://127.0.0.1:8000')
+  assert.match(byLabel('成品目录', dialog).placeholder, /^默认：C:/)
+  await typeInto(input, 'bad')
+  await press('保存', dialog)
+  assert.equal(input.getAttribute('aria-invalid'), 'true')
+  assert.match(textOf(dialog), /请填写/)
+  await typeInto(input, 'http://127.0.0.1:8188')
+  await typeInto(byLabel('Tela 程序', dialog), 'D:\\Tela\\tela.exe')
+  await press('保存', dialog)
+  assert.deepEqual(state.settings, { comfyuiUrl: 'http://127.0.0.1:8188', comfyuiDir: '', telaBin: 'D:\\Tela\\tela.exe', telaModelsDir: '', assetsDir: '' })
+  assert.equal(state.calls.filter(row => row.endpoint === 'doctor/run').length, 2)
+  assert.ok(!document.querySelector('.wn-settings'))
+  assert.match(textOf(document.body), /设置已保存/)
+  state.doctorOk = true
+  await press('重新检查')
+  assert.equal(all('.wn-examples button').length, 4)
+  await click(find('.wn-examples button'))
+  assert.equal(last(state, 'jobs/submit').params.ratio, '9:16')
 }
-
-// 3. Partial readiness: ComfyUI ready, Tela blocked
 {
-  const backend = makeFakeBackend()
-  backend.state.videoAvailable = false
-  const unmount = await mountWithBackend(backend)
-  assert.ok(document.querySelector('.wa-composer'), 'gallery opens when image engine is ready')
-  await click(find('[role="radio"]', /视频/))
-  assert.match(textOf(document.body), /视频引擎 Tela 或模型未就绪/)
-  assert.equal(find('button', '生成').disabled, true, 'generate disabled in blocked video mode')
-  await unmount()
+  const state = await mount({ videoAvailable: false })
+  await pointerClick(chip('类型'))
+  await click(find('[role=radio]', '视频生成'))
+  assert.match(textOf(document.body), /缺少 FFmpeg/)
+  assert.equal(find('.wn-go').getAttribute('aria-disabled'), 'true')
+  assert.equal(last(state, 'jobs/submit'), undefined)
 }
-
-// 4. Full main-view interaction test
 {
-  const backend = makeFakeBackend()
-  const unmount = await mountWithBackend(backend)
-
-  // Verify zero native <select> elements
-  assert.ok(!document.querySelector('select'), 'zero native <select>')
-  // Verify top band attributes
-  const bar = document.querySelector('header[data-vora-band][data-window-drag]')
-  assert.ok(bar, 'top bar must have data-vora-band and data-window-drag')
-
-  // Verify empty prompt validation bubble (U-108)
-  await click(find('button', '生成'))
-  assert.match(textOf(document.querySelector('.wa-field-bubble')), /请先输入提示词/)
-  assert.equal(backend.state.calls.filter((c) => c.endpoint === 'jobs/submit').length, 0)
-
-  // Open More Params popover, set steps & seed, add a LoRA, submit image batch
-  await click(byLabel('更多参数'))
+  const state = await mount()
+  assert.ok(!document.querySelector('select'))
+  find('.wn-band[data-vora-band][data-window-drag]')
+  await click(find('.wn-go'))
+  assert.equal(last(state, 'jobs/submit'), undefined)
+  assert.match(textOf(document.body), /先写提示词/)
+  await typeInto(byLabel('提示词'), '霓虹夜景中的古风屋檐')
+  await tap('更多参数')
   await typeInto(byLabel('步数'), '12')
   await typeInto(byLabel('随机种子'), '202612')
-  await click(find('button', /添加/))
-  assert.ok(document.querySelector('.wa-lora-row'), 'LoRA row added')
-  // Close popover
-  await click(byLabel('更多参数'))
+  await tap('LoRA')
+  await tap('anime_line')
+  await typeInto(byLabel('anime_line强度'), '1')
+  await click(find('.wn-go'))
+  const job = last(state, 'jobs/submit')
+  assert.equal(job.prompt, '霓虹夜景中的古风屋檐')
+  assert.equal(job.workflow_id, 'krea2_turbo')
+  assert.equal(job.params.steps, 12)
+  assert.equal(job.params.seed, 202612)
+  assert.deepEqual(job.params.loras, [{ name: 'anime_line.safetensors', weight: 1 }])
+  assert.ok(job.request_id.startsWith('ui_'))
+  assert.match(textOf(find('.wn-batch[data-busy]')), /42%/)
+  await press('停止')
+  assert.ok(last(state, 'jobs/cancel'))
+  const failed = find('.wn-bad').closest('article')
+  assert.match(textOf(failed), /生成中断/)
+  await press('重新生成', failed)
+  assert.equal(last(state, 'jobs/retry').id, 'job_failed_1')
+  await pointerClick(chip('这台电脑'))
+  await press('暂停队列')
+  assert.ok(last(state, 'queue/pause'))
+  await press('继续')
+  assert.ok(last(state, 'queue/resume'))
+  state.jobs.forEach(job => { if (job.status === 'queued') job.status = 'canceled' })
+  await press('重新检查')
+  await press('释放显存')
+  assert.equal(last(state, 'engines/release').id, 'comfyui')
+}
 
-  await typeInto(byLabel('提示词'), '霓虹夜景中的古风屋檐')
-  await click(find('button', '生成'))
-  const submitCall = backend.state.calls.findLast((c) => c.endpoint === 'jobs/submit')
-  assert.ok(submitCall)
-  assert.equal(submitCall.payload.workflow_id, 'krea2_turbo')
-  assert.equal(submitCall.payload.prompt, '霓虹夜景中的古风屋檐')
-  assert.equal(submitCall.payload.params.steps, 12)
-  assert.equal(submitCall.payload.params.seed, 202612)
-  assert.deepEqual(submitCall.payload.params.loras, [{ name: 'anime_line.safetensors', weight: 1 }])
-  assert.ok(submitCall.payload.request_id.startsWith('ui_'))
-
-  // Live running placeholder card appears with progress & cancel works
-  const liveCard = document.querySelector('.wa-card-job[data-status="running"]')
-  assert.ok(liveCard, 'live running placeholder card rendered immediately')
-  assert.match(textOf(liveCard), /42%/)
-  await click(find('button', '取消', liveCard))
-  assert.ok(backend.state.calls.some((c) => c.endpoint === 'jobs/cancel'))
-
-  // Failed job card shows Chinese error & retry calls jobs/retry
-  const failedCard = document.querySelector('.wa-card-job[data-status="failed"]')
-  assert.ok(failedCard)
-  assert.match(textOf(failedCard), /生成中断/)
-  await click(find('button', /重试/, failedCard))
-  assert.ok(backend.state.calls.some((c) => c.endpoint === 'jobs/retry' && c.payload.id === 'job_failed_1'))
-
-  // Pagination: load more
-  await click(find('button', '加载更多'))
-  assert.ok(document.querySelector('[data-asset-id="ast_img_page2"]'), 'cursor pagination appends page 2')
-
-  // Debounced search
-  await typeInto(byLabel('搜索提示词'), '赛博女孩')
-  await settle(3, 120)
-  assert.ok(backend.state.calls.some((c) => c.endpoint === 'assets/list' && c.payload.q === '赛博女孩'))
-  await click(byLabel('清除搜索'))
-  await settle(3, 120)
-
-  // Asset viewer on image: check specs, collapsible prompt, reveal, use same params, rerun new seed, delete + undo
-  await click(document.querySelector('[data-asset-id="ast_img_1"] .wa-card-hit'))
-  const viewer = document.querySelector('.wa-viewer')
-  assert.ok(viewer, 'viewer opens on asset click')
+const openWorks = async () => {
+  await press('作品', find('.wn-views'))
+  await settle(3, 10)
+}
+const openWork = async id => {
+  await pointerClick(find('[data-work="' + id + '"]'))
+  return find('.vora-viewer')
+}
+{
+  const state = await mount()
+  await openWorks()
+  const first = state.calls.filter(call => call.endpoint === 'assets/list').length
+  await press('加载更多')
+  assert.equal(state.calls.filter(call => call.endpoint === 'assets/list').length, first + 1)
+  await settle(4, 10)
+  find('[data-work="ast_img_page2"]')
+  await typeInto(byLabel('搜索作品'), '赛博女孩')
+  await settle(2, 150)
+  assert.equal(last(state, 'assets/list').q, '赛博女孩')
+  await press('清除')
+  await settle(4, 10)
+  await pointerClick(byLabel('全部类型'))
+  await click(find('[role=option]', '图片'))
+  await settle(3, 10)
+  assert.equal(last(state, 'assets/list').kind, 'image')
+  await press('清除')
+  await settle(4, 10)
+  let viewer = await openWork('ast_img_1')
   assert.match(textOf(viewer), /987654/)
-  assert.match(textOf(viewer), /anime_line\.safetensors/)
-
-  // Reveal in file manager
-  await click(find('button', /打开文件位置/, viewer))
-  assert.ok(backend.state.calls.some((c) => c.endpoint === 'assets/reveal' && c.payload.id === 'ast_img_1'))
-
-  // Re-run with new seed (must NOT pass old seed)
-  await click(find('button', /再来一次/, viewer))
-  const rerunCall = backend.state.calls.findLast((c) => c.endpoint === 'jobs/submit')
-  assert.equal(rerunCall.payload.params.seed, undefined, '再来一次 must omit old seed so core picks a new one')
-  assert.ok(!document.querySelector('.wa-viewer'), 'viewer closes after rerun')
-
-  // Open image again -> 用同样参数 populates composer with exact seed
-  await click(document.querySelector('[data-asset-id="ast_img_1"] .wa-card-hit'))
-  await click(find('button', /用同样参数/, document.querySelector('.wa-viewer')))
+  assert.match(textOf(viewer), /anime_line/)
+  await pointerClick(byLabel('收起提示词', viewer))
+  assert.equal(viewer.querySelector('.wn-about-prompt > p'), null)
+  await pointerClick(byLabel('显示提示词', viewer))
+  await tap('打开文件位置', viewer)
+  assert.equal(last(state, 'assets/reveal').id, 'ast_img_1')
+  await tap('再来一次', viewer)
+  assert.equal(last(state, 'jobs/submit').params.seed, undefined)
+  assert.ok(!document.querySelector('.vora-viewer'))
+  await openWorks()
+  viewer = await openWork('ast_img_1')
+  await press('再次编辑', viewer)
   assert.equal(byLabel('提示词').value, '雨夜街头的赛博女孩')
-
-  // Open video asset -> verify custom VideoPlayer (no native controls attribute!)
-  await click(document.querySelector('[data-asset-id="ast_vid_1"] .wa-card-hit'))
-  const videoEl = document.querySelector('.wa-viewer video')
-  assert.ok(videoEl, 'video viewer mounts <video>')
-  assert.equal(videoEl.hasAttribute('controls'), false, 'must NOT expose native browser video controls (DESIGN.md §6)')
-  assert.match(videoEl.getAttribute('src'), /\/win-aigc\/media\/ast_vid_1\/file/)
-
-  // Layered Escape: closes viewer and calls preventDefault()
-  const escViewer = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
-  await act(async () => { document.querySelector('main.vora-win-aigc').dispatchEvent(escViewer) })
-  await settle()
-  assert.equal(escViewer.defaultPrevented, true, 'Escape closing viewer prevents host close')
-  assert.ok(!document.querySelector('.wa-viewer'))
-
-  // Second Escape when nothing is open must NOT claim event
-  const escIdle = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
-  await act(async () => { document.querySelector('main.vora-win-aigc').dispatchEvent(escIdle) })
-  assert.equal(escIdle.defaultPrevented, false, 'Escape with no open layer passes through to Host')
-
-  // Delete image -> Undo Toast restores it
-  await click(document.querySelector('[data-asset-id="ast_img_1"] .wa-card-hit'))
-  await click(find('button', /删除/, document.querySelector('.wa-viewer')))
-  assert.ok(backend.state.calls.some((c) => c.endpoint === 'assets/delete' && c.payload.id === 'ast_img_1'))
-  assert.ok(!document.querySelector('[data-asset-id="ast_img_1"]'))
-  const undoBtn = find('button', '撤销', document.querySelector('.wa-toast'))
-  await click(undoBtn)
-  assert.ok(backend.state.calls.some((c) => c.endpoint === 'assets/restore' && c.payload.id === 'ast_img_1'))
-
-  // Trash view -> restore deleted asset
-  await click(byLabel('回收站'))
-  assert.ok(document.querySelector('[data-asset-id="ast_trash_1"]'), 'trash lists deleted items')
-  await click(find('button', '恢复', document.querySelector('[data-asset-id="ast_trash_1"]')))
-  assert.ok(backend.state.calls.some((c) => c.endpoint === 'assets/restore' && c.payload.id === 'ast_trash_1'))
-  await click(find('button', '返回全部'))
-
-  // Video mode + file import -> submit video
-  await click(find('[role="radio"]', /视频/))
-  const fileInput = byLabel('导入首帧图片文件')
-  const pngBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13])
-  const fakeFile = new File([pngBytes], 'first.png', { type: 'image/png' })
-  fakeFile.arrayBuffer = async () => pngBytes.buffer
-  Object.defineProperty(fileInput, 'files', { value: [fakeFile], configurable: true })
-  await act(async () => { fileInput.dispatchEvent(new dom.window.Event('change', { bubbles: true })) })
-  await settle(6)
-  assert.ok(backend.state.calls.some((c) => c.endpoint === 'assets/import' && c.payload.media_type === 'image/png'))
-  await typeInto(byLabel('提示词'), '镜头缓缓推近，发丝微动')
-  await click(find('button', '生成'))
-  const videoSubmit = backend.state.calls.findLast((c) => c.endpoint === 'jobs/submit')
-  assert.equal(videoSubmit.payload.workflow_id, 'minimax_h3_i2v')
-  assert.match(videoSubmit.payload.inputs.frame, /^ast_imp_/)
-
-  // Environment capsule: pause, resume, release VRAM
-  const capsule = document.querySelector('.wa-env-capsule')
-  assert.ok(capsule)
-  await pointerClick(capsule)
-  const pauseSwitch = byLabel('暂停生成')
-  await click(pauseSwitch)
-  assert.ok(backend.state.calls.some((c) => c.endpoint === 'queue/pause'))
-  await click(byLabel('暂停生成'))
-  assert.ok(backend.state.calls.some((c) => c.endpoint === 'queue/resume'))
-  // Cancel any running jobs so Release VRAM is enabled
-  for (const j of backend.state.jobs) if (j.status === 'running') j.status = 'canceled'
-  await click(byLabel('暂停生成'))
-  await click(byLabel('暂停生成'))
-  await click(find('button', '释放显存'))
-  assert.ok(backend.state.calls.some((c) => c.endpoint === 'engines/release' && c.payload.id === 'comfyui'))
-
-  await unmount()
+  await openWorks()
+  viewer = await openWork('ast_vid_1')
+  const video = find('video', undefined, viewer)
+  assert.equal(video.hasAttribute('controls'), false)
+  assert.match(video.getAttribute('src'), /\/win-aigc\/media\/ast_vid_1\/file$/)
+  await pointerClick(find('.wn-frame', undefined, viewer))
+  assert.match(find('.vora-viewer-image', undefined, viewer).getAttribute('src'), /ast_img_1\/file$/)
+  assert.equal(await esc(viewer), true)
+  assert.ok(!document.querySelector('.vora-viewer'))
+  assert.equal(await esc(document.body), false)
+  viewer = await openWork('ast_img_1')
+  await tap('删除', viewer)
+  await settle(3, 10)
+  assert.equal(last(state, 'assets/delete').id, 'ast_img_1')
+  assert.ok(!document.querySelector('[data-work="ast_img_1"]'))
+  await press('撤销')
+  await settle(3, 10)
+  assert.equal(last(state, 'assets/restore').id, 'ast_img_1')
+  await tap('更多')
+  await click(find('[role=menuitem]', '回收站'))
+  await settle(3, 10)
+  assert.match(find('[data-work="ast_trash_1"] img').getAttribute('src'), /\/thumb\/deleted$/)
+  viewer = await openWork('ast_trash_1')
+  assert.match(find('.vora-viewer-image', undefined, viewer).getAttribute('src'), /\/file\/deleted$/)
+  assert.equal(viewer.querySelector('[aria-label="删除"]'), null)
+  await press('恢复成品', viewer)
+  assert.equal(last(state, 'assets/restore').id, 'ast_trash_1')
+  await tap('返回作品')
+  await settle(3, 10)
+  viewer = await openWork('ast_img_1')
+  await tap('接着做', viewer)
+  assert.deepEqual(all('[role=menuitem]').map(textOf).sort(), ['图生图', '图生视频', '高清放大'].sort())
+  await click(find('[role=menuitem]', '图生视频'))
+  find('.board-reference')
+  await click(find('.board-reference-off'))
+  const upload = find('input[type=file]')
+  Object.defineProperty(upload, 'files', { value: [new File(['png'], 'demo.png', { type: 'image/png' })] })
+  await act(async () => upload.dispatchEvent(new Event('change', { bubbles: true })))
+  await settle(4, 8)
+  assert.equal(last(state, 'assets/import').media_type, 'image/png')
+  await typeInto(byLabel('提示词'), '缓慢推进')
+  await click(find('.wn-go'))
+  const job = last(state, 'jobs/submit')
+  assert.equal(job.workflow_id, 'minimax_h3_i2v')
+  assert.match(job.inputs.frame, /^ast_imp_/)
 }
-
-// 5. Regression: polling completion (running -> succeeded) must refresh assets with an independent, unaborted signal
 {
-  const backend = makeFakeBackend()
-  backend.state.jobs = []
-  const unmount = await mountWithBackend(backend)
-  await typeInto(byLabel('提示词'), '回归测试自动刷新成品')
-  await click(find('button', '生成'))
-  assert.ok(document.querySelector('.wa-card-job[data-status="running"]'))
-  // Transition the running job to succeeded and add its finished asset before the 1s poll fires.
-  const activeJob = backend.state.jobs[0]
-  activeJob.status = 'succeeded'
-  activeJob.progress = 100
-  activeJob.asset_id = 'ast_auto_done_1'
-  activeJob.updated_at = Math.floor(Date.now() / 1000) + 1
-  backend.state.assets.unshift({
-    id: 'ast_auto_done_1',
-    job_id: activeJob.id,
-    kind: 'image',
-    origin: 'generated',
-    sha256: 'auto1',
-    width: 768,
-    height: 1344,
-    duration_ms: null,
-    has_thumb: true,
-    prompt: '回归测试自动刷新成品',
-    workflow_id: 'krea2_turbo',
-    engine: 'comfyui',
-    inputs: {},
-    created_at: Math.floor(Date.now() / 1000) + 1,
-    deleted_at: null,
-  })
-  await settle(6, 250)
-  assert.ok(document.querySelector('[data-asset-id="ast_auto_done_1"]'), 'completed job must refresh gallery without aborting assets/list')
-  await unmount()
+  const state = await mount()
+  await typeInto(byLabel('提示词'), '完成后刷新作品')
+  await click(find('.wn-go'))
+  const active = state.jobs[0]
+  await openWorks()
+  active.status = 'succeeded'
+  active.asset_id = 'ast_auto_done_1'
+  state.assets.unshift({ ...state.assets[0], id: active.asset_id, prompt: active.prompt, job_id: active.id })
+  await settle(6, 230)
+  find('[data-work="ast_auto_done_1"]')
 }
-
-// Engine settings: opened from the checklist, field error stays on its field, saving reruns the environment check.
 {
-  const backend = makeFakeBackend()
-  backend.state.doctorOk = false
-  const unmount = await mountWithBackend(backend)
-  await click(find('.wa-checklist button', /引擎设置/))
-  const dialog = find('.wa-dialog')
-  assert.equal(textOf(find('.wa-dialog-title', undefined, dialog)), '引擎设置')
-  const url = dialog.querySelector('#wa-setting-comfyuiUrl')
-  assert.equal(url.value, 'http://127.0.0.1:8000')
-  assert.match(dialog.querySelector('#wa-setting-assetsDir').placeholder, /^默认：C:\\Vora/)
-  await typeInto(url, '127.0.0.1:8188')
-  await click(find('button', '保存', dialog))
-  assert.equal(url.getAttribute('aria-invalid'), 'true')
-  assert.match(textOf(find('#wa-setting-comfyuiUrl-error')), /ComfyUI 地址/)
-  assert.ok(document.querySelector('.wa-dialog'), 'dialog stays open on a field error')
-  await typeInto(url, 'http://127.0.0.1:8188')
-  await typeInto(dialog.querySelector('#wa-setting-telaBin'), 'D:\\Tela\\tela.exe')
-  const doctorRuns = backend.state.calls.filter((call) => call.endpoint === 'doctor/run').length
-  await click(find('button', '保存', dialog))
-  assert.ok(!document.querySelector('.wa-dialog'), 'dialog closes after saving')
-  assert.deepEqual(backend.state.settings, { comfyuiUrl: 'http://127.0.0.1:8188', comfyuiDir: '', telaBin: 'D:\\Tela\\tela.exe', telaModelsDir: '', assetsDir: '' })
-  assert.ok(backend.state.calls.filter((call) => call.endpoint === 'doctor/run').length > doctorRuns, 'saving reruns the environment check')
-  assert.match(textOf(document.body), /设置已保存/)
-  await unmount()
+  const flow = workflows[0], before = { ...flow, params: [...flow.params, { type: 'number', key: 'lost', label: '锐化' }] }
+  const item = { workflow: before, workflow_id: flow.id, inputs: {}, prompt: '原有提示词', params: { lost: 1, ratio: '723×891', sampler: 'retired', seed: 0 } }
+  const result = restore(emptyDraft, item, workflows, loras)
+  for (const word of ['锐化', '723×891', '采样器']) assert.ok(result.note.includes(word))
+  assert.deepEqual(savedOf(result.draft, flow).params, { seed: 0 })
+  const deleted = restore(emptyDraft, item, workflows.slice(1), loras)
+  assert.match(deleted.note, /只带回提示词/)
+  assert.equal(deleted.draft.prompt, item.prompt)
+  const conditional = { id: 'optional', prompt: null, inputs: [], params: [
+    { key: 'use', type: 'switch', default: false },
+    { key: 'x', type: 'choice', default: 4, when: { use: [true] } },
+    { key: 'y', type: 'text', default: 'no', when: { x: [4] } },
+    { key: 'z', type: 'text', default: 'fixed', group: 'hidden' },
+  ] }
+  assert.deepEqual(submission(conditional, { params: { z: 'wrong' } }).params, { use: false })
 }
-
+{
+  const pair = { id: 'pair', name: '两张图', engine: 'comfyui', kind: 'image', own: true, prompt: null,
+    inputs: ['base', 'style'].map(key => ({ key, label: key, type: 'image', required: true })), params: [
+      { key: 'enabled', label: '启用', type: 'switch', default: false },
+      { key: 'amount', label: '比例值', type: 'number', min: 0, max: 1, step: 0.1, default: 0.5, when: { enabled: [true] } },
+      { key: 'mode', label: '模式', type: 'choice', default: '2', options: [['2', '默认'], [2, '增强']] },
+      { key: 'caption', label: '描述', type: 'text', group: 'more', default: '' },
+      { key: 'adapter', label: '适配器', type: 'loras', max: 1, group: 'more' },
+    ] }
+  workflows.push(pair, { ...pair, id: 'new', name: '新控件', params: [{ key: 'p', type: 'future' }] })
+  const state = await mount()
+  const choose = async match => {
+    await pointerClick(chip('工作流'))
+    await click(find('.wn-flow [role=radio]', match))
+  }
+  await typeInto(byLabel('提示词'), '切换后保留')
+  await pointerClick(chip('工作流'))
+  const off = find('.wn-flow [role=radio]', /新控件/)
+  assert.equal(off.getAttribute('aria-disabled'), 'true')
+  assert.match(textOf(off), /更新 Vora 后可用/)
+  await click(off)
+  await click(find('.wn-flow [role=radio]', /两张图/))
+  assert.equal(document.querySelector('.wn-words'), null)
+  assert.equal(find('.wn-go').ariaLabel, '先加base')
+  const drop = new Event('drop', { bubbles: true, cancelable: true })
+  Object.defineProperty(drop, 'dataTransfer', { value: { types: ['Files'], files: ['a', 'b'].map(name => new File([name], name + '.png', { type: 'image/png' })) } })
+  await act(async () => find('.wn-box').dispatchEvent(drop))
+  await settle(3, 8)
+  assert.equal(all('.board-reference').length, 2)
+  const pictures = () => all('.board-reference > img').map(img => img.src.split('/').at(-2))
+  const before = pictures()
+  await tap('交换两张图')
+  assert.deepEqual(pictures(), before.toReversed())
+  await pointerClick(chip('参数'))
+  assert.ok(!document.querySelector('[aria-label="比例值"]'))
+  await pointerClick(byLabel('启用'))
+  await typeInto(byLabel('比例值'), '0.6')
+  await click(find('[role=radio]', '增强'))
+  await tap('更多参数')
+  await typeInto(byLabel('描述'), '带上参数')
+  await tap('anime_line')
+  await choose(/图生图/)
+  assert.equal(byLabel('提示词').value, '切换后保留')
+  assert.deepEqual(pictures(), [before[1]])
+  await choose(/两张图/)
+  await pointerClick(find('.wn-go'))
+  const sent = last(state, 'jobs/submit')
+  assert.deepEqual(sent.inputs, { base: before[1], style: before[0] })
+  assert.equal(sent.prompt, '')
+  assert.deepEqual(sent.params, { enabled: true, mode: 2, amount: 0.6, caption: '带上参数', adapter: [{ name: loras[0], weight: 0.8 }] })
+}
+await act(async () => root.unmount())
 console.error = originalError
-assert.deepEqual(consoleErrors, [], `unexpected console errors: ${consoleErrors.join('; ')}`)
-await act(async () => { root.unmount() })
+assert.deepEqual(consoleErrors, [])
+assert.equal(document.querySelector('.wn-box'), null)
 dom.window.close()
-console.log('win-aigc client checks passed: mount/teardown, macOS introduction, engine settings, checklist->gallery, partial readiness, image+LoRA submit/cancel/retry, video import+submit, filters/search/pagination, custom VideoPlayer viewer/rerun/delete-undo/trash, env capsule pause/release, layered Esc')
+console.log('win-aigc client checks passed: shell, unsupported platform, setup, settings, LoRA, generation, queue, viewer, works, filters, pagination, trash, imports, polling and declaration changes')

@@ -707,7 +707,14 @@ class CoreStore:
             for row in rows[:limit]:
                 jobs = self._conn.execute(
                     "SELECT * FROM jobs WHERE batch_id=? ORDER BY created_at, rowid", (row["batch_id"],))
-                batches.append({"batch_id": row["batch_id"], "jobs": [self._row_to_job(job) for job in jobs]})
+                entries = [self._row_to_job(job) for job in jobs]
+                outputs = self._conn.execute(
+                    """SELECT a.id, a.width, a.height, a.duration_ms, a.deleted_at, a.thumb_path IS NOT NULL AS has_thumb
+                       FROM assets a JOIN jobs j ON a.id=j.asset_id WHERE j.batch_id=?""", (row["batch_id"],))
+                assets = {output["id"]: {**output, "has_thumb": bool(output["has_thumb"])} for output in outputs}
+                for entry in entries:
+                    entry["asset"] = assets.get(entry["asset_id"])
+                batches.append({"batch_id": row["batch_id"], "jobs": entries})
             next_cursor = _encode_cursor(rows[limit-1]["t"], rows[limit-1]["batch_id"]) if len(rows) > limit else None
             return {"batches": batches, "next_cursor": next_cursor}
 
@@ -919,7 +926,7 @@ class CoreStore:
         asset = self._row_to_asset(row)
         job = self.get_job(row["job_id"]) if row["job_id"] else None
         if job:
-            for key in ("prompt", "workflow_id", "workflow_hash", "workflow", "params", "inputs", "engine", "source", "batch_id"):
+            for key in ("prompt", "workflow_id", "workflow_hash", "workflow", "params", "inputs", "engine", "source", "batch_id", "started_at", "finished_at"):
                 asset[key] = job[key]
         return asset
 

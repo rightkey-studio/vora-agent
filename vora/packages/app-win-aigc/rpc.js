@@ -202,6 +202,10 @@ export function createRpcHandler(core, settings) {
         return core.callJson(`/v1/engines/${encodeURIComponent(p.id)}/release`, { method: 'POST', json: {}, signal })
       }
 
+      case 'assets/folder':
+        checkFields(raw, endpoint, [])
+        return core.callJson('/v1/assets/folder', { method: 'POST', json: {}, signal })
+
       case 'assets/list': {
         const p = checkFields(raw, endpoint, ['kind', 'q', 'since', 'until', 'deleted', 'cursor', 'limit', 'workflow_id', 'lora', 'ratio', 'source', 'origin'])
         if (p.kind !== undefined && p.kind !== null && p.kind !== '' && p.kind !== 'image' && p.kind !== 'video') {

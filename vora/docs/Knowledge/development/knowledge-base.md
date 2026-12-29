@@ -3173,6 +3173,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 插件阶段的 jsdom 测试通过 `__ModuleLoader__` 加载编译产物。改为 App 后，用 esbuild 加 App 的客户端插件打成 `cjs`，把 `react`、`react-dom` 设为 external，再用 `runInNewContext` 注入测试进程自己的 `require`。这样页面和测试共用同一个 React 实例，原来基于 `act` 的交互用例几乎不用改。
 - 独立客户端只有 `packages/design-tokens/index.css` 和 `apps/client/shell.css` 定义的 `--vora-*`。圆角刻度 `--vora-radius-*`、`--vora-primary-hover`、`--vora-glass-*`、`--vora-scrim-filter` 等只有旧的 `dsh-theme` 插件定义过。插件样式原本靠 `var(--vora-x, var(--dsw-y, 字面值))` 兜底；删掉 `--dsw-` 时如果把字面值也一起删了，圆角会变成 0，主按钮悬停时背景透明、按钮消失。jsdom 测试发现不了这类问题，要在真实构建里截图。迁移时在别名处保留字面回退（圆角按 DESIGN.md §4，模糊和阴影映射到 `--vora-blur-*`、`--vora-shadow`）。`check-win-aigc-client.mjs` 会拒绝没有回退、客户端又没定义的变量。
 - `content-page` 的网格第一行是 44 px 的标题带。自带页头的 App 页面要像 `.vora-workbench-page` 那样占满 `grid-row:1/-1`，否则页面被压进标题行，只剩 44 px 高，看起来一片空白。
+- 2026-12-30 在 Windows 改成客户端 JSX 后，页面直接参加普通入口的 `checkSource`，删除专用加载器和豁免。页面测试保留同一个 React 实例，改用 `vm.compileFunction` 在 jsdom 已注入的环境执行。标题带和内容作为 `content-page` 的两个直接子元素时，各占一行，不再需要跨行的包装层。
 
 ## KB-325：Windows 独立客户端冷启摘要超时、受限终端 Ctrl-C 失效与测试清理顺序
 

@@ -19,6 +19,7 @@ export interface WinAigcCalls {
   'win-aigc/queue/pause': Operation<Empty>
   'win-aigc/queue/resume': Operation<Empty>
   'win-aigc/engines/release': Operation<Id>
+  'win-aigc/assets/folder': Operation<Empty>
   'win-aigc/assets/list': Operation<{ kind?: '' | 'image' | 'video'; q?: string; workflow_id?: string; lora?: string; ratio?: string; source?: 'me' | 'vora'; origin?: 'generated' | 'imported'; since?: number; until?: number; deleted?: 'exclude' | 'include' | 'only'; cursor?: string; limit?: number }>
   'win-aigc/assets/get': Operation<Id & { include_deleted?: boolean }>
   'win-aigc/assets/import': Operation<{ data: string; media_type?: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/bmp' }>

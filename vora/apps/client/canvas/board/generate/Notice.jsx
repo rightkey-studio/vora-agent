@@ -3,7 +3,6 @@ import React from 'react'
 import { Icon } from '../../../../../packages/icons/index.jsx'
 import { Button } from '../../../../../packages/ui/index.jsx'
 import { still } from '../../../../../packages/ui/motion.mjs'
-import { useBoard } from '../context.jsx'
 import { credits, lockedOf, placeFor } from './words.mjs'
 
 /** Why a press came to nothing, in words, and what helps. */
@@ -16,11 +15,10 @@ export function noticeOf({ reason, need, has, count, limit, model }, { say, acco
   return { words: say(reason.startsWith('canvas.') ? reason : 'hold.' + reason, { count, limit }) ?? say('hold.refused') }
 }
 
-export function Notice({ words, action, quiet, onClose }) {
-  const { say } = useBoard()
+export function Notice({ words, action, quiet, onClose, closeLabel }) {
   return <div className="board-notice" data-quiet={quiet || undefined} role={quiet ? undefined : 'alert'}><Icon name="alert" size={16} /><p>{words}</p>
     {action && <Button size="sm" onClick={action.run}>{action.label}</Button>}
-    {onClose && <button type="button" aria-label={say('close')} onClick={onClose}><Icon name="close" size={14} /></button>}</div>
+    {onClose && <button type="button" aria-label={closeLabel} onClick={onClose}><Icon name="close" size={14} /></button>}</div>
 }
 
 /** The button that was pressed answers a press that came to nothing. */

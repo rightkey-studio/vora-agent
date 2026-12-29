@@ -47,6 +47,7 @@ export const winAigcOperations = {
   'win-aigc/queue/pause': none,
   'win-aigc/queue/resume': none,
   'win-aigc/engines/release': shape({ id: value => typeof value === 'string' && /^[a-z0-9_-]{1,32}$/u.test(value) }),
+  'win-aigc/assets/folder': none,
   'win-aigc/assets/list': shape({}, {
     kind: optional(choice('', 'image', 'video')), q: optional(text(200)), since: optional(number), until: optional(number),
     workflow_id: optional(id), lora: optional(text(512)), ratio: optional(text(64)),
@@ -75,7 +76,7 @@ export const winAigcExamples = {
   'win-aigc/jobs/list': { limit: 60 }, 'win-aigc/jobs/get': job, 'win-aigc/jobs/cancel': job,
   'win-aigc/jobs/retry': { ...job, new_seed: true }, 'win-aigc/queue/pause': {}, 'win-aigc/queue/resume': {},
   'win-aigc/engines/release': { id: 'comfyui' }, 'win-aigc/assets/list': { kind: 'image', limit: 40 },
-  'win-aigc/assets/get': { id: 'ast_1' }, 'win-aigc/assets/import': { data: 'AAAA', media_type: 'image/png' },
+  'win-aigc/assets/folder': {}, 'win-aigc/assets/get': { id: 'ast_1' }, 'win-aigc/assets/import': { data: 'AAAA', media_type: 'image/png' },
   'win-aigc/assets/delete': { id: 'ast_1' }, 'win-aigc/assets/restore': { id: 'ast_1' }, 'win-aigc/assets/reveal': { id: 'ast_1' },
   'win-aigc/media/open': { path: '/win-aigc/media/ast_1/thumb' },
   'win-aigc/media/read': { streamId: 'a'.repeat(32) }, 'win-aigc/media/close': { streamId: 'a'.repeat(32) },

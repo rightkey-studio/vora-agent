@@ -455,10 +455,11 @@ function Shell() {
   } })
   // An open canvas leads the page as the board does, with a partner's chat beside it.
   const canvasId = active === 'canvas' && desk.place.kind === 'canvas' ? desk.place.canvasId : null
-  const leads = boardLeads || Boolean(canvasId)
+  const studio = active === winAigc.id
+  const leads = boardLeads || studio || Boolean(canvasId)
   const compact = Boolean((inContent || canvasId) && panel)
   const [came, setCame] = useState(false)
-  const windowed = compact && leads && (spot === 'window' || !canSplit)
+  const windowed = compact && leads && (studio ? small : spot === 'window' || !canSplit)
   const beside = compact && leads && !windowed
   // Whether the conversation is the tab in front there; a file it opened may be.
   const [chatInFront, setChatInFront] = useState(true)
@@ -507,7 +508,7 @@ function Shell() {
   }, [])
   const split = workspaceOpen && !full && canSplit
   const taskVisible = active === 'partners' || compact && (!beside || chatInFront) || split
-  Object.assign(stage.current, { groupId, seen: taskVisible })
+  Object.assign(stage.current, { active, groupId, seen: taskVisible })
   function visit(id) {
     if (id === 'connectors') {
       setSettingsTab(id)
@@ -622,6 +623,12 @@ function Shell() {
     if (canvasId === id) return void openCanvasChat()
     summoned.current = true
     desk.go({ kind: 'canvas', projectId, canvasId: id })
+  }
+  async function openStudioChat() {
+    const id = await voraChat()
+    if (stage.current.active !== winAigc.id || !id) return
+    bring(id)
+    setPanel(true)
   }
   async function openVora() { openFromBoard(await voraChat()) }
   /** From the figure on the desktop: her chat takes the page, whatever was there. */
@@ -741,6 +748,7 @@ function Shell() {
       }
       case 'toggleRight':
         if (workspaceOpen) return openTask()
+        if (studio) return panel ? closePanel() : void openStudioChat()
         if (inContent) return panel ? closePanel() : small && !boardLeads ? expand() : setPanel(true)
         return visit('workspace')
       case 'split':
@@ -864,15 +872,15 @@ function Shell() {
       desk={{ ...desk, place: active === 'canvas' ? desk.place : null }}
       lang={preferences.lang} target={targetChat} openProject={context.projectId} renew={renew} hidden={collapsed} />
     {!collapsed && <RailDivider lang={preferences.lang} />}
-    <canvas.Area {...{ desk, active, workspaceOpen }} lang={preferences.lang}><main className="app-stage" data-panel={compact && !leads} data-split={split || beside} data-lead={beside ? 'board' : undefined} data-full={(workspaceOpen && !split) || undefined} data-banded={active === 'schedules' || active === 'remote' || workspaceOpen || boardLeads || active === 'canvas' || undefined}>
+    <canvas.Area {...{ desk, active, workspaceOpen }} lang={preferences.lang}><main className="app-stage" data-panel={compact && !leads} data-split={split || beside} data-lead={beside ? 'board' : undefined} data-full={(workspaceOpen && !split) || undefined} data-banded={active === 'schedules' || active === 'remote' || workspaceOpen || boardLeads || studio || active === 'canvas' || undefined}>
       {desk.opened && <section className="content-page canvas-page" hidden={active !== 'canvas'}>
         <Recover t={t}><canvas.Page lang={preferences.lang} place={desk.place} labels={t} visible={active === 'canvas'} go={desk.go} showAssets={desk.showAssets} work={workOn} talk={canvasId && !compact ? () => void openCanvasChat() : null} manage={manage} settingsOpen={settings}
           openProviders={() => { setSettingsTab('providers'); setSettings(true) }} /></Recover>
       </section>}
       {pages.filter(page => page.companion && mounted.includes(page.id)).map(product =>
-        <section key={product.id} className="content-page" hidden={active !== product.id}>
-          <Recover t={t}><product.Page lang={preferences.lang} visible={active === product.id} notify={notify} onOpenChat={targetChat} {...product.id === BOARD ? boardProps : product.id === 'schedules' ? scheduleProps : product.id === 'remote' && { openSettings: () => { setSettingsTab('remote'); setSettings(true) } }} /></Recover>
-          {active === product.id && !compact && !product.alone && <Button id="panel-toggle" className="chat-pill" onClick={() => boardLeads ? openVora() : small ? expand() : setPanel(true)}>
+        <section key={product.id} className={product.id === winAigc.id ? 'content-page board-frame wn-page' : 'content-page'} hidden={active !== product.id}>
+          <Recover t={t}><product.Page lang={preferences.lang} visible={active === product.id} notify={notify} onOpenChat={targetChat} {...product.id === winAigc.id ? { talk: compact ? null : openStudioChat, canvas: () => desk.change('canvas') } : product.id === BOARD ? boardProps : product.id === 'schedules' ? scheduleProps : product.id === 'remote' && { openSettings: () => { setSettingsTab('remote'); setSettings(true) } }} /></Recover>
+          {active === product.id && !compact && !product.alone && !studio && <Button id="panel-toggle" className="chat-pill" onClick={() => boardLeads ? openVora() : small ? expand() : setPanel(true)}>
             <Icon name="message" size={16} />{t.chat}
           </Button>}
         </section>)}
@@ -889,7 +897,7 @@ function Shell() {
         {compact && <div className="panel-tools">
           {windowed && canSplit && <Tool id="panel-dock" label={t.group.openBeside} icon="panelRight" action={() => placeChat('side')} />}
           <Tool id="panel-expand" label={leads ? t.group.enterChat : t.full} icon="expand" action={boardLeads ? leaveBoard : expand} />
-          {beside ? <Tool id="panel-float" label={t.group.openWindow} icon="pip" action={() => placeChat('window')} /> : <Tool id="panel-close" label={t.close} icon="close" action={closePanel} />}
+          {beside ? !studio && <Tool id="panel-float" label={t.group.openWindow} icon="pip" action={() => placeChat('window')} /> : <Tool id="panel-close" label={t.close} icon="close" action={closePanel} />}
         </div>}
         {windowed && <i className="preview-corner" aria-hidden="true" />}
         {back && <Button id="content-back" className="back-link" size="sm" onClick={() => visit(back)}>

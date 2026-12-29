@@ -90,17 +90,9 @@ function Issue({ issue, name, model, onRemove, onConvert }) {
 }
 
 /** One reference: its picture, what it is, and what is wrong with it. `at` is its place in the row; without one it cannot be moved. */
-function Thumb({ item, at, reorder, issue, pinned, model, hint }) {
-  const { document, actions, generator, view, say } = useBoard()
-  const remove = () => document.remove([], [item.edge])
-  // A conversion takes whole megabytes only.
-  const most = Math.min(MOST_MB, Math.floor((issue?.limit ?? 0) / 2 ** 20))
-  const convert = issue?.reason === 'too_large' && item.kind === 'image' && item.asset && most >= 1 ? async () => {
-    await generator.readTools()
-    const made = actions.convertReference(item.edge, most)
-    // Its own panel says why nothing came of it.
-    if (made && !await generator.generate(made)) document.select([made])
-  } : undefined
+function Thumb({ item, at, reorder, issue, pinned, model, hint, say, onRemove, onLocate, onConvert, preview: Preview }) {
+  const remove = () => onRemove(item)
+  const convert = issue && onConvert?.(item, issue)
   const moves = at !== undefined
   // A video in the card over its thumb is read, and plays, only while the card is looked at.
   const [looked, setLooked] = useState(false)
@@ -110,15 +102,15 @@ function Thumb({ item, at, reorder, issue, pinned, model, hint }) {
     style={moves && reorder.drag ? { transform: `translateX(${reorder.slide(at)}px)` } : undefined} tabIndex={0} role="group" aria-label={name} aria-description={hint}
     onPointerEnter={() => setLooked(true)} onPointerLeave={() => setLooked(false)} onFocus={() => setLooked(true)} onBlur={() => setLooked(false)}
     onPointerDown={moves ? event => reorder.press(event, at) : undefined} onKeyDown={moves ? event => reorder.nudge(event, at) : undefined}>
-    <Still item={item} />
+    <Preview item={item} />
     {item.tag && <span className="board-reference-tag" aria-hidden="true">{item.slotName ?? item.tag}</span>}
     <button type="button" className="board-reference-off" aria-label={say('takeReference', { name: item.label })} onClick={remove}><Icon name="close" size={10} /></button>
     {issue && <span className="board-problem" role="img" aria-label={say('inputProblem')}>!</span>}
     {issue && <Issue {...{ issue, model }} name={item.tag ?? item.label} onRemove={remove} onConvert={convert} />}
     <div className="board-look" data-kind={item.kind}>
       {item.kind === 'text' ? <><b>{item.label}</b><p>{item.text.trim() || say('textEmpty')}</p></> : item.pending ? <p>{say('pendingReference')}</p> : item.kind === 'audio' ? <p>{item.label}</p>
-        : item.kind === 'video' ? looked && <Picture asset={fileOf(item.asset, true)} autoPlay={!still()} loop fallback={<Icon name="alert" size={18} />} /> : <Still item={item} size={1024} />}
-      <Tooltip label={say('locate')}><button type="button" aria-label={say('locate')} onClick={() => view.get().ready.reveal([item.id])}><Icon name="locate" size={16} /></button></Tooltip>
+        : item.kind === 'video' ? looked && <Picture asset={fileOf(item.asset, true)} autoPlay={!still()} loop fallback={<Icon name="alert" size={18} />} /> : <Preview item={item} size={1024} />}
+      <Tooltip label={say('locate')}><button type="button" aria-label={say('locate')} onClick={() => onLocate(item)}><Icon name="locate" size={16} /></button></Tooltip>
     </div>
   </div>
 }
@@ -126,11 +118,17 @@ function Thumb({ item, at, reorder, issue, pinned, model, hint }) {
  * The button that adds a reference, and the list it opens.
  * @param {{ label: string, name?: string, others: () => object[], onPick: (item: object) => void, onUpload?: () => void, none?: string }} props `name` stands on the button where it is for one place.
  */
-export function Adder({ label, name, others, onPick, onUpload, none }) {
+export function Adder(props) {
+  const { say } = useBoard()
+  return <ReferenceButton say={say} {...props} />
+}
+
+/** @param {object} props Image slots and canvas references share a picker with their own labels and thumbnails. */
+export function ReferenceButton({ say, preview, label, name, others, onPick, onUpload, none }) {
   const [open, setOpen] = useState(false)
   return <div className="board-anchor">
     <Tooltip label={name ? undefined : label}><button type="button" className="board-reference-add" data-named={name ? '' : undefined} aria-label={label} aria-haspopup="dialog" aria-expanded={open} onPointerDown={event => { if (open) event.stopPropagation() }} onClick={() => setOpen(!open)}><Icon name="plus" size={name ? 14 : 18} />{name && <span aria-hidden="true">{name}</span>}</button></Tooltip>
-    {open && <ReferenceList {...{ label, none }} references={[]} others={others()} close={() => setOpen(false)} onPick={item => { setOpen(false); onPick(item) }} onUpload={onUpload && (() => { setOpen(false); onUpload() })} />}
+    {open && <ReferencePicker {...{ label, none, say, preview }} references={[]} others={others()} close={() => setOpen(false)} onPick={item => { setOpen(false); onPick(item) }} onUpload={onUpload && (() => { setOpen(false); onUpload() })} />}
   </div>
 }
 
@@ -142,17 +140,33 @@ export function Adder({ label, name, others, onPick, onUpload, none }) {
  * @param {{ slot: string, name: string, add: React.ReactNode }[]} [props.places] Places of their own at the head of the row, each with what stands in it while it is empty.
  * @param {() => void} [props.onSwap] Two places change what they hold.
  */
-export function References({ references, issues, pinned, model, places = [], onSwap, children }) {
-  const { actions, say } = useBoard()
+export function References(props) {
+  const { actions, say, document, view, generator } = useBoard()
+  function convert(item, issue) {
+    // A conversion takes whole megabytes only.
+    const most = Math.min(MOST_MB, Math.floor((issue?.limit ?? 0) / 2 ** 20))
+    return issue?.reason === 'too_large' && item.kind === 'image' && item.asset && most >= 1 ? async () => {
+      await generator.readTools()
+      const made = actions.convertReference(item.edge, most)
+      // Its own panel says why nothing came of it.
+      if (made && !await generator.generate(made)) document.select([made])
+    } : undefined
+  }
+  return <ReferenceRow {...props} say={say} onOrder={actions.orderReferences} onConvert={convert}
+    onRemove={item => document.remove([], [item.edge])} onLocate={item => view.get().ready.reveal([item.id])} />
+}
+
+/** @param {object} props Named slots swap adjacent inputs. Unbound references may be reordered freely. */
+export function ReferenceRow({ references, issues, pinned, model, places = [], onSwap, children, say, onOrder, onRemove, onLocate, onConvert, preview = Still }) {
   const bar = useRef(null)
   const free = references.filter(item => !item.slot)
-  const reorder = useReorder(bar, free.map(item => item.edge), actions.orderReferences)
-  const shared = item => ({ item, reorder, model, issue: issues.get(item.edge), pinned: pinned === item.edge })
+  const reorder = useReorder(bar, free.map(item => item.edge), onOrder)
+  const shared = item => ({ item, reorder, model, say, onRemove, onLocate, onConvert, preview, issue: issues?.get(item.edge), pinned: pinned === item.edge })
   return <div ref={bar} className="board-references" data-dragging={reorder.drag ? '' : undefined}>
     {places.map(({ slot, name, add }, index) => {
       const item = references.find(one => one.slot === slot)
       return <React.Fragment key={slot}>
-        {index > 0 && <Tooltip label={say('swapFrames')}><button type="button" className="board-chip board-chip-icon" aria-label={say('swapFrames')} disabled={!references.some(one => one.slot)} onClick={onSwap}><Icon name="convert" size={16} /></button></Tooltip>}
+        {index > 0 && <Tooltip label={say('swapFrames')}><button type="button" className="board-chip board-chip-icon" aria-label={say('swapFrames')} disabled={!references.some(one => one.slot)} onClick={() => onSwap(places[index - 1].slot, slot)}><Icon name="convert" size={16} /></button></Tooltip>}
         {item ? <Thumb key={item.edge} {...shared({ ...item, slotName: name })} /> : add}
       </React.Fragment>
     })}
@@ -170,8 +184,12 @@ export function References({ references, issues, pinned, model, places = [], onS
  * @param {() => void} [props.onUpload] Adds files of this computer.
  * @param {string} [props.none] Why there is nothing to add.
  */
-export function ReferenceList({ references, others, onPick, onUpload, close, label, none }) {
+export function ReferenceList(props) {
   const { say } = useBoard()
+  return <ReferencePicker {...props} say={say} />
+}
+
+function ReferencePicker({ references, others, onPick, onUpload, close, label, none, say, preview: Preview = Still }) {
   const [query, setQuery] = useState('')
   const root = useRef(null)
   const search = useRef(null)
@@ -192,7 +210,7 @@ export function ReferenceList({ references, others, onPick, onUpload, close, lab
     } else if (event.key === 'Enter' && event.target === search.current && !event.nativeEvent.isComposing) { event.preventDefault(); rows[0]?.click() }
   }
   const row = (item, number) => <button key={item.id} type="button" className="board-row" data-menu-row="" onClick={() => onPick(item)}>
-    <span className="board-row-still"><Still item={item} /></span><span>{item.label}</span>{number && <small>{item.tag ?? number}</small>}</button>
+    <span className="board-row-still"><Preview item={item} /></span><span>{item.label}</span>{number && <small>{item.tag ?? number}</small>}</button>
   return <span ref={root} className="board-list-host" onKeyDown={key}><Sheet label={label} className="board-reference-list" rows>
     <label className="board-search"><Icon name="search" size={16} /><input ref={search} value={query} placeholder={say(references.length ? 'pickReference' : 'searchNodes')} aria-label={say('searchNodes')} onChange={event => setQuery(event.target.value)} /></label>
     <div className="board-list">

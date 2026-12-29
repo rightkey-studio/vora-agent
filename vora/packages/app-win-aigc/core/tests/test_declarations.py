@@ -270,6 +270,8 @@ def test_mock_filtered_assets_page_whole_batches_and_validate_wire_data(tmp_path
             first = client.get("/v1/batches?limit=1").json()
             assert len(first["batches"]) == 1 and first["batches"][0]["jobs"][0]["workflow_id"] == "upscale"
             second = client.get("/v1/batches", params={"cursor": first["next_cursor"], "limit": 1}).json()
+            output = second["batches"][0]["jobs"][0]["asset"]
+            assert output["width"] and output["height"] and output["deleted_at"] is None and "path" not in output
             assert len(second["batches"][0]["jobs"]) == 2 and second["next_cursor"] is None
     finally:
         server.stop()

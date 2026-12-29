@@ -27,8 +27,13 @@ export function RatioIcon({ value, size = 14 }) {
 
 function Ratios({ label, value, options, onChange }) {
   const { say } = useBoard()
+  return <RatioChoices {...{ label, value, options, onChange, say }} ranked />
+}
+
+/** @param {object} props Ratio choices in declaration order or ranked for the canvas. */
+export function RatioChoices({ label, value, options, onChange, say, ranked }) {
   const rank = option => { const at = COMMON.indexOf(option.value); return at < 0 ? COMMON.length : at }
-  const ordered = options.toSorted((a, b) => rank(a) - rank(b))
+  const ordered = ranked ? options.toSorted((a, b) => rank(a) - rank(b)) : options
   const folds = ordered.length > ROW
   const [all, setAll] = useState(() => folds && ordered.findIndex(option => option.value === value) >= ROW - 1)
   const shown = folds && !all ? ordered.slice(0, ROW - 1) : ordered
@@ -43,7 +48,7 @@ function Ratios({ label, value, options, onChange }) {
   }, [all])
   return <div ref={grid} className="board-ratios" role="radiogroup" aria-label={label} style={{ '--columns': Math.min(ROW, shown.length + (folds ? 1 : 0)) }}>
     {shown.map(option => <Tooltip key={option.value} label={option.hint}><button type="button" role="radio" aria-checked={option.value === value} aria-disabled={option.hint ? true : undefined}
-      onClick={() => { if (!option.hint) onChange(option.value) }}><RatioIcon value={option.value} size={18} /><span>{option.label}</span></button></Tooltip>)}
+      onClick={() => { if (!option.hint) onChange(option.value) }}><RatioIcon value={option.shape ?? option.value} size={18} /><span>{option.label}</span></button></Tooltip>)}
     {folds && <button type="button" aria-expanded={all} onClick={() => { was.current = grid.current.offsetHeight; setAll(!all) }}><Icon name="chevronDown" size={18} /><span>{say(all ? 'ratioLess' : 'ratioMore')}</span></button>}
   </div>
 }
