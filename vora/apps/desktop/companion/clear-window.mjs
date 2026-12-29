@@ -7,7 +7,7 @@ import { join } from 'node:path'
 /**
  * @param {typeof Electron.BrowserWindow} BrowserWindow
  * @param {{ bounds: object, session: object, focusable: boolean, level?: string, platform: NodeJS.Platform }} options
- *   `level` is how far above other windows it stands (macOS; on Windows the last one raised is on top).
+ *   `level` selects the macOS window level. Windows raises the menu above the companion with `moveTop()`.
  * @returns {Electron.BrowserWindow} Not shown yet, and letting the mouse through.
  */
 export function clearWindow(BrowserWindow, { bounds, session, focusable, level = 'floating', platform }) {
@@ -20,7 +20,8 @@ export function clearWindow(BrowserWindow, { bounds, session, focusable, level =
     ...(platform === 'win32' && { thickFrame: false, roundedCorners: false }),
     webPreferences: { session, preload: join(import.meta.dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
   })
-  window.setAlwaysOnTop(true, level)
+  // On Windows Electron's floating level leaves WS_EX_TOPMOST unset.
+  window.setAlwaysOnTop(true, platform === 'win32' ? 'pop-up-menu' : level)
   // Windows shows a window on the virtual desktop it was opened on; there is nothing to set.
   if (platform === 'darwin') window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false, skipTransformProcessType: true })
   window.setIgnoreMouseEvents(true)
