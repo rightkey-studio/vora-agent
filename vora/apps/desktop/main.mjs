@@ -238,6 +238,8 @@ async function shutdown(code) {
       window.hide()
     }
     updates?.dispose()
+    // Asked while the page can still reach the network through the bridge.
+    await canvas?.settle()
     bridge?.close()
     sites?.close()
     canvas?.close()
@@ -442,10 +444,10 @@ async function start() {
   const token = createInterfaceToken({
     file: join(userData, 'interface-token.json'), cipher: keychain, refresh: createVoraProvider({ origin: voraOrigin() }).refreshInterface,
   })
-  canvas = createCanvas({ account: token })
+  canvas = createCanvas({ account: token, folder: join(userData, 'canvas-thumbnails'), emit: send })
   supervisor = createSupervisor({ runtime, home, pluginsHome, testMode,
     emit(event) { send(event); remote?.hostEvent(event); companion?.hostEvent(event) },
-    onInterface(change) { token.accept(change); remote?.accountChanged(change) },
+    onInterface(change) { token.accept(change); canvas.accountChanged(change); remote?.accountChanged(change) },
     // Host is up before the window that shows the pages it asks for.
     desktop: async (operation, payload) => {
       if (operation === 'folder/downloads') return app.getPath('downloads')

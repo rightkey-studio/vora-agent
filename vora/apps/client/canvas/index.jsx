@@ -10,6 +10,7 @@ import { shortcutLabel, useGeneral } from '../general/index.jsx'
 import { nativeMenuShortcut } from '../general/preferences.mjs'
 import { AllProjects } from './AllProjects.jsx'
 import { Assets } from './Assets.jsx'
+import Board from './board/Board.jsx'
 import { Featured } from './Featured.jsx'
 import { Picture } from './Picture.jsx'
 import { Home, emptyDraft } from './Home.jsx'
@@ -50,7 +51,7 @@ function useProjects(visible) {
 }
 
 /** Everything the mode's parts do with a project or canvas, each answering the user when it fails. */
-function useActions(lang) {
+function useActions(lang, go) {
   const t = text[lang]
   const notify = useToast()
   const { state: keys } = useKeychain()
@@ -96,6 +97,7 @@ function useActions(lang) {
     canvasMenu: canvas => [
       { label: t.rename, onSelect: () => setDialog({ title: t.renameCanvas, name: canvas.name, save: name => projects.renameCanvas(canvas.projectId, canvas.id, name) }) },
       { label: t.copyName, onSelect: copy(canvas.name) },
+      { label: t.openHere, onSelect: () => go({ kind: 'canvas', projectId: canvas.projectId, canvasId: canvas.id }) },
       { label: t.openWeb, onSelect: () => open(canvas.projectId, canvas.id) },
     ],
   }
@@ -155,7 +157,7 @@ function useOpen(key, initial = false) {
   return [open, next => { localStorage.setItem('canvasOpen:' + key, next ? '1' : '0'); setOpen(next) }]
 }
 
-function ProjectRow({ project, canvases, actions }) {
+function ProjectRow({ project, canvases, actions, place }) {
   const { t, busy } = actions
   const [open, setOpen] = useOpen(project.id)
   useEffect(() => { if (open && !canvases) void projects.readCanvases(project.id) }, [open, canvases])
@@ -177,16 +179,16 @@ function ProjectRow({ project, canvases, actions }) {
     </div>
     {open && <div className="project-chats">
       {canvases?.failed ? <Failed text={t.canvasesFailed} retry={() => projects.readCanvases(project.id)} t={t} />
-        : canvases?.items ? canvases.items.map(canvas => <CanvasRow key={canvas.id} {...{ canvas, actions }} />)
+        : canvases?.items ? canvases.items.map(canvas => <CanvasRow key={canvas.id} {...{ canvas, actions }} current={place?.canvasId === canvas.id} />)
         : <Waiting rows={Math.max(1, project.canvasIds.length)} />}
     </div>}
   </div>
 }
 
-function CanvasRow({ canvas, actions }) {
+function CanvasRow({ canvas, actions, current }) {
   const menu = actions.canvasMenu(canvas)
   return <div className="chat-item">
-    <ContextMenu items={menu}><Button variant="ghost" className="nav-row" data-menu-row="" onClick={() => actions.open(canvas.projectId, canvas.id)}>
+    <ContextMenu items={menu}><Button variant="ghost" className="nav-row" data-menu-row="" aria-current={current ? 'page' : undefined} onClick={() => actions.open(canvas.projectId, canvas.id)}>
       <Icon name="canvas" size={16} absoluteStrokeWidth={false} /><Tooltip label={actions.t.openWeb} side="right"><span>{canvas.name}</span></Tooltip></Button></ContextMenu>
     <Menu align="end" items={menu} trigger={<Button size="icon" variant="ghost" aria-label={actions.t.canvasMenu}><Icon name="more" size={14} /></Button>} />
   </div>
@@ -209,7 +211,7 @@ const Waiting = ({ rows }) => Array.from({ length: rows }, (_, index) => <span k
 /** Cloud projects in the sidebar, where the work mode has its local ones. */
 function Projects({ lang, place, go }) {
   const state = useProjects(true)
-  const [actions, dialog] = useActions(lang)
+  const [actions, dialog] = useActions(lang, go)
   const { t, busy } = actions
   const [open, setOpen] = useOpen('group', true)
   const { phase } = state
@@ -225,7 +227,7 @@ function Projects({ lang, place, go }) {
     <div hidden={!open}>
       {phase === 'loading' ? <Waiting rows={4} />
         : stop ? <p className="no-chats canvas-failed" role={phase === 'failed' ? 'alert' : undefined}>{stop.say}<Button size="sm" onClick={stop.act}>{stop.does}</Button></p>
-        : state.projects.length ? state.projects.map(project => <ProjectRow key={project.id} {...{ project, actions }} canvases={state.canvases[project.id]} />)
+        : state.projects.length ? state.projects.map(project => <ProjectRow key={project.id} {...{ project, actions, place }} canvases={state.canvases[project.id]} />)
         : <p className="no-chats">{t.none}</p>}
     </div>
     {dialog}
@@ -237,7 +239,7 @@ function Page({ lang, place, labels, visible, ...shell }) {
   const kept = [useSyncExternalStore(draft.subscribe, draft.get), draft.set]
   const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   const state = useProjects(visible)
-  const [actions, dialog] = useActions(lang)
+  const [actions, dialog] = useActions(lang, shell.go)
   const { t } = actions
   const account = accountOf(useSyncExternalStore(session.subscribe, session.getSnapshot))
   const stop = actions.stop(place.kind)
@@ -255,6 +257,7 @@ function Page({ lang, place, labels, visible, ...shell }) {
   const header = <header className="content-band"><h1>{title}</h1></header>
   const page = place.kind === 'home' ? <AvatarCache.Provider value={avatars}><Home {...{ lang, state, actions, visible, kept }} {...shell} /></AvatarCache.Provider>
     : stop ? <>{header}<div className="share-stage canvas-blank"><p>{stop.page ?? stop.say}</p><Button onClick={stop.act}>{stop.does}</Button></div></>
+    : place.kind === 'canvas' ? <Board key={place.canvasId} canvasId={place.canvasId} {...{ lang, visible }} rename={name => projects.renameCanvas(place.projectId, place.canvasId, name)} back={() => shell.go({ kind: 'all' })} />
     : place.kind === 'all' ? <AllProjects {...{ state, actions, labels }} />
     : !account && <>{header}<div className="share-stage" /></>
   return <>

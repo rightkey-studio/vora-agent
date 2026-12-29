@@ -9,6 +9,7 @@
 - [把一段对话交给别人接着用](conversation-share/README.md)：复制链接和 Markdown、用 `@` 引用以前的对话、伙伴自己新建对话。
 - [定时任务方案](scheduled-tasks/README.md)：定时任务的规则、出现在哪些地方，它怎么运转，以及旧「自动化」页的功能去向；已做完
 - [伙伴聊天](partner-chat/README.md)：私聊和群聊像和真人聊天，气泡、输入框、发送动效与发送的保证。
+- [画布](canvas/README.md)：客户端里的无限画布，功能去留、画面布局、性能标准和分批；已确认，正在做第一批。
 - [内容运营改版](content-ops/README.md)：应用内登录、一步下载和下载页的规则，以及去掉了什么；已做完。
 - [新手引导方案](onboarding/README.md)：第一次打开的流程、问卷、两种模式的引导和帮助，待确认。
 - [桌面伙伴](desktop-companion/README.md)：桌面上的 Q 版形象，换装、配饰、头顶的气泡和分批，第一批已做。

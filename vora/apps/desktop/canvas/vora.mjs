@@ -3,7 +3,9 @@ import { voraOrigin } from '../../../packages/account/config.js'
 import { failure } from '../../host/state.mjs'
 
 const TIMEOUT_MS = 15_000
-const refusals = { 400: 'invalid-argument', 401: 'signed-out', 403: 'access-denied', 404: 'not-found', 409: 'version-conflict' }
+// What a write to a canvas is refused for says more than its status.
+const reasons = { 23005: 'version-conflict', 23009: 'invalid-reference', 23010: 'too-large', 23013: 'group-running' }
+const refusals = { 413: 'too-large', 400: 'invalid-argument', 401: 'signed-out', 403: 'access-denied', 404: 'not-found', 409: 'version-conflict' }
 
 /** Where a canvas opens on the website. */
 export const canvasAddress = (projectId, canvasId, origin = voraOrigin()) => new URL(`/projects/${encodeURIComponent(projectId)}/canvases/${encodeURIComponent(canvasId)}`, origin).href
@@ -13,8 +15,10 @@ export const canvasAddress = (projectId, canvasId, origin = voraOrigin()) => new
  * @param {{ view(): object, accessToken(): Promise<string> }} options.account Who is signed in and their interface token (token.mjs).
  * @param {string} [options.origin] Vora web origin.
  * @param {typeof globalThis.fetch} [options.fetch] Transport, replaced in tests.
- * @returns {{ owner(): string, request(path: string, options?: object): Promise<object> }} `owner` is the signed-in
- *   account; `request` returns the answer's data. Both throw coded failures without addresses or tokens.
+ * @returns {{ owner(): string, request(path: string, options?: object): Promise<object>,
+ *   stream(path: string, options: { signal: AbortSignal }): Promise<ReadableStream<Uint8Array>> }} `owner` is the signed-in
+ *   account; `request` returns the answer's data; `stream` the body of an event stream, open until `signal`. All throw coded
+ *   failures without addresses or tokens.
  */
 export function createVora({ account, origin = voraOrigin(), fetch = globalThis.fetch }) {
   function owner() {
@@ -27,6 +31,8 @@ export function createVora({ account, origin = voraOrigin(), fetch = globalThis.
     try { return 'Bearer ' + await account.accessToken() }
     catch (error) { throw failure({ 'signed-out': 'signed-out', locked: 'locked', network: 'offline' }[error?.code] ?? 'vora-unavailable') }
   }
+
+  const refusal = (status, answer) => reasons[answer?.code] ?? refusals[status] ?? 'vora-unavailable'
 
   async function request(path, { method = 'GET', body, signal } = {}) {
     const authorization = await credential()
@@ -46,8 +52,21 @@ export function createVora({ account, origin = voraOrigin(), fetch = globalThis.
       throw failure(status ? 'vora-unavailable' : 'offline')
     }
     if (status === 200 && answer?.code === 0) return answer.data ?? {}
-    throw failure(refusals[status] ?? 'vora-unavailable')
+    throw failure(refusal(status, answer))
   }
 
-  return { owner, request }
+  async function stream(path, { signal }) {
+    const authorization = await credential()
+    let response
+    try {
+      response = await fetch(origin + '/api/v1/vora' + path, { method: 'GET', redirect: 'error', signal, headers: { Accept: 'text/event-stream', Authorization: authorization } })
+    } catch {
+      throw failure(signal.aborted ? 'cancelled' : 'offline')
+    }
+    if (response.status === 200 && response.body && response.headers.get('content-type')?.startsWith('text/event-stream')) return response.body
+    await response.body?.cancel()
+    throw failure(refusal(response.status))
+  }
+
+  return { owner, request, stream }
 }

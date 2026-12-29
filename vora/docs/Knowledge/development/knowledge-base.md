@@ -3776,3 +3776,18 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 做法：替身每一轮都以一段文字收尾；看到长时间停顿，先记下替身收到请求的时间，再判断是不是界面的问题。
 - 只在客户端发生变化的状态要逐个查谁在监听：语音合成好发的是 `voice.message`，不是 `chat-changed`，对话、侧栏和桌面伙伴都要各自接上。
 - 回归验证：`node --test apps/client/talk/talk.test.mjs`。
+
+## KB-397：React Flow 画布上，每一步拖动都会通知所有画出来的连线
+
+- 适用：`@xyflow/react` 12.8.4，连线上千条的画布。
+- 每次节点变化，画出来的每条连线都会各自重算一遍订阅；连线组件里再用 `useInternalNode`，又各加两次。500 个节点、1,428 条连线时，拖动因此只有约 50 帧。
+- 做法：只把视野附近的连线交给 React Flow（[near.mjs](../../../apps/client/canvas/board/near.mjs)），范围比屏幕各边多半屏，移出去才重算；端点由传进来的端口坐标推算，不读节点。同一张图上到了约 80 帧。
+- 端口用整块命中区定位时，不能给节点做整体缩放的入场动画：React Flow 会在动画中途量端口，连线端点就偏了。缩放只加在卡片面上。
+- 回归验证：`node --test apps/client/canvas/board/near.test.mjs`。
+
+## KB-398：在真实应用里自动走登录和断网
+
+- 登录由引擎进程执行系统的 `open` 打开浏览器。测试时在 `PATH` 最前面放一个只记录地址的 `open`，再用测试浏览器打开那个地址授权，就不会动用户的浏览器。
+- 同一份登录只认原来的来源地址，经本机代理换端口会在授权最后一步失败。要模拟断网，启动时加 `--inspect`，把主进程的 `globalThis[Symbol.for('undici.globalDispatcher.1')]` 换成总是报错的分发器，并销毁原来的；恢复时换回新的 `Agent`。这个属性只能赋值，不能重新定义。
+- 在 git worktree 里打包：从主目录克隆 `.build/independent/mac-arm64` 下的 `runtime` 和 `engine`，并设 `NODE_PATH=<主目录>/apps/desktop/node_modules`，否则找不到 electron-builder。打包输出接管道时要单独看退出码。
+- 配合 `--use-mock-keychain` 和单独的 `VORA_INDEPENDENT_HOME`，不弹钥匙串，也不碰日常数据。

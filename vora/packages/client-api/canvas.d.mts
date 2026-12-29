@@ -19,6 +19,17 @@ export type CanvasCase = {
   id: string; kind: 'image' | 'video'; title: CanvasWords; author: string; likes: number; liked: boolean; favorited: boolean
   cover: string; crop: { x: number; y: number; w: number; h: number } | null; works: { prompt: CanvasWords; files: CanvasCaseFile[] }[]
 }
+/** A node or link as Vora stores it. The page keeps the fields it does not know and writes them back. */
+export type CanvasBoardNode = { id: string; type: string; position: { x: number; y: number }; data?: Record<string, any>; [field: string]: any }
+export type CanvasBoardEdge = { id: string; source: string; target: string; [field: string]: any }
+export type CanvasBoardChange = { op: string; [field: string]: any }
+export type CanvasBoardEvent = { revision: number; kind: string; changes: CanvasBoardChange[] }
+/** A run of a generation node or an image tool, under Vora's own field names. */
+export type CanvasRun = { status: string; [field: string]: any }
+/** Sent to the page while a canvas is followed. `ended` is the last one. */
+/** `leaving`: the app is about to quit; the page writes what is due and answers with `canvas/board/settled`. */
+export type CanvasBoardMessage = { type: 'canvas.board'; kind: 'leaving' } | { type: 'canvas.board'; canvasId: string } & (
+  { kind: 'event'; event: CanvasBoardEvent & { actor: { kind: string; id: string } | null } } | { kind: 'presence'; presence: Record<string, any> } | { kind: 'ended'; code: string })
 type Page = { cursor: string | null }
 
 export interface CanvasCalls {
@@ -29,6 +40,15 @@ export interface CanvasCalls {
   'canvas/canvases/create': [{ projectId: string; clientToken: string; name: string }, { canvas: Canvas }]
   'canvas/canvases/rename': [{ canvasId: string; name: string }, { canvas: Canvas }]
   'canvas/canvases/preview': [{ canvasId: string; width: number }, CanvasPreview]
+  'canvas/board/read': [{ canvasId: string }, { canvas: Canvas; revision: number; nodes: CanvasBoardNode[]; edges: CanvasBoardEdge[]; viewport: { x: number; y: number; zoom: number } | null; history: string }]
+  'canvas/board/commit': [{ canvasId: string; ops: CanvasBoardChange[]; viewport?: { x: number; y: number; zoom: number } }, { event: CanvasBoardEvent | null }]
+  'canvas/board/history': [{ canvasId: string; history: string }, Empty]
+  'canvas/board/results': [{ generations?: string[]; tasks?: string[] }, { generations: CanvasRun[]; tasks: CanvasRun[] }]
+  'canvas/board/models': [Empty, { settings: { capabilities?: string; retired_models?: Record<string, string> } }]
+  'canvas/board/text': [{ canvasId: string; nodeId: string; title: string; body: string }, { text: { id: string; title: string; body: string } }]
+  'canvas/board/follow': [{ canvasId: string; after: number }, Empty]
+  'canvas/board/unfollow': [{ canvasId: string }, Empty]
+  'canvas/board/settled': [Empty, Empty]
   'canvas/files/list': [{ type?: string; projectId?: string; keyword?: string; cursor?: string }, Page & { files: CanvasFile[] }]
   'canvas/texts/read': [{ textId: string }, { text: string }]
   'canvas/folders/list': [Empty, { folders: CanvasFolder[] }]

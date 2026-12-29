@@ -10,6 +10,8 @@ const MARGIN_MS = 60_000
 const KEPT = 2000
 // A connection dropped or a busy storage is usually over by the next try; a page asks again later by itself.
 const RETRIES_MS = [300, 1200]
+// A canvas asks for hundreds of thumbnails at once; more reads than this at a time only make each other wait.
+const READS = 12
 const PASSING = new Set(['offline', 'vora-unavailable'])
 // Chromium keeps no HTTP cache for the application's own scheme, so thumbnails drawn again come from here.
 const CACHE_BYTES = 64 * 2 ** 20
@@ -22,10 +24,11 @@ const keyOf = ({ kind, id, file, width }) => [kind, id, file, width ?? 'file'].j
  * @param {ReturnType<typeof import('./vora.mjs').createVora>} options.vora Authorized requests.
  * @param {typeof globalThis.fetch} [options.fetch] Transport, replaced in tests.
  * @param {number[]} [options.retries] Waits before asking again after a passing failure.
+ * @param {ReturnType<typeof import('./thumbnails.mjs').createThumbnails>} [options.disk] Thumbnails kept between runs.
  * @returns {{ keep(files: object[]): void, openMedia(path: string, options: object): Promise<object> }} `keep` takes
  *   addresses Vora signed along with another answer; `openMedia` serves `createMediaStreams`.
  */
-export function createPictures({ vora, fetch = globalThis.fetch, now = Date.now, retries = RETRIES_MS }) {
+export function createPictures({ vora, fetch = globalThis.fetch, now = Date.now, retries = RETRIES_MS, disk = null }) {
   const signed = new Map()
   const cache = new Map()
   let cached = 0
@@ -33,6 +36,8 @@ export function createPictures({ vora, fetch = globalThis.fetch, now = Date.now,
   let queue = []
   let timer = null
   let holder = null
+  let reading = 0
+  const turns = []
 
   // An address opens the file for whoever holds it, so none outlives the account it was signed for.
   function own() {
@@ -41,6 +46,7 @@ export function createPictures({ vora, fetch = globalThis.fetch, now = Date.now,
       signed.clear()
       cache.clear()
       cached = 0
+      disk?.account(owner)
     }
     holder = owner
     return owner
@@ -126,6 +132,28 @@ export function createPictures({ vora, fetch = globalThis.fetch, now = Date.now,
     catch { throw failure(signal.aborted ? 'cancelled' : 'offline') }
   }
 
+  /** Run one thumbnail read when fewer than `READS` are under way. One nobody waits for any more gives up its turn. */
+  async function inTurn(signal, action) {
+    if (reading >= READS) {
+      const turn = Promise.withResolvers()
+      const leave = () => {
+        if (!turns.includes(turn)) return
+        turns.splice(turns.indexOf(turn), 1)
+        turn.reject(failure('cancelled'))
+      }
+      turns.push(turn)
+      signal.addEventListener('abort', leave, { once: true })
+      // The one that finished hands its place over, so the count stays.
+      await turn.promise.finally(() => signal.removeEventListener('abort', leave))
+    } else reading++
+    try { return await action() }
+    finally {
+      const next = turns.shift()
+      if (next) next.resolve()
+      else reading--
+    }
+  }
+
   function remember(key, kept) {
     const size = kept.bytes.byteLength
     if (size > CACHE_ITEM_BYTES || cache.has(key)) return
@@ -155,11 +183,24 @@ export function createPictures({ vora, fetch = globalThis.fetch, now = Date.now,
         cache.set(key, held)
         return serve(held)
       }
+      const small = item.width && !range
+      const kept = small && await disk?.read(key)
+      if (kept && own() === owner) {
+        const found = { status: 200, headers: { 'content-type': kept.type, 'content-length': String(kept.bytes.byteLength) }, bytes: kept.bytes }
+        remember(key, found)
+        return serve(found)
+      }
       for (let attempt = 0; ; attempt++) {
         try {
-          const found = await answer(item, range, signal)
+          if (signal.aborted) throw failure('cancelled')
+          // Signed before waiting for a turn, so that everything drawn together is still signed together.
+          if (small) await sign(item)
+          const found = small ? await inTurn(signal, () => answer(item, range, signal)) : await answer(item, range, signal)
           if (own() !== owner) throw failure('signed-out')
-          if (found.bytes) remember(key, found)
+          if (found.bytes) {
+            remember(key, found)
+            void disk?.write(key, found.headers['content-type'] ?? '', found.bytes)
+          }
           return serve(found)
         } catch (error) {
           if (error.code === 'not-found') return { status: 404 }
@@ -168,7 +209,8 @@ export function createPictures({ vora, fetch = globalThis.fetch, now = Date.now,
             console.warn('canvas picture:', error.code, error.cause ?? '')
             throw error
           }
-          await sleep(retries[attempt], undefined, { signal }).catch(() => { throw failure('cancelled') })
+          // Apart from each other, or everything that failed together comes back together.
+          await sleep(retries[attempt] * (.5 + Math.random()), undefined, { signal }).catch(() => { throw failure('cancelled') })
         }
       }
     },

@@ -1,6 +1,6 @@
 # 画布模式
 
-左上角「画布 / 工作」切换两套导航。画布侧的项目、画布和资产都在 Vora 云端，由[桌面主进程](../../desktop/canvas/README.md)读取，界面不保存副本。无限画布本身不在这个仓库。
+左上角「画布 / 工作」切换两套导航。画布侧的项目、画布和资产都在 Vora 云端，由[桌面主进程](../../desktop/canvas/README.md)读取，界面不保存副本。画布本身在 [board/](board/)，设计和分批见[画布设计说明](../../../docs/canvas/README.md)。第三批完成之前，点画布仍打开网页版；画布右键菜单的「在客户端打开」进入新的画布。
 
 ## 结构
 
@@ -15,8 +15,21 @@
 
 「打开画布」集中在 `useActions` 的 `open`，在系统浏览器里打开网页端的画布。
 
+## 画布
+
+```text
+Board.jsx（页面、画布名、询问） -> Flow.jsx（React Flow：拖动、连线、滚轮、菜单、快捷键）
+  -> actions.mjs（用户做的事，每件是一步撤销） -> document.mjs（节点、连线、保存、撤销、别人的改动） -> canvas/board/*
+```
+
+- [document.mjs](board/document.mjs) 不依赖 React。拖动中只调用 `show`，松手才用 `setNodes` 记录并排队保存；打开时编组自动贴合这类调整用 `adjust`，会保存，但不算用户的一步。
+- [model/](board/model/) 是从网页版搬来的计算，连同测试。改了存储格式或提交规则时，两边都要改。
+- 界面自己的状态（工具、菜单、正在改名的节点）放在 [store.mjs](board/store.mjs)，组件只订阅用到的部分。节点内容只在数据、选中和尺寸变化时重画。
+- [near.mjs](board/near.mjs) 只让视野附近的连线进入 React Flow。每一步拖动都会通知所有画出来的连线，1,428 条全画时拖动约 50 帧，这样之后约 80 帧。
+- 连线的端点由端口位置直接推算（`PORT_REACH`），改端口的命中范围时要一起改。
+
 ## 验证
 
 ```sh
-node --test vora/apps/client/canvas/*.test.mjs
+node --test vora/apps/client/canvas
 ```

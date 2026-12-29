@@ -7,10 +7,13 @@ import {
   ArrowRight01Icon, ArrowUp02Icon, Cancel01Icon, ArrowExpand01Icon, ArrowShrink01Icon, Attachment01Icon, Mic01Icon, Link01Icon,
   Message01Icon, MoreHorizontalIcon, PanelLeftIcon, PanelRightIcon, ArrowReloadHorizontalIcon,
   Search01Icon, Settings02Icon, StopIcon, ThumbsDownIcon, ThumbsUpIcon, Tick02Icon, ArrowTurnBackwardIcon, Wrench01Icon,
-  Call02Icon, Login03Icon, Logout03Icon, MicOff01Icon, UserIcon, UserAccountIcon, PencilEdit02Icon, BrainIcon, Upload02Icon, SlidersHorizontalIcon, ComputerTerminal01Icon, Globe02Icon, CheckListIcon,
+  Call02Icon, Login03Icon, Logout03Icon, MicOff01Icon, UserIcon, UserAccountIcon, PencilEdit02Icon, UngroupItemsIcon, CopyPlusIcon, BrainIcon, Upload02Icon, SlidersHorizontalIcon, ComputerTerminal01Icon, Globe02Icon, CheckListIcon,
   Copy01Icon, DragDropVerticalIcon, FavouriteIcon, StarIcon, MusicNote01Icon, TextAlignLeftIcon,
   Analytics01Icon, BookOpen01Icon, Briefcase01Icon, Bug01Icon, Idea01Icon, Megaphone01Icon, PinIcon, Rocket01Icon, Shield01Icon, ShoppingBag01Icon, SmileIcon, TShirtIcon, ViewIcon, SourceCodeIcon, TestTube01Icon, Video01Icon,
   Key01Icon, SquareLock02Icon, FoldersIcon, FrameIcon, GridViewIcon, LaptopIcon, Layers01Icon, LinkSquare02Icon, PictureInPictureOnIcon, SmartPhone01Icon, StackStarIcon,
+  AiContentGenerator02Icon, AiHdResolutionIcon, AiImage01Icon, AiImageIcon, AiVideo01Icon, ArrowDataTransferHorizontalIcon, ArrowShrink02Icon, ArrowTurnForwardIcon, BendToolIcon, Cursor01Icon, DashboardSquare01Icon,
+  DashedLine02Icon, Delete02Icon, Heading01Icon, Heading02Icon, Heading03Icon, HierarchySquare02Icon, Hold03Icon, Image01Icon, ImageUpload01Icon, LeftToRightListBulletIcon, LeftToRightListNumberIcon, MagnetIcon,
+  MinusSignIcon, Note01Icon, ParagraphIcon, ScissorIcon, SolidLine01Icon, TextBoldIcon, TextIcon, TextItalicIcon,
 } from '@hugeicons/core-free-icons'
 import { PauseSolid, PlaySolid } from './solid.mjs'
 
@@ -38,6 +41,10 @@ const glyphs = {
   copy: Copy01Icon, grip: DragDropVerticalIcon, heart: FavouriteIcon, star: StarIcon, music: MusicNote01Icon, text: TextAlignLeftIcon, phone: SmartPhone01Icon,
   test: TestTube01Icon, bug: Bug01Icon, code: SourceCodeIcon, video: Video01Icon, book: BookOpen01Icon, rocket: Rocket01Icon, shop: ShoppingBag01Icon, data: Analytics01Icon,
   megaphone: Megaphone01Icon, briefcase: Briefcase01Icon, idea: Idea01Icon, shield: Shield01Icon, lock: SquareLock02Icon, key: Key01Icon, pin: PinIcon,
+  image: Image01Icon, imageUpload: ImageUpload01Icon, generated: AiImageIcon, makeText: AiContentGenerator02Icon, makeImage: AiImage01Icon, makeVideo: AiVideo01Icon, hd: AiHdResolutionIcon, convert: ArrowDataTransferHorizontalIcon,
+  words: TextIcon, frame: DashedLine02Icon, ungroup: UngroupItemsIcon, duplicate: CopyPlusIcon, app: DashboardSquare01Icon, note: Note01Icon, cursor: Cursor01Icon, hand: Hold03Icon, redo: ArrowTurnForwardIcon, magnet: MagnetIcon, bend: BendToolIcon, tidy: HierarchySquare02Icon,
+  minus: MinusSignIcon, fit: ArrowShrink02Icon, scissors: ScissorIcon, trash: Delete02Icon, h1: Heading01Icon, h2: Heading02Icon, h3: Heading03Icon, paragraph: ParagraphIcon, bold: TextBoldIcon, italic: TextItalicIcon,
+  bullets: LeftToRightListBulletIcon, numbers: LeftToRightListNumberIcon, rule: SolidLine01Icon,
 }
 
 /** Use 20px alone, 16px alongside text, and 14px for carets and markers. */

@@ -6,7 +6,7 @@ import { accountClientPlugin } from '../apps/client/account/build.mjs'
 import { winAigcClientPlugin } from '../apps/client/win-aigc/build.mjs'
 import { skillMapClientPlugin } from '../apps/client/skill-map/build.mjs'
 import { build } from 'esbuild'
-import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '..')
@@ -24,6 +24,22 @@ export function checkSource(file, source) {
   if (/__ModuleLoader__|assistantApps\b|@deepseek-ai\/|--(?:dsw|dsh|sdsh)-|[.#](?:dsw|dsh)-|data-dsh-|<select\b|createElement\(['"]select['"]|role\s*[:=]\s*['"](?:combobox|listbox)['"]/.test(source)) {
     throw Error('Legacy UI dependency or hand-built select in ' + file)
   }
+}
+
+// What the canvas brings in: the board (React Flow and D3) and its text editor (Tiptap and ProseMirror).
+const canvasPackage = /node_modules\/(@xyflow\/[^/]+|@tiptap\/[^/]+|(?:prosemirror|d3)-[^/]+|zustand|classcat|marked|linkifyjs|orderedmap|rope-sequence|w3c-keyname|fast-equals)\//u
+
+/** @returns {string} The licence of every package the canvas put into the bundle. A Tiptap extension without its own file has the core's. */
+function canvasLicenses(inputs) {
+  const names = [...new Set(inputs.map(path => canvasPackage.exec(path)?.[1]).filter(Boolean))].sort()
+  const read = name => {
+    const folder = join(root, 'node_modules', name)
+    const file = readdirSync(folder).find(entry => /^licen[cs]e/iu.test(entry))
+    if (file) return readFileSync(join(folder, file), 'utf8').trim()
+    if (name.startsWith('@tiptap/')) return read('@tiptap/core')
+    throw Error('No licence file in ' + name)
+  }
+  return names.map(name => name + '\n\n' + read(name)).join('\n\n' + '-'.repeat(72) + '\n\n') + '\n'
 }
 
 /** @param {string} directory Installation directory or in-memory check when omitted. */
@@ -59,6 +75,7 @@ export async function buildClient(directory) {
     copyFileSync(join(root, 'node_modules/@xterm', name, 'LICENSE'), join(directory, name + '-LICENSE.txt'))
   }
   copyFileSync(join(root, 'node_modules/@dnd-kit/core/LICENSE'), join(directory, 'dnd-kit-LICENSE.txt'))
+  writeFileSync(join(directory, 'canvas-LICENSES.txt'), canvasLicenses(Object.keys(result.metafile.inputs)))
   copyFileSync(join(root, 'packages/icons/Hugeicons-LICENSE.md'), join(directory, 'Hugeicons-LICENSE.md'))
   copyFileSync(join(root, 'packages/ui/ReactBits-LICENSE.md'), join(directory, 'ReactBits-LICENSE.md'))
   copyFileSync(join(root, 'packages/moss-live/LICENSE'), join(directory, 'moss-live-LICENSE.txt'))

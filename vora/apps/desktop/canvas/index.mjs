@@ -2,7 +2,9 @@
 import { canvasOperations } from '../../../packages/client-api/canvas.mjs'
 import { createMediaStreams } from '../../host/media.mjs'
 import { failure } from '../../host/state.mjs'
+import { createBoard } from './board.mjs'
 import { createPictures } from './pictures.mjs'
+import { createThumbnails } from './thumbnails.mjs'
 import { canvasAddress, createVora } from './vora.mjs'
 
 const PAGE = 60
@@ -71,13 +73,18 @@ const node = ({ id, type, data = {} }) => ({
  * @param {object} options.account Who is signed in and their interface token (token.mjs).
  * @param {string} [options.origin] Vora web origin.
  * @param {typeof globalThis.fetch} [options.fetch] Transport, replaced in tests.
- * @returns {Function & { close(): void }} Handler for `canvasOperations`.
+ * @param {string} [options.folder] Where thumbnails are kept between runs.
+ * @param {(event: object) => void} [options.emit] Sends `canvas.board` events to the page.
+ * @returns {Function & { accountChanged(change: { owner: string | null }): void, settle(): Promise<void>, close(): void }} Handler for `canvasOperations`.
+ *   `accountChanged` removes what is kept of anyone else. `settle`, before `close`, lets an open canvas write what is still due.
  */
-export function createCanvas({ account, ...transport }) {
+export function createCanvas({ account, folder, emit = () => {}, follow, settle, ...transport }) {
   const canvas = dto => ({ id: dto.canvas_id, projectId: dto.project_id, name: text(dto.name), cover: cover(dto),
     url: canvasAddress(dto.project_id, dto.canvas_id, transport.origin) })
   const vora = createVora({ account, ...transport })
-  const pictures = createPictures({ vora, ...transport })
+  const disk = folder ? createThumbnails(folder) : null
+  const pictures = createPictures({ vora, disk, ...transport })
+  const board = createBoard({ vora, canvas, emit, follow, settle })
   const media = createMediaStreams(pictures, 'canvas')
 
   const react = kind => async ({ caseId, on }, signal) => ({
@@ -162,6 +169,7 @@ export function createCanvas({ account, ...transport }) {
     },
     'cases/like': react('like'),
     'cases/favorite': react('favorite'),
+    ...board.actions,
   }
 
   async function addCanvas(projectId, clientToken, name, signal) {
@@ -175,5 +183,15 @@ export function createCanvas({ account, ...transport }) {
     vora.owner()
     return actions[operation.slice('canvas/'.length)](payload, signal)
   }
-  return Object.assign(request, { close: media.closeAll })
+  return Object.assign(request, {
+    accountChanged({ owner }) {
+      board.close()
+      disk?.account(owner)
+    },
+    settle: board.settle,
+    close() {
+      board.close()
+      media.closeAll()
+    },
+  })
 }

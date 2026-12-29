@@ -12,6 +12,12 @@ const keyword = value => typeof value === 'string' && value.length <= 100 && !va
 const cursor = value => typeof value === 'string' && /^[\w=+/-]{1,512}$/u.test(value)
 const choice = (...values) => value => values.includes(value)
 const flag = value => typeof value === 'boolean'
+const mark = value => typeof value === 'string' && value.length > 0 && value.length <= 128 && !value.includes('\0')
+const marks = value => Array.isArray(value) && value.length <= 10_000 && value.every(id)
+const words = limit => value => typeof value === 'string' && value.length <= limit
+const revision = value => Number.isSafeInteger(value) && value >= 0
+const operations = value => Array.isArray(value) && value.length > 0 && value.every(item => record(item) && typeof item.op === 'string')
+const viewport = shape({ x: Number.isFinite, y: Number.isFinite, zoom: value => Number.isFinite(value) && value > 0 })
 const caseKind = choice('image', 'video')
 const stream = shape({ streamId: value => typeof value === 'string' && /^[a-f0-9]{32}$/u.test(value) })
 
@@ -48,6 +54,15 @@ export const canvasOperations = {
   'canvas/canvases/create': shape({ projectId: id, clientToken: id, name }),
   'canvas/canvases/rename': shape({ canvasId: id, name }),
   'canvas/canvases/preview': shape({ canvasId: id, width }),
+  'canvas/board/read': shape({ canvasId: id }),
+  'canvas/board/commit': shape({ canvasId: id, ops: operations }, { viewport }),
+  'canvas/board/history': shape({ canvasId: id, history: words(256 * 1024) }),
+  'canvas/board/results': shape({}, { generations: marks, tasks: marks }),
+  'canvas/board/models': shape(),
+  'canvas/board/text': shape({ canvasId: id, nodeId: mark, title: name, body: words(20_000) }),
+  'canvas/board/follow': shape({ canvasId: id, after: revision }),
+  'canvas/board/unfollow': shape({ canvasId: id }),
+  'canvas/board/settled': shape(),
   'canvas/files/list': shape({}, { type: choice('image', 'gif', 'video', 'audio', 'text'), projectId: id, keyword, cursor }),
   'canvas/texts/read': shape({ textId: id }),
   'canvas/folders/list': shape(),
@@ -72,6 +87,15 @@ export const canvasExamples = {
   'canvas/canvases/create': { projectId: 'p1', clientToken: 'token', name: '画布 2' },
   'canvas/canvases/rename': { canvasId: 'c1', name: '主视觉' },
   'canvas/canvases/preview': { canvasId: 'c1', width: 512 },
+  'canvas/board/read': { canvasId: 'c1' },
+  'canvas/board/commit': { canvasId: 'c1', ops: [{ op: 'remove_node', node_id: 'n1' }], viewport: { x: 0, y: 0, zoom: 1 } },
+  'canvas/board/history': { canvasId: 'c1', history: '' },
+  'canvas/board/results': { generations: ['g1'], tasks: ['t1'] },
+  'canvas/board/models': {},
+  'canvas/board/text': { canvasId: 'c1', nodeId: 'n1', title: '文本', body: '' },
+  'canvas/board/follow': { canvasId: 'c1', after: 4 },
+  'canvas/board/unfollow': { canvasId: 'c1' },
+  'canvas/board/settled': {},
   'canvas/files/list': { type: 'image', keyword: '侧光' },
   'canvas/texts/read': { textId: 't1' },
   'canvas/folders/list': {},
