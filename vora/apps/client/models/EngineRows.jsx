@@ -79,7 +79,7 @@ function rowProps({ id, view, best, lang, keys, locked }) {
     // Whether Pi can answer is known only with the models.
     mark: <Mark id={id} busy={!engine || isRunning(engine)} settled={Boolean(engine) && (id !== 'pi' || Boolean(view.defaults))} usable={isUsable(id, view)} />,
     name: <>{name}{id === 'dsh' && <i className="setting-badge" data-tone="brand">{t.builtin}</i>}{best && <i className="setting-badge" data-tone="solid">{t.best}</i>}</>,
-    help: <EngineAbout id={id} name={name} lang={lang} />,
+    help: <EngineAbout id={id} name={name} lang={lang} managed={engine?.managed} />,
     sub: <Words>{engine ? subOf({ id, engine, sub, keys, lang }) : sub}</Words>, status: [<Words>{word}</Words>, tone],
     action: action && <Button variant={best ? 'primary' : 'secondary'} busy={view.stopping === id} aria-disabled={held || undefined}
       onClick={() => { if (!held) void setup.run(id, action.task, action.url) }}>{action.label}</Button>,

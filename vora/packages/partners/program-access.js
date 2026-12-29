@@ -99,10 +99,11 @@ export function programAccess({ kind, link = null }) {
     return { ...state, ...(state.state === 'connected' && link.disconnected ? { state: 'disconnected' } : {}), ownConfig: link.ownConfig, failure }
   }
   const chosen = async () => view(seen ?? await probe())
-  const stop = () => {
+  const stop = async () => {
     const running = task
-    task = null
     running?.cancel()
+    if (running?.finishing) await running.finishing
+    if (task === running) task = null
   }
   return {
     async status() {
@@ -124,19 +125,26 @@ export function programAccess({ kind, link = null }) {
       task = entry
       const running = kind.run(name, { state, link, onStep: step => { entry.step = step } })
       entry.cancel = running.cancel
-      running.done.then(result => {
+      const settled = running.done.then(async result => {
         if (task !== entry) return
+        // A Windows update publishes a different executable. Release the old
+        // engine before the next status request can see the new version.
+        if (result.replaced) await link?.close()
         task = null
         failure = result.ok || !result.message ? null : { kind: name, message: result.message }
         if (result.ok) link?.changed()
+      }).catch(error => {
+        if (task === entry) task = null
+        failure = { kind: name, message: error.message }
       })
+      if (state.managed && name !== 'login') entry.finishing = settled
       return chosen()
     },
     async disconnect() { await link.disconnect(); return chosen() },
     // A program disconnected may not have been asked for its account; it is now.
     async restore() { link.restore(); return kind.asksEngine ? this.status() : chosen() },
     async setOwnConfig(enabled) { link.setOwnConfig(enabled); return chosen() },
-    async cancel() { stop(); return this.status() },
-    async close() { stop(); await link?.close() },
+    async cancel() { await stop(); return this.status() },
+    async close() { await stop(); await link?.close() },
   }
 }

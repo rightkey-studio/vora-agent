@@ -1,9 +1,11 @@
 /** Copy of the first-run pages; the questions are in survey.json. In a line of Vora's, ==this== is the part that is marked. */
+const englishSteps = new Map([['检查版本', 'Checking version'], ['下载中', 'Downloading'], ['校验中', 'Verifying'], ['安装中', 'Installing']])
+
 export const labels = {
   zh: {
     title: '开始使用 Vora Agent', language: name => '语言：' + name, back: '返回', next: '继续', pickOne: '选一项才能继续', pickMode: '选一个模式才能进入', place: (at, all) => `第 ${at} 题，共 ${all} 题`,
     modes: '从哪个模式开始', enterMode: name => '进入' + name, enterAny: '进入', sketch: { task: '把这些照片做成相册', file: '相册.html' },
-    vora: 'Vora', builtin: '内置', best: '推荐', later: '稍后设置', enter: '开始使用', join: '，',
+    vora: 'Vora', builtin: '内置', best: '推荐', later: '稍后设置', enter: '开始使用', enterEarly: '先进入', join: '，',
     looking: '正在查找…', key: 'API 密钥', keyHint: '也可以填写 DeepSeek 的 API 密钥', save: '保存', keyFailed: '密钥没有保存，请重试', copied: '已复制', failed: '操作失败，请重试',
     states: {
       looking: '查找中', connected: '已连接', installed: '已安装', missing: '未安装', 'signed-out': '要登录', outdated: '要更新', installing: '安装中', updating: '更新中', 'signing-in': '登录中',
@@ -20,6 +22,7 @@ export const labels = {
     },
     missing: { chatgpt: '有 ChatGPT 账号就能用，装好桌面版并登录即可', opencode: '自带免费模型，装好就能用，不用登录', antigravity: '安装命令行工具 agy，再用 Google 账号登录', pi: '没有自带额度，安装后可运行你的密钥' },
     missingWithApp: '找到了桌面版，还需要安装命令行工具 agy', installByCommand: '在 PowerShell 里运行安装命令',
+    managed: { opencode: '从官方源下载，仅供 Vora 使用', antigravity: '仅供 Vora 使用，装好后登录 Google', pi: '仅供 Vora 使用，装好后填写 API 密钥' },
     regions: { CN: '中国大陆', HK: '中国香港', MO: '中国澳门' }, closed: (maker, region) => `${maker} 未向${region}开放，可能无法使用`,
     nodeMissing: '需要先安装 Node.js 22.19 或更高版本', nodeOutdated: version => `当前 Node.js ${version}，需要 22.19 或更高版本`, afterNode: '装好 Node.js 后回到这里，会自动重新检测',
     signedOut: { dsh: '已内置，登录 DeepSeek 账号或填写密钥后可用', chatgpt: '已经装好，登录后就能用', opencode: '用 OpenCode 账号登录后即可使用', antigravity: '已经装好，用 Google 账号登录即可使用' },
@@ -52,7 +55,7 @@ export const labels = {
   en: {
     title: 'Get started with Vora Agent', language: name => 'Language: ' + name, back: 'Back', next: 'Next', pickOne: 'Choose an answer to go on', pickMode: 'Choose a mode to go on', place: (at, all) => `Question ${at} of ${all}`,
     modes: 'Mode to start in', enterMode: () => 'Go on', enterAny: 'Go on', sketch: { task: 'Make these photos an album', file: 'Album.html' },
-    vora: 'Vora', builtin: 'Built in', best: 'Recommended', later: 'Set up later', enter: 'Get started', join: ', ',
+    vora: 'Vora', builtin: 'Built in', best: 'Recommended', later: 'Set up later', enter: 'Get started', enterEarly: 'Continue now', join: ', ',
     looking: 'Looking…', key: 'API key', keyHint: 'A DeepSeek API key works too', save: 'Save', keyFailed: 'The key was not saved. Try again', copied: 'Copied', failed: 'Something went wrong. Try again',
     states: {
       looking: 'Looking', connected: 'Connected', installed: 'Installed', missing: 'Not installed', 'signed-out': 'Sign in', outdated: 'Outdated', installing: 'Installing', updating: 'Updating', 'signing-in': 'Signing in',
@@ -69,12 +72,13 @@ export const labels = {
     },
     missing: { chatgpt: 'Works with any ChatGPT account. Install the app and sign in', opencode: 'Free models included. No sign-in needed', antigravity: 'Install the agy tool, then sign in with Google', pi: 'Has no models of its own. Runs your keys' },
     missingWithApp: 'Found the desktop app. It also needs the agy tool', installByCommand: 'Run the install command in PowerShell',
+    managed: { opencode: 'Official download for Vora only', antigravity: 'For Vora only. Sign in with Google after setup', pi: 'For Vora only. Add an API key after setup' },
     regions: { CN: 'mainland China', HK: 'Hong Kong', MO: 'Macau' }, closed: (maker, region) => `Not offered by ${maker} in ${region}`,
     nodeMissing: 'Needs Node.js 22.19 or later first', nodeOutdated: version => `Node.js is ${version}. Needs 22.19 or later`, afterNode: 'Install Node.js and come back. It is checked again',
     signedOut: { dsh: 'Built in. Sign in to DeepSeek or add a key to use it', chatgpt: 'Installed. Sign in to use it', opencode: 'Sign in with an OpenCode account to use it', antigravity: 'Installed. Sign in with Google to use it' },
     loginByCommand: 'Run the sign-in command in a terminal, then come back', afterDownload: 'Install it, sign in and come back. It connects by itself', afterOpen: app => `Sign in in ${app} and come back. It connects by itself`,
     piNeedsKey: 'Add a key for it in Settings later', outdated: (version, minimum) => `Version ${version}. Needs ${minimum} or later`,
-    signingIn: 'Finish signing in in your browser', preparing: 'Preparing', updating: 'Updating', step: text => text + '…', unread: 'Its state could not be read', disconnected: name => `Your ${name} sign-in and history are kept`,
+    signingIn: 'Finish signing in in your browser', preparing: 'Preparing', updating: 'Updating', step: text => (englishSteps.get(text) ?? text) + '…', unread: 'Its state could not be read', disconnected: name => `Your ${name} sign-in and history are kept`,
     installFailed: reason => reason ? `Not installed: ${reason}` : 'Not installed. Try again', updateFailed: reason => reason ? `Not updated: ${reason}` : 'Not updated. Try again', loginFailed: reason => reason ?? 'Sign-in was not completed. Try again',
     extra: { title: 'Voice', optional: 'Optional. You can add it later in Settings', total: total => `Downloads in the background once you are in, ${total}`, short: short => `Needs ${short} more disk space`,
       input: { name: 'Voice input', about: total => `Types as you speak, ${total}` }, message: { name: 'Voice messages', about: total => `Partners talk to you, ${total}` } },

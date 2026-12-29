@@ -60,7 +60,7 @@ function Engine({ id, at, reveal, view, best, lang }) {
   return <SettingItem className="setting-item setup-engine" data-engine={id} data-phase={phase} data-best={best || undefined} style={placeOf(at)}
     mark={<>{MARKS[id]}{phase === 'looking' || known && isRunning(engine) ? <Edge tone="busy" /> : usable && <Edge tone="done" />}</>}
     name={<>{nameOf(id)}{id === 'dsh' && <i className="setting-badge" data-tone="brand">{t.builtin}</i>}{best && <i className="setting-badge" data-tone="solid">{t.best}</i>}</>}
-    help={<EngineAbout id={id} name={nameOf(id)} lang={lang} />}
+    help={<EngineAbout id={id} name={nameOf(id)} lang={lang} managed={engine?.managed} />}
     sub={<span key={sub} className="setup-now">{sub}</span>} status={[<span key={status[0]} className="setup-now">{status[0]}</span>, status[1]]}
     action={action && <Button variant={best ? 'primary' : 'secondary'} busy={view.stopping === id} onClick={() => { setOpen(false); void setup.run(id, action.task, action.url) }}>{action.label}</Button>}
     open={open} onOpenChange={setOpen}>

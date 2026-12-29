@@ -25,6 +25,7 @@ export const words = {
       links: [['官网', 'https://antigravity.google'], ['Google 服务条款', DOCS.terms], ['开放地区', DOCS.google]],
     },
     pi: { text: [`开源的命令行 Agent，运行你填写的 API 密钥。需要 Node.js ${NODE} 或更高版本，由你自己安装或升级。`], facts: ['MIT 许可证'], links: [['官网', 'https://pi.dev'], ['源码', SOURCE.pi], ['Node.js', NODE_DOWNLOAD.zh]] },
+    piNative: { text: ['开源的命令行 Agent。Vora 下载 Windows 原生版，安装后在设置里填写 API 密钥即可使用。'], facts: ['MIT 许可证'], links: [['官网', 'https://pi.dev'], ['源码', SOURCE.pi]] },
   },
   en: {
     label: name => 'About ' + name, failed: 'The page did not open. Try again',
@@ -39,5 +40,6 @@ export const words = {
       links: [['Website', 'https://antigravity.google'], ['Google terms', DOCS.terms], ['Supported regions', DOCS.google]],
     },
     pi: { text: [`An open-source command-line agent that runs your API keys. It needs Node.js ${NODE} or later, which you install or update yourself.`], facts: ['MIT licence'], links: [['Website', 'https://pi.dev'], ['Source', SOURCE.pi], ['Node.js', NODE_DOWNLOAD.en]] },
+    piNative: { text: ['An open-source command-line agent. Vora downloads the native Windows version. Add an API key in Settings to use it.'], facts: ['MIT licence'], links: [['Website', 'https://pi.dev'], ['Source', SOURCE.pi]] },
   },
 }

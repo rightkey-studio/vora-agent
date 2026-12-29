@@ -21,7 +21,7 @@ const USAGE_TIMEOUT_MS = 20_000
 // The official install script per platform, as Google documents it; it puts `agy` in AGY_INSTALL_LOCATIONS.
 export function agyInstallCommand(platform = process.platform) {
   return platform === 'win32'
-    ? 'irm https://antigravity.google/cli/install.ps1 -OutFile install.ps1; powershell -ExecutionPolicy Bypass -File .\\install.ps1; del install.ps1'
+    ? 'irm https://antigravity.google/cli/install.ps1 | iex'
     : 'curl -fsSL https://antigravity.google/cli/install.sh | bash'
 }
 
@@ -97,10 +97,9 @@ export async function agySignedIn(path, { env = process.env } = {}) {
  * - `signed-out`: `agy login --status` says nobody is signed in;
  * - `connected`: signed in, with the quota meters (null when `agy usage` gave none);
  * - `unavailable`: found but did not answer, with its reason.
- * @param {{ env?: NodeJS.ProcessEnv, platform?: NodeJS.Platform, locations?: readonly string[], appLocations?: readonly string[] }} [options]
+ * @param {{ env?: NodeJS.ProcessEnv, platform?: NodeJS.Platform, locations?: readonly string[], appLocations?: readonly string[], located?: ReturnType<typeof findAgy> }} [options]
  */
-export async function probeAntigravity({ env = process.env, platform = process.platform, locations, appLocations } = {}) {
-  const located = findAgy({ env, platform, ...(locations ? { locations } : {}) })
+export async function probeAntigravity({ env = process.env, platform = process.platform, locations, appLocations, located = findAgy({ env, platform, locations }) } = {}) {
   if (!located.found) return { state: 'missing', app: findAntigravityApp(appLocations ?? antigravityAppLocations({ platform })) !== null, command: agyInstallCommand(platform), installable: platform !== 'win32' }
   const { path } = located
   const { version, message } = await agyVersion(path, { env })

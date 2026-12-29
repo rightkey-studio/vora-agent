@@ -16,6 +16,27 @@ const none = { dsh: { state: 'signed-out', failure: null }, chatgpt: { state: 'm
 const connected = { state: 'connected', version: '1.2.3', names: [] }
 const view = (engines, rest) => ({ engines: { ...none, ...engines }, defaults: { sources: [], current: null }, last: null, waiting: null, stopping: null, region: null, unlisted: 0, ...rest })
 const model = { engine: 'opencode', provider: 'opencode', model: 'free' }
+
+test('Windows installs, cancels and retries managed engines without a terminal or a separate Node.js download', () => {
+  for (const id of ['opencode', 'antigravity', 'pi']) {
+    const state = fields => view({ [id]: { state: 'missing', managed: true, installable: true, ...fields } }, { last: id })
+    const row = (fields, lang = 'zh') => rowOf(id, state(fields), lang)
+    assert.deepEqual(row().action, { task: 'install', label: '安装' })
+    assert.match(row().sub, /仅供 Vora 使用/u)
+    assert.doesNotMatch(noticeOf(state(), 'zh').text, /Node/u)
+    const old = { state: 'outdated', version: '1', minimum: '2' }
+    assert.deepEqual(row(old).action, { task: 'update', label: '更新' })
+    for (const [task, running, initial] of [['install', 'installing', {}], ['update', 'updating', old]]) {
+      const progress = { state: running, step: '校验中' }
+      assert.deepEqual(buttonOf(state(progress)), { words: 'enterEarly', primary: false })
+      assert.deepEqual(row(progress).action, { task: 'cancel', label: '取消' })
+      assert.equal(row(progress, 'en').sub, 'Verifying…')
+      const failure = { kind: task, message: 'network' }
+      assert.deepEqual(row({ ...initial, failure }, 'en').action, { task, label: 'Retry' })
+      assert.match(row({ ...initial, failure }).sub, /network/u)
+    }
+  }
+})
 const withModel = { sources: [{ engine: 'opencode', id: 'opencode', name: 'OpenCode', models: [{ id: 'free', name: 'Free' }] }], current: model, chosen: null }
 
 test('Every state the Host reports has words in both languages', () => {

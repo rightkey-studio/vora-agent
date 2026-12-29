@@ -53,6 +53,18 @@ async function rows(t) {
 }
 const settle = () => new Promise(resolve => setTimeout(resolve, 20))
 
+test('Settings offers native Pi and describes its key instead of a Node.js prerequisite', async t => {
+  const { window, row } = await rows(t)
+  for (const [lang, button] of [['zh', '安装'], ['en', 'Install']]) {
+    window.show({ pi: { state: 'missing', installable: true, managed: true } }, { lang })
+    assert.deepEqual(window.failures, [])
+    assert.equal(row('pi').querySelector('[data-variant=secondary]').textContent, button)
+    const description = row('pi').querySelector('.vora-help').getAttribute('aria-description')
+    assert.match(description, /Windows/u)
+    assert.doesNotMatch(description, /Node/u)
+  }
+})
+
 test('An engine row shows every state it can be in, and a connected one opens onto its account, quota and setup', async t => {
   const { window, row } = await rows(t)
   let at = 0

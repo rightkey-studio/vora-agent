@@ -24,6 +24,7 @@ import { ASSISTANT_ROOT, cachedAssistantSettings } from './config.js'
 import { FirstTalk, armFirstTalk } from './core/first-talk/first-talk.js'
 import { assistantSlot, readAssistantRules } from './context.js'
 import { RESTORE_ACTION, programAccess, programLink } from './program-access.js'
+import { windowsProgram } from './core/engine/windows-program.js'
 import { antigravityKind, opencodeKind, piKind } from './program-kinds.js'
 import { movedPath } from '../data-home/index.mjs'
 
@@ -213,6 +214,7 @@ export function createPartnersRuntime({
   const defaultChoice = new DefaultModelChoice(join(registry.root, DEFAULT_MODEL_FILE))
   let codex = null
   const kinds = [antigravityKind(antigravity), opencodeKind({ openUrl, ...opencode }), piKind(pi)]
+    .map(kind => process.platform === 'win32' ? windowsProgram(kind, { root: registry.root }) : kind)
   const links = new Map()
   const unavailable = id => (id === DEFAULT_ENGINE_ID ? dshUnavailable() : id === CODEX_ENGINE_ID ? codex.unavailable() : links.get(id)?.unavailable() ?? null)
   const conductor = new PartnerConductor({

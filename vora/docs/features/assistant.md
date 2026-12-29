@@ -313,7 +313,7 @@ Host 入口挂载 `dsh/partner-runtime.js`：它在 `~/.dsh-plugins/assistant/` 
 - **引擎**（`core/codex/engine.js`）：一位伙伴的主任务对应一条 Codex 线程。身份（SOUL、用户资料、`MEMORY.md` 索引）作 `developerInstructions`，之后变了在下一轮开头以带标记的开发者消息补送；Codex 压缩时按线程设置重建开发者上下文，补送过的会被压掉，所以压缩后若身份已不同于线程设置，下一轮再补送一次（KB-254）；每轮输入开头带当前时间；审批策略照 Cindy（按需审批，沙箱限伙伴 `workspace/`），审批与提问用第一期已有的卡片；伙伴自己的工具以进程内 MCP 服务 `hieva_partner` 挂进线程（`core/engine/partner-mcp.js`）；伙伴技能写进线程的 `skills.config`，列技能时一律让 Codex 重新扫描技能目录，Codex 运行中新装的技能也看得到。事件经移植的翻译层写成与 DSH 同一套时间线行。Codex 进程意外退出后，下一次需要它的请求会重新启动它；只是停下一轮或取消订阅时不启动。引擎关闭（退出应用、断开 ChatGPT）后不再启动，恢复连接用新的引擎（KB-377）。
 - **模型选择器**：模型面板列出所有引擎的来源，Codex 的模型来自 `model/list`。Codex 没装或没登录时，「全部」里 Codex 一组只有一行说明（「未安装」「未登录」及怎么办），不能选，其余来源照常可用。怎么办由引擎按找到的位置给出（目录失败项的 `action`）：没装时是安装 ChatGPT 桌面版或 Codex 命令行工具；没登录时按找到的那个程序，ChatGPT 或 Codex 桌面版自带的写「在 ChatGPT 桌面版里登录，或在终端运行 `<完整路径> login`」，其他位置写「在终端运行 `<完整路径> login`」。桌面版自带的 `codex` 不在终端的 `PATH` 上，所以命令一律写完整路径（含空格等字符的路径加引号）。
 - **设置·模型引擎里的 ChatGPT 行**（即本机 Codex；dsh-vora 在 `settings.models.footer` 声明 `vora.models.sources` 列表，本插件把 `CodexSource` 注册进去，行壳由 dsh-vora 以 owner props 传下，不跨插件 import；模型面板里 Codex 的说明行点开经 dsh-vora 提供的 `voraSettings.open('models')` 也到这里）：按状态给一个动作——已连接「断开」、未登录「打开 ChatGPT」或「复制登录命令」、已断开「恢复使用」、未安装「下载 ChatGPT」、没有响应「重新检查」；断开可随时恢复，不再二次确认。展开后是额度条（app-server `account/rateLimits/read`，Plus 为 5 小时与本周两个窗口，Free 为 30 天窗口，API Key 账号没有额度）和「沿用我的 Codex 配置」开关（KB-251）。窗口获得焦点时重读，装好或登录后回来即更新。伙伴设置里不再有「引擎」组。
-- **设置·模型引擎里的 Antigravity 行**（同样注册进 `vora.models.sources`，`order` 25，排在 Codex 与 Vora 积分之间；独立客户端经 `vora-account:antigravity` 复用同一组件）：只认用户自己装的官方 CLI `agy`，Antigravity 桌面版不带它。先找 PATH，再找安装脚本的默认位置（macOS、Linux 为 `~/.local/bin/agy`，Windows 为 `%LOCALAPPDATA%\agy\bin\agy.exe`）。状态只用公开命令读：`agy --version`（低于 1.6.1 算要更新，原因见下面「Antigravity 引擎」）、`agy login --status`（退出码 1 为未登录）、`agy usage --json`（每个额度组的 5 小时与本周窗口）。按状态给一个动作——未安装「安装」、要更新「更新」（`agy update`）、未登录「登录」（`agy login`，由它自己打开浏览器）、没有响应「重新检查」；已连接「断开」、已断开「恢复使用」。已连接时展开额度条和「沿用我的 Antigravity 配置」开关。「安装」下载 Google 的 `https://antigravity.google/cli/install.sh`（不跟随跳转，内容须以 `#!` 开头），写进临时目录后原样交给 bash 运行，与 `curl … | bash` 等价：脚本自己校验 SHA-512、装进 `~/.local/bin`、不要管理员权限、不提问，最后用 `agy install` 配置 shell 的 PATH；行里按脚本打印的步骤显示「下载中」「校验完成」等，失败时显示脚本的最后一行错误。Windows 不在应用里运行 PowerShell 安装器，按钮是「复制安装命令」。安装、更新、登录同一时间只有一个，只由用户点击开始，进行中可「取消」（结束整个进程组）；失败原因留在行里直到下一次开始。只在页面打开、窗口获得焦点和任务进行中（每秒）时读取，不在后台轮询。接口为 `partners/engines/antigravity`、`.../start`（`task` 为 `install`、`update` 或 `login`）、`.../cancel`；不读取、不保存 Antigravity 的凭据。
+- **设置·模型引擎里的 Antigravity 行**。Antigravity 桌面版不带命令行工具 `agy`。使用官方命令读取版本、登录状态和额度，分别为 `agy --version`、`agy login --status`、`agy usage --json`。最低版本 1.6.1。未安装时可在行内安装，macOS 和 Linux 运行 Google 官方安装脚本，Windows 见[引擎安装](#windows-引擎安装)。登录由 `agy login` 打开浏览器，已连接时可断开或切换「沿用我的 Antigravity 配置」。接口为 `partners/engines/antigravity`、`.../start` 和 `.../cancel`，不读取、不保存 Antigravity 的凭据。
 - **手动切换**：选另一个引擎的模型前先确认（新开会话、只带交接），确认框照 Cindy 带「下次不再提醒」，勾选并确认后这个浏览器之后不再问（存在 `localStorage` 的 `dsh-assistant.confirm-skip:engine-switch`，删掉即恢复询问）；已挂着的切换不算问过，再选另一个非当前引擎的模型仍会问。确认后只记下意图：伙伴资料里的主路由换成新引擎的，会话仍在原引擎上，输入框上方出现登记提示「已登记切换：发出下一条消息时换到 Codex，由 GPT-5.5 Mini 回答」，照 Cindy 4 秒后淡出（D-207），只在用户确认的那一刻出现；挂着期间工具栏的型号名改用强调色，模型面板顶部写「选回 DSH 的模型，就取消换到 Codex。」反复改选不花任何代价：选回会话正在跑的引擎的模型即取消（Cindy 的同引擎 no-op），以会话自己的路由为底只换模型，工作方式和原生会话都不动，也不弹确认。挂着切换时，伙伴设置里的工作方式与快速模型都按下一条消息要去的引擎显示和修改，与模型选择器同一个口径：这时改的工作方式是这次切换的一部分，不重建、不弹确认，切过去时按它开会话。下一条消息发出时才切换：关掉旧的原生会话（旧句柄以 `history` 关联保留），在新引擎上新开一个，时间线插入 `agent_switch` 行（「已从 DSH 换到 Codex，之后由 GPT-5.5 Mini 回答」，模型名用选型号时的显示名，Host 重启后才切换时按新引擎的目录取，存在行的 `content.modelName`；可展开看交接全文），交接只放在这条消息之前发给新引擎，用户看到的仍是原话。换到 DSH 时用默认工作方式，挂着期间在设置里改过的除外。切换失败（如 Codex 起不来）时这条消息留在队首、队列暂停并写一行「没能换到 Codex」，继续时再试；原引擎已不可用而用户选了另一个引擎时，打开会话即切换。切回原引擎同样新开会话、带全量交接（停泊与切回推后）。
 - **压缩与文件**：`/compact` 在 Codex 上走 Codex 自带的线程压缩（`thread/compact/start`，作为 Codex 自己的一轮运行，可以停止），线程不换，时间线只记「已压缩上下文」；Cindy 没有给 Codex 做手动压缩入口，自动压缩照常由 Codex 负责。消息里的文件逐字节写进伙伴 `workspace/attachments/<内容哈希前 16 位>/<文件名>`，这一轮按 Cindy 的写法列出文件名与路径、再接用户的话，由 Codex 用工具读；那个位置被换成链接时拒绝发送。图片以 data URL 发送：超过 500 KB 的静态图先由 Host 交给 DSH 附件存储缩到长边 1568 像素（Cindy 的阈值），GIF 原样发，时间线保留原图。
 - **生图**：伙伴线程的配置带 `features.image_generation: true`（`CODEX_THREAD_FEATURES`），用户在自己的 `~/.codex/config.toml` 里关掉生图也不影响伙伴。Codex 的 `imageGeneration` 条目译成 `image_generation` 工具调用：结果优先取条目里内联的图片字节，没有时读它的 `savedPath` 文件；协调器（`engineContent`）按文件签名识别类型后存进伙伴自己的 `attachments/`，时间线行只留引用，聊天里这张图放在工作过程条外、折叠时也看得到。额度用尽、生成失败或字节不是图片时写进结果文字，不中断这一轮。`self_profile_update` 的 `latest-image` 取对话里最近的一张图，包括伙伴自己生成的。
@@ -323,9 +323,23 @@ Host 入口挂载 `dsh/partner-runtime.js`：它在 `~/.dsh-plugins/assistant/` 
 
 回归检查（全部用 `scripts/codex-app-server-stub.mjs` 假 app-server）：`check-partner-codex-client.mjs`（查找、初始化、账号与模型目录、进程生命周期）、`check-partner-codex-engine.mjs`（轮次、翻译、审批提问、身份、技能、孤儿轮次、进程退出、短文本、只聊天的会话）、`check-partner-codex-mcp.mjs`（伙伴工具挂载与隔离）、`check-partner-codex-switch.mjs`（压缩、文件、按位置给出的登录方式；真实 Web Host 上的识别、非默认工作方式下改选再选回不重建、挂着切换时设置的口径、DSH 与 Codex 互相切换及切换行的模型名、切换失败与继续、Vora 契约、Codex 会话的创建、线程参数、文件位置与删除）。伙伴库的第 1→2 版升级由 `check-partners.mjs` 覆盖。
 
+### Windows 引擎安装
+
+首次引导和「设置 → 模型引擎」共用 `partners/engines/<id>` 的状态与安装任务。Vora 先查已安装的托管版本，再查兼容的外部程序。只有用户点击「安装」或「更新」才从官方源下载。每个版本在[数据目录](../../packages/data-home/README.md)下的 `assistant/programs/<id>/` 内使用独立子目录，不改全局 PATH、npm 全局目录或已有 CLI。macOS 仍使用各自的官方脚本。
+
+| 引擎 | Windows 安装来源 | 本机依赖 |
+| --- | --- | --- |
+| OpenCode | [anomalyco/opencode](https://github.com/anomalyco/opencode/releases/latest) 的 Windows ZIP，x64 使用 baseline 版 | 不依赖 npm |
+| Antigravity CLI | [Google 官方安装器](https://antigravity.google/cli/install.ps1)所用的架构清单和独立 `agy.exe` | 不执行 PowerShell 安装脚本 |
+| Pi | [earendil-works/pi](https://github.com/earendil-works/pi/releases/latest) 的 Windows ZIP，保留扩展和运行资源 | 托管版无需 Node.js。已有脚本版需要 Node.js 22.19 或更高版本，版本探测和 RPC 使用同一解释器。内置 Bash 工具的依赖见 [Pi Windows 文档](https://docs.earendil.com/pi/latest/windows) |
+
+[下载器](../../packages/partners/core/engine/windows-release.js)使用环境变量代理或 Windows 系统代理，按 GitHub 的 SHA-256 或 Google 的 SHA-512 校验下载内容。[安装器](../../packages/partners/core/engine/windows-program.js)用系统 `tar.exe` 在解压前检查路径、链接和展开大小。程序在同盘临时目录内通过 `--version` 核验后才改名发布。更新后重新绑定引擎，保留旧版本目录供运行中的进程使用。安装可取消，失败后可重试。安装完成后重新检查连接状态，登录和配置密钥仍需用户操作。
+
+在 `vora/` 下执行 `node --test packages/partners/core/engine/windows-program.test.mjs` 可离线检查安装来源、摘要、解包、取消重试、引擎切换和 Node.js 选择。真实发布包还需在隔离的用户目录中验证下载、重启后发现和 CLI 启动。
+
 ### Antigravity 引擎
 
-伙伴和任务可以用本机用户自己装好并登录的官方 Antigravity CLI（`agy acp`）作执行引擎，用的是用户自己的 Google 套餐额度。代码在 `core/antigravity/`，协议客户端在 `core/acp/`，与 Codex 共用的部分（进程传输、伙伴工具、连接开关、一轮的输入）在 `core/engine/`。接入依据见[伙伴系统规划](partners-plan.md) §13。
+伙伴和任务可以用本机已登录的官方 Antigravity CLI（`agy acp`）作执行引擎，用的是用户自己的 Google 套餐额度。代码在 `core/antigravity/`，协议客户端在 `core/acp/`，与 Codex 共用的部分（进程传输、伙伴工具、连接开关、一轮的输入）在 `core/engine/`。接入依据见[伙伴系统规划](partners-plan.md) §13。
 
 - **进程**（`host.js`）：以 `--process-per-session` 运行，每个会话一个工作进程；启动目录是数据目录里的空目录。原因见 KB-340。一个会话约占 200 MB，空闲 10 分钟且没有后台命令时关闭，下一条消息用原会话 ID 恢复；没有会话后 1 分钟退出进程。
 - **数据与配置**：会话存在伙伴库旁的 `antigravity/`，默认不带用户自己的技能、MCP 和规则。打开「沿用我的 Antigravity 配置」后改读用户的 `~/.gemini`，会话仍存在原处，所以切换开关不会丢对话。登录在系统钥匙串里，两种方式都有效。数据与用户目录不在同一个 Windows 磁盘时不能沿用。
@@ -346,7 +360,7 @@ Host 入口挂载 `dsh/partner-runtime.js`：它在 `~/.dsh-plugins/assistant/` 
 
 ### OpenCode 引擎
 
-伙伴和任务可以用本机用户自己装好的官方 OpenCode（`opencode acp`）作执行引擎，用的是用户在 OpenCode 里登录的账号（套餐、余额、免费模型）或连接的其他提供商，Vora 里的 API Key 不交给它。代码在 `core/opencode/`；与 Antigravity 共用的 ACP 会话在 `core/acp/`，外部程序共用的会话、翻译、模型列表和安装在 `core/engine/program-*.js`。
+伙伴和任务可以用本机的官方 OpenCode（`opencode acp`）作执行引擎，用的是用户在 OpenCode 里登录的账号（套餐、余额、免费模型）或连接的其他提供商，Vora 里的 API Key 不交给它。代码在 `core/opencode/`；与 Antigravity 共用的 ACP 会话在 `core/acp/`，外部程序共用的会话、翻译、模型列表和安装在 `core/engine/program-*.js`。
 
 - **进程**：每个会话一个 `opencode acp` 进程，原因见 KB-357。空闲 10 分钟关闭，下一条消息用原会话 ID 恢复。模型、连接、额度和登录查询走另一个 `opencode serve --stdio`，只监听本机、密码随机，1 分钟没人用就退出。
 - **配置**：默认不带用户自己的提供商、技能、MCP 和规则；「沿用我的 OpenCode 配置」打开后带上。登录在两种方式下都有效。
@@ -367,7 +381,7 @@ Pi 没有自己的额度，用用户在「API 密钥」里填的密钥运行。�
 - **审批**：Pi 自己不询问。扩展在每次工具调用前问 Vora，得不到回答就不执行；没有加载这个扩展的进程不使用。工作目录内的读写和伙伴自己的工具不询问，命令和目录外的文件要询问。只有「请求批准」和「完全访问」两档。
 - **身份与技能**：写在一个文件里，扩展在每轮开始时重读，压缩后也不会丢。工具或密钥变了，会话在这一轮之后换新进程。
 - **插话**：Pi 读到时会报告。赶在一轮结束时才送到的插话由引擎接着发，不会留到下一次。
-- **安装与更新**：macOS 和 Linux 运行官方 `https://pi.dev/install.sh`，需要 Node.js 22.19 以上，缺少时在行里说明；更新用 `pi update self`。Windows 给出安装命令；那里的 `pi` 是脚本，所以直接用 `node.exe` 运行它的入口文件。
+- **安装与更新**。macOS 和 Linux 运行官方 `https://pi.dev/install.sh`，需要 Node.js 22.19 或以上版本，更新用 `pi update self`。Windows 通过 [Vora 安装的原生 Pi](#windows-引擎安装) 可直接运行。已有的脚本版仍需外部 Node.js 运行入口文件。
 
 回归检查（全部用 `scripts/pi-stub.mjs` 假 `pi`）：`check-partner-pi.mjs`（查找、安装、更新、环境、可用的密钥）、`check-partner-pi-engine.mjs`（一轮里的各种工作、审批、插话、停止、失败、换密钥、短文本）、`check-partner-pi-switch.mjs`（真实 Web Host 上把密钥在 DSH 和 Pi 之间来回改）。
 

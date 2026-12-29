@@ -72,8 +72,12 @@ export async function withNode(env, { platform = process.platform, home = homedi
     chosen = folder
     break
   }
-  // Windows starts Pi by the path of its Node.js, and names the variable in its own way.
-  if (windows) return { env, version, ready: chosen !== null }
+  if (windows) {
+    if (!chosen) return { env, version, ready: false }
+    // A child gets only one spelling of Path. Give it the Node that passed the check.
+    const { Path, ...rest } = env
+    return { env: { ...rest, PATH: [chosen, ...known.filter(path => path !== chosen)].join(delimiter) }, version, ready: true }
+  }
   return { env: { ...env, PATH: [...(chosen !== null && chosen !== holding[0] ? [chosen] : []), ...folders].join(delimiter) }, version, ready: chosen !== null }
 }
 
@@ -105,8 +109,18 @@ export function findPi({ env = process.env, platform = process.platform, home = 
   return located.found ? { ...located, args: [] } : located
 }
 
-/** The version of a `pi` found by findPi. */
-export const piVersion = async ({ path, args }, { env = process.env } = {}) => programVersion(path, { env: (await withNode(env, { beside: [dirname(path)] })).env, args })
+/** Windows scripts use the Node selected by withNode for both version checks and RPC. */
+export function piExecutable(path, args, env) {
+  return process.platform === 'win32' && args?.length ? join(env.PATH.split(delimiter)[0], 'node.exe') : path
+}
+
+/** The version of the user's script or the standalone Windows executable. */
+export async function piVersion({ path, args }, { env = process.env } = {}) {
+  if (process.platform === 'win32' && !args?.length) return programVersion(path, { env, args })
+  const node = await withNode(env, { beside: [dirname(path)] })
+  if (process.platform === 'win32' && !node.ready) return { version: null, message: PI_NODE_MISSING, needsNode: true }
+  return programVersion(piExecutable(path, args, node.env), { env: node.env, args })
+}
 
 // What the install script prints per step, as the settings row shows it.
 const installStep = stepWords([
@@ -138,7 +152,7 @@ function onNode({ env, beside, start }) {
 export const startPiInstall = ({ env = process.env, script = downloadScript(PI_INSTALL_SCRIPT_URL, 'follow'), ...options } = {}) => onNode({ env, start: ready => installWithScript({ ...options, env: ready, script, stepOf: installStep }) })
 
 /** Pi's own update, which knows how it was installed. */
-export const startPiUpdate = ({ path, args }, { env = process.env } = {}) => onNode({ env, beside: [dirname(path)], start: ready => runTask(path, [...args, 'update', 'self'], { env: ready, timeoutMs: INSTALL_TIMEOUT_MS }) })
+export const startPiUpdate = ({ path, args }, { env = process.env } = {}) => onNode({ env, beside: [dirname(path)], start: ready => runTask(piExecutable(path, args, ready), [...args, 'update', 'self'], { env: ready, timeoutMs: INSTALL_TIMEOUT_MS }) })
 
 /**
  * The state of the user's Pi as the settings row shows it: `missing`, `outdated`, `unavailable` or `connected`, which
@@ -153,7 +167,8 @@ export async function probePi({ located, env = process.env, platform = process.p
     return { state: 'missing', command, installable, node: { version, ready, minimum: PI_NODE_MINIMUM } }
   }
   const { path } = located
-  const { version, message } = await piVersion(located, { env })
+  const { version, message, needsNode } = await piVersion(located, { env })
+  if (needsNode) return { state: 'missing', command, installable, node: { ready: false, minimum: PI_NODE_MINIMUM } }
   if (!version) return { state: 'unavailable', path, version, message }
   if (!versionAtLeast(version, PI_MINIMUM_VERSION)) return { state: 'outdated', path, version, minimum: PI_MINIMUM_VERSION, command, installable: true }
   return { state: 'connected', path, version }
@@ -173,10 +188,12 @@ export const PI_SETUP_ENV = 'VORA_PI_SETUP'
 
 /**
  * The environment of a Pi process: none of the user's own Pi settings, and `setup` for bridge.js.
- * @param {{ env: NodeJS.ProcessEnv, dataDir: string, binaryPath: string, setup: object, platform?: NodeJS.Platform, home?: string }} options
+ * @param {{ env: NodeJS.ProcessEnv, dataDir: string, binaryPath: string, args?: string[], setup: object, platform?: NodeJS.Platform, home?: string }} options
  */
-export async function piEnv({ env, dataDir, binaryPath, setup, platform = process.platform, home = homedir() }) {
+export async function piEnv({ env, dataDir, binaryPath, args, setup, platform = process.platform, home = homedir() }) {
   const own = Object.fromEntries(Object.entries(resolveCodexProxyEnv(env)).filter(([key]) => !key.startsWith('PI_')))
-  const node = await withNode(own, { platform, home, beside: [dirname(binaryPath)] })
+  const scripted = platform === 'win32' && args?.length
+  const node = platform === 'win32' && !scripted ? { env: own } : await withNode(own, { platform, home, beside: [dirname(binaryPath)] })
+  if (scripted && !node.ready) throw new Error(PI_NODE_MISSING)
   return { ...node.env, PI_CODING_AGENT_DIR: piFolder(dataDir, { platform, home }), PI_OFFLINE: '1', [PI_SETUP_ENV]: JSON.stringify(setup) }
 }
