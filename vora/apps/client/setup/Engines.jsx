@@ -91,7 +91,7 @@ export function useEngines({ active, lang, mode }) {
   const looking = staged || !ready && !view.last && ENGINES.some(([id]) => !view.engines[id])
   const best = looking ? null : recommended(view)
   const list = <><div className="setup-list" aria-busy={looking}>
-    <div className="setup-around" data-gone={reveal >= 0 || undefined} style={{ left: `calc(50% - ${RADIUS}px)`, top: MIDDLE - RADIUS, width: RADIUS * 2, height: RADIUS * 2 }} aria-hidden="true" />
+    <div className="setup-around" data-gone={reveal >= 0 || undefined} style={{ left: `calc(50% - ${RADIUS}px)`, top: MIDDLE - RADIUS, width: RADIUS * 2, height: RADIUS * 2 }} aria-hidden="true"><i /></div>
     {ENGINES.map(([id], at) => <Engine key={id} {...{ id, at, reveal, view, lang }} best={best === id} />)}
     <div className="setup-default" data-shown={!staged || undefined}>
       <DefaultModel lang={lang} view={!usable.length ? { sources: [] } : view.defaults?.current ? view.defaults : null} failed={isStuck(view)} entries={catalog?.entries ?? []} busy={choosing} words={t.model}

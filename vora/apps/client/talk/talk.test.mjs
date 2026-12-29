@@ -283,7 +283,6 @@ test('a new user is spoken to first: one line after the other, then what to answ
   const { document, host, change, field, mine } = await page(t, { first: WAITING, moves: true, send: () => new Promise(() => {}) })
   await until(() => asked(host, 'partners/first-talk/begin').length)
   assert.deepEqual(asked(host, 'partners/first-talk/begin'), [{ chatId: 'clara', lang: 'zh', want: '' }])
-  assert.deepEqual(asked(host, 'desktop/companion/set'), [{ enabled: true }], 'she comes out on the desktop')
   change({ messages: [HELLO, WHO], first: { step: 'call' } })
   await until(() => document.querySelector('.gc-typing'))
   assert.ok(!document.querySelector('.pc-composer-suggestion'))
@@ -295,11 +294,14 @@ test('a new user is spoken to first: one line after the other, then what to answ
   document.querySelector('.pc-composer-suggestion > kbd').click()
   await until(() => field().value === '叫我 Castle' && !shown())
   assert.equal(asked(host, 'partners/first-talk/begin').length, 1)
+  await until(() => asked(host, 'desktop/companion/set').length)
+  assert.deepEqual(asked(host, 'desktop/companion/set'), [{ enabled: true }], 'she comes out on the desktop')
 })
 
 test('she waits for the tour, and without a model says only what is missing', async t => {
   const touring = await page(t, { first: WAITING, armed: { seen: [] } })
-  await delay(150)
+  // As long as she takes to come out on the desktop.
+  await delay(2200)
   assert.deepEqual([asked(touring.host, 'partners/first-talk/begin'), asked(touring.host, 'desktop/companion/set')], [[], []])
   const bare = await page(t, { first: WAITING, model: '', armed: { seen: ['work'] } })
   await until(() => said(bare.document).length === 2)

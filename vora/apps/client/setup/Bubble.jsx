@@ -58,8 +58,10 @@ export function Leaf({ className, children }) {
   return <div ref={node} className={className}>{children}</div>
 }
 
-/** @param {ReturnType<typeof useWriting> & { page: string | number, children?: React.ReactNode }} props `children` stand after the words, in the corner. */
-export function Bubble({ page, plain, parts, count, writing, finish, children }) {
+/** @param {{ line: string, lang: string, page: string | number, onWriting: (writing: boolean) => void, children?: React.ReactNode }} props `onWriting` hears when she begins and ends to write, `children` stand after the words, in the corner. Every character draws only the bubble again. */
+export function Bubble({ line, lang, page, onWriting, children }) {
+  const { plain, parts, count, writing, finish } = useWriting(line, lang)
+  useLayoutEffect(() => { onWriting(writing) }, [writing])
   const bubble = useRef(null), stood = useRef(null)
   // From page to page it is one bubble: it moves and grows into its next place.
   useLayoutEffect(() => {

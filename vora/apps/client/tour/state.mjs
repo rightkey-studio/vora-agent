@@ -16,6 +16,8 @@ export function createTour(storage) {
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener) } },
     /** `due(mode)` says that the tour of a mode comes by itself, `fresh` that none was seen yet, `asked` counts how often the user asked for one. */
     getSnapshot: () => view,
+    /** Whether a new installation is in its first tour, or right before it: what the user comes to only after it waits. */
+    isAhead: () => view.shown || view.fresh,
     /** The first-run pages are through. */
     arm() { seen ??= []; storage.setItem(KEY, JSON.stringify({ seen })); tell() },
     begin() { shown = true; tell() },

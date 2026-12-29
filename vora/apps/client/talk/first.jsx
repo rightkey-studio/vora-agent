@@ -18,6 +18,7 @@ const copy = {
 const MOST = { call: 40, style: 60, name: 40 }
 // The moments she writes before each of the two lines that are the product's own.
 const WRITING = [700, 950]
+const COMES = 2000
 const OPENING = ['first-talk:hello', 'first-talk:who']
 const WANT = 'vora.first.want', COMPANION = 'vora.first.companion'
 
@@ -50,11 +51,12 @@ function comeOut() {
  *   `greeting` is what she says while there is no model.
  */
 export function useFirstTalk({ chat, here, ready, waiting, lang, report }) {
-  const touring = useSyncExternalStore(tour.subscribe, () => { const { shown, fresh } = tour.getSnapshot(); return shown || fresh })
+  const touring = useSyncExternalStore(tour.subscribe, tour.isAhead)
   const waits = Boolean(chat?.first?.step === 'waiting' && here && !touring)
   const chatId = chat?.partner?.id
   const [said, setSaid] = useState(null), begun = useRef(null), greeted = useRef(false)
-  useEffect(() => { if (waits) comeOut() }, [waits])
+  // Her window opening for the first time holds up this one: by then the lines she begins with stand there.
+  useEffect(() => { if (waits) setTimeout(comeOut, COMES) }, [waits])
   const greeting = waits && ready === false ? [WORDS[lang].hello, waiting] : null
   if (greeting) greeted.current = true
   useEffect(() => {

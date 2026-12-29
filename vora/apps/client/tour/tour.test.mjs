@@ -17,10 +17,12 @@ test('An installation that was there before is shown none; a new one is shown ea
 
   const fresh = createTour(kept)
   fresh.arm()
+  assert.equal(fresh.isAhead(), true, 'the app waits with what only the user who is through sees')
   assert.deepEqual([fresh.getSnapshot().fresh, fresh.getSnapshot().due('work'), fresh.getSnapshot().due('canvas')], [true, true, true])
   fresh.begin()
   assert.equal(createTour(kept).getSnapshot().fresh, true, 'left halfway it comes again')
   fresh.end('work')
+  assert.equal(fresh.isAhead(), false)
   const again = createTour(kept).getSnapshot()
   assert.deepEqual([again.fresh, again.due('work'), again.due('canvas')], [false, false, true])
 })

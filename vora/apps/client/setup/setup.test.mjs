@@ -282,9 +282,9 @@ const page = () => build({
 const bundled = page().then(result => result.outputFiles.find(file => file.path.endsWith('.js')).text)
 
 /** The pages in a window of their own. `account` is what the Host says about the Vora account. `restart` loads them again, with what the app kept. */
-async function open(t, { storage = {} } = {}) {
+async function open(t, { storage = {}, motion = 'reduced' } = {}) {
   const script = await bundled
-  const { window } = new JSDOM('<html lang="zh" data-motion="reduced"><body><div class="app-shell"></div></body></html>', { url: 'http://localhost/', pretendToBeVisual: true, runScripts: 'outside-only' })
+  const { window } = new JSDOM(`<html lang="zh" data-motion="${motion}"><body><div class="app-shell"></div></body></html>`, { url: 'http://localhost/', pretendToBeVisual: true, runScripts: 'outside-only' })
   t.after(() => { window.leave(); window.close() })
   const state = host(none), { document } = window, account = { status: 'signed-out', methods: { email: true, providers: [] } }, sent = [], sizes = []
   Object.assign(state.answers, {
@@ -385,6 +385,30 @@ test('From the questions to an engine without an account', async t => {
   assert.deepEqual(sizes, ['small', 'roomy', 'normal'])
   assert.deepEqual(window.opened, [])
   assert.equal(window.localStorage.getItem('vora.setup.v1'), 'done')
+  assert.deepEqual(window.failures, [])
+})
+
+test('What comes later is drawn ahead part by part, out of reach and only while nobody acts', async t => {
+  const { window, document, text } = await open(t, { motion: 'full' })
+  window.show({ first: true })
+  const warm = () => document.querySelector('.setup-warm'), parts = []
+  await until(() => warm(), 'the app, while Vora begins to speak')
+  assert.equal(warm().dataset.part, 'app')
+  await until(() => text().includes('开始'))
+  document.querySelector('.setup-bubble').click()
+  const act = setInterval(() => window.dispatchEvent(new window.Event('pointermove')), 50)
+  await until(() => !warm())
+  await new Promise(resolve => setTimeout(resolve, 500))
+  assert.equal(warm(), null, 'the mouse is moving')
+  clearInterval(act)
+  await until(() => {
+    const part = warm()?.dataset.part
+    if (part && !parts.includes(part)) { parts.push(part); assert.ok(warm().hasAttribute('inert') && warm().getAttribute('aria-hidden') === 'true') }
+    return parts.includes('tour') && !part
+  })
+  assert.deepEqual(parts, ['question', 'canvas', 'work', 'engines', 'tour'])
+  await new Promise(resolve => setTimeout(resolve, 500))
+  assert.equal(warm(), null, 'once is enough')
   assert.deepEqual(window.failures, [])
 })
 

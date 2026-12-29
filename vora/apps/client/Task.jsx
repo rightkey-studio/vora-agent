@@ -49,6 +49,7 @@ import { waitingLine } from './setup/engines.mjs'
 import { engineSetup } from './setup/session.mjs'
 import { useFirstTalk } from './talk/first.jsx'
 import { onScreen, useScreenStart } from './talk/screen.mjs'
+import { tour } from './tour/state.mjs'
 import './task.css'
 import './talk/talk.css'
 
@@ -249,6 +250,8 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const planning = Boolean(chat?.plan?.on)
   const plan = chat ? openPlan(chat.messages, chat.queue.starting?.planId) : null
   const uncovered = useGateClear()
+  // The first tour goes to Vora's chat at once: what moves on this page would be set up only to be taken down.
+  const touring = useSyncExternalStore(tour.subscribe, tour.isAhead), alive = uncovered && !touring
   useSight(id, visible && ready && uncovered && !settingsOpen)
   const waiting = useSyncExternalStore(engineSetup.subscribe, () => waitingLine(engineSetup.getSnapshot(), lang))
   const first = useFirstTalk({ chat, here: visible && uncovered && ready && !preview && !settingsOpen, ready: modelReady, waiting, lang, report: error => commands.current.report(error) })
@@ -281,7 +284,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   }, [onContext, ready, id, workspace, chat?.task?.project?.id, Boolean(chat?.partner), title, face?.id, face?.avatar])
   const stage = useRef(null)
   const outfit = useOutfit(preferences)
-  useEffect(() => starting && uncovered ? mountSeason(stage.current, '.task-entry, .task-desk[data-outfit]') : undefined, [starting, uncovered])
+  useEffect(() => starting && alive ? mountSeason(stage.current, '.task-entry, .task-desk[data-outfit]') : undefined, [starting, alive])
   useLayoutEffect(() => {
     if (ready && !preview) document.body.dataset.ready = 'yes'
     // Opened beside the page it leaves the focus where the user has it, until something is sent from here.
@@ -471,7 +474,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
           </div>}
         </ScrollArea>
         {starting && <div className="task-hero">
-          {worker ? <CrewHero key={worker.id} partner={worker} /> : <Brand live={uncovered && !preferences.reduced} typed={text} outfit={outfit} />}
+          {worker ? <CrewHero key={worker.id} partner={worker} /> : <Brand live={alive && !preferences.reduced} typed={text} outfit={outfit} />}
           <Greeting lang={lang} />
         </div>}
         <div ref={dock} className={talk ? 'task-column task-dock pt-dock' : 'task-column task-dock'}>

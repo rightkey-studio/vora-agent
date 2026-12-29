@@ -2,11 +2,22 @@
 .tour { position:fixed; inset:0; z-index:var(--vora-z-scrim); color:var(--vora-ink); font-size:var(--vora-text); line-height:1.5; pointer-events:none; visibility:hidden; transition:opacity 240ms ease-out }
 .tour[data-ready] { visibility:visible }
 .tour-block { position:absolute; inset:0; pointer-events:auto }
-/* One light that goes from part to part. Without a part it is as large as the window. */
-.tour-light { --dark:rgb(0 0 0/56%); position:absolute; left:-40px; top:-40px; width:calc(100% + 80px); height:calc(100% + 80px); border-radius:40px; box-shadow:0 0 0 200vmax var(--dark),0 0 0 1px color-mix(in srgb,var(--vora-glow) 60%,transparent),0 0 32px color-mix(in srgb,var(--vora-glow) 26%,transparent); transition:left,top,width,height,border-radius; transition-duration:520ms; transition-timing-function:var(--vora-ease-enter); animation:tour-open 620ms var(--vora-ease-enter) backwards }
-:root[data-theme=light] .tour-light { --dark:rgb(14 18 28/52%) }
 
-.tour-card { position:absolute; left:0; top:0; box-sizing:border-box; width:264px; padding:14px 14px 12px 16px; border:1px solid var(--vora-edge-rail); border-radius:var(--vora-radius-card); background:var(--vora-elevate); box-shadow:var(--vora-shadow); pointer-events:auto; transition:transform 520ms var(--vora-ease-enter); animation:setup-appear 280ms ease-out 260ms backwards }
+/* The dark lies under the tour and is one surface: its parts may overlap. They only move and scale, which costs a weak graphics card nothing. */
+.tour-dark { --dark:#000; position:fixed; inset:0; z-index:var(--vora-z-scrim); overflow:hidden; opacity:.56; animation:tour-dim 240ms ease-out backwards }
+:root[data-theme=light] .tour-dark { --dark:rgb(14 18 28); opacity:.52 }
+.tour-dark > * { position:absolute; will-change:transform }
+.tour-dark > i { left:0; top:0; width:100px; height:100px; background:var(--dark); transform-origin:0 0 }
+.tour-dark > b { left:-2px; top:-2px; width:34px; height:34px; background:radial-gradient(circle at 34px 34px,transparent 31.5px,var(--dark) 32.5px); transform-origin:2px 2px }
+.tour-dark[data-moving] > * { transition:transform 480ms var(--vora-ease-enter) }
+:root .tour-dark[data-open] { opacity:0; pointer-events:none; transition:opacity 260ms ease-out }
+.tour-dark[data-open] > * { transition:transform 260ms ease-out }
+/* The rim comes once the light has arrived. */
+.tour-rim { position:absolute; left:0; top:0; box-shadow:0 0 0 1px color-mix(in srgb,var(--vora-glow) 60%,transparent),0 0 32px color-mix(in srgb,var(--vora-glow) 26%,transparent); transition:opacity 200ms ease-out; animation:setup-appear 200ms ease-out backwards }
+.tour[data-moving] .tour-rim { opacity:0; transition-duration:80ms }
+
+.tour-card { position:absolute; left:0; top:0; box-sizing:border-box; width:264px; padding:14px 14px 52px 16px; border:1px solid var(--vora-edge-rail); border-radius:var(--vora-radius-card); background:var(--vora-elevate); box-shadow:var(--vora-shadow); pointer-events:auto; will-change:transform; animation:setup-appear 280ms ease-out 260ms backwards }
+.tour[data-moving] :is(.tour-card,.tour-her) { transition:transform 480ms var(--vora-ease-enter) }
 .tour-words { animation:setup-appear 220ms ease-out 140ms backwards }
 .setup-ghost.tour-words { animation:setup-fade 110ms ease-out forwards }
 .tour-words > strong { display:block; padding-right:48px; font-size:var(--vora-title); font-weight:600; line-height:24px }
@@ -15,10 +26,12 @@
 .tour-words em { font-style:normal; font-weight:600; color:var(--vora-brand) }
 :root[data-theme=dark] .tour-words em { color:color-mix(in srgb,var(--vora-brand) 76%,var(--vora-ink)) }
 .tour-card > .tour-skip { position:absolute; top:12px; right:8px; color:var(--vora-faint) }
-.tour-card > footer { display:flex; align-items:center; gap:4px; margin-top:12px }
+/* At the foot also while the card grows into the next words. */
+.tour-card > footer { position:absolute; left:16px; right:14px; bottom:12px; display:flex; align-items:center; gap:4px; height:28px }
 .tour-card .setup-steps { margin-right:auto }
 .tour-card .setup-steps i { width:14px }
-.tour-arrow { position:absolute; width:20px; height:10px; overflow:visible; transition:left 520ms var(--vora-ease-enter),top 520ms var(--vora-ease-enter) }
+.tour-arrow { position:absolute; width:20px; height:10px; overflow:visible; transition:opacity 160ms ease-out }
+.tour[data-moving] .tour-arrow { opacity:0; transition-duration:80ms }
 .tour-arrow path { fill:var(--vora-elevate) }
 .tour-arrow path + path { fill:none; stroke:var(--vora-edge-rail) }
 .tour-arrow[data-side=top] { left:calc(var(--along) - 10px); top:-10px }
@@ -26,13 +39,13 @@
 .tour-arrow[data-side=left] { left:-15px; top:calc(var(--along) - 5px); rotate:-90deg }
 .tour-arrow[data-side=right] { right:-15px; top:calc(var(--along) - 5px); rotate:90deg }
 
-/* She comes along a moment after the card. */
-.tour-her { position:absolute; left:0; top:0; width:160px; height:260px; transition:transform 560ms var(--vora-ease-enter) 40ms; animation:setup-appear 280ms ease-out 360ms backwards }
-.tour-her > .setup-vora { position:static; display:block; width:100%; height:100%; translate:none; filter:drop-shadow(0 6px 14px rgb(0 0 0/38%)) }
+.tour-her { position:absolute; left:0; top:0; width:160px; height:260px; will-change:transform; animation:setup-appear 280ms ease-out 360ms backwards }
+.tour-her > .setup-vora { position:static; display:block; width:100%; height:100%; translate:none; scale:none }
+.tour-her > .setup-vora > * { position:static; display:block }
 
 .tour[data-leaving] { pointer-events:none }
 .tour[data-leaving] :is(.tour-card,.tour-her) { opacity:0; transition:opacity 160ms ease-out }
-.tour[data-leaving] .tour-block { display:none }
-@keyframes tour-open { from { left:-40px; top:-40px; width:calc(100% + 80px); height:calc(100% + 80px); border-radius:40px } }
-:root[data-motion=reduced] .tour,:root[data-motion=reduced] .tour * { animation:none !important; transition:none !important }
-@media (prefers-reduced-motion:reduce) { .tour,.tour * { animation:none !important; transition:none !important } }
+.tour[data-leaving] :is(.tour-block,.tour-rim) { display:none }
+@keyframes tour-dim { from { opacity:0 } }
+:root[data-motion=reduced] :is(.tour,.tour *,.tour-dark,.tour-dark *) { animation:none !important; transition:none !important }
+@media (prefers-reduced-motion:reduce) { .tour,.tour *,.tour-dark,.tour-dark * { animation:none !important; transition:none !important } }
