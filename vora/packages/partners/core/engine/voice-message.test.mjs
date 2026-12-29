@@ -13,10 +13,10 @@ import { PartnerFeed } from './feed.js'
 import { quickRules } from './quick.js'
 import { VOICE_TOOL } from './voice-message.js'
 
-async function setup(t, { quick = false, speaks = true } = {}) {
+async function setup(t, { quick = false, speaks = true, coming } = {}) {
   const registry = new PartnerRegistry(temporary(t, 'voice-message-')), engine = scriptedEngine({ steer: true })
   const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: engine.id }, rules: () => ({ partnerPersona: 'P', partnerMemory: 'M', mainRules: 'R' }), report: () => {} })
-  if (speaks) conductor.attachSpeaker()
+  if (speaks) conductor.attachSpeaker(coming)
   const feed = new PartnerFeed(conductor)
   const rpc = createPartnerRpc({ registry, conductor, feed, settings: { plan: () => null }, suggestions: {}, engines: {} })
   t.after(async () => { feed.close(); await conductor.close(); registry.close() })
@@ -28,6 +28,7 @@ async function setup(t, { quick = false, speaks = true } = {}) {
     registry, conductor, id, quick: () => handle(true), main: () => handle(false),
     say: async text => { await rpc('partners/send', { chatId: id, text, clientId: `c${++count}` }); await settled() },
     voice: (on, text) => on.spec.tools().find(tool => tool.name === VOICE_TOOL).execute({ text }, {}),
+    preview: async () => (await rpc('partners/list', {})).partners.find(row => row.id === id).preview.text,
     rows: () => registry.messages(conductor.sessionIdOf(id)),
   }
 }
@@ -75,6 +76,16 @@ test('the quick model sends it itself, and that is its reply', async t => {
   assert.deepEqual(rows().filter(row => row.role !== 'tool_use').map(row => [row.role, row.content.text]), [['user', '说给我听'], ['assistant', '听得到吗？']])
   assert.equal(rows().at(-1).content.quick, true)
   assert.deepEqual(conductor.work(id), [])
+})
+
+test('in the list of the partners it is what was said last once its sound is there', async t => {
+  let making = true
+  const { say, voice, quick, rows, preview } = await setup(t, { quick: true, coming: () => making ? rows().filter(row => row.content.spoken).map(row => row.id) : [] })
+  await say('说给我听')
+  await voice(quick(), '听得到吗？')
+  assert.equal(await preview(), '说给我听')
+  making = false
+  assert.equal(await preview(), '听得到吗？')
 })
 
 test('said out of a task done meanwhile, it stands in the chat and not among the steps', async t => {

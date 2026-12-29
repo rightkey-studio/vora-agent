@@ -57,11 +57,13 @@ export function levelsOf(samples) {
 /**
  * @param {object} options
  * @param {string} options.home Where the Host keeps the user's data.
- * @param {(event: object) => void} options.emit Tells the pages of the model, as `voice.speech` events, and of a message, as `voice.message`.
+ * @param {(event: object) => void} options.emit Tells the pages of the model, as `voice.speech` events, and of a message whose sound stands otherwise now, as `voice.message`.
  * @param {ReturnType<typeof import('./line.mjs').createLine>} [options.line] Where the model waits for the one of voice input.
  * @param {{ message: (chatId: string, id: string) => object | null, folder: (chatId: string) => string }} options.port The messages of the partners' chats,
  *   and the directory of the partner a chat is with.
  * @returns {object} `able` is whether this computer can make the sound at all. `saw` takes every new message of the chats, `forget` a chat that was cleared.
+ *   `shown` adds to rows of a chat how the sound of each stands, as `voice`, and begins what is missing; `coming` names the messages of a chat
+ *   whose sound is being made: until it is there, they are not said yet.
  */
 export function createVoiceMessages({ home, emit, line, port, program = speakerProgram(), source = VOICES, model, speaker }) {
   model ??= createModel({ home, line, rank: 1, source, emit(view) {
@@ -103,13 +105,15 @@ export function createVoiceMessages({ home, emit, line, port, program = speakerP
   function begin() {
     for (const [id, { chatId }] of waiting) {
       waiting.delete(id)
-      make(chatId, id)
-      tell(chatId, id, { phase: 'making' })
+      make(chatId, id, true)
+      tell(chatId, id, made(id))
     }
   }
-  function make(chatId, id) {
+  const made = id => ({ phase: 'making', ...(making.get(id).offered && { offered: true }) })
+  // `offered` is one the user was offered the download for: it has its place in the chat already.
+  function make(chatId, id, offered = false) {
     if (making.has(id)) return
-    const job = { chatId }
+    const job = { chatId, offered }
     making.set(id, job)
     const wanted = () => making.get(id) === job
     last = last.then(async () => {
@@ -147,11 +151,10 @@ export function createVoiceMessages({ home, emit, line, port, program = speakerP
   }
   const erase = (chatId, id) => Promise.all(['wav', 'json'].map(kind => rm(fileOf(chatId, id, kind), { force: true })))
 
-  async function view(chatId, id) {
-    const { spoken } = spokenOf(chatId, id)
+  async function view(chatId, id, { spoken }) {
+    if (making.has(id)) return made(id)
     const known = await saved(chatId, id)
     if (known) return { phase: 'ready', ...known }
-    if (making.has(id)) return { phase: 'making' }
     // Without its sound the message is read.
     if (failed.has(id) || !program || !SPEAKERS.includes(spoken.speaker)) return { phase: 'failed' }
     if (!ready()) {
@@ -159,8 +162,9 @@ export function createVoiceMessages({ home, emit, line, port, program = speakerP
       return { phase: 'model' }
     }
     make(chatId, id)
-    return { phase: 'making' }
+    return made(id)
   }
+  const shown = (chatId, rows) => Promise.all(rows.map(async row => row.content.spoken ? { ...row, voice: await view(chatId, row.id, row.content) } : row))
   async function heard(chatId, id) {
     const known = await saved(chatId, id)
     if (known && !known.heard) await write(fileOf(chatId, id, 'json'), JSON.stringify({ ...known, heard: true }))
@@ -171,6 +175,8 @@ export function createVoiceMessages({ home, emit, line, port, program = speakerP
 
   return {
     able: Boolean(program),
+    shown,
+    coming: chatId => [...making].flatMap(([id, job]) => job.chatId === chatId && !job.offered ? [id] : []),
     saw(chatId, { id, content }) { if (content.spoken && ready()) make(chatId, id) },
     async forget(chatId) {
       for (const jobs of [waiting, making]) for (const [id, job] of jobs) if (job.chatId === chatId) jobs.delete(id)
@@ -188,7 +194,6 @@ export function createVoiceMessages({ home, emit, line, port, program = speakerP
             await speaker?.close()
             return await model.remove()
           } finally { removing = false }
-        case 'voice/message': return view(chatId, id)
         case 'voice/message/audio': {
           spokenOf(chatId, id)
           return { audio: new Uint8Array(await readFile(fileOf(chatId, id, 'wav'))), mediaType: 'audio/wav' }

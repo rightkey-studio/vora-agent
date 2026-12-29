@@ -54,7 +54,7 @@ async function page(t, { messages = [], running = false, send, clear, status = '
       case 'draft/get': return { revision: 0, text: '' }
       case 'draft/save': return { revision: payload.revision + 1 }
       case 'partners/chat': return host.chat
-      case 'voice/message': case 'voice/message/audio': case 'voice/message/heard': case 'voice/speech': case 'voice/speech/download': case 'voice/speech/remove': return voice(method, payload)
+      case 'voice/message/audio': case 'voice/message/heard': case 'voice/speech': case 'voice/speech/download': case 'voice/speech/remove': return voice(method, payload)
       case 'partners/warm': case 'partners/interrupt': case 'partners/work/stop': return {}
       case 'partners/status': return { status }
       case 'partners/send': return send(payload)
@@ -174,9 +174,9 @@ test('while it thinks, what it thinks can be looked at, and the look stays open 
   const asked = { id: 'm', seq: 1, role: 'user', content: { text: '帮我想想' }, createdAt: 1 }
   const { document, host, change } = await page(t, { running: true, messages: [asked] })
   const look = () => document.querySelector('.pt-behind')
-  await until(() => document.querySelector('.pt-acts button[aria-label="查看过程"]'))
-  assert.deepEqual([...document.querySelectorAll('[data-typing] .pt-acts button')].map(node => node.getAttribute('aria-label')), ['停下', '查看过程'])
-  document.querySelector('.pt-acts button[aria-label="查看过程"]').click()
+  await until(() => document.querySelector('.pt-status button'))
+  assert.deepEqual([...document.querySelectorAll('[data-typing] button')].map(node => node.getAttribute('aria-label')), ['知夏 正在输入，查看过程', '停下'])
+  document.querySelector('.pt-status button').click()
   await until(look)
   assert.match(look().textContent, /正在工作/u, 'before the first thought there is that it is at work')
   change({ streaming: { text: '', reasoning: '先看预算' } })
@@ -306,6 +306,7 @@ test('the card of what she noted changes it where it stands', async t => {
 const SPOKEN = { id: 'v', seq: 2, role: 'assistant', content: { text: '在呢。\n\n我一直都在。', quick: 1, spoken: { speaker: 'serena', language: 'zh' } }, createdAt: 2 }
 const WISH = { id: 'm', seq: 1, role: 'user', content: { text: '发条语音给我' }, createdAt: 1 }
 const READY = { phase: 'ready', seconds: 4.4, levels: Array(36).fill(.5), heard: false }
+const voiced = voice => ({ ...SPOKEN, voice })
 const labelled = (document, start) => [...document.querySelectorAll('button')].find(node => node.getAttribute('aria-label')?.startsWith(start))
 function withSound(window) {
   const sounds = []
@@ -320,7 +321,7 @@ function withSound(window) {
 }
 
 test('a voice message is one bubble that plays, pauses, shows its words and is marked until it was played', async t => {
-  const { window, document, host } = await page(t, { messages: [WISH, SPOKEN], voice: method => method === 'voice/message' ? READY : method === 'voice/message/audio' ? { audio: new Uint8Array(4), mediaType: 'audio/wav' } : {} })
+  const { window, document, host } = await page(t, { messages: [WISH, voiced(READY)], voice: method => method === 'voice/message/audio' ? { audio: new Uint8Array(4), mediaType: 'audio/wav' } : {} })
   const sounds = withSound(window)
   await until(() => labelled(document, '播放语音'))
   assert.equal(labelled(document, '播放语音').getAttribute('aria-label'), '播放语音，4 秒')
@@ -349,7 +350,7 @@ test('a voice message is one bubble that plays, pauses, shows its words and is m
 
 test('the first voice message offers the download in its place and turns into the message there', async t => {
   const missing = { phase: 'missing', loaded: 0, total: 873_894_144 }
-  const { document, host, tell } = await page(t, { messages: [WISH, SPOKEN], voice: method => method === 'voice/message' ? { phase: 'model' } : method === 'voice/speech/download' ? { ...missing, phase: 'downloading' } : missing })
+  const { document, host, tell, change } = await page(t, { messages: [WISH, voiced({ phase: 'model' })], voice: method => method === 'voice/speech/download' ? { ...missing, phase: 'downloading' } : missing })
   await until(() => document.querySelector('.pt-install .pc-card-actions'))
   assert.match(document.querySelector('.pt-install').textContent, /约 874 MB，只需下载一次/u)
   assert.equal(asked(host, 'voice/speech/download').length, 0, 'nothing is downloaded unasked')
@@ -358,17 +359,79 @@ test('the first voice message offers the download in its place and turns into th
   const row = document.querySelector('.pt-install').closest('.pt-row')
   tell({ type: 'voice.speech', model: { ...missing, phase: 'downloading', loaded: 437_000_000 } })
   await until(() => document.querySelector('.pt-install').textContent.includes('437 MB / 874 MB'))
-  tell({ type: 'voice.message', chatId: 'clara', id: 'v', view: { phase: 'making' } })
-  await until(() => document.querySelector('.gc-typing'))
-  tell({ type: 'voice.message', chatId: 'clara', id: 'v', view: READY })
+  const stands = view => { change({ messages: [WISH, voiced(view)] }); tell({ type: 'voice.message', chatId: 'clara', id: 'v', view }) }
+  stands({ phase: 'making', offered: true })
+  await until(() => document.querySelector('.gc-typing')?.textContent === '正在讲话')
+  stands(READY)
   await until(() => labelled(document, '播放语音'))
   assert.ok(document.querySelector('.pt-voice').closest('.pt-row') === row)
 })
 
 test('a voice message whose sound cannot be made is read', async t => {
-  const { document } = await page(t, { messages: [WISH, SPOKEN], voice: () => ({ phase: 'failed' }) })
+  const { document } = await page(t, { messages: [WISH, voiced({ phase: 'failed' })] })
   await until(() => said(document)[0]?.includes('我一直都在'))
   assert.equal(document.querySelector('.pt-voice'), null)
+})
+
+test('a voice message comes out of the one bubble that says it is speaking, however its turn goes on', async t => {
+  const { window, document, host, change, tell } = await page(t, { messages: [WISH], running: true })
+  const bubbles = () => [...document.querySelectorAll('.gc-bubble')].map(node => node.querySelector('.gc-typing')?.textContent ?? (node.matches('.pt-voice') ? '语音' : node.textContent))
+  await until(() => bubbles()[0] === '正在输入')
+  const seen = []
+  const note = () => { const now = bubbles().join('|'); if (seen.at(-1) !== now) seen.push(now) }
+  new window.MutationObserver(note).observe(document.querySelector('.pt-talk'), { childList: true, subtree: true, characterData: true })
+  const row = document.querySelector('[data-typing]')
+  change({ messages: [WISH, voiced({ phase: 'making' })] })
+  await until(() => bubbles()[0] === '正在讲话')
+  change({ partner: { ...host.chat.partner, running: false } })
+  await delay(150)
+  change({ partner: { ...host.chat.partner, running: true }, messages: [WISH, voiced(READY)] })
+  tell({ type: 'voice.message', chatId: 'clara', id: 'v', view: READY })
+  await until(() => bubbles()[0] === '语音')
+  await delay(200)
+  assert.deepEqual(seen, ['正在讲话', '语音'], 'one at a time, and none in between')
+  assert.ok(document.querySelector('.pt-voice').closest('.pt-row') === row)
+})
+
+test('having spoken it does not go on typing until its turn ends, unless it does something', async t => {
+  const answer = { id: 'a', seq: 2, role: 'assistant', content: { text: '好的' }, createdAt: 2 }
+  const { document, change } = await page(t, { messages: [WISH], running: true })
+  await until(() => document.querySelector('.gc-typing'))
+  change({ messages: [WISH, answer] })
+  await until(() => said(document)[0] === '好的')
+  await delay(200)
+  assert.ok(!document.querySelector('.gc-typing'))
+  change({ messages: [WISH, answer, { id: 'u', seq: 3, role: 'tool_use', toolUseId: 't', content: { name: 'web_search', arguments: '{"query":"天气"}' }, createdAt: 3 }] })
+  await until(() => document.querySelector('.gc-typing')?.textContent === '正在搜索网页')
+  change({ messages: [WISH, answer, { id: 'u', seq: 3, role: 'tool_use', toolUseId: 't', content: { name: 'web_search', arguments: '{"query":"天气"}' }, createdAt: 3 }, { id: 'r', seq: 4, role: 'tool_result', toolUseId: 't', content: { text: '晴' }, createdAt: 4 }] })
+  await until(() => document.querySelector('.gc-typing')?.textContent === '正在思考')
+  change({ messages: [WISH, answer], streaming: { text: '还有', reasoning: '' } })
+  await until(() => document.querySelector('.gc-typing')?.textContent === '正在输入')
+})
+
+test('handing work over leaves no gap in the bubble, and what waits is seen and dropped where the work is', async t => {
+  const told = { id: 'a', seq: 2, role: 'assistant', content: { text: '好，我去看', quick: true }, createdAt: 2 }
+  const queued = [{ id: 'w', text: '查天气', messageId: 'm' }, { id: 'x', text: '订会议室', messageId: 'm' }]
+  const { document, host, change } = await page(t, { messages: [WISH], running: true })
+  const words = () => document.querySelector('.gc-typing')?.textContent
+  change({ quick: true, replying: true, work: queued })
+  await until(() => words() === '正在输入')
+  change({ messages: [WISH, told] })
+  await until(() => words() === '正在思考')
+  const row = document.querySelector('[data-typing]')
+  change({ replying: false })
+  await delay(150)
+  assert.equal(document.querySelector('[data-typing]'), row, 'its session still opens')
+  change({ work: [{ ...queued[0], startedAt: 5, waiting: null, steps: [] }, queued[1]] })
+  await delay(150)
+  assert.deepEqual([document.querySelector('[data-typing]') === row, words(), document.querySelectorAll('.gc-typing').length], [true, '正在思考', 1])
+  assert.ok(!document.body.textContent.includes('后台任务'))
+  assert.ok(!document.body.textContent.includes('订会议室'))
+  document.querySelector('.pt-status button').click()
+  await until(() => document.querySelector('.pt-next'))
+  assert.match(document.querySelector('.pt-behind').textContent, /查天气.*接下来订会议室/u)
+  document.querySelector('.pt-next button').click()
+  await until(() => host.calls.some(([method, payload]) => method === 'partners/work/stop' && payload.workId === 'x'))
 })
 
 test('what a partner did after it spoke is looked at beside its last words', async t => {

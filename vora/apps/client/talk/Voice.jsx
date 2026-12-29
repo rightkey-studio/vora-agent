@@ -15,31 +15,6 @@ const copy = {
 const WIDEST = 60
 const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 
-/**
- * How the sound of a message stands, followed as it changes.
- * @param {string | null} id The message, or null for one that was written.
- * @returns {import('../../../packages/client-api/voice.d.mts').VoiceMessage | null} Null until it is known.
- */
-export function useVoice(chatId, id) {
-  const [view, setView] = useState(null)
-  useEffect(() => {
-    if (!id) return
-    // What an event tells is newer than an answer that was under way.
-    let round = 0
-    const read = () => {
-      const own = ++round
-      window.vora.request('voice/message', { chatId, id }).then(next => { if (own === round) setView(next) }, () => { if (own === round) setView(old => old ?? { phase: 'failed' }) })
-    }
-    const leave = window.vora.subscribe(event => {
-      if (event.type === 'voice.message' && event.id === id) { round++; setView(event.view) }
-      else if (event.type === 'host.status' && event.state === 'ready') read()
-    })
-    read()
-    return () => { round = -1; leave() }
-  }, [chatId, id])
-  return view
-}
-
 function Install({ lang }) {
   const t = copy[lang], state = speech.use(), { model } = state, { busy, action } = tellModel(state, lang)
   useEffect(() => { speech.read().catch(() => {}) }, [])
@@ -75,15 +50,14 @@ function Sound({ chatId, id, view, words, lang }) {
 /**
  * A voice message whose sound is there, or what stands in its place until then.
  * @param {object} props
+ * @param {import('../../../packages/client-api/voice.d.mts').VoiceMessage} props.view How its sound stands; one that failed is read instead.
  * @param {string} [props.words] What it says, once the user asked to read it.
- * @param {object} props.making Shown while the sound is made.
+ * @param {object} props.making Shown while the sound is made after the download was offered here.
  */
 export function Voice({ view, making, ...rest }) {
-  switch (view?.phase) {
+  switch (view.phase) {
     case 'ready': return <Sound view={view} {...rest} />
     case 'model': return <Install lang={rest.lang} />
     case 'making': return making
-    // It keeps its height for the moment it takes to look.
-    default: return <article className="gc-bubble pt-voice" data-unknown="" aria-hidden="true"><div className="pt-voice-play" /></article>
   }
 }

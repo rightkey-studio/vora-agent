@@ -61,20 +61,22 @@ export function bubblesOf(text) {
   return bubbles
 }
 
-const ICONS = { run: 'terminal', read: 'folder', search: 'search', web: 'globe', open: 'globe', write: 'edit', edit: 'edit', skill: 'book', delegate: 'group', image: 'paint', voice: 'mic', use: 'tool' }
-// What a person would say they are at; what exactly is in the label.
+const ICONS = { read: 'folder', search: 'search', web: 'globe', open: 'globe', write: 'edit', edit: 'edit', image: 'paint' }
+// What a person would say they are at; what exactly is in the label. How it is done (a command, a skill, an App) is none of that: then it thinks.
 const DOING = {
-  zh: { run: '正在运行命令', read: '正在查阅文件', search: '正在查找文件', web: '正在搜索网页', open: '正在浏览网页', write: '正在写文件', edit: '正在修改文件', skill: '正在加载技能', delegate: '正在分配任务', image: '正在画图', voice: '正在录语音', use: '正在处理', memory: '正在回忆', history: '正在翻聊天记录' },
-  en: { run: 'Running a command', read: 'Reading files', search: 'Looking for files', web: 'Searching the web', open: 'Browsing the web', write: 'Writing a file', edit: 'Editing files', skill: 'Loading a skill', delegate: 'Handing out tasks', image: 'Drawing', voice: 'Recording', use: 'Working', memory: 'Recalling', history: 'Looking through the chat' },
+  zh: { read: '正在查阅文件', search: '正在查找文件', web: '正在搜索网页', open: '正在浏览网页', write: '正在写文件', edit: '正在修改文件', image: '正在画图', voice: '正在讲话', memory: '正在回忆', history: '正在翻聊天记录', think: '正在思考' },
+  en: { read: 'Reading files', search: 'Looking for files', web: 'Searching the web', open: 'Browsing the web', write: 'Writing a file', edit: 'Editing files', image: 'Drawing', voice: 'Speaking', memory: 'Recalling', history: 'Looking through the chat', think: 'Thinking' },
 }
 const doingOf = step => /(?:^|_)(memory|history|conversation)_/u.exec(toolName(step))?.[1].replace('conversation', 'history') ?? toolKind(step)
 
-/** @returns {{ icon: string, label: string, words: string } | null} The tool at work: the small sign in the typing bubble, what it says, and that with its object. */
+/** @returns {{ icon: string | null, label: string, words: string } | null} The tool at work: the small sign in the status bubble, what it says, and that with its object. */
 export function toolAtWork(work, lang) {
   const step = everyStep(work.flatMap(item => item.steps ?? [])).findLast(row => row.kind === 'tool' && toolState(row) === 'running')
   if (!step) return null
+  const words = DOING[lang][doingOf(step)] ?? DOING[lang].think, icon = ICONS[toolKind(step)] ?? null
+  if (!icon) return { icon, label: words, words }
   const { verb, target } = describeTool(step, true, lang)
-  return { icon: ICONS[toolKind(step)], label: target ? verb + ' ' + target : verb, words: DOING[lang][doingOf(step)] }
+  return { icon, label: target ? verb + ' ' + target : verb, words }
 }
 
 const timeOf = item => item.message?.createdAt ?? item.steps?.flatMap(step => [step.message, step.use, step.result]).find(Boolean)?.createdAt
@@ -90,7 +92,8 @@ const mine = (input, state) => ({ kind: 'mine', side: 'me', key: input.clientId 
  * @param {boolean} talk.live Whether the partner is answering.
  * @param {object[]} talk.interactions What waits for the user.
  * @param {object[]} [talk.scheduled] The scheduled tasks of the chat.
- * @returns {{ rows: object[], work: object[], use: object | null }} `work` and `use` are what the partner is at now.
+ * @returns {{ rows: object[], work: object[], use: object | null, coming: object | null }} `work` and `use` are what the partner is at now. `coming`
+ *   is the voice message it is saying: neither that nor what follows it in the turn is among the rows until its sound is there.
  */
 export function talkRows({ items, inputs, paused, sending, live, interactions, scheduled = [], lang }) {
   const rows = []
@@ -154,7 +157,7 @@ export function talkRows({ items, inputs, paused, sending, live, interactions, s
           // A voice message is one, however much it says.
           const bubbles = spoken ? [text] : bubblesOf(text)
           bubbles.forEach((bubble, part) => rows.push({ kind: 'said', side: 'partner', at: message.createdAt, key: part ? key + ':' + part : key, id: part ? undefined : message.id, message, text: bubble, work: behind,
-            quote: part ? null : task?.quote ?? null, last: part === bubbles.length - 1, stopped: Boolean(interrupted) && part === bubbles.length - 1 }))
+            coming: message.voice?.phase === 'making' && !message.voice.offered, quote: part ? null : task?.quote ?? null, last: part === bubbles.length - 1, stopped: Boolean(interrupted) && part === bubbles.length - 1 }))
           if (!task) spoke = rows.at(-1)
         } else if (!task) leave(Boolean(interrupted), key)
         else if (behind.length) rows.push({ kind: 'work', key: 'done:' + key, work: behind, stopped: Boolean(interrupted) })
@@ -187,7 +190,13 @@ export function talkRows({ items, inputs, paused, sending, live, interactions, s
     if (!queues || state === 'failed') rows.push({ kind: 'mine', side: 'me', key: clientId, at, content: { text, quote, images, files }, state: state === 'sent' ? 'sending' : state, reason, own: true })
   }
   for (const interaction of interactions) rows.push({ kind: 'ask', key: 'ask:' + interaction.id, interaction })
-  return { rows, work, use: live ? toolAtWork(work, lang) : null }
+  let coming = null, held = false
+  const told = rows.filter(row => {
+    if (row.side === 'me') held = false
+    if (row.coming) [coming, held] = [row, true]
+    return !held || row.side !== 'partner'
+  })
+  return { rows: told, work, use: live ? toolAtWork(work, lang) : null, coming }
 }
 
 /**

@@ -24,7 +24,6 @@ import { Actions } from './conversation/Actions.jsx'
 import { CallButton } from './call/CallButton.jsx'
 import { VoiceButton } from './conversation/VoiceButton.jsx'
 import { copyMenu, pasteReference } from './conversation/references.jsx'
-import { TaskPanel } from './conversation/Work.jsx'
 import { Timeline } from './conversation/Timeline.jsx'
 import { PlanToken } from './conversation/Plan.jsx'
 import { openPlan, planPage } from './conversation/plan-state.mjs'
@@ -64,7 +63,7 @@ const labels = {
     confirmChange: '确认更改', cancel: '取消', expand: '放大输入框', shrink: '缩小输入框',
     fullWarning: '完全访问可修改任意文件并联网执行命令，后续操作将无需审批。', switchEngine: '切换引擎会新开一段底层会话，仅带入最近的对话及摘要。',
     connecting: '正在连接', ready: '已连接', offline: '连接中断，正在恢复', untitled: '新对话', create: '新建对话',
-    placeholder: name => !name ? '发消息' : /^[\x21-\x7e]/u.test(name) ? '给 ' + name + ' 发消息' : '给' + name + '发消息', meanwhile: '继续聊天，不影响后台任务', toPlan: '说说要做什么，先出计划', toRevise: '说说计划哪里要改', noPlan: name => name + ' 没有计划模式', planGone: name => name + ' 没有计划模式，已关闭', empty: name => '和 ' + name + ' 说点什么吧',
+    placeholder: name => !name ? '发消息' : /^[\x21-\x7e]/u.test(name) ? '给 ' + name + ' 发消息' : '给' + name + '发消息', toPlan: '说说要做什么，先出计划', toRevise: '说说计划哪里要改', noPlan: name => name + ' 没有计划模式', planGone: name => name + ' 没有计划模式，已关闭', empty: name => '和 ' + name + ' 说点什么吧',
     send: '发送', stop: '停止', reject: '拒绝', allow: '批准', confirm: '需要批准',
     messages: '对话消息',
     unknown: '正在确认消息是否送达', undelivered: '消息未送达，请重新发送', queued: '消息已排队',
@@ -86,7 +85,7 @@ const labels = {
     confirmChange: 'Confirm change', cancel: 'Cancel', expand: 'Expand input', shrink: 'Collapse input',
     fullWarning: 'Full access allows file changes and network commands without approval.', switchEngine: 'Switching engines creates a new session with recent messages and a summary.',
     connecting: 'Connecting', ready: 'Connected', offline: 'Reconnecting', untitled: 'New chat', create: 'New chat',
-    placeholder: name => name ? 'Message ' + name : 'Message', meanwhile: 'Keep chatting, the background task goes on', toPlan: 'Describe the task to plan it first', toRevise: 'Say what to change in the plan', noPlan: name => name + ' has no plan mode', planGone: name => name + ' has no plan mode, so it is off', empty: name => 'Say something to ' + name,
+    placeholder: name => name ? 'Message ' + name : 'Message', toPlan: 'Describe the task to plan it first', toRevise: 'Say what to change in the plan', noPlan: name => name + ' has no plan mode', planGone: name => name + ' has no plan mode, so it is off', empty: name => 'Say something to ' + name,
     send: 'Send', stop: 'Stop', reject: 'Reject', allow: 'Allow', confirm: 'Allow this action?',
     messages: 'Task messages',
     unknown: 'Checking whether the message arrived', undelivered: 'Message not delivered. Send it again.', queued: 'Message queued',
@@ -474,7 +473,6 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
         </div>}
         <div ref={dock} className={talk ? 'task-column task-dock pt-dock' : 'task-column task-dock'}>
           {talk && modelControls}
-          {tasks.length > 0 && <TaskPanel key={'tasks:' + id} work={tasks} transcript={preferences.transcript} lang={lang} onStop={workId => act('partners/work/stop', { workId })} />}
           {chat && <QueuePanel key={'queue:' + id} {...{ chat, store, edit, live }} chatId={id} onContinue={chat.partner ? undefined : () => commands.current.continueInNew().catch(commands.current.report)} />}
           {view.notice && <div className="pc-error" role="alert">{view.notice}<Button size="sm" onClick={() => store.dismissNotice(id)}>{t.close}</Button></div>}
           {engineOff && <div className="pc-error" role="status">{subject.engine.message}<Button size="sm" onClick={openProviders}>{t.configure}</Button></div>}
@@ -510,7 +508,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
               dirty={edits && [...edits.values()].flat().includes(workspace.id)} />}
             {crew && <CrewPicker {...crew} disabled={disabled} />}
           </div>}
-          <Composer id={own('draft')} ref={input} value={text} disabled={locked} placeholder={tasks.length > 0 ? t.meanwhile : planning ? plan ? t.toRevise : t.toPlan : errand ? strings[lang].group.demand(name) : t.placeholder(name)} plan={edit ? null : chat?.plan} onPlan={text => run('plan', true, text)}
+          <Composer id={own('draft')} ref={input} value={text} disabled={locked} placeholder={planning ? plan ? t.toRevise : t.toPlan : errand ? strings[lang].group.demand(name) : t.placeholder(name)} plan={edit ? null : chat?.plan} onPlan={text => run('plan', true, text)}
             token={planning && <PlanToken lang={lang} disabled={locked} onLeave={leavePlan} />} onRemoveToken={leavePlan}
             suggestion={suggestion} onTakeSuggestion={words => { run('save', words); input.current?.focus() }}
             chatId={id} lang={lang} InputComponent={SuggestingInput} commands={commandList} onCommand={obey} onMention={target => setMention({ id: Date.now(), target })} onNotice={notify}

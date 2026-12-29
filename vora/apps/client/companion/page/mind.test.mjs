@@ -43,6 +43,16 @@ test('she thinks while the reply is on its way, then says it bubble by bubble', 
   assert.equal(seen.clip, 'idle')
 })
 
+test('a voice message is news once its sound is there', () => {
+  const { mind, seen } = setup()
+  const asked = mine('说给我听'), spoken = { ...row('assistant', { text: '在呢。', spoken: { speaker: 'serena', language: 'zh' } }), voice: { phase: 'making' } }
+  mind.read(chat([asked]))
+  mind.read(chat([asked, spoken]))
+  assert.deepEqual([seen.bubble.kind, seen.bubble.text], ['thinking', '正在讲话'])
+  mind.read(chat([asked, { ...spoken, voice: { phase: 'ready', seconds: 1, levels: [1], heard: false } }]))
+  assert.deepEqual([seen.bubble.kind, seen.bubble.text], ['said', '在呢。'])
+})
+
 test('a new message of the user takes what was left to say away', () => {
   const { mind, seen } = setup()
   const first = mine('一'), answer = said('第一段。\n\n第二段。')

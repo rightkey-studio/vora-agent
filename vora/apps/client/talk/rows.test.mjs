@@ -116,5 +116,20 @@ test('a partner says what it is at in its own words, its memory and the chat inc
   const at = (name, args = {}) => toolAtWork([{ kind: 'work', steps: [{ kind: 'tool', key: 'k', use: { content: { name, arguments: args } }, result: null }] }], 'zh')
   assert.deepEqual(at('web_search', { query: '天气' }), { icon: 'globe', label: '正在搜索网页 天气', words: '正在搜索网页' })
   assert.deepEqual(['exec', 'read', 'file_change', 'memory_search', 'history_read', 'conversation_read', 'todo_add'].map(name => at(name).words),
-    ['正在运行命令', '正在查阅文件', '正在修改文件', '正在回忆', '正在翻聊天记录', '正在翻聊天记录', '正在处理'])
+    ['正在思考', '正在查阅文件', '正在修改文件', '正在回忆', '正在翻聊天记录', '正在翻聊天记录', '正在思考'])
+  assert.deepEqual(at('exec', { command: 'rm -rf build' }), { icon: null, label: '正在思考', words: '正在思考' }, 'how it is done is for those who look')
+})
+
+test('a voice message is said once its sound is there, and what follows it in the turn waits for it', () => {
+  const spoken = (phase, more) => row('assistant', { text: '在呢', spoken: { speaker: 'serena', language: 'zh' } }, { voice: { phase, ...more } })
+  const [ask, after, next, answer] = [user('发条语音'), said('还想听什么？'), user('够了', 'c9'), said('好。')]
+  const making = talk([ask, spoken('making'), after])
+  assert.deepEqual(kinds(making), ['time', 'mine'])
+  assert.equal(making.coming.text, '在呢')
+  assert.deepEqual(kinds(talk([ask, spoken('making'), after, next, answer])), ['time', 'mine', 'mine', 'said'], 'the user goes on without it')
+  const there = talk([ask, spoken('ready'), after])
+  assert.deepEqual([kinds(there), there.coming], [['time', 'mine', 'said', 'said'], null])
+  assert.deepEqual(kinds(talk([ask, spoken('making', { offered: true })])), ['time', 'mine', 'said'], 'where the download was offered it has its place')
+  const use = call('send_voice', { text: '在呢' })
+  assert.deepEqual(kinds(talk([user('再来'), use, spoken('making'), result(use)])), ['time', 'mine'], 'the work behind it waits as well')
 })

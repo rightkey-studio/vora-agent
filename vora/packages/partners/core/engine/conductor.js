@@ -122,6 +122,7 @@ export class PartnerConductor {
     this.firstTalk = null
     // Whether the partners can say something aloud, which takes a program this computer may have none of (attachSpeaker).
     this.speaks = false
+    this.coming = () => []
     // Counts the requests of an account together with the groups' own (attachLimits).
     this.limits = null
     // What the Apps give the partners; a change reaches their live sessions before the next request.
@@ -162,8 +163,11 @@ export class PartnerConductor {
   /** @param {import('../groups/work.js').GroupWork} groups - told how the turns on a group's work go; it says which inputs are still wanted. */
   attachGroups(groups) { this.groups = groups }
 
-  /** From now on partners send voice messages; whoever says so makes the sound of them. */
-  attachSpeaker() { this.speaks = true }
+  /**
+   * From now on partners send voice messages; whoever says so makes the sound of them.
+   * @param {(chatId: string) => string[]} [coming] - the messages of a chat whose sound is still being made.
+   */
+  attachSpeaker(coming = () => []) { Object.assign(this, { speaks: true, coming }) }
 
   /** @param {import('../board/board.js').TaskBoard} board - told how the turns of every chat go. */
   attachBoard(board) { this.board = board }

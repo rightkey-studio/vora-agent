@@ -186,7 +186,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
     void refresh()
     const unsubscribe = window.vora.subscribe(event => {
       if (event.type === 'host.status' && event.state === 'ready') void refresh()
-      if (event.type === 'chat-changed' && !['delta','stream'].includes(event.kind)) void refresh()
+      if (event.type === 'chat-changed' && !['delta','stream'].includes(event.kind) || event.type === 'voice.message') void refresh()
     })
     window.addEventListener('vora:roster-change', refresh)
     const openCreate = event => setProjectDialog({ mode: 'create', done: event.detail })

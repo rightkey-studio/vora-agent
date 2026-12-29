@@ -45,7 +45,6 @@
 .pt-talk .pc-thumbs[data-produced] { margin: 0; }
 /* A voice message: the longer, the wider, up to a minute. */
 .pt-talk .pt-voice { box-sizing: border-box; width: calc(188px + var(--seconds, 0) * 3px); padding: 8px 14px 8px 8px; }
-.pt-voice[data-unknown] { visibility: hidden; }
 .pt-voice-play { display: flex; align-items: center; gap: 8px; min-height: 32px; }
 .pt-voice-play > .vora-button { flex: none; border-radius: var(--vora-radius-full); background: var(--vora-control); }
 .pt-voice-play > time { flex: none; color: var(--vora-muted); font-size: var(--vora-caption); font-variant-numeric: tabular-nums; }
@@ -76,7 +75,12 @@
 .pt-under[data-failed] { height: 28px; color: var(--vora-error); }
 .pt-under .vora-button { height: 24px; min-height: 24px; padding: 0 8px; }
 
-/* Typing, or what the partner is at, with a small sign of it. */
+/* What the partner is at, with a small sign of it. The whole bubble is pressed to see the work behind it. */
+.pt-status { position: relative; }
+.pt-status > [role="status"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pt-status > .gc-typing { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.pt-status > .gc-typing::after { content: ""; position: absolute; inset: 0; border-radius: var(--vora-radius-card); transition: background var(--vora-duration-feedback); }
+.pt-status > .gc-typing:is(:hover, :focus-visible)::after { background: var(--vora-hover); }
 .gc-bubble .gc-typing { display: flex; align-items: center; height: 1cap; text-box: none; white-space: nowrap; }
 .gc-typing > .pt-use { display: grid; margin-right: 6px; animation: pt-state var(--vora-pop-in); }
 .pt-said .gc-typing > span:not(.pt-use) { animation: pt-words var(--vora-pop-in); }
@@ -106,6 +110,11 @@
 .pt-empty b { font-size: var(--vora-body); font-weight: 500; }
 .pt-empty small { max-width: 40ch; color: var(--vora-muted); font-size: var(--vora-caption); }
 .pt-behind .pc-work { width: 100%; }
+/* What waits for the task under way. */
+.pt-next { width: 100%; margin-top: 12px; }
+.pt-next > h3 { margin: 0 0 4px; font-weight: 500; }
+.pt-next .pc-queue-list { margin: 0; padding: 0; list-style: none; }
+.pt-next .vora-button { width: 28px; height: 28px; min-height: 28px; color: var(--vora-muted); }
 /* The thought under way continues the steps above it. */
 .pt-behind .pc-work:not([data-now]) + .pc-thought { margin-left: 12px; }
 

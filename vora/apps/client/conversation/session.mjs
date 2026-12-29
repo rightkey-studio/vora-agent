@@ -539,6 +539,11 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
   }
   const unsubscribe = window.vora.subscribe(event => {
     if (event.type === 'chat-changed' && event.chatId === chatId && view.ready) scheduleRefresh()
+    if (event.type === 'voice.message' && event.chatId === chatId && view.ready) {
+      // Read again as well: an answer under way may tell how it stood before.
+      update({ chat: { ...view.chat, messages: view.chat.messages.map(row => row.id === event.id ? { ...row, voice: event.view } : row) } })
+      scheduleRefresh()
+    }
     if (event.type === 'host.status') void connect(event).catch(report)
     if (event.type === 'desktop.command' && event.command === 'newChat' && !only) void change().catch(report)
     if (event.type === 'desktop.files' || event.type === 'desktop.error') {

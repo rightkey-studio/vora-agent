@@ -41,17 +41,17 @@ export function readChat(chat, lang) {
   const t = labels[lang]
   const messages = foldWork(withoutModelNotes(chat.messages), chat.work)
   const items = foldLists(buildTimeline(messages.map(displayRow)))
-  const { rows, use } = talkRows({ items, inputs: [], paused: false, sending: [], live: chat.replying, interactions: [], lang })
+  const { rows, use, coming } = talkRows({ items, inputs: [], paused: false, sending: [], live: chat.replying, interactions: [], lang })
   const said = rows.filter(row => ['said', 'pictures', 'files'].includes(row.kind)).map(row => ({ key: row.key, text: wordsOf(row, t) })).filter(row => row.text)
   const last = rows.findLastIndex(row => row.kind === 'mine')
   const failed = rows.slice(last + 1).findLast(row => row.kind === 'other' && row.item.kind === 'error')
   const [task] = chat.work ?? []
-  const busy = chat.replying || Boolean(task?.startedAt) || Boolean(chat.compacting)
+  const busy = chat.replying || Boolean(task) || Boolean(chat.compacting) || Boolean(coming)
   const work = !chat.replying && task?.steps && workItem(task.id, task.steps.map(displayRow))
   const tool = work ? toolAtWork([work], lang) : use
   return {
     said, mine: rows[last]?.key ?? null, failed: failed?.key ?? null, asked: askedOf(chat, t),
-    doing: busy ? { icon: tool?.icon ?? null, label: chat.compacting ? t.recalling : tool?.label ?? null } : null,
+    doing: busy ? { icon: coming ? null : tool?.icon ?? null, label: chat.compacting ? t.recalling : coming ? t.speaking : tool?.label ?? null } : null,
   }
 }
 

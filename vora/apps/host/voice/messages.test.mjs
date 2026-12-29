@@ -28,15 +28,18 @@ function setUp(t, { ready = true, program = 'speech' } = {}) {
     return row
   }
   const phases = id => events.filter(event => event.id === id).map(event => event.view.phase)
-  return { world, messages, port, speaker, rows, add, asked, events, phases, home, view: (id, chatId = 'p') => messages.request('voice/message', { chatId, id }), folder: chatId => join(home, chatId, 'voice'),
+  return { world, messages, port, speaker, rows, add, asked, events, phases, home, view: async (id, chatId = 'p') => (await messages.shown(chatId, [rows.get(chatId + id)]))[0].voice, folder: chatId => join(home, chatId, 'voice'),
     until: async done => { for (let left = 200; !done(); left--) { assert.ok(left, 'it never came'); await delay(5) } } }
 }
 
 test('a message is made as it comes and kept: its sound, how long and how loud it is, and whether it was heard', async t => {
   const { messages, add, asked, phases, view, until } = setUp(t)
   messages.saw('p', add('p', 'a'))
-  assert.deepEqual(await view('a'), { phase: 'making' })
+  assert.deepEqual([await view('a'), messages.coming('p'), messages.coming('q')], [{ phase: 'making' }, ['a'], []])
   await until(() => phases('a').includes('ready'))
+  assert.deepEqual(messages.coming('p'), [])
+  const written = { id: 'w', content: { text: '好' } }
+  assert.equal((await messages.shown('p', [written]))[0], written)
   assert.deepEqual(asked, [{ text: '在呢。', speaker: 'serena', language: 'zh' }])
   const known = await view('a')
   assert.deepEqual([known.phase, known.seconds, known.levels.length, known.levels[0], known.levels.at(-1), known.heard], ['ready', 1, LEVELS, 0.5, 1, false])
@@ -56,11 +59,12 @@ test('without the model it waits, and is made once the model was downloaded', as
   const messages = createVoiceMessages({ home, port, program: 'speech', speaker, source, emit: event => events.push(event) })
   t.after(() => messages.close())
   messages.saw('p', add('p', 'a'))
-  assert.deepEqual(await messages.request('voice/message', { chatId: 'p', id: 'a' }), { phase: 'model' })
+  assert.deepEqual((await messages.shown('p', [port.message('p', 'a')]))[0].voice, { phase: 'model' })
   assert.deepEqual(asked, [])
   await messages.request('voice/speech/download', {})
   await until(() => phases('a').includes('ready'))
   assert.deepEqual(phases('a'), ['making', 'ready'])
+  assert.equal(events.find(event => event.view?.phase === 'making').view.offered, true, 'it has its place in the chat already')
 })
 
 test('a model that is removed leaves what was made and takes back what was not', async t => {

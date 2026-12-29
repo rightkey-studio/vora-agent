@@ -57,7 +57,7 @@ export function createWatch({ host, onChat }) {
     /** Takes every event of the Host. */
     hostEvent(event) {
       if (!running) return
-      if (event.type === 'chat-changed' && event.chatId === chatId && event.kind !== 'delta') schedule()
+      if (event.chatId === chatId && (event.type === 'chat-changed' && event.kind !== 'delta' || event.type === 'voice.message')) schedule()
       else if (event.type === 'host.status' && event.state === 'ready') {
         chatId = null
         schedule()

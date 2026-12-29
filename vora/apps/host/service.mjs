@@ -58,11 +58,14 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
   const voice = createVoice({ credentials: ctx.credentials, port: partners.voice, settings: openCallSettings(home), log: openCallLog(home), emit })
   const line = createLine()
   const dictations = createDictations({ home, emit, line })
-  const voiceMessages = createVoiceMessages({ home, emit, line, port: {
+  const voiceMessages = createVoiceMessages({ home, line, emit(event) {
+    emit(event)
+    if (event.type === 'voice.message') rosterChanged()
+  }, port: {
     message: (chatId, id) => registry.findMessageById(conductor.sessionIdOf(chatId), id),
     folder: chatId => registry.home(chatId).root,
   } })
-  if (voiceMessages.able) conductor.attachSpeaker()
+  if (voiceMessages.able) conductor.attachSpeaker(voiceMessages.coming)
   const rpc = createPartnerRpc(partners)
   const setModel = testMode ? await (await import('./offline-model.mjs')).installOfflineModel(ctx, runtime) : null
   const state = openState(home)
@@ -153,12 +156,14 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
   })
   // What a list of the partners shows may have changed: who there is, who is working and what was said last.
   let rosterTimer = null
-  const stopRoster = conductor.observe((chatId, event) => {
-    if (event.type === 'delta' || rosterTimer || registry.isTask(chatId)) return
-    rosterTimer = setTimeout(() => {
+  function rosterChanged() {
+    rosterTimer ??= setTimeout(() => {
       rosterTimer = null
       emit({ type: 'partners.changed' })
     }, 200)
+  }
+  const stopRoster = conductor.observe((chatId, event) => {
+    if (event.type !== 'delta' && !registry.isTask(chatId)) rosterChanged()
   })
   let groupsTimer = null
   const stopGroups = partners.groups.coordinator.observe((groupId, event) => {
@@ -305,7 +310,8 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
     if (!isPartnerEndpoint(operation)) throw failure('unsupported-operation')
     const reply = await rpc(operation, payload, signal)
     if (operation === 'groups/open' || operation === 'groups/events') return displayGroup(reply)
-    return operation === 'partners/chat' || operation === 'partners/events' ? displayChat(reply) : reply
+    if (operation === 'partners/chat') return displayChat({ ...reply, messages: await voiceMessages.shown(chatId, reply.messages) })
+    return operation === 'partners/events' ? displayChat(reply) : reply
   }
 
   // Everything the partners work with is in place, and nothing new was said yet.

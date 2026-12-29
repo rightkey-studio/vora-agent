@@ -24,10 +24,11 @@ export type SpeechModel = {
 }
 
 /**
- * How the sound of a voice message stands: the `model` is missing, it is in the `making`, `ready`, or it `failed` and the message is read.
+ * How the sound of a voice message stands, as `voice` of its row in `partners/chat`: the `model` is missing, it is in the `making`, `ready`, or it
+ * `failed` and the message is read. A message in the making is not said yet, unless its download was `offered` in its place.
  * `levels` is its loudness from first to last, between 0 and 1. Every change comes as a `{ type: 'voice.message', chatId, id, view }` event.
  */
-export type VoiceMessage = { phase: 'model' | 'making' | 'failed' } | { phase: 'ready'; seconds: number; levels: number[]; heard: boolean }
+export type VoiceMessage = { phase: 'model' | 'failed' } | { phase: 'making'; offered?: true } | { phase: 'ready'; seconds: number; levels: number[]; heard: boolean }
 
 /**
  * The models report their changes as `{ type: 'voice.model', model }` (voice input) and `{ type: 'voice.speech', model }` (voice messages) events. A dictation reports the words so far as `{ type: 'voice.dictation', id, text }`,
@@ -55,7 +56,6 @@ export interface VoiceCalls {
   'voice/speech': [Empty, SpeechModel]
   'voice/speech/download': [{ first?: boolean }, SpeechModel]
   'voice/speech/remove': [Empty, SpeechModel]
-  'voice/message': [{ chatId: string; id: string }, VoiceMessage]
   'voice/message/audio': [{ chatId: string; id: string }, { audio: Uint8Array; mediaType: string }]
   'voice/message/heard': [{ chatId: string; id: string }, Empty]
   'voice/settings': [Empty, { settings: CallSettings; defaults: CallSettings }]

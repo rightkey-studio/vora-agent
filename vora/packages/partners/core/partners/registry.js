@@ -938,11 +938,12 @@ export class PartnerRegistry {
   }
 
   // The newest message a person would recognise as the conversation: the user's or the partner's words. What the
-  // partner writes while it is still on the task `exceptWork` is not said yet.
-  lastConversationMessage(sessionId, exceptWork = null) {
+  // partner writes while it is still on the task `exceptWork` is not said yet, nor are the messages `coming`.
+  lastConversationMessage(sessionId, exceptWork = null, coming = []) {
     const row = this.db.one(`SELECT * FROM messages WHERE session_id = ?1 AND role IN ('user', 'assistant')
       AND (json_extract(content_json, '$.text') != '' OR json_array_length(content_json, '$.images') > 0)
-      AND (?2 IS NULL OR json_extract(content_json, '$.work') IS NOT ?2) ORDER BY seq DESC LIMIT 1`, sessionId, exceptWork)
+      AND (?2 IS NULL OR json_extract(content_json, '$.work') IS NOT ?2)
+      AND id NOT IN (SELECT value FROM json_each(?3)) ORDER BY seq DESC LIMIT 1`, sessionId, exceptWork, JSON.stringify(coming))
     return row ? toMessage(row) : null
   }
 

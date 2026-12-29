@@ -1,24 +1,7 @@
-/* The tasks of a partner that keeps talking, in the queue panel's own rows. */
-.pc-tasks{gap:0;padding:4px 4px 4px 12px;container-type:inline-size}
-.pc-tasks .pc-queue-head{gap:4px}
-.pc-tasks .pc-queue-title{flex:none}
-.pc-task{display:flex;flex:1;align-items:center;gap:8px;min-width:0;min-height:32px;padding:0;border:0;background:transparent;color:var(--pc-t2);font-size:var(--vora-text);text-align:left}
-.pc-task>.pc-queue-text{color:var(--pc-t1)}
-.pc-task:hover{color:var(--pc-t1)}
-.pc-task-now{display:inline-flex;flex:0 1 auto;min-width:0;max-width:45%;color:var(--pc-t2);font-size:var(--vora-caption);white-space:nowrap}
-.pc-task>.pc-elapsed{font-size:var(--vora-caption)}
-[data-state="waiting"] .pc-task-now{color:var(--pc-t1);font-weight:500}
-[data-state="queued"]>.pc-task-now{color:var(--pc-t3)}
-.pc-task-steps{padding-bottom:4px}
-.pc-task>.pc-steps-count{color:var(--pc-t2)}
-@container (max-width:460px){.pc-task-now{display:none}}
-
 /* The agent's list of steps: a row of its own in the conversation, open while it works. */
 .pc-steps-list .pc-steps-count{color:var(--pc-t3)}
 .pc-steps-list>.pc-steps{padding:4px 0}
 .pc-steps-count{flex:none;font-size:var(--vora-caption);font-variant-numeric:tabular-nums}
-/* A cut-off row says there is more. */
-.pc-steps-scroll{position:relative;max-height:min(238px,32vh);overflow-y:auto;overscroll-behavior:contain;animation:pc-reveal var(--pc-base) var(--pc-ease-out)}
 .pc-steps{margin:0;padding:0 0 4px;list-style:none}
 .pc-steps>li{display:flex;gap:8px;padding:4px 0;color:var(--pc-t2);font-size:var(--vora-text);line-height:1.5}
 .pc-steps>li>span{min-width:0;overflow-wrap:anywhere}
@@ -35,8 +18,6 @@
 .pc-steps [data-state-glyph="doing"] .state-fill{fill:var(--pc-t1)}
 .pc-steps [data-state-glyph="dropped"] .state-fill{fill:var(--pc-t3)}
 .pc-steps>[data-state="failed"] .state-fill{fill:var(--pc-error)}
-:root[data-motion="reduced"] .pc-steps-scroll{animation:none}
-@media (prefers-reduced-motion:reduce){.pc-steps-scroll{animation:none}}
 
 /* A plan: what it is about, its file in the workspace, and letting it go ahead. */
 .pc-plan{gap:8px}
