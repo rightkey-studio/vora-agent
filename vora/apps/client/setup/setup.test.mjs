@@ -288,7 +288,8 @@ const page = () => build({
     import { UIProvider } from '../../../packages/ui/index.jsx'
     import { Login, session } from '../account/index.jsx'
     import { Setup, beginSetup } from './index.jsx'
-    window.show = ({ first, round, lang: began = 'zh' }) => {
+    // Which release sends everybody through again is for a test to say, not for release.json.
+    window.show = ({ first, round = '0.1.0', lang: began = 'zh' }) => {
       const root = createRoot(document.querySelector('.app-shell'), { onUncaughtError: error => window.failures.push(error.message) }), start = beginSetup(first, session, round)
       function App() {
         const [lang, onLang] = React.useState(began), [mode, setMode] = React.useState(localStorage.mode ?? 'work'), enter = next => { localStorage.mode = next; setMode(next) }

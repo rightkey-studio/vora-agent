@@ -73,7 +73,8 @@ for (const { tools, system } of quick) {
   assert.doesNotMatch(system.replace('不自称 DeepSeek Harness', ''), /DeepSeek Harness|`?present`? to publish/i, 'and reads nothing about the tools it lacks')
 }
 const main = requests.find(request => request.model === 'main')
-assert(main.tools.includes('bash'), 'the primary model keeps its work mode')
+const shell = process.platform === 'win32' ? 'pwsh' : 'bash'
+assert(main.tools.includes(shell), `the primary model keeps its work mode: ${main.tools.join(', ')}`)
 assert.deepEqual(main.tools.filter(name => /schedule/.test(name)), ['scheduled_task_change', 'scheduled_task_create', 'scheduled_task_list', 'scheduled_task_result'], 'Vora keeps the scheduled tasks, not the engine')
 assert.doesNotMatch(main.system, /schedule_create/, 'nor is the partner told of the engine\'s own')
 
