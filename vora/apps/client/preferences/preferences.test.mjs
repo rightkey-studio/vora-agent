@@ -30,7 +30,7 @@ test('Personal settings and rules save as they change, a way of working is chose
   })
   const script = result.outputFiles.find(file => file.path.endsWith('.js')).text
   assert.doesNotMatch(script, /__ModuleLoader__|assistantApps\b|--(?:dsw|dsh|sdsh)-|\/dsh-plugins\/hub\//)
-  const dom = new JSDOM('<html lang="zh"><body><div id="root"></div></body></html>', { pretendToBeVisual: true, runScripts: 'outside-only' })
+  const dom = new JSDOM('<html lang="zh"><body><div id="root"></div></body></html>', { url: 'http://localhost/', pretendToBeVisual: true, runScripts: 'outside-only' })
   const { window } = dom
   const { document } = window
   t.after(() => { window.closePage?.(); window.close() })

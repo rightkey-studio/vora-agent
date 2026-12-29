@@ -6,6 +6,7 @@ Vora Agent 只有一种更新：每个版本都发安装包和整包更新包（
 
 - **产品版本**：`vora/release.json` 的 `version`，用户看到的唯一版本号，也是安装包、`app.getVersion()` 和更新日志的版本号。每次发版都递增。
 - **最低可用版本**：`release.json` 的 `minimumVersion`。低于它的版本必须先更新才能继续用。默认沿用上一版的值，只在后端接口不再兼容、需要立即修补的安全问题或旧版本会损坏数据时提高，提高时在这一版更新日志的头部写 `minimumVersionReason`。`node vora/scripts/release-rules.mjs check` 拒绝缺失、格式不对、高于 `version`、低于上一版的值，也拒绝没写原因的提高。
+- **重走引导**：`release.json` 的 `onboardingVersion`，最近一次让所有用户重走新手引导的版本，默认沿用上一版的值，见[发布手册](../release.md#让所有用户重走引导)。
 - 预装插件打包时都盖上产品版本号，仓库里插件 `package.json` 的版本号不代表发布版本。
 
 ## 2. 更新日志

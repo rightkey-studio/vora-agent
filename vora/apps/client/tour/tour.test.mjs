@@ -25,6 +25,8 @@ test('An installation that was there before is shown none; a new one is shown ea
   assert.equal(fresh.isAhead(), false)
   const again = createTour(kept).getSnapshot()
   assert.deepEqual([again.fresh, again.due('work'), again.due('canvas')], [false, false, true])
+  fresh.arm()
+  assert.deepEqual([fresh.getSnapshot().fresh, fresh.getSnapshot().due('work')], [true, true], 'sent through the first-run pages again, all of it comes again')
 })
 
 test('Every step says something in both languages, and both tours begin with the two modes', () => {

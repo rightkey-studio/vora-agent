@@ -18,8 +18,8 @@ export function createTour(storage) {
     getSnapshot: () => view,
     /** Whether a new installation is in its first tour, or right before it: what the user comes to only after it waits. */
     isAhead: () => view.shown || view.fresh,
-    /** The first-run pages are through. */
-    arm() { seen ??= []; storage.setItem(KEY, JSON.stringify({ seen })); tell() },
+    /** The first-run pages are through: both tours come, also to who saw them before. */
+    arm() { seen = []; storage.setItem(KEY, JSON.stringify({ seen })); tell() },
     begin() { shown = true; tell() },
     end(mode) {
       shown = false

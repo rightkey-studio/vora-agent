@@ -43,6 +43,7 @@
 
 - 产品版本在 `vora/release.json` 的 `version`，从 `0.1.0` 开始，用于安装包、`app.getVersion()` 和更新清单。
 - `minimumVersion` 是还能继续使用的最旧版本，规则见[更新与更新日志](features/updates.md#1-版本)。预装插件打包时都盖上产品版本号。
+- `onboardingVersion` 是最近一次让所有用户重走新手引导的版本，规则见[发布手册](release.md#让所有用户重走引导)。
 - `release.json` 的 `upstream` 记录所基于的上游 tag 与 commit，只由上游同步改写。`app.asar/dsh` 里的运行时和外壳 `package.json` 保持上游版本号；上游的「构建版本必须延伸 dsh 版本」校验对产品版本放行。
 - 只跟上游的 rc 与正式版 tag。
 

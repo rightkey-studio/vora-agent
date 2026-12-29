@@ -21,9 +21,17 @@ node vora/scripts/update-signing-key.mjs
 
 ## 版本与最低可用版本
 
-`vora/release.json` 只有三个字段：`version`、`minimumVersion` 和 `upstream`（只由上游同步改写）。每次发版都打工作流矩阵里的全部安装包目标，不再区分插件发布和安装包发布。
+`vora/release.json` 只有四个字段：`version`、`minimumVersion`、`onboardingVersion` 和 `upstream`（只由上游同步改写）。每次发版都打工作流矩阵里的全部安装包目标，不再区分插件发布和安装包发布。
 
 `minimumVersion` 是还能继续使用的最旧版本，低于它的安装副本打开后先更新。默认沿用上一版的值；只在后端接口不再兼容、需要立即修补的安全问题或旧版本会损坏数据时提高，并在这一版更新日志的头部写一行 `minimumVersionReason: <原因>`，原因会写进 GitHub 发布说明。`node vora/scripts/release-rules.mjs check` 执行这些规则，CI 的检查任务也先跑它：缺失、格式不对、高于 `version`、低于上一个 `v*` tag 的值，或提高了却没写原因，都会失败并说明原因。
+
+### 让所有用户重走引导
+
+`onboardingVersion` 是最近一次要求所有用户重走新手引导的版本，默认沿用上一版的值，更新的人直接进主界面。
+
+用户要求这一版重走时，把它改成和 `version` 一样。更新后第一次打开，所有人都要重新走完问卷、选模式、接引擎和全屏引导，走完才能继续用；范围和细节见[更新后重走引导](onboarding/README.md#更新后重走引导)。它会打断每一个用户，只有用户明确要求才改，改之前复述影响范围。下一版不用改回来，原样沿用就不会再触发。
+
+`release-rules.mjs check` 只接受上一版的值或这一版的版本号，打开时输出「everybody goes through the first-run pages again」。
 
 ## 发版前先问用户
 
@@ -32,7 +40,8 @@ node vora/scripts/update-signing-key.mjs
 1. **亮点动画录了没有。** 更新卡片顶部要有动画展示这一版的变化（0.1.12、0.1.13 都没有录）。问录哪一个变化，按 [changelog/README.md](../packages/changelog/README.md#亮点动画) 录好再发。
 2. **更新后的引导讲什么。** 更新重启后用新手引导的形式讲一遍这一版的变化，见[更新后的引导](Knowledge/development/independent-client-updates.md#更新后的引导还没做)。功能还没做时，问这一版要不要先把它做出来。
 3. **更新卡片要不要放大。** 用户觉得现在的 320px 太小，尺寸和版式还没定，先出设计稿。做完后删掉这一条。
-4. **旧素材清了没有。** 本机只留当前版本的展示素材，规则见[展示素材只留一份](Knowledge/development/independent-client-updates.md#展示素材只留一份)。
+4. **要不要让所有用户重走新手引导。** 默认不重走；要的话按[上一节](#让所有用户重走引导)改 `onboardingVersion`。
+5. **旧素材清了没有。** 本机只留当前版本的展示素材，规则见[展示素材只留一份](Knowledge/development/independent-client-updates.md#展示素材只留一份)。
 
 ## 1. 前置条件
 
@@ -61,7 +70,7 @@ DSH_RUNTIME_ROOT=$(realpath vora/runtime/node_modules/@deepseek-ai/dsh) npm run 
 
 ## 3. 定版本并推送 tag
 
-改 `vora/release.json` 的 `version`，`minimumVersion` 按上节保持或提高（`upstream` 只由上游同步改写）；先跑 `node vora/scripts/release-rules.mjs check` 确认；按 [changelog/README.md](../packages/changelog/README.md) 新增 `vora/packages/changelog/entries/<版本>.md`。提交、打 tag 并推送；推送是对外动作，先向用户确认，用户明确要求发版时视为已确认：
+改 `vora/release.json` 的 `version`，`minimumVersion` 和 `onboardingVersion` 按上节保持或提高（`upstream` 只由上游同步改写）；先跑 `node vora/scripts/release-rules.mjs check` 确认；按 [changelog/README.md](../packages/changelog/README.md) 新增 `vora/packages/changelog/entries/<版本>.md`。提交、打 tag 并推送；推送是对外动作，先向用户确认，用户明确要求发版时视为已确认：
 
 ```sh
 node vora/scripts/changelog.mjs check

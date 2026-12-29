@@ -7,6 +7,7 @@ import { JSDOM } from 'jsdom'
 import { accountClientPlugin } from '../account/build.mjs'
 import { appearanceClientPlugin } from '../appearance/build.mjs'
 import { buttonOf, harnessOf, lineOf, noticeOf, recommended, rowOf, waitingLine } from './engines.mjs'
+import { beginSetup, keepStep } from './progress.mjs'
 import { createSetup } from './store.mjs'
 import { MODES, QUESTIONS, lineOf as surveyLine, recommend } from './survey.mjs'
 
@@ -266,8 +267,8 @@ const page = () => build({
     import { UIProvider } from '../../../packages/ui/index.jsx'
     import { Login, session } from '../account/index.jsx'
     import { Setup, beginSetup } from './index.jsx'
-    window.show = ({ first, lang: began = 'zh' }) => {
-      const root = createRoot(document.querySelector('.app-shell'), { onUncaughtError: error => window.failures.push(error.message) }), start = beginSetup(first, session)
+    window.show = ({ first, round, lang: began = 'zh' }) => {
+      const root = createRoot(document.querySelector('.app-shell'), { onUncaughtError: error => window.failures.push(error.message) }), start = beginSetup(first, session, round)
       function App() {
         const [lang, onLang] = React.useState(began), [mode, setMode] = React.useState(localStorage.mode ?? 'work'), enter = next => { localStorage.mode = next; setMode(next) }
         return <><Login lang={lang} /><Setup start={start} lang={lang} onLang={onLang} desk={{ mode, enter, change: next => { enter(next); window.opened.push(next) } }} preferences={{ seasonal: true, reduced: true }} /></>
@@ -286,11 +287,11 @@ async function open(t, { storage = {}, motion = 'reduced' } = {}) {
   const script = await bundled
   const { window } = new JSDOM(`<html lang="zh" data-motion="${motion}"><body><div class="app-shell"></div></body></html>`, { url: 'http://localhost/', pretendToBeVisual: true, runScripts: 'outside-only' })
   t.after(() => { window.leave(); window.close() })
-  const state = host(none), { document } = window, account = { status: 'signed-out', methods: { email: true, providers: [] } }, sent = [], sizes = []
+  const state = host(none), { document } = window, account = { status: 'signed-out', methods: { email: true, providers: [] } }, sent = []
   Object.assign(state.answers, {
     'preferences/models': () => ({ status: 'signed-out', entries: [{ name: 'deepseek-official', label: 'DeepSeek', configured: false, models: [] }] }),
     'account/session/get': () => ({ ok: true, value: { ...account } }), 'account/session/skip': () => ({ ok: true, value: Object.assign(account, { guest: true }) }),
-    'desktop/window/size': ({ size }) => { sizes.push(size); return true }, 'desktop/survey/submit': payload => { sent.push(JSON.parse(JSON.stringify(payload))); return true },
+    'desktop/survey/submit': payload => { sent.push(JSON.parse(JSON.stringify(payload))); return true },
   })
   for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, value)
   Object.assign(window, { failures: [], opened: [], matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), fetch: async () => { throw new Error('no art') }, ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
@@ -307,7 +308,7 @@ async function open(t, { storage = {}, motion = 'reduced' } = {}) {
     item().click()
     await until(() => !document.querySelector('[role=menu]') && document.querySelector('.setup-language').textContent === name, name)
   }
-  return { window, document, state, account, sent, sizes, text, button, press, speak, stage: () => document.querySelector('.vora-stage:not([data-closing])') }
+  return { window, document, state, account, sent, text, button, press, speak, stage: () => document.querySelector('.vora-stage:not([data-closing])') }
 }
 async function answer({ press, text }, ...answers) {
   await press('开始')
@@ -319,16 +320,15 @@ async function answer({ press, text }, ...answers) {
 }
 
 test('Whoever used the app before is left alone', async t => {
-  const { window, document, sizes, stage } = await open(t)
+  const { window, document, stage } = await open(t)
   window.show({ first: false })
   await until(() => stage())
   assert.equal(document.querySelector('.setup'), null)
-  assert.deepEqual(sizes, ['normal'])
   assert.deepEqual(window.failures, [])
 })
 
 test('From the questions to an engine without an account', async t => {
-  const first = await open(t), { window, document, state, sent, sizes, text, button, press, stage } = first
+  const first = await open(t), { window, document, state, sent, text, button, press, stage } = first
   window.show({ first: true })
   await until(() => button('开始'))
   assert.equal(stage(), null, 'nobody is asked to sign in first')
@@ -382,8 +382,7 @@ test('From the questions to an engine without an account', async t => {
   await until(() => !document.querySelector('.setup'))
   assert.notEqual(document.querySelector('.app-shell').inert, true)
   assert.ok(!document.documentElement.hasAttribute('data-setup'))
-  assert.deepEqual(sizes, ['small', 'roomy', 'normal'])
-  assert.deepEqual(window.opened, [])
+  assert.deepEqual(window.opened, ['work'])
   assert.equal(window.localStorage.getItem('vora.setup.v1'), 'done')
   assert.deepEqual(window.failures, [])
 })
@@ -410,6 +409,46 @@ test('What comes later is drawn ahead part by part, out of reach and only while 
   await new Promise(resolve => setTimeout(resolve, 500))
   assert.equal(warm(), null, 'once is enough')
   assert.deepEqual(window.failures, [])
+})
+
+test('A release sends everybody through once more, whoever is signed in too, and shows both tours again', async t => {
+  const kept = { 'vora.setup.v1': 'done', 'vora.tour.v1': '{"seen":["work","canvas"]}', mode: 'canvas' }
+  const shown = await open(t, { storage: kept }), { window, document, state, account, text, press, stage } = shown
+  Object.assign(account, { status: 'signed-in', account: { email: 'a@b.c' } })
+  window.show({ first: false, round: '9.0.0' })
+  await answer(shown, '技术开发', ['编程与软件'], '熟悉编程工具', '朋友推荐')
+  await press('进入全能模式')
+  await until(() => text().includes('推荐先装'))
+  assert.equal(stage(), null)
+  assert.equal(account.status, 'signed-in', 'nobody is signed out by it')
+  await press('稍后设置')
+  await until(() => !document.querySelector('.setup'))
+  assert.deepEqual(window.opened, ['work'], 'out of the canvas it was left in')
+  assert.equal(window.localStorage.getItem('vora.tour.v1'), '{"seen":[]}')
+  assert.equal(state.calls.filter(call => call === 'desktop/survey/submit').length, 1)
+  assert.deepEqual(window.failures, [])
+})
+
+test('Which installations a release sends through again', () => {
+  const kept = new Map(), before = globalThis.localStorage
+  globalThis.localStorage = { getItem: key => kept.get(key) ?? null, setItem: (key, value) => { kept.set(key, value) } }
+  const held = [], session = { hold: () => held.push('hold'), requestFor: reason => held.push(reason) }
+  try {
+    kept.set('vora.setup.v1', 'done')
+    assert.equal(beginSetup(false, session, '0.1.13'), 'done', 'a release that asks for nothing')
+    assert.equal(beginSetup(false, session, '0.1.15'), 'open')
+    keepStep('engines')
+    assert.equal(beginSetup(false, session, '0.1.15'), 'engines', 'left half-way it goes on there')
+    keepStep('done')
+    assert.equal(beginSetup(false, session, '0.1.15'), 'done', 'once is enough, in the releases after it too')
+    assert.equal(beginSetup(false, session, '0.1.13'), 'done', 'back to a version before it')
+    assert.equal(beginSetup(false, session, '0.2.0'), 'open', 'and the next one that asks')
+    kept.clear()
+    assert.equal(beginSetup(true, session, '0.2.0'), 'open')
+    keepStep('done')
+    assert.equal(beginSetup(false, session, '0.2.0'), 'done', 'a new installation has just been through')
+    assert.deepEqual(held, ['hold', 'hold', 'hold'])
+  } finally { globalThis.localStorage = before }
 })
 
 test('The language is changed on any page, with everything chosen so far kept', async t => {
@@ -444,7 +483,7 @@ test('The language is changed on any page, with everything chosen so far kept', 
 })
 
 test('The canvas asks for the account, and opens once an engine is settled', async t => {
-  const shown = await open(t), { window, document, state, account, sizes, text, press, stage } = shown
+  const shown = await open(t), { window, document, state, account, text, press, stage } = shown
   window.show({ first: true })
   await answer(shown, '影视', ['做图'], '经常用来', '小红书')
   await until(() => text().includes('建议先从画布模式'))
@@ -457,7 +496,6 @@ test('The canvas asks for the account, and opens once an engine is settled', asy
   await until(() => text().includes('推荐先装'))
   await press('开始使用')
   await until(() => !document.querySelector('.setup'))
-  assert.deepEqual(sizes, ['small', 'roomy', 'roomy', 'normal'])
   assert.deepEqual(window.opened, ['canvas'])
   assert.deepEqual(window.failures, [])
 })

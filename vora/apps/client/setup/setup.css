@@ -1,7 +1,7 @@
 /* The pages of a new installation (docs/onboarding): four questions, the mode, 接引擎. They lie under dialogs, menus and notices, which may open on it. */
 .setup { position:fixed; inset:0; z-index:calc(var(--vora-z-scrim) - 1); display:grid; overflow:hidden auto; background:var(--vora-canvas); color:var(--vora-ink); font-size:var(--vora-text); line-height:1.5; transition:opacity 240ms ease-out }
 .setup[data-closing] { opacity:0; pointer-events:none }
-/* The app under them is not laid out: the window grows twice, and every step of that would lay it out again. */
+/* The app under them is not laid out while they are up. */
 :root[data-setup]:not(:has(.setup-warm[data-part=app],.setup[data-behind])) .app-shell { content-visibility:hidden }
 /* What is drawn ahead (Warm.jsx), too faint to be seen: by one of the 256 steps a colour has. What lies under something opaque is not drawn, so the page lets the app through as much; pages that turn need the window drawn like that too.
    Pieces move by less than a pixel. A loose one is not faint itself, but each thing in it is: that is how a page comes, straight onto the window, and it takes other programs than a group. */
@@ -13,10 +13,10 @@
 .setup-warm > [data-loose] { opacity:1; will-change:auto; animation:none !important }
 .setup-warm > [data-loose] :is(.setup-option,.setup-note,.setup-foot,.setup-bubble) { opacity:.004; animation:setup-drift 500ms linear infinite alternate; will-change:transform,opacity }
 .setup-warm .setup-words { animation:setup-appear 500ms linear infinite alternate }
-/* As large as the window opens. For the engines the window grows around it, so the stage itself does not move. */
-.setup-stage { box-sizing:border-box; display:grid; grid-template:minmax(0,1fr) / 632px minmax(0,1fr); width:min(960px,100%); height:456px; margin:auto }
-.setup-stage[data-page=engines] { width:min(1040px,100%); height:760px }
-.setup-left { position:relative; z-index:1; display:grid; grid-template-rows:auto minmax(0,1fr) 36px; gap:20px; min-width:0; min-height:0; padding:52px 0 36px 48px }
+/* One size on every page, so Vora stands where she stood. The questions need less height than the engines and lie in the middle. */
+.setup-stage { box-sizing:border-box; display:grid; grid-template:minmax(0,1fr) / 632px minmax(0,1fr); width:min(1040px,100%); height:760px; margin:auto }
+.setup-left { position:relative; z-index:1; display:grid; box-sizing:border-box; align-self:center; grid-template-rows:auto minmax(0,1fr) 36px; gap:20px; min-width:0; min-height:0; height:min(480px,100%); padding:52px 0 36px 48px }
+.setup-stage[data-page=engines] .setup-left { height:100% }
 /* The first page is one bubble with its button, in the middle. */
 .setup-stage[data-page=welcome] .setup-left { grid-template-rows:auto; align-content:center; padding-block:0 }
 
@@ -128,12 +128,10 @@
 .setup-steps i::after { content:""; position:absolute; inset:0; border-radius:inherit; background:var(--vora-ink); scale:0 1; transform-origin:left; transition:scale 360ms var(--vora-ease-enter) }
 .setup-steps i[data-on]::after { scale:1 }
 
-/* While the window grows she stays at its foot. */
 .setup-right { position:sticky; top:0; align-self:start; height:min(100%,100dvh); min-width:0 }
 .setup-right::before { content:""; position:absolute; inset:-200px -120px 0; background:radial-gradient(260px 260px at 50% calc(42% + 116px),color-mix(in srgb,var(--vora-glow) 20%,transparent),transparent); pointer-events:none }
-.setup-vora { position:absolute; left:calc(50% + 6px); bottom:13px; width:350px; height:569px; translate:-50% 0; scale:.8; transform-origin:50% 100%; opacity:0; pointer-events:none; transition:opacity 320ms ease-out,scale 460ms var(--vora-ease-enter) }
+.setup-vora { position:absolute; left:calc(50% + 6px); bottom:13px; width:350px; height:569px; translate:-50% 0; opacity:0; pointer-events:none; transition:opacity 320ms ease-out }
 .setup-vora > * { position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
-.setup-stage[data-page=engines] .setup-vora { scale:1 }
 .setup-vora[data-ready] { opacity:1 }
 /* In the window's top band, across from the system's own buttons, which Windows has on the right; it stays while a low window is scrolled. */
 .vora-button.setup-language { position:fixed; z-index:2; top:calc((var(--vora-band) - 28px) / 2); right:16px; height:28px; min-height:28px; padding:0 10px; gap:6px }
@@ -154,7 +152,7 @@
 
 /* A screen too low for the window: the engines move together, and what still does not fit is scrolled to. */
 @media (height < 760px) {
-  .setup-stage[data-page=engines] { height:auto; min-height:min(672px,100%) }
+  .setup-stage { height:auto; min-height:min(672px,100%) }
   .setup-stage[data-page=engines] .setup-left { gap:12px; padding-block:28px 20px }
   .setup-list { --row:62px }
 }

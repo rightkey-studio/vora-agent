@@ -1,5 +1,5 @@
 /**
- * What a new installation opens on (docs/onboarding): Vora asks four questions, suggests a mode, and connects an engine.
+ * What a new installation opens on, and every other one when a release asks for it (docs/onboarding): Vora asks four questions, suggests a mode, and connects an engine.
  * Who starts on the canvas signs in in between, on the login stage.
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -76,8 +76,6 @@ function LanguageMenu({ lang, onLang }) {
     items={LANGUAGES.map(({ value, label }) => ({ id: 'setup-language-' + value, label, checked: value === lang, onSelect: () => onLang(value) }))} />
 }
 
-const SIZES = { open: 'small', login: 'roomy', engines: 'roomy', done: 'normal' }
-
 /**
  * @param {object} props
  * @param {ReturnType<typeof beginSetup>} props.start How far this installation has come.
@@ -88,7 +86,6 @@ const SIZES = { open: 'small', login: 'roomy', engines: 'roomy', done: 'normal' 
 export function Setup({ start, lang, desk, preferences, onLang }) {
   const [step, setStep] = useState(start), [closing, setClosing] = useState(false), [behind, setBehind] = useState(false), left = useRef(false)
   const admitted = useAdmitted(), season = useSeason(preferences)?.id, open = step !== 'done'
-  const grow = size => window.vora.request('desktop/window/size', { size }).catch(error => console.error('[setup] window:', error))
   const go = next => { keepStep(next); setStep(next) }
   // The pages stay under the login stage while it comes up; what follows it begins only once it has gone.
   const [shown, setShown] = useState(false)
@@ -96,8 +93,6 @@ export function Setup({ start, lang, desk, preferences, onLang }) {
   // Here because this stands as long as the app: the steps go on in the chats.
   const notify = useToast()
   useEffect(() => engineSetup.tell(kind => notify(labels[lang][kind])), [lang, notify])
-  // Going on into the app it has grown before (`leave`).
-  useEffect(() => { if (!left.current) void grow(SIZES[step]) }, [step])
   useLayoutEffect(() => {
     if (!open) return
     const root = document.documentElement, shell = document.querySelector('.app-shell')
@@ -139,10 +134,8 @@ export function Setup({ start, lang, desk, preferences, onLang }) {
   async function leave() {
     if (left.current) return
     left.current = true
-    // The window has its size before the app comes out, which then is laid out once.
-    await grow(SIZES.done)
-    // Its page was not there to be opened when the mode was chosen.
-    if (desk.mode === 'canvas') change('canvas')
+    // The canvas was not there to be opened when the mode was chosen, and whoever used the app before may have left it in the other mode.
+    change(desk.mode)
     // The app is drawn under the pages before they fade: the fade itself is not to stop.
     setBehind(true)
     if (!still()) await new Promise(resolve => whenDrawn(resolve, BEHIND))
