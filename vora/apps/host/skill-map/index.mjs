@@ -5,12 +5,12 @@ import { failure } from '../state.mjs'
 
 /**
  * Create the Vora Host dispatcher for 技能地图 operations.
- * @param {{ pluginsRoot?: string, capabilities?: object | null, app?: ReturnType<typeof createSkillMapApp> }} [options]
+ * @param {{ dataHome?: string, capabilities?: object | null, app?: ReturnType<typeof createSkillMapApp> }} [options]
  * @returns {Function & { app: ReturnType<typeof createSkillMapApp>, close: () => void }}
  */
-export function createSkillMap({ pluginsRoot, capabilities = null, app: providedApp } = {}) {
+export function createSkillMap({ dataHome, capabilities = null, app: providedApp } = {}) {
   const ownsApp = !providedApp
-  const app = providedApp ?? createSkillMapApp({ pluginsRoot, capabilities })
+  const app = providedApp ?? createSkillMapApp({ dataHome, capabilities })
   async function request(operation, payload, signal = new AbortController().signal) {
     signal.throwIfAborted()
     if (!Object.hasOwn(skillMapOperations, operation) || !skillMapOperations[operation](payload)) throw failure('invalid-argument')

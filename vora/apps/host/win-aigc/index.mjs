@@ -6,12 +6,12 @@ import { failure } from '../state.mjs'
 
 /**
  * Create the Vora Host dispatcher for 本地生成 operations.
- * @param {{ pluginsRoot?: string, capabilities?: object | null, app?: ReturnType<typeof createWinAigcApp> }} options
+ * @param {{ dataHome?: string, capabilities?: object | null, app?: ReturnType<typeof createWinAigcApp> }} options
  * @returns {Function & { app: ReturnType<typeof createWinAigcApp>, close: () => Promise<void> }}
  */
-export function createWinAigc({ pluginsRoot, capabilities = null, app: providedApp } = {}) {
+export function createWinAigc({ dataHome, capabilities = null, app: providedApp } = {}) {
   const ownsApp = !providedApp
-  const app = providedApp ?? createWinAigcApp({ pluginsRoot, capabilities })
+  const app = providedApp ?? createWinAigcApp({ dataHome, capabilities })
   const media = createMediaStreams(app, 'win-aigc')
   async function request(operation, payload, signal = new AbortController().signal) {
     signal.throwIfAborted()

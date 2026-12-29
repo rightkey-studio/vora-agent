@@ -23,7 +23,7 @@ try {
   const { VoicePort, conclusion, VOICE_RESULT_MAX_LENGTH } = await import('../packages/partners/core/engine/voice-port.js')
   const { buildHandoff } = await import('../packages/partners/core/engine/handoff.js')
   const engine = scriptedEngine({ steer: true })
-  const registry = new PartnerRegistry(join(isolation.pluginsHome, 'assistant'))
+  const registry = new PartnerRegistry(join(isolation.dataHome, 'assistant'))
   const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: engine.id }, rules: () => ({ partnerPersona: '', partnerMemory: '' }), report: () => {} })
   const voice = new VoicePort({ registry, conductor })
 

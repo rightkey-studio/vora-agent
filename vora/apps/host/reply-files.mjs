@@ -7,6 +7,7 @@ import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path
 import { fileURLToPath } from 'node:url'
 import { replyMedia } from '../../packages/runtime-adapter/media-types.mjs'
 import { inside, leadsAway } from '../../packages/partners/core/network-path.js'
+import { movedPath } from '../../packages/data-home/index.mjs'
 import { slashed } from '../../packages/client-api/reply-files.mjs'
 import { failure } from './state.mjs'
 
@@ -82,16 +83,21 @@ const present = path => { try { return Boolean(statSync(path, { throwIfNoEntry: 
  * @param {() => { id: string, path: string }[]} services.workspaces
  * @param {{ message: (id: string) => object | null, attachments: (groupId: string) => object, folders: (groupId: string) => string[] }} services.groups
  * @param {(error: Error) => void} services.report
+ * @param {(path: string) => string | null} [services.moved] Where a path from before the data directory moved is now.
  * @returns {{ locate: Function, keep: Function }}
  */
-export function createReplyFiles({ chat, message, workspaces, groups, report }) {
+export function createReplyFiles({ chat, message, workspaces, groups, report, moved = movedPath }) {
   const copying = new Map()
 
   // Every place a reading may stand for.
   function places(place, reading) {
     const roots = [...new Set([place.workingDir, ...place.folders])]
     if (leadsAway(reading.path, roots)) return []
-    return isAbsolute(reading.path) ? [resolve(reading.path)] : [
+    if (isAbsolute(reading.path)) {
+      const path = resolve(reading.path)
+      return [path, moved(path)].filter(Boolean)
+    }
+    return [
       ...roots.map(root => resolve(root, reading.path)),
       // Named from the folder that holds the project: `project/src/a.js`.
       ...place.folders.filter(root => /^[^\\/]+/u.exec(reading.path)?.[0] === basename(root)).map(root => resolve(dirname(root), reading.path)),

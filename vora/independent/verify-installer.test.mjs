@@ -489,6 +489,8 @@ test('stageAppDirectory and builder-config include migration modules and brand.m
     'packages/migration/convert.mjs',
     'packages/migration/verify.mjs',
     'packages/migration/rollback.mjs',
+    'packages/migration/data-home.mjs',
+    'packages/data-home/index.mjs',
     'apps/desktop/main.mjs',
     'apps/desktop/updater.mjs',
     'apps/desktop/update-manifest.mjs',

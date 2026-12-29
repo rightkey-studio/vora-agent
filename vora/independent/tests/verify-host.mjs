@@ -122,7 +122,7 @@ async function checkRules({ registry, conductor }, requests, partner) {
   }
   assert.deepEqual((await reads(vora)).keys, ['partnerPersona', 'partnerMemory', 'taskBoard', 'agentRules', 'recordDestination'])
   assert.deepEqual((await reads(partner)).keys, ['partnerPersona', 'partnerMemory', 'taskBoard'])
-  const file = join(process.env.DSH_PLUGINS_HOME, 'config.json')
+  const file = join(process.env.VORA_DATA_HOME, 'config.json')
   const saved = readFileSync(file, 'utf8')
   const config = JSON.parse(saved)
   writeFileSync(file, JSON.stringify({ ...config, assistant: { ...config.assistant, partnerPersona: 'vora-host-rewritten' } }))
@@ -174,7 +174,7 @@ async function exercise(ctx, mode, root, requests) {
   if (previous) assert.deepEqual(identity(), previous)
   else registry.db.run('UPDATE sessions SET route_json = ? WHERE id = ?', JSON.stringify(fixture), partner.canonicalSessionId)
 
-  const account = await createAccount({ pluginsRoot: process.env.DSH_PLUGINS_HOME }).dispatch('session/get', {})
+  const account = await createAccount({ dataHome: process.env.VORA_DATA_HOME }).dispatch('session/get', {})
   assert.equal(account.value.status, 'signed-out')
   assert.equal(account.value.provider, 'mock')
   await call('partners/list', {})

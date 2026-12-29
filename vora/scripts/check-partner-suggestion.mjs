@@ -56,7 +56,7 @@ try {
   assert.equal([...normalizeSuggestion('长'.repeat(300))].length, 140)
   assert.equal(normalizeSuggestion('长'.repeat(600)), null, 'an essay is not a suggestion')
 
-  const registry = new PartnerRegistry(join(isolation.pluginsHome, 'assistant'))
+  const registry = new PartnerRegistry(join(isolation.dataHome, 'assistant'))
   const engine = scriptedEngine()
   const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: engine.id }, rules: () => ({ partnerPersona: '', partnerMemory: '' }), report: () => {} })
   const feed = new PartnerFeed(conductor, { holdMs: 40 })

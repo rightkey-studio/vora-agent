@@ -117,7 +117,7 @@ test('Only an app that wants it asks for the interface token, and the Host hands
       }
       return Response.json({ code: 0, data: pathname.endsWith('/user/me') ? { user_id: 'u1', name: 'Castle' } : { Balance: 1 } })
     } })
-    const { session } = createAccount({ pluginsRoot: temp.path, provider, onInterface: change => heard.push(change) })
+    const { session } = createAccount({ dataHome: temp.path, provider, onInterface: change => heard.push(change) })
     const view = await session.signIn({ method: 'email', email: 'a@example.com', code: '123456' })
     assert.deepEqual(asked, [wanted || undefined])
     assert.deepEqual(heard.map(change => change.owner), [null, 'u1'])

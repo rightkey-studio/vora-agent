@@ -1,13 +1,13 @@
 import { join } from 'node:path'
 import { ensureContentRoot } from './config.mjs'
-import { resolvePluginsRoot } from './paths.mjs'
+import { resolveDataHome } from '../data-home/index.mjs'
 import { SocialLibrary, MEDIA_PATH } from './social-library.mjs'
 import { SocialError } from './social-platforms.mjs'
 import { ParseService, PARSE_MEDIA_PATH } from './parse-service.mjs'
 import { createContentTools } from './tools.mjs'
 
 export { ensureContentRoot, ensureOwnedDirectory, CONTENT_ROOT } from './config.mjs'
-export { resolvePluginsRoot, resolveNativeRoot, PLUGINS_ROOT } from './paths.mjs'
+export { resolveNativeRoot } from './paths.mjs'
 export { SocialLibrary, MEDIA_PATH, safeMediaUrl } from './social-library.mjs'
 export { ParseService, PARSE_MEDIA_PATH, PARSE_BINARY, PARSE_TARGET, PARSE_BUNDLES, verifyParseBundle } from './parse-service.mjs'
 export { SocialError, PLATFORMS } from './social-platforms.mjs'
@@ -41,7 +41,7 @@ export function createContentRpcHandler(library, parse) {
 /**
  * Instantiate the built-in Vora Content App (no Cordis or DSH service dependencies).
  * @param {{
- *   pluginsRoot?: string,
+ *   dataHome?: string,
  *   nativeDir?: string,
  *   desktop?: (operation: string, payload: object) => Promise<unknown>,
  *   downloads?: string,
@@ -60,7 +60,7 @@ export function createContentRpcHandler(library, parse) {
  * }}
  */
 export function createContentApp({
-  pluginsRoot,
+  dataHome,
   nativeDir,
   desktop,
   downloads,
@@ -69,7 +69,7 @@ export function createContentApp({
   parse: injectedParse,
   capabilities = null,
 } = {}) {
-  const root = injectedLibrary?.root ?? ensureContentRoot(resolvePluginsRoot(pluginsRoot))
+  const root = injectedLibrary?.root ?? ensureContentRoot(resolveDataHome(dataHome))
   const library = injectedLibrary ?? new SocialLibrary({ root, desktop })
   // The system knows where the user keeps downloads; on Windows that is often another drive.
   if (desktop) downloads ??= async () => join(await desktop('folder/downloads', {}), 'Vora')

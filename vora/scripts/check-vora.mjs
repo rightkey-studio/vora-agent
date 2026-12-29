@@ -6,7 +6,7 @@ import { join } from 'node:path'
 // Vora 连接: the Host session, its RPC surface, the Vora provider against a fake Vora and the Client store,
 // without a DSH Host.
 const home = mkdtempSync(join(tmpdir(), 'dsh-vora-check-'))
-process.env.DSH_PLUGINS_HOME = home
+process.env.VORA_DATA_HOME = home
 const { VoraSession } = await import('../packages/account/session.js')
 const { createRpcHandler } = await import('../packages/account/rpc.js')
 const { mockProvider } = await import('../packages/account/mock-provider.js')
@@ -14,7 +14,7 @@ const { SignInError } = await import('../packages/account/errors.js')
 const { CLIENT_ID, createVoraProvider } = await import('../packages/account/vora-provider.js')
 const { DEFAULT_ORIGIN, providerName, voraOrigin } = await import('../packages/account/config.js')
 const { deviceName, loadDevice } = await import('../packages/account/device.js')
-const { SESSION_FILE } = await import('../packages/account/paths.js')
+const { resolveAccountPaths } = await import('../packages/account/index.mjs')
 const { RPC_CHANNEL } = await import('../packages/account/contract.js')
 const { RequestError, createCall, createSessionStore } = await import('../packages/account/session-store.js')
 
@@ -61,7 +61,7 @@ function fakeVora({ origin = 'https://vora.test', tokens = {}, me = { user_id: '
 }
 
 try {
-  assert.equal(SESSION_FILE, join(home, 'vora', 'session.json'), 'the session lives under DSH_PLUGINS_HOME')
+  assert.equal(resolveAccountPaths().sessionFile, join(home, 'vora', 'session.json'), 'the session lives under VORA_DATA_HOME')
 
   { // Which Vora: production by default, https or this computer only, an origin and nothing more.
     assert.equal(voraOrigin(undefined), DEFAULT_ORIGIN)

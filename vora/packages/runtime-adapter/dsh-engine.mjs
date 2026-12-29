@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { realpathSync, statSync } from 'node:fs'
+import { existsSync, realpathSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { EngineError } from '../partners/core/engine/interface.js'
 import { PERMISSION_ASK, PERMISSION_AUTO, PERMISSION_FULL, permissionOf } from '../partners/core/engine/permissions.js'
@@ -974,6 +974,9 @@ export class DshEngine {
         agentOptions: this.agentOptions(spec.route),
         setup: (agentCtx, agent) => handle.compose(agentCtx, agent, this.ctx.sessionProjections.stateOf(agent.session, 'agentPreset') ?? spec.route.preset ?? PARTNER_BASE_PRESET),
       })
+      // The session keeps the folder it began in. Where that folder moved with the user's data, the partner goes on in the same one.
+      const workingDirectory = this.ctx.get('workingDirectory')
+      if (workingDirectory && !existsSync(workingDirectory.get(handle.agent.session)) && existsSync(spec.workingDir)) await workingDirectory.set(handle.agent, spec.workingDir)
     } catch (error) {
       await handle.close()
       if (isMissingSession(error)) throw new EngineError('native-missing', 'DeepSeek Harness 会话已不存在', { cause: error })

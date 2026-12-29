@@ -12,7 +12,7 @@ function run(runtime) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'vora-host-')))
   try {
     const home = join(root, 'dsh')
-    const plugins = join(root, 'plugins')
+    const plugins = join(root, 'data')
     for (const directory of [home, plugins, join(root, 'workspace')]) mkdirSync(directory)
     writeFileSync(join(plugins, 'config.json'), JSON.stringify({ assistant: { backgroundMaintenance: false, autoRecall: false } }))
     for (const mode of ['seed', 'resume']) {
@@ -28,7 +28,7 @@ function run(runtime) {
           SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec, PATHEXT: process.env.PATHEXT,
           HOME: root, USERPROFILE: root, APPDATA: join(root, 'roaming'), LOCALAPPDATA: join(root, 'local'),
           TEMP: root, TMP: root, TMPDIR: root, CODEX_HOME: join(root, '.codex'),
-          DSH_HOME: home, DSH_PLUGINS_HOME: plugins, DSH_VORA_PROVIDER: 'mock',
+          DSH_HOME: home, VORA_DATA_HOME: plugins, DSH_VORA_PROVIDER: 'mock',
         },
       })
       if (child.error) throw child.error
@@ -49,7 +49,7 @@ async function child(runtime, mode) {
   const root = process.cwd()
   const home = join(root, 'dsh')
   assert.equal(process.env.DSH_HOME, home)
-  assert.equal(process.env.DSH_PLUGINS_HOME, join(root, 'plugins'))
+  assert.equal(process.env.VORA_DATA_HOME, join(root, 'data'))
   const files = new Set()
   const violations = new Set()
   registerHooks({

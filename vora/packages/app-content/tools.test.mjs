@@ -112,7 +112,7 @@ test('the App registers its tools as one capability and takes them back when it 
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'vora-content-tools-')))
   try {
     const products = new ProductCapabilities()
-    const app = createContentApp({ pluginsRoot: root, downloads: join(root, 'downloads'), capabilities: { provideCapabilities: (owner, value) => products.provide(owner, value) } })
+    const app = createContentApp({ dataHome: root, downloads: join(root, 'downloads'), capabilities: { provideCapabilities: (owner, value) => products.provide(owner, value) } })
     const [entry] = [...products.entries]
     assert.deepEqual([entry.id, entry.owner, entry.tools.length], ['content', '内容运营', 7])
     await app.close()

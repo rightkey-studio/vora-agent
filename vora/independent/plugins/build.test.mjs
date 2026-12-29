@@ -46,7 +46,7 @@ for (const [platform, target] of [['mac-arm64', 'darwin-arm64'], ['win-x64', 'wi
     assert.ok(!existsSync(join(scope, 'node_modules/@deepseek-ai')))
     const run = () => execFileSync(process.execPath, ['--no-global-search-paths', '--input-type=module', '-e', probe], {
       cwd: profile, stdio: 'pipe',
-      env: { HOME: runtime, USERPROFILE: runtime, DSH_HOME: join(runtime, 'dsh'), DSH_PLUGINS_HOME: join(runtime, 'plugins'), SystemRoot: process.env.SystemRoot },
+      env: { HOME: runtime, USERPROFILE: runtime, DSH_HOME: join(runtime, 'dsh'), VORA_DATA_HOME: join(runtime, 'data'), SystemRoot: process.env.SystemRoot },
     })
     run()
   })

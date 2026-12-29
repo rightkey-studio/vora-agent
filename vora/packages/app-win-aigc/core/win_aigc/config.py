@@ -12,14 +12,14 @@ DEFAULT_COMFYUI_URL = "http://127.0.0.1:8000"
 
 
 def default_data_dir() -> pathlib.Path:
-    """Resolve the persistent plugin data root outside the repository and package tree."""
+    """Resolve the persistent data directory outside the repository and package tree."""
     env_data = os.environ.get("WIN_AIGC_DATA_DIR", "").strip()
     if env_data:
         return pathlib.Path(env_data).expanduser().resolve()
-    plugins_home = os.environ.get("DSH_PLUGINS_HOME", "").strip()
-    if plugins_home:
-        return (pathlib.Path(plugins_home).expanduser() / "win-aigc").resolve()
-    return (pathlib.Path.home() / ".dsh-plugins" / "win-aigc").resolve()
+    data_home = os.environ.get("VORA_DATA_HOME", "").strip()
+    if data_home:
+        return (pathlib.Path(data_home).expanduser() / "win-aigc").resolve()
+    return (pathlib.Path.home() / ".vora-agent" / "data" / "win-aigc").resolve()
 
 
 def discover_tela_bin(configured: str | None = None) -> str | None:

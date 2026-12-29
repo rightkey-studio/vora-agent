@@ -7,7 +7,7 @@ import { createMediaStreams } from '../media.mjs'
 /**
  * Create the Vora Host dispatcher for built-in Content operations.
  * @param {{
- *   pluginsRoot?: string,
+ *   dataHome?: string,
  *   nativeDir?: string,
  *   desktop?: (operation: string, payload: object) => Promise<unknown>,
  *   downloads?: string,
@@ -17,9 +17,9 @@ import { createMediaStreams } from '../media.mjs'
  * }} [options]
  * @returns {Function & { app: ReturnType<typeof createContentApp>, close: () => Promise<void> }}
  */
-export function createContent({ pluginsRoot, nativeDir, desktop, downloads, reveal, capabilities = null, app: providedApp } = {}) {
+export function createContent({ dataHome, nativeDir, desktop, downloads, reveal, capabilities = null, app: providedApp } = {}) {
   const ownsApp = !providedApp
-  const app = providedApp ?? createContentApp({ pluginsRoot, nativeDir, desktop, downloads, reveal, capabilities })
+  const app = providedApp ?? createContentApp({ dataHome, nativeDir, desktop, downloads, reveal, capabilities })
   const media = createMediaStreams(app, 'content')
   async function request(operation, payload, signal = new AbortController().signal) {
     signal.throwIfAborted()

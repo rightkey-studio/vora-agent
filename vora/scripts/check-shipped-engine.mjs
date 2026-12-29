@@ -19,7 +19,7 @@ if (!process.argv[2] && !fs.existsSync(join(runtime, 'boot.mjs'))) {
 const home = fs.realpathSync(fs.mkdtempSync(join(tmpdir(), 'vora-shipped-engine-')))
 const PROVIDER = 'hx-stub'
 fs.writeFileSync(join(home, 'settings.yaml'), `agent-default-model:\n  provider: ${PROVIDER}\n  model: main\n`)
-for (const key of ['DSH_HOME', 'DSH_PLUGINS_HOME']) delete process.env[key]
+for (const key of ['DSH_HOME', 'VORA_DATA_HOME']) delete process.env[key]
 
 const boot = pathToFileURL(join(runtime, 'boot.mjs'))
 const { start } = await import(boot)

@@ -1,4 +1,4 @@
-/** Self-owned appearance settings store (`<pluginsRoot>/theme/settings.json`), zero DSH/Hub coupling. */
+/** Self-owned appearance settings store (`<dataHome>/theme/settings.json`), zero DSH/Hub coupling. */
 import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -22,15 +22,15 @@ function sanitize(raw) {
   return out
 }
 
-export function createThemeSettingsStore(pluginsRoot) {
-  const dir = join(pluginsRoot, 'theme')
+export function createThemeSettingsStore(dataHome) {
+  const dir = join(dataHome, 'theme')
   const file = join(dir, 'settings.json')
 
   function adoptLegacy() {
     if (existsSync(file)) return
     let section
     try {
-      const legacy = join(pluginsRoot, 'config.json')
+      const legacy = join(dataHome, 'config.json')
       if (lstatSync(legacy).isSymbolicLink()) return
       const parsed = JSON.parse(readFileSync(legacy, 'utf8'))
       section = isRecord(parsed) ? parsed[CONFIG_SECTION] : undefined

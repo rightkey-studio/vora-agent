@@ -26,7 +26,7 @@ test('Content requests reject arbitrary URLs, paths and commands', () => {
 
 test('Built-in Content App serves the library, downloads and in-process media without loopback HTTP', async t => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'vora-content-test-')))
-  const env = { DSH_HOME: root, DSH_PLUGINS_HOME: root, HOME: root, USERPROFILE: root }
+  const env = { DSH_HOME: root, VORA_DATA_HOME: root, HOME: root, USERPROFILE: root }
   const before = { ...process.env }
   Object.assign(process.env, env)
   let browser

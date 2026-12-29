@@ -85,7 +85,7 @@ async function engineAlone() {
   const { codexApp, codexLoginCommand, codexSignIn } = await import('../packages/partners/core/codex/discovery.js')
   const env = { ...process.env, CODEX_STUB_MODE: 'ready', CODEX_STUB_LOG: join(isolation.root, 'stub.log'), CODEX_STUB_COMPACT: compactMode }
   const engine = new CodexEngine({ binaryPath: program, env, timeouts: { turn: 800, control: 800 } })
-  const registry = new PartnerRegistry(join(isolation.pluginsHome, 'assistant'))
+  const registry = new PartnerRegistry(join(isolation.dataHome, 'assistant'))
   const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: CODEX_ENGINE_ID }, rules: () => ({ partnerPersona: '', partnerMemory: '', mainRules: '' }), report: () => {} })
   try {
     const partner = registry.create({ name: 'hx-test-压', capabilities: { models: [{ engine: CODEX_ENGINE_ID, provider: 'codex', model: 'gpt-5.5-codex' }] } })

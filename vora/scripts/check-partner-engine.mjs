@@ -8,7 +8,7 @@ import { createCheckEnvironment } from './isolated-environment.mjs'
 import { NO_ANTIGRAVITY, NO_CODEX, NO_OPENCODE, NO_PI } from './partner-host.mjs'
 
 // Partners on the real DSH engine: an official Web Host boots in a private
-// DSH_HOME/DSH_PLUGINS_HOME, a model stub records every request, and the
+// DSH_HOME/VORA_DATA_HOME, a model stub records every request, and the
 // partner runtime drives real Agents. Phases run in their
 // own processes so the second boot is a genuine Host restart.
 const script = fileURLToPath(import.meta.url)
@@ -32,7 +32,7 @@ if (!phase) {
     run('seed')
     const seed = JSON.parse(fs.readFileSync(join(isolation.root, 'seed.json'), 'utf8'))
     const memoriesDigest = () => seed.partners.map(id => {
-      const directory = join(isolation.pluginsHome, 'assistant/partners', id, 'memories')
+      const directory = join(isolation.dataHome, 'assistant/partners', id, 'memories')
       return fs.readdirSync(directory).sort().map(name => `${name}:${createHash('md5').update(fs.readFileSync(join(directory, name))).digest('hex')}`).join(',')
     })
     const before = memoriesDigest()
@@ -188,7 +188,7 @@ async function runPhase(phase, root) {
     },
   })
   const { createPartnersHost } = await import('../packages/runtime-adapter/partners-host.mjs')
-  const partners = createPartnersHost({ ctx, root: join(process.env.DSH_PLUGINS_HOME, 'assistant'), codex: NO_CODEX, antigravity: NO_ANTIGRAVITY, opencode: NO_OPENCODE, pi: NO_PI })
+  const partners = createPartnersHost({ ctx, root: join(process.env.VORA_DATA_HOME, 'assistant'), codex: NO_CODEX, antigravity: NO_ANTIGRAVITY, opencode: NO_OPENCODE, pi: NO_PI })
   const { registry, conductor } = partners
   // Partners use the stub through their route; the Host default model stays untouched.
   const route = { engine: 'dsh', preset: 'standard', provider: 'hx-stub', model: 'hx-stub-model' }

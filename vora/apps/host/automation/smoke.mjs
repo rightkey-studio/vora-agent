@@ -104,7 +104,7 @@ async function verify({ request }, root, mode, ctx) {
   assert(p.tasks.some(row => row.id === taskId))
   assert.equal(p.goal.phase, 'paused')
   assert(p.workflows.some(row => row.id === slowFlow.runId && row.status === 'killed'))
-  const store = new DatabaseSync(join(root, 'plugins', 'assistant', 'partners.db'), { readOnly: true })
+  const store = new DatabaseSync(join(root, 'data', 'assistant', 'partners.db'), { readOnly: true })
   const { engine_session_id: engineSessionId } = store.prepare('SELECT engine_session_id FROM sessions WHERE id = ?').get(chatId)
   store.close()
   const agent = ctx.agents.get(engineSessionId)
@@ -152,7 +152,7 @@ if (mode) {
         cwd: root, timeout: 45000, killSignal: 'SIGKILL', stdio: 'inherit',
         env: { PATH: process.env.PATH, SHELL: process.platform === 'darwin' ? '/bin/bash' : undefined, SystemRoot: process.env.SystemRoot, HOME: root, USERPROFILE: root,
           TMPDIR: root, TEMP: root, TMP: root, APPDATA: root, LOCALAPPDATA: root, CODEX_HOME: join(root, '.codex'),
-          DSH_HOME: join(root, 'home'), DSH_PLUGINS_HOME: join(root, 'plugins'), DSH_VORA_PROVIDER: 'mock' },
+          DSH_HOME: join(root, 'home'), VORA_DATA_HOME: join(root, 'data'), DSH_VORA_PROVIDER: 'mock' },
       })
       if (proc.error) throw proc.error
       assert.equal(proc.status, 0)

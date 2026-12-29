@@ -50,7 +50,7 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="win-aigc",
         description="Windows 本地 AIGC 生成核心（ComfyUI 生图 + Tela 图生视频）",
     )
-    parser.add_argument("--data-dir", help="核心数据目录（默认跟随 DSH_PLUGINS_HOME）")
+    parser.add_argument("--data-dir", help="核心数据目录（默认跟随 VORA_DATA_HOME）")
     parser.add_argument("--assets-dir", help="成品目录（默认 <data-dir>/assets）")
     parser.add_argument("--comfy-url", help="ComfyUI 服务地址（默认 http://127.0.0.1:8000）")
     parser.add_argument("--tela-bin", help="Tela 可执行文件路径")

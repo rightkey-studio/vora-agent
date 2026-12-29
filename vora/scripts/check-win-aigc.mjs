@@ -17,7 +17,7 @@ const SCRATCH = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'win-aigc-
 process.env.HOME = SCRATCH
 process.env.USERPROFILE = SCRATCH
 process.env.DSH_HOME = path.join(SCRATCH, '.dsh')
-process.env.DSH_PLUGINS_HOME = path.join(SCRATCH, '.dsh-plugins')
+process.env.VORA_DATA_HOME = path.join(SCRATCH, 'data')
 process.env.WIN_AIGC_ENGINE = 'mock'
 
 const { CoreProcess } = await import('../packages/app-win-aigc/core-process.js')
@@ -376,10 +376,10 @@ test('设置读写、校验、沿用旧插件设置与成品目录安全迁移�
   // The earlier plugin's settings are adopted once; later plugin changes no longer apply.
   const legacyTela = path.join(cfgRoot, 'Tela', 'tela.exe')
   fs.writeFileSync(path.join(cfgRoot, 'config.json'), JSON.stringify({ 'win-aigc': { comfyuiUrl: 'http://127.0.0.1:8188', telaBin: legacyTela, other: 'x' } }))
-  adoptPluginSettings({ pluginsRoot: cfgRoot, dataDir: cfgData })
+  adoptPluginSettings({ dataHome: cfgRoot, dataDir: cfgData })
   assert.deepEqual(readStoredSettings(cfgData), { comfyuiUrl: 'http://127.0.0.1:8188', comfyuiDir: '', telaBin: legacyTela, telaModelsDir: '', assetsDir: '' })
   fs.writeFileSync(path.join(cfgRoot, 'config.json'), JSON.stringify({ 'win-aigc': { comfyuiUrl: 'http://127.0.0.1:9999' } }))
-  adoptPluginSettings({ pluginsRoot: cfgRoot, dataDir: cfgData })
+  adoptPluginSettings({ dataHome: cfgRoot, dataDir: cfgData })
   assert.equal(readSettings({ dataDir: cfgData }).comfyuiUrl, 'http://127.0.0.1:8188')
 
   // Validation names the field; the default URL is stored as empty so a future default change applies.
@@ -706,13 +706,13 @@ test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 7 个 
 })
 
 test('App 打开、保存设置、关闭再打开：工具登记与撤回、设置持久、无双开冲突', async () => {
-  const pluginsRoot = path.join(SCRATCH, 'app-lifecycle')
-  fs.mkdirSync(pluginsRoot, { recursive: true })
+  const dataHome = path.join(SCRATCH, 'app-lifecycle')
+  fs.mkdirSync(dataHome, { recursive: true })
 
   function open() {
     const provided = { owner: null, tools: null, withdrawn: false }
     const app = createWinAigcApp({
-      pluginsRoot,
+      dataHome,
       capabilities: {
         provideCapabilities(owner, caps) {
           provided.owner = owner
@@ -726,7 +726,7 @@ test('App 打开、保存设置、关闭再打开：工具登记与撤回、设�
 
   // macOS without mock: no Agent tools, no core start, the page reports the platform.
   const mac = createWinAigcApp({
-    pluginsRoot: path.join(SCRATCH, 'app-mac'),
+    dataHome: path.join(SCRATCH, 'app-mac'),
     platform: 'darwin',
     env: { ...process.env, WIN_AIGC_ENGINE: 'real' },
     capabilities: { provideCapabilities() { throw new Error('macOS must not offer 本地生成 tools') } },
@@ -741,16 +741,16 @@ test('App 打开、保存设置、关闭再打开：工具登记与撤回、设�
   assert.equal(first.app.core.child, null, 'a first launch leaves the core stopped')
   assert.equal(first.provided.owner, '本地 AI 创作')
   assert.equal(first.provided.tools.length, 7)
-  assert.equal(first.app.dataDir, path.join(pluginsRoot, 'win-aigc'))
+  assert.equal(first.app.dataDir, path.join(dataHome, 'win-aigc'))
   const status1 = await first.app.dispatch('status/get', {})
   assert.equal(status1.ok, true)
   const settings1 = await first.app.dispatch('settings/get', {})
   assert.equal(settings1.value.values.comfyuiUrl, 'http://127.0.0.1:8000')
-  assert.equal(settings1.value.defaultAssetsDir, path.join(pluginsRoot, 'win-aigc', 'assets'))
+  assert.equal(settings1.value.defaultAssetsDir, path.join(dataHome, 'win-aigc', 'assets'))
   const rejected = await first.app.dispatch('settings/update', { values: { comfyuiUrl: 'localhost:8000' } })
   assert.equal(rejected.ok, false)
   assert.equal(rejected.error.details.field, 'comfyuiUrl')
-  const telaModels = path.join(pluginsRoot, 'models')
+  const telaModels = path.join(dataHome, 'models')
   const saved = await first.app.dispatch('settings/update', { values: { comfyuiUrl: 'http://127.0.0.1:8188', telaModelsDir: telaModels } })
   assert.equal(saved.ok, true)
   assert.equal(saved.value.values.comfyuiUrl, 'http://127.0.0.1:8188')

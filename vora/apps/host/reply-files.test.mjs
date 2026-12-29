@@ -5,6 +5,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import test from 'node:test'
+import { movedPath } from '../../packages/data-home/index.mjs'
 import { createReplyFiles, names, readings } from './reply-files.mjs'
 
 test('only an address an answer gives as a whole is a file of the conversation', () => {
@@ -113,4 +114,18 @@ test('a group opens only what the very message brings', async () => {
   await assert.rejects(locate({ id: file, mediaType: 'image/png' }), denied)
   await assert.rejects(locate({ id: picture }), denied)
   await assert.rejects(locate({ id: file }, 'gone'), { code: 'not-found' })
+})
+
+test('an address in the data directory of earlier versions opens the file where it is now', async () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), 'vora-moved-'))
+  const former = join(temp.path, 'former'), current = join(temp.path, 'current')
+  mkdirSync(current)
+  writeFileSync(join(current, 'a.md'), 'a')
+  const href = join(former, 'a.md').replaceAll('\\', '/')
+  const row = { id: 'm', role: 'assistant', content: { text: `[a](${href})` } }
+  const files = createReplyFiles({
+    chat: () => ({ workingDir: current, folders: [], attachments: () => ({ home: temp.path }) }), message: () => row,
+    workspaces: () => [], report: error => assert.fail(error), moved: path => movedPath(path, { former, current }),
+  })
+  assert.equal((await files.locate({ chatId: 'c', messageId: 'm', href })).path, join(current, 'a.md'))
 })

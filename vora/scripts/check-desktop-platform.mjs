@@ -7,7 +7,7 @@ import { findCodex } from '../packages/partners/core/codex/discovery.js'
 import { mergeNoProxy, parseWindowsProxyOverride, parseWindowsProxyServer, readWindowsSystemProxy, resolveCodexProxyEnv } from '../packages/partners/core/codex/proxy.js'
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'vora desktop ')))
-process.env.DSH_PLUGINS_HOME = join(root, 'plugins')
+process.env.VORA_DATA_HOME = join(root, 'data')
 const windows = process.platform === 'win32'
 try {
   const { ensureAssistantHome } = await import('../packages/partners/config.js')
@@ -15,9 +15,9 @@ try {
   const { loadSessionState, saveSessionState } = await import('../packages/app-content/social-session-state.mjs')
   const linked = join(root, 'linked')
   mkdirSync(linked)
-  symlinkSync(linked, process.env.DSH_PLUGINS_HOME, windows ? 'junction' : 'dir')
+  symlinkSync(linked, process.env.VORA_DATA_HOME, windows ? 'junction' : 'dir')
   for (const ensure of [ensureAssistantHome, ensureContentRoot]) assert.throws(() => ensure())
-  rmSync(process.env.DSH_PLUGINS_HOME)
+  rmSync(process.env.VORA_DATA_HOME)
   for (const ensure of [ensureAssistantHome, ensureContentRoot]) {
     const path = ensure()
     assert(lstatSync(path).isDirectory())

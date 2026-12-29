@@ -20,7 +20,7 @@ function launch(runtime, cwd, cols, rows) {
   const shell = windows ? join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
     : process.env.SHELL || userInfo().shell || '/bin/sh'
   const env = { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'Vora' }
-  for (const name of ['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'NODE_PATH', 'VORA_DESKTOP_TEST', 'VORA_INDEPENDENT_HOME', 'DSH_HOME', 'DSH_PLUGINS_HOME']) delete env[name]
+  for (const name of ['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'NODE_PATH', 'VORA_DESKTOP_TEST', 'VORA_INDEPENDENT_HOME', 'DSH_HOME', 'VORA_DATA_HOME']) delete env[name]
   return spawn(shell, windows ? ['-NoLogo'] : ['-l'], { cwd, cols, rows, env, name: env.TERM })
 }
 

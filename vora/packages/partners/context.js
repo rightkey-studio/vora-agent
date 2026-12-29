@@ -1,4 +1,4 @@
-import { PLUGINS_ROOT } from './paths.js'
+import { DATA_HOME } from '../data-home/index.mjs'
 import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -53,7 +53,7 @@ export function assistantSlot(settings, slot, rows = readAssistantRules()) {
   return rows.filter(row => row.slot === slot).map(row => settings[row.key] ?? row.text).join('\n')
 }
 export function assistantContext(settings, session) {
-  const blocks = readAssistantRules({ strict: true }).map(row => ({ id: row.key, key: row.key, type: row.type, slot: row.slot, category: row.label, owner: 'assistant', source: settings[row.key] === row.text ? source.pathname + '#' + row.key : join(PLUGINS_ROOT, 'config.json') + '#assistant.' + row.key, defaultSource: source.pathname + '#' + row.key, target: SLOT_TARGETS[row.slot], field: 'system', editable: true, text: settings[row.key], defaultText: row.text, revision: revision(settings[row.key]) }))
+  const blocks = readAssistantRules({ strict: true }).map(row => ({ id: row.key, key: row.key, type: row.type, slot: row.slot, category: row.label, owner: 'assistant', source: settings[row.key] === row.text ? source.pathname + '#' + row.key : join(DATA_HOME, 'config.json') + '#assistant.' + row.key, defaultSource: source.pathname + '#' + row.key, target: SLOT_TARGETS[row.slot], field: 'system', editable: true, text: settings[row.key], defaultText: row.text, revision: revision(settings[row.key]) }))
   blocks.push(timeContextPreview())
   const events = session?.snapshotEvents() ?? []
   const lastHeader = events.findLastIndex(event => event.type === 'request/header')

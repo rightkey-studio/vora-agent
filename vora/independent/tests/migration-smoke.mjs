@@ -19,6 +19,7 @@ import { delimiter, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { SQLITE_SPECS } from '../../packages/migration/inventory.mjs'
 import { rollbackMigration, runMigration } from '../../packages/migration/index.mjs'
+import { settleDataHome } from '../../packages/migration/data-home.mjs'
 import { PartnerDatabase } from '../../packages/partners/core/partners/database.js'
 import { createPartnerRpc } from '../../packages/partners/index.mjs'
 import { createPartnersHost } from '../../packages/runtime-adapter/partners-host.mjs'
@@ -277,7 +278,10 @@ async function runParent(runtime) {
     assert.equal(second.idempotent, true)
     assert.deepEqual(second.verification.counts, first.verification.counts)
 
-    // 3. Boot real isolated independent Host against migrated H & P.
+    // 3. Then the data goes on into the product home, as the desktop does right after, and a real isolated Host runs on it.
+    const dataHome = settleDataHome({ home: H, legacy: P, report: error => { throw error } })
+    assert.equal(dataHome, join(H, 'data'))
+    assert.equal(existsSync(P), false)
     const command = [process.execPath, import.meta.filename, runtime, '--child', partnerId, canonicalSessionId]
     if (process.platform === 'darwin') {
       const rules = '(version 1)(allow default)(deny file-write*)(allow file-write* (subpath (param "HOME")) (literal "/dev/null"))'
@@ -303,7 +307,7 @@ async function runParent(runtime) {
         TMPDIR: root,
         CODEX_HOME: join(root, '.codex'),
         DSH_HOME: H,
-        DSH_PLUGINS_HOME: P,
+        VORA_DATA_HOME: dataHome,
         DSH_VORA_PROVIDER: 'mock',
       },
     })
@@ -327,6 +331,7 @@ async function runParent(runtime) {
     assert.equal(rbPending.status, 'confirmation-required')
     assert.equal(rbPending.deltaExported, true)
     assert.equal(existsSync(join(rbPending.deltaDir, 'delta-manifest.json')), true)
+    assert.ok(readFileSync(join(rbPending.deltaDir, 'delta-manifest.json'), 'utf8').includes('data/assistant/partners.db'), 'what was written since is exported from where it is now')
 
     const rbConfirmed = await rollbackMigration({
       userDataDir: U,
@@ -340,6 +345,7 @@ async function runParent(runtime) {
     assert.equal(rbConfirmed.status, 'rolled-back')
     assert.equal(existsSync(join(H, 'profiles', 'vora-desktop')), false)
     assert.equal(existsSync(join(U, 'desktop', 'locale-cache', 'stale.json')), true)
+    assert.equal(existsSync(join(P, 'assistant')), true)
 
     console.log(JSON.stringify({
       ok: true,

@@ -1,9 +1,9 @@
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { PLUGINS_ROOT } from './paths.mjs'
+import { DATA_HOME, DEFAULT_DATA_HOME } from '../data-home/index.mjs'
 
-export const CONTENT_ROOT = resolve(PLUGINS_ROOT, 'content')
+export const CONTENT_ROOT = resolve(DATA_HOME, 'content')
 
 export function ensureOwnedDirectory(path) {
   try { mkdirSync(path, { mode: 0o700 }) } catch (error) { if (error.code !== 'EEXIST') throw error }
@@ -31,7 +31,7 @@ function dropFormerLogins(target, webkit) {
 }
 
 // The app was named 灵感来源 (dsh-inspiration) before; its directory moves along.
-export function ensureContentRoot(base = PLUGINS_ROOT, { webkit = process.platform === 'darwin' && base === join(homedir(), '.dsh-plugins') ? join(homedir(), 'Library', 'WebKit') : null } = {}) {
+export function ensureContentRoot(base = DATA_HOME, { webkit = process.platform === 'darwin' && base === DEFAULT_DATA_HOME ? join(homedir(), 'Library', 'WebKit') : null } = {}) {
   ensureOwnedDirectory(base)
   const target = join(base, 'content')
   const previous = join(base, 'inspiration')

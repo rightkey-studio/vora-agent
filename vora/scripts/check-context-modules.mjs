@@ -6,13 +6,18 @@ import { pathToFileURL } from 'node:url'
 import { applyConfigPatch } from '../apps/host/plugins/config-patch.mjs'
 import { buildContextModules, contextFields } from './build-context-modules.mjs'
 
-const root = await mkdtemp(join(tmpdir(), 'context-modules-'))
+const temporary = await mkdtemp(join(tmpdir(), 'context-modules-'))
+const root = join(temporary, 'packages')
 const directory = join(root, 'partners')
 const readJSON = async file => JSON.parse(await readFile(file, 'utf8'))
 const json = (file, value) => writeFile(file, JSON.stringify(value, null, 2) + '\n')
 try {
   await mkdir(join(directory, 'prompts'), { recursive: true })
-  for (const file of ['package.json', 'prompts/rules.json', 'context.js', 'config.js', 'paths.js', 'session-events.js']) {
+  for (const file of ['data-home/package.json', 'data-home/index.mjs', '../independent/brand.mjs']) {
+    await mkdir(join(root, file, '..'), { recursive: true })
+    await copyFile(new URL('../packages/' + file, import.meta.url), join(root, file))
+  }
+  for (const file of ['package.json', 'prompts/rules.json', 'context.js', 'config.js', 'session-events.js']) {
     await copyFile(new URL('../packages/partners/' + file, import.meta.url), join(directory, file))
   }
   const manifestFile = join(directory, 'package.json'), rulesFile = join(directory, 'prompts/rules.json')
@@ -87,4 +92,4 @@ try {
     assert.equal(typeof block.slot, 'string'); assert.equal(typeof block.source, 'string')
   }
   console.log('context modules passed: one declaration generates the settings and the placement, overrides, default reload, unknown slots, collisions, drift and version checks')
-} finally { await rm(root, { recursive: true, force: true }) }
+} finally { await rm(temporary, { recursive: true, force: true }) }

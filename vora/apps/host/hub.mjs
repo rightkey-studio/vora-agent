@@ -2,19 +2,16 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { homedir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join } from 'node:path'
 import { applyConfigPatch } from './plugins/config-patch.mjs'
 import { failure } from './state.mjs'
+import { resolveDataHome } from '../../packages/data-home/index.mjs'
 import { readAssistantRules } from '../../packages/partners/context.js'
 import partnersManifest from '../../packages/partners/package.json' with { type: 'json' }
 
 const digest = value => createHash('sha256').update(JSON.stringify(value ?? {})).digest('hex')
 
-function resolveConfigFile() {
-  const root = resolve(process.env.DSH_PLUGINS_HOME ?? join(homedir(), '.dsh-plugins'))
-  return join(root, 'config.json')
-}
+const resolveConfigFile = () => join(resolveDataHome(), 'config.json')
 
 function readDocument(file) {
   try {

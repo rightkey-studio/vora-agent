@@ -6,6 +6,7 @@ import { mkdtempSync, mkdirSync, realpathSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { settleDataHome } from '../../packages/migration/data-home.mjs'
 import { createService } from './service.mjs'
 
 async function verifyTerminal(ctx, request, root) {
@@ -65,6 +66,7 @@ async function verify(service, root, mode, ctx) {
       restored = await request('partners/chat', { chatId }, signal)
     }
     assert.equal(restored.messages.filter(row => row.role === 'assistant').length, before + 1)
+    assert.deepEqual(restored.messages.filter(row => row.role === 'agent_switch'), [], 'the same native session goes on')
     return
   }
   for (const operation of ['models/list', 'plugins/list', 'workspaces/list', 'settings/list', 'dsh-vora/session/get',
@@ -175,6 +177,8 @@ if (mode) {
   try {
     mkdirSync(join(root, 'home'))
     for (const stage of ['seed', 'resume', 'terminal']) {
+      // The conversation goes on after its folder moved with the user's data.
+      if (stage === 'resume') assert.equal(settleDataHome({ home: join(root, 'home'), legacy: join(root, '.dsh-plugins'), report: error => { throw error } }), join(root, 'home', 'data'))
       const args = [process.execPath, import.meta.filename, runtime, stage]
       // The real terminal installs the DSH sandbox and calls macOS ps during teardown.
       // macOS rejects nested sandbox-exec and denies ps in the outer write-only fixture.
@@ -184,7 +188,7 @@ if (mode) {
         cwd: root, timeout: 45000, killSignal: 'SIGKILL', stdio: 'inherit',
         env: { PATH: process.env.PATH, SHELL: process.platform === 'darwin' ? '/bin/bash' : undefined, SystemRoot: process.env.SystemRoot, HOME: root, USERPROFILE: root,
           TMPDIR: root, TEMP: root, TMP: root, APPDATA: root, LOCALAPPDATA: root, CODEX_HOME: join(root, '.codex'),
-          DSH_HOME: join(root, 'home'), DSH_PLUGINS_HOME: join(root, 'plugins'), DSH_VORA_PROVIDER: 'mock' },
+          DSH_HOME: join(root, 'home'), VORA_DATA_HOME: stage === 'seed' ? join(root, '.dsh-plugins') : join(root, 'home', 'data'), DSH_VORA_PROVIDER: 'mock' },
       })
       if (proc.error) throw proc.error
       assert.equal(proc.status, 0)

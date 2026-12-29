@@ -31,7 +31,7 @@ let homes = 0
 
 /** The partners of one computer behind the operations the supervisor passes on. */
 function computer() {
-  const registry = new PartnerRegistry(join(isolation.pluginsHome, 'home-' + ++homes))
+  const registry = new PartnerRegistry(join(isolation.dataHome, 'home-' + ++homes))
   const engine = scriptedEngine()
   const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: engine.id }, rules: () => ({ partnerPersona: '', partnerMemory: '' }), report: error => { throw error } })
   let feed = new PartnerFeed(conductor, { holdMs: 50, capacity: 40 })

@@ -139,13 +139,13 @@ if (stage) {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'vora-local-')))
   try {
     const home = join(root, 'home')
-    mkdirSync(join(home, 'plugins'), { recursive: true })
+    mkdirSync(join(home, 'data'), { recursive: true })
     for (const phase of ['install', 'active', 'disabled', 'restored', 'remove', 'reinstalled', 'broken', 'recovered']) {
       const child = spawnSync(process.execPath, [import.meta.filename, runtime, phase], {
         cwd: root, timeout: 60000, killSignal: 'SIGKILL', stdio: ['ignore','pipe','pipe'],
         env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, HOME: root, USERPROFILE: root,
           TMPDIR: root, TEMP: root, TMP: root, APPDATA: root, LOCALAPPDATA: root, CODEX_HOME: join(root, '.codex'),
-          DSH_HOME: home, DSH_PLUGINS_HOME: join(home, 'plugins'), DSH_VORA_PROVIDER: 'mock' },
+          DSH_HOME: home, VORA_DATA_HOME: join(home, 'data'), DSH_VORA_PROVIDER: 'mock' },
       })
       if (child.error) throw child.error
       if (phase === 'broken' && child.status !== 0 && child.stderr.toString().includes('broken-local-fixture')) continue

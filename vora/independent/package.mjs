@@ -140,7 +140,7 @@ export function assembleRuntime(target, workDir) {
  * @param {string} target Target identifier (`mac-arm64`, `mac-x64`, `win-x64`).
  */
 export function copyAppSources(appDir, target) {
-  for (const rel of ['apps/desktop', 'apps/host', 'packages/account', 'packages/remote-link', 'packages/theme', 'packages/companion', 'packages/client-api', 'packages/runtime-adapter', 'packages/migration', 'packages/speech']) {
+  for (const rel of ['apps/desktop', 'apps/host', 'packages/account', 'packages/remote-link', 'packages/theme', 'packages/companion', 'packages/client-api', 'packages/runtime-adapter', 'packages/migration', 'packages/data-home', 'packages/speech']) {
     cpSync(join(VORA_ROOT, rel), join(appDir, rel), {
       recursive: true,
       filter: file => !isExcludedAppFile(basename(file)) && !CLIENT_SOURCES.has(relative(VORA_ROOT, file).split(sep).join('/')),

@@ -71,7 +71,7 @@ const programs = {
 async function check(name, create) {
   const program = create()
   const { engine, log, route, turns } = program
-  const registry = new PartnerRegistry(join(isolation.pluginsHome, name))
+  const registry = new PartnerRegistry(join(isolation.dataHome, name))
   const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: engine.id }, rules: () => ({}), report: () => {} })
   const memory = { read: () => ({}), noteModel() {}, notePermission() {} }
   const settings = new PartnerSettings({ registry, conductor, picks: memory, defaultChoice: memory, lastChoice: memory })

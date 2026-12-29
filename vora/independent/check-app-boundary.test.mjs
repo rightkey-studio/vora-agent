@@ -28,7 +28,7 @@ test('passes for clean Vora App code and ignores comments', () => {
       '// Note: migrated away from @deepseek-ai/cordis and @deepseek-ai/dsh-llm',
       '/* assistantMain and ctx.connection are forbidden in code, allowed in comments */',
       'import { join } from "node:path"',
-      'export function createFixtureApp({ pluginsRoot }) { return { root: join(pluginsRoot, "fixture") } }',
+      'export function createFixtureApp({ dataHome }) { return { root: join(dataHome, "fixture") } }',
     ].join('\n'),
   }, ({ root }) => {
     const result = checkAppBoundary({ voraRoot: root })

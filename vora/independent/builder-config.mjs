@@ -235,6 +235,7 @@ export function createBuilderConfig(options) {
       'packages/client-api/**/*',
       'packages/runtime-adapter/**/*',
       'packages/migration/**/*',
+      'packages/data-home/**/*',
       'packages/speech/**/*',
       'packages/app-content/**/*',
       'packages/app-win-aigc/**/*',

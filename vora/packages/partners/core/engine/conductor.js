@@ -18,6 +18,7 @@ import { Conversations } from '../conversations/index.js'
 import { approvedText, planFacts, writePlan } from './plan.js'
 import { inputTimeZone } from './time-zone.js'
 import { partnerTools } from './tools.js'
+import { movedPath } from '../../../data-home/index.mjs'
 import { ABILITIES } from '../partners/abilities.js'
 import { NO_CONNECTORS } from './connectors.js'
 import { LEAD_NOTES, voiceCallContent, voiceCallLead } from './voice-call.js'
@@ -1630,7 +1631,10 @@ export class PartnerConductor {
   workspaceChanged(session, chat) {
     if (!session.taskKind || !session.workspace) return false
     const desired = { cwd: chat.workingDir, roots: chat.writableRoots }
-    return JSON.stringify(session.workspace) !== JSON.stringify(desired)
+    // The user's data may have moved since: a folder of its own is still the same one.
+    const now = path => movedPath(path) ?? path
+    const recorded = { cwd: now(session.workspace.cwd), roots: session.workspace.roots.map(now) }
+    return JSON.stringify(recorded) !== JSON.stringify(desired)
   }
 
   rebuildWorkspace(state) {

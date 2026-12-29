@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { assertIsolatedEnvironment } from './isolated-environment.mjs'
 
-// An official Web Host on the caller's isolated DSH_HOME/DSH_PLUGINS_HOME
+// An official Web Host on the caller's isolated DSH_HOME/VORA_DATA_HOME
 // with a model stub instead of any provider: no request leaves the machine.
 // The stub records every request with the partner named in its system prompt
 // and answers from per-partner scripts, else with an echo. The partner
@@ -31,7 +31,7 @@ export const NO_OPENCODE = Object.freeze({ env: { PATH: '' }, locations: [] })
 export const NO_PI = Object.freeze({ env: { PATH: '' }, locations: [] })
 
 export async function startPartnerHost({ workingDirectory, plugins = [], withhold = [], codex = NO_CODEX, antigravity = NO_ANTIGRAVITY, opencode = NO_OPENCODE, pi = NO_PI } = {}) {
-  const { dshHome, pluginsHome } = assertIsolatedEnvironment()
+  const { dshHome, dataHome } = assertIsolatedEnvironment()
   const { requireDSH, runtimeRoot } = await import('./dsh-runtime.mjs')
   const load = name => import(pathToFileURL(requireDSH.resolve(name)))
   const boot = await load('@deepseek-ai/dsh-app-boot')
@@ -83,7 +83,7 @@ export async function startPartnerHost({ workingDirectory, plugins = [], withhol
   const { createPartnersHost } = await import('../packages/runtime-adapter/partners-host.mjs')
   const { createAppCapabilities } = await import('../apps/host/app-capabilities.mjs')
   const scope = withhold.reduce((parent, service) => parent.isolate(service, `hx-withheld:${service}`), ctx)
-  const partners = createPartnersHost({ ctx: scope, root: join(pluginsHome, 'assistant'), codex, antigravity, opencode, pi })
+  const partners = createPartnersHost({ ctx: scope, root: join(dataHome, 'assistant'), codex, antigravity, opencode, pi })
   const capabilities = createAppCapabilities(partners)
   for (const plugin of plugins) await ctx.plugin(plugin)
   return {

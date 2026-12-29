@@ -19,7 +19,7 @@ const root = realpathSync(mkdtempSync(join(tmpdir(), 'vora-content-host-')))
 const home = join(root, 'home')
 for (const key of Object.keys(process.env)) if (!/^(PATH|SYSTEMROOT|WINDIR|PATHEXT|COMSPEC)$/iu.test(key)) delete process.env[key]
 Object.assign(process.env, { HOME: root, USERPROFILE: root, APPDATA: root, LOCALAPPDATA: root,
-  TMPDIR: root, TMP: root, TEMP: root, CODEX_HOME: join(root, 'codex'), DSH_HOME: home, DSH_PLUGINS_HOME: join(home, 'plugins'),
+  TMPDIR: root, TMP: root, TEMP: root, CODEX_HOME: join(root, 'codex'), DSH_HOME: home, VORA_DATA_HOME: join(home, 'data'),
   ...(nativeDir ? { VORA_CONTENT_NATIVE_DIR: nativeDir } : {}) })
 const host = createSupervisor({ runtime, home, testMode: true })
 try {
