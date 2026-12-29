@@ -36,17 +36,6 @@ npm run dev:mac --prefix vora   # 重打并启动；加 -- --full 强制重建 r
 - 弹出「启动失败」时看 `launch.log` 里的 `desktop: startup failed`。Host 子进程的输出不进日志，`host-startup` 需要用应用自带的 Electron（`ELECTRON_RUN_AS_NODE=1`）直接调用 `Contents/Resources/runtime/boot.mjs` 的 `start({ home })` 看具体错误。预装插件增删后，旧数据目录的 `home/profiles/vora-desktop/package.json` 仍记着旧的层级，扩展策略以 `Extension rejected`（`reason: 'bundles'`）拒绝启动；它没有用户自装插件时，移走该文件即可按当前 runtime 重新生成，其余数据不受影响。
 - 只有签名、公证、首次安装和整包更新的替换需要 CI 出的包来验证，见[发布手册](../../release.md)。
 
-## 用干净的正式版录演示
-
-`vora/scripts/clean-start.mjs` 把本机正式版的数据整体移到 `~/.vora-agent-backups/main`，应用再打开就是全新安装的样子；只支持 macOS，不影响开发版。
-
-- `node vora/scripts/clean-start.mjs clean`：备份自己的数据并清空。没恢复之前再运行，只清掉这次的演示数据，备份不动。
-- `node vora/scripts/clean-start.mjs restore`：换回自己的数据，演示数据移到废纸篓。
-- `node vora/scripts/clean-start.mjs keep`：以后就用现在这份数据，原来的备份移到废纸篓。
-- 不带参数：看现在用的是哪份。
-
-脚本会先退出应用；应用没退干净，或有别的程序（例如网页版 DeepSeek Harness）还在用 `~/.dsh-plugins`，就停下不动数据。macOS 已经给过的权限（麦克风、通知等）和这台电脑上装好的引擎不会重置。
-
 ## Desktop 迁移与回退
 
 Web 到 Desktop 的一次性迁移已在 `0.2.0-rc.2` 完成；当时依赖的会话格式兼容补丁、`runtime-overrides` 与 OpenViking 覆盖包已随零补丁运行删除（partners-plan §10.1），旧主会话不迁移，切换时整份备份后从全新的 Eva 开始（`scripts/eva-backup.mjs`，见 [Assistant](../../dsh-plugin/assistant.md)）。现在安装或升级 Desktop 只用官方包：
