@@ -8,7 +8,7 @@
  * 3. defaultConfig            — Global disabled tools, config overrides, and profile alignment
  * 4. presets                  — Pinned presets (standard/ptc/minimal/cordis) & new/removed presets
  * 5. permissions              — Permission modes, sandbox/approval policies, approval/question contracts
- * 6. plugins                  — All 8 preinstalled @dsh-plugins/* compatibility & official UI exclusion
+ * 6. plugins                  — All 8 preinstalled @vora/* compatibility & official UI exclusion
  * 7. databaseAndSessionFormat — SESSION_FORMAT_VERSION, adjacent migration chain (0..N), Vora SQLite schemas
  * 8. nativeModules            — Native dependency versions across baseline & candidate
  * 9. dependencyDigests        — pnpm-lock.yaml SHA-256, base bundle version, runtime.json SHA-256
@@ -691,7 +691,7 @@ function inspectPermissionsAtRef(repoRoot, ref) {
 function inspectPlugins(voraRoot, candidateVersion, candidateRuntime) {
   const plugins = []
   for (const pkgName of PREINSTALLED_PLUGINS) {
-    const dirName = pkgName.replace(/^@dsh-plugins\//u, '')
+    const dirName = pkgName.replace(/^@vora\//u, '')
     const dir = join(voraRoot, 'packages', dirName)
     const manifestPath = join(dir, 'package.json')
     if (!existsSync(manifestPath)) {

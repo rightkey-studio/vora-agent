@@ -1,6 +1,6 @@
 # Vora Agent 更新日志
 
-用户在 Vora Agent 里看到的「更新公告」、右下角的更新卡片和设置里的「更新日志」，内容都来自这个目录。每个产品版本（`vora/release.json` 的 `version`）一个文件，每次发版都要写。机制见[更新与更新日志](../../docs/dsh-plugin/updates.md)。
+用户在 Vora Agent 里看到的「更新公告」、右下角的更新卡片和设置里的「更新日志」，内容都来自这个目录。每个产品版本（`vora/release.json` 的 `version`）一个文件，每次发版都要写。机制见[更新与更新日志](../../docs/features/updates.md)。
 
 ## 怎么新增一条
 

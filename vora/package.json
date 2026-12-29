@@ -1,8 +1,8 @@
 {
-  "name": "super-dsh",
+  "name": "vora-agent",
   "version": "0.1.0",
   "private": true,
-  "description": "Super DSH：通过独立插件扩展 DSH 的个人助理、交互、控制与产品能力。",
+  "description": "Vora Agent：Vora 的本地 Agent 桌面客户端。",
   "type": "module",
   "packageManager": "npm@11.19.1",
   "engines": {

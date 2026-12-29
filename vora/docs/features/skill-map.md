@@ -2,7 +2,7 @@
 
 `@vora/app-skill-map` 是 Vora Agent 内置 App，回答三件事：这台电脑上各 Agent 装了哪些技能，它们彼此什么关系，哪里有问题（副本内容不一致、来源不明、有更新、上游已移除、缺文件）。安装、卸载、更新与设置都在页面内完成。产品职责与交付档以[系统架构](../Knowledge/architecture/system-architecture.md)为准。
 
-本模块由独立项目 skill-map 迁入（2026-12-16 独立版退役），2026-12-19 迁为独立客户端的内置 App（`packages/app-skill-map`），通过 `window.vora.request('skill-map/...')` 与 Host 进程内直连，不依赖 Cordis 或旧版插件槽位。数据目录沿用 `~/.dsh-plugins/skill-map`，首次启动时自动从 `<pluginsRoot>/config.json` 的 `dsh-skill-map` 节导入一次设置到 `~/.dsh-plugins/skill-map/settings.json`。
+本模块由独立项目 skill-map 迁入（2026-12-16 独立版退役），2026-12-19 迁为独立客户端的内置 App（`packages/app-skill-map`），通过 `window.vora.request('skill-map/...')` 与 Host 进程内直连，不依赖 Cordis 或旧版插件槽位。数据目录沿用 `~/.vora-agent/data/skill-map`，首次启动时自动从 `<pluginsRoot>/config.json` 的 `dsh-skill-map` 节导入一次设置到 `~/.vora-agent/data/skill-map/settings.json`。
 
 ## 扫描范围
 
@@ -14,7 +14,7 @@
 ## 归类、标记与更新
 
 - 用途和归属先由规则自动归类，用户在详情里改过的值永远优先。「自己的 GitHub 组织」在设置里填写（逗号分隔，不分大小写）；没填时自有仓库也按第三方算。
-- 备注、标签、用途和归属存在 `~/.dsh-plugins/skill-map/marks.json`，扫描缓存、更新结果、回收站和上游缓存仓库都在同一目录。
+- 备注、标签、用途和归属存在 `~/.vora-agent/data/skill-map/marks.json`，扫描缓存、更新结果、回收站和上游缓存仓库都在同一目录。
 - 检查更新会联网：对比本机、安装时那一版和上游现在三份文件清单，分清上游新了、本机改过和两边都动过。git 仓库里的技能只给能快进的 `git pull` 命令，需要合并的交给人；skills CLI 装的可以在这里直接更新，旧版进回收站。
 
 ## 安装与卸载

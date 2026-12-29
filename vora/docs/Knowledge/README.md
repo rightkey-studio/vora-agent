@@ -2,7 +2,7 @@
 
 独立客户端改造入口包括[目标架构](architecture/independent-client.md)、[迁移计划及验收记录](development/independent-client-migration.md)与[更新机制方案](development/independent-client-updates.md)。
 
-这里维护已确定的架构、工程规范和经过验证的开发知识。探索过程保存在仓库根目录的 `references/research/`，不作为当前实现的补充规范；单插件说明见 [dsh-plugin](../dsh-plugin/README.md)。
+这里维护已确定的架构、工程规范和经过验证的开发知识。探索过程保存在仓库根目录的 `references/research/`，不作为当前实现的补充规范；单个功能的说明见[功能说明](../features/README.md)，已删除的功能见[归档](../archive/README.md)。
 
 ## 架构
 
@@ -11,7 +11,7 @@
 
 ## 规范
 
-- [插件协作约定](standards/conventions.md)：包隔离、协作通道、界面与配置契约。
+- [工程约定](standards/conventions.md)：模块、数据、设置、界面和跨平台的规则。
 - [上下文模块开发规范](standards/context-modules.md)：规则声明、注入位置与构建验证。
 
 ## 开发知识

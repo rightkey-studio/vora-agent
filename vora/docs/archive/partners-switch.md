@@ -6,7 +6,7 @@
 
 - 用户的主助理是 Vora 的主任务。她是全新的：时间线、`memories/` 都是空的，身份与规则是包内默认值；旧 Main、旧 Vora 预设伙伴和你在 Hub 里改写过的 Assistant 规则都只在第 5 步的备份里，随时可以按第 11 步或 `eva-backup.mjs restore` 放回。
 - OpenViking 不再使用：2026-11-12 起已从本项目与本机移除（KB-251），伙伴与语音助手只用 Vora 自己的记忆。
-- 语音助手（Call）在第一期没有接入伙伴系统（A-123）：打开主会话、沉浸体验里的文字聊天、语音任务的排队与恢复、提问卡片的语音预填都不可用，Call 的 bug 本期不修。详见 [Assistant](assistant.md)「语音助手（Call）」。
+- 语音助手（Call）在第一期没有接入伙伴系统（A-123）：打开主会话、沉浸体验里的文字聊天、语音任务的排队与恢复、提问卡片的语音预填都不可用，Call 的 bug 本期不修。详见 [Assistant](../features/assistant.md)「语音助手（Call）」。
 - 普通项目会话（非伙伴）回到官方队列：一轮失败后排队的输入不自动续跑，Desktop 退出时未开始的排队输入被清空；暂停与继续、排队项带图编辑也没有了（D-091、D-092）。前两项可以用第 10 步的可选补丁找回。
 - 伙伴与真实模型的对话还没有验收过（第一期 P2 AC3、P4 AC7 延后）：切换后你发给 Vora 的第一句话就是第一次真实模型调用。
 
@@ -26,7 +26,7 @@ mkdir -p "$W"
 
 ## 1. 退出 Desktop
 
-从菜单「退出」DeepSeek Harness（关窗口不够），确认 `pgrep -fl "DeepSeek Harness"` 没有输出。切换期间如果弹出更新提示，点「稍后更新」；更新以后先跑第 4 步的门禁再用。官方 Desktop 不能关闭更新检查，但不会自己下载或在退出时安装（`autoDownload`、`autoInstallOnAppQuit` 均为 `false`），只有服务端强制更新（「Update to continue」）会要求更新后才能继续，详见 [Assistant](assistant.md)「升级韧性」。
+从菜单「退出」DeepSeek Harness（关窗口不够），确认 `pgrep -fl "DeepSeek Harness"` 没有输出。切换期间如果弹出更新提示，点「稍后更新」；更新以后先跑第 4 步的门禁再用。官方 Desktop 不能关闭更新检查，但不会自己下载或在退出时安装（`autoDownload`、`autoInstallOnAppQuit` 均为 `false`），只有服务端强制更新（「Update to continue」）会要求更新后才能继续，详见 [Assistant](../features/assistant.md)「升级韧性」。
 
 ## 2. 备份
 

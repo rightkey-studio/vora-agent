@@ -155,14 +155,14 @@ function makePassingContractDiff() {
         totalPlugins: 8,
         incompatibleCount: 0,
         plugins: [
-          '@dsh-plugins/dsh-hub',
-          '@dsh-plugins/dsh-theme',
-          '@dsh-plugins/dsh-assistant',
-          '@dsh-plugins/dsh-call',
-          '@dsh-plugins/dsh-vora',
-          '@dsh-plugins/dsh-content',
-          '@dsh-plugins/dsh-news',
-          '@dsh-plugins/dsh-workbench',
+          '@vora/dsh-hub',
+          '@vora/dsh-theme',
+          '@vora/dsh-assistant',
+          '@vora/dsh-call',
+          '@vora/dsh-vora',
+          '@vora/dsh-content',
+          '@vora/dsh-news',
+          '@vora/dsh-workbench',
         ].map(name => ({
           name,
           version: '0.1.0',
@@ -291,7 +291,7 @@ test('M7 adversarial #3: incompatible preinstalled plugin rejects and preserves 
     engineMismatchDiff.dimensions.plugins.plugins[2].compatible = false
     const resEngine = evaluateCompatibility(engineMismatchDiff)
     assert.equal(resEngine.passed, false)
-    assert.ok(resEngine.violations.some(v => v.code === 'PLUGIN_ENGINE_INCOMPATIBLE' && v.details.plugin === '@dsh-plugins/dsh-assistant'))
+    assert.ok(resEngine.violations.some(v => v.code === 'PLUGIN_ENGINE_INCOMPATIBLE' && v.details.plugin === '@vora/dsh-assistant'))
 
     // 3b. Official UI leak
     const uiLeakDiff = makePassingContractDiff()

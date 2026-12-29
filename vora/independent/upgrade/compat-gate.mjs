@@ -102,7 +102,7 @@ export function checkCriticalEvents(eventsDiff) {
 }
 
 /**
- * Verify all preinstalled @dsh-plugins/* packages satisfy engines.dsh, entry,
+ * Verify all preinstalled @vora/* packages satisfy engines.dsh, entry,
  * bundle patch, and official UI exclusion constraints.
  * @param {object} pluginsDiff
  * @returns {Array<{code:string, dimension:string, severity:'error', message:string, details:object}>}

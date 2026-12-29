@@ -13,7 +13,7 @@ const json = path => JSON.parse(readFileSync(path))
 const probe = `
   import assert from 'node:assert/strict'
   import { createRequire } from 'node:module'
-  const { plugins } = createRequire(import.meta.url)('./node_modules/@dsh-plugins/inventory.json')
+  const { plugins } = createRequire(import.meta.url)('./node_modules/@vora/inventory.json')
   for (const name of plugins) {
     const entry = await import(name)
     assert.equal(typeof entry.apply, 'function')
@@ -27,7 +27,7 @@ for (const [platform, target] of [['mac-arm64', 'darwin-arm64'], ['win-x64', 'wi
     t.after(() => rmSync(runtime, { recursive: true, force: true, maxRetries: 5 }))
     execFileSync(process.execPath, [build, runtime, platform])
     const profile = join(runtime, 'profile')
-    const scope = join(profile, 'node_modules/@dsh-plugins')
+    const scope = join(profile, 'node_modules/@vora')
     const inventory = json(join(scope, 'inventory.json'))
     assert.deepEqual(inventory.plugins, preinstalled)
     assert.equal(inventory.plugins.length, preinstalled.length)

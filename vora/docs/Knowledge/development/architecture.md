@@ -2,7 +2,7 @@
 
 本文记录当前 DSH 集成。独立客户端的进程和接口设计见[目标架构](../architecture/independent-client.md)，交付条件见[迁移计划](independent-client-migration.md)。
 
-本文维护版本相关的实现边界，系统职责和数据所有权见[系统与产品架构](../architecture/system-architecture.md)。当前插件通过 DSH 原生 Agent、Session、工具、审批和生命周期扩展能力；伙伴系统重构后，Assistant 持有伙伴时间线，并可把 Codex app-server 等外部 Agent 作为执行引擎，见[伙伴系统规划](../../dsh-plugin/partners-plan.md)。声明式元数据、服务注册、实际会话可见性与实机验收分别判断。
+本文维护版本相关的实现边界，系统职责和数据所有权见[系统与产品架构](../architecture/system-architecture.md)。当前插件通过 DSH 原生 Agent、Session、工具、审批和生命周期扩展能力；伙伴系统重构后，Assistant 持有伙伴时间线，并可把 Codex app-server 等外部 Agent 作为执行引擎，见[伙伴系统规划](../../features/partners-plan.md)。声明式元数据、服务注册、实际会话可见性与实机验收分别判断。
 
 ## 1. 包与 Profile
 
@@ -49,7 +49,7 @@ Host 插件使用 `export { name, inject, apply }`。所有直接访问的 Cordi
 
 异步业务任务应使用稳定消息 ID 投递 `Agent.followup()`，在 RC.2 中通过 `agent/inbox/spliced` 的队列移除与当前 `turn/start` 关联对应轮次，再读取该轮次的终态。`whenIdle()` 等待整个 Agent 的活动收敛，不能说明某条输入成功完成；一个工具返回也不能代表整个 Agent 任务结束。Inbox 只拒绝当前仍排队的重复消息 ID，已领取的 ID 可再次投递，跨重试幂等必须由业务层结合持久 Session 对账维护（KB-054）。
 
-Call 只经 Assistant 的 `assistantVoice` 通过 Vora 工作（[Assistant「语音委托」](../../dsh-plugin/assistant.md#语音委托)）：MOSS-Live 交来的委托是 Vora 的一条输入，与打字同样经伙伴协调层排队或引导进运行中的一轮，所以 Vora 用 DSH 还是 Codex 都可用；这一轮的最后一条回复就是委托结果。委托 ID 是幂等键，同一委托不重复执行。Call 不再读写 DSH Agent 的 Inbox、`followup`、`steer` 或自己的任务账本，产品工具的写入授权也不再经 `callTaskAuthority`：语音输入就是用户本人的输入。
+Call 只经 Assistant 的 `assistantVoice` 通过 Vora 工作（[Assistant「语音委托」](../../features/assistant.md#语音委托)）：MOSS-Live 交来的委托是 Vora 的一条输入，与打字同样经伙伴协调层排队或引导进运行中的一轮，所以 Vora 用 DSH 还是 Codex 都可用；这一轮的最后一条回复就是委托结果。委托 ID 是幂等键，同一委托不重复执行。Call 不再读写 DSH Agent 的 Inbox、`followup`、`steer` 或自己的任务账本，产品工具的写入授权也不再经 `callTaskAuthority`：语音输入就是用户本人的输入。
 
 应用播放操作保留 Call 的当前语音状态和 Vora 动作。音量优先级由 VoiceClient 的交流状态和 NativeAudio 的实际队列共同决定：聆听启用系统语音活动动态 ducking，助手播放期间强制压低其他音频，本地待机释放语音处理并保留普通输入采集；不修改用户系统或应用音量。
 
@@ -59,7 +59,7 @@ Call 由 `shell.overlay` 注册生命周期，以 Portal 挂到 document.body，
 
 配置字段可声明 `preview.path` 与 `preview.fields`，由 Hub 的通用播放器将当前草稿提交到插件自身的同源音频接口；Hub 不导入 Call 代码或读取语音凭据。试听生成和资源取消归 Call 根作用域，播放和有限缓存归设置组件。试听不进入 CallController、MainBridge 或持久账本；更换音色只改草稿，保存仍是唯一配置写入入口。
 
-普通问题的答复边界位于 Client：官方 Remote waterfall 创建 `PendingQuestion`，`uiSession.pendingInteractions` 提供每个 Session 当前可操作的 carrier。调用其 `answer` 才会结算等待中的主 Agent；新增 followup 不能回答已经阻塞的提问，也不应另建 Host answerer 与官方 Web 竞争。Call 将当前问题传给语音模型，完整答复先由原生卡片预填并展示，再结算同一个 carrier。用户明确要求提交已填内容时，由独立语音工具读取当前原生草稿并结算同一卡片；不重新排队，也不覆盖手动修正。草稿展示扩展由精确版本/SHA-256 补丁维护，生命周期和手动输入仍归原生 QuestionFlow；审批与计划审阅不进入语音提交。参见 KB-064 和 [Call 原生提问](../../dsh-plugin/dsh-call.md#任务状态播报与原生提问)。
+普通问题的答复边界位于 Client：官方 Remote waterfall 创建 `PendingQuestion`，`uiSession.pendingInteractions` 提供每个 Session 当前可操作的 carrier。调用其 `answer` 才会结算等待中的主 Agent；新增 followup 不能回答已经阻塞的提问，也不应另建 Host answerer 与官方 Web 竞争。Call 将当前问题传给语音模型，完整答复先由原生卡片预填并展示，再结算同一个 carrier。用户明确要求提交已填内容时，由独立语音工具读取当前原生草稿并结算同一卡片；不重新排队，也不覆盖手动修正。草稿展示扩展由精确版本/SHA-256 补丁维护，生命周期和手动输入仍归原生 QuestionFlow；审批与计划审阅不进入语音提交。参见 KB-064 和 [Call 原生提问](../../archive/dsh-call.md#任务状态播报与原生提问)。
 
 语音与原生问题协议在 Client 适配：模型只输出自然语言 text，Client 统一写入原生 custom 并清空 selected；问题 ID、通话身份与整批完整性仍严格校验。不能要求口语逐字匹配 option label，或把原生 selected/custom 的互斥规则转嫁给语音模型。序号和简称由模型基于原问题理解，标点及补充说明保留为用户文本；手动选项交互继续使用原生规则。
 
@@ -185,7 +185,7 @@ Assistant 的规则正文支持热更新，但每次必须整体匹配已加载�
 
 插件只依赖官方包的公开接口运行，默认配置没有源码补丁与 Desktop `runtime-overrides`（partners-plan §10.1）。聊天、排队、审批、提问与停止由伙伴界面自己实现；伙伴会话的输入队列与失败恢复归伙伴协调层（`packages/dsh-assistant/core/engine/conductor.js`）；伙伴记忆在伙伴目录，不依赖 OpenViking；旧主会话已一次性迁入插件消息库，官方会话格式读不了的旧日志不影响其他会话（KB-229）。插件 RPC 通过 `connection.register(owner, channel, handler)` 用插件自己的 Context 注册，Web 与 Desktop 都不需要改 Connection（KB-228）。
 
-图片准入以提交为边界，DSH 附件服务校验并持久化图片；伙伴发送图片前先经引擎暂存，`dsh-vision` 已移除。详见[图片输入](../../dsh-plugin/image-input.md)。
+图片准入以提交为边界，DSH 附件服务校验并持久化图片；伙伴发送图片前先经引擎暂存，`dsh-vision` 已移除。详见[图片输入](../../features/image-input.md)。
 
 `scripts/check-desktop-runtime.mjs` 用官方应用的 Electron 运行时在全新临时 Home 引导 Desktop Profile，核对 Profile 没有覆盖目录、官方包都解析到应用内部、全部插件启动，并在官方 Agent 循环上验证 Vora 队列的停止与恢复。
 
@@ -206,4 +206,4 @@ Assistant 的规则正文支持热更新，但每次必须整体匹配已加载�
 
 资讯热点属于产品层，SQLite 与任务调度随插件 Host 生命周期运行，Client 只经 `/dsh-news` RPC 访问业务层。页面关闭不会停采集；停用取消当前执行并保留任务和响应回执，重启复用已保存响应。模型任务不进入 Main 的收件箱或聊天历史。
 
-`assistantMain.modelRoute()` 只用于取得 Vora 的模型，不打开她的会话；每次请求通过 `ctx.llm.prepareCall()` 固定模型与推理配置。自定义连接使用官方适配器并按连接版本注册独立路由，防止异步阶段间切换连接污染在途调用；密钥仅在 Host 私有配置及适配器闭包中。详情与验收范围见[资讯热点](../../dsh-plugin/news.md)。
+`assistantMain.modelRoute()` 只用于取得 Vora 的模型，不打开她的会话；每次请求通过 `ctx.llm.prepareCall()` 固定模型与推理配置。自定义连接使用官方适配器并按连接版本注册独立路由，防止异步阶段间切换连接污染在途调用；密钥仅在 Host 私有配置及适配器闭包中。详情与验收范围见[资讯热点](../../archive/news.md)。

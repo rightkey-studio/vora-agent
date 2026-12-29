@@ -30,7 +30,7 @@ export function assertOfficialProfile(profile, repository) {
   if (fs.existsSync(join(profile, 'runtime-overrides'))) throw Error(`Desktop profile has runtime overrides: ${join(profile, 'runtime-overrides')}`)
   const dependencies = JSON.parse(fs.readFileSync(join(profile, 'package.json'), 'utf8')).dependencies ?? {}
   for (const [name, spec] of Object.entries(dependencies)) {
-    if (!name.startsWith('@dsh-plugins/')) throw Error(`Desktop profile overrides an official package: ${name}`)
+    if (!/^@(?:vora|dsh-plugins)\//u.test(name)) throw Error(`Desktop profile overrides an official package: ${name}`)
     if (spec !== 'link:' + join(repository, 'packages', name.split('/')[1])) throw Error(`Desktop profile links ${name} outside the repository: ${spec}`)
   }
 }

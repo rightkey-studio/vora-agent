@@ -52,9 +52,9 @@
 
 用户 2026-12-06 定：登录页的样子照 Cindy 做（用户原话是「照着 3D 做」，按语音转写理解为 Cindy，待用户确认）。登录门槛放在新建的「Vora 连接」包里。**这一阶段只改 Agent 本身，不动 micro-service**：idp 第一方客户端和账户接口以后再做，登录先用模拟的状态把界面和流程做出来。
 
-**进度（2026-12-06）**：`packages/dsh-vora` 已建，做的是模拟登录，没有提交；做法和还没做的见 [Vora 连接](vora.md)。登录页现在是 Vora 标志加一个「登录 Vora」按钮，2026-12-07 已照 Cindy 把启动和登录做成同一个入口舞台（金属标志加一块面板，内容原位切换），删掉了 dsh-theme 的 EVA 开机动画，未提交；用户定了具体登录方案待定，所以登录面板只放和登录方式无关的部分，见 [Vora 连接 · 入口舞台](vora.md#入口舞台)。
+**进度（2026-12-06）**：`packages/dsh-vora` 已建，做的是模拟登录，没有提交；做法和还没做的见 [Vora 连接](../features/vora.md)。登录页现在是 Vora 标志加一个「登录 Vora」按钮，2026-12-07 已照 Cindy 把启动和登录做成同一个入口舞台（金属标志加一块面板，内容原位切换），删掉了 dsh-theme 的 EVA 开机动画，未提交；用户定了具体登录方案待定，所以登录面板只放和登录方式无关的部分，见 [Vora 连接 · 入口舞台](../features/vora.md#入口舞台)。
 
-**挡住整个界面已在 Web 上验证可行**（[KB-262](../Knowledge/development/knowledge-base.md#kb-262登录门槛用-body-级遮罩加捕获阶段拦截不能写-rootinert)）：两条路要合起来用，`webserver/index-inject` 负责首帧，Client 插件负责接管和退出后重新遮挡；不能写 `#root.inert`。还没验证的有 Desktop 上的效果。官方「内测声明」「添加 API Key」两个引导框已经替换（2026-12-06，用户选照 Cindy 做卡片），见 [Vora 连接](vora.md)。
+**挡住整个界面已在 Web 上验证可行**（[KB-262](../Knowledge/development/knowledge-base.md#kb-262登录门槛用-body-级遮罩加捕获阶段拦截不能写-rootinert)）：两条路要合起来用，`webserver/index-inject` 负责首帧，Client 插件负责接管和退出后重新遮挡；不能写 `#root.inert`。还没验证的有 Desktop 上的效果。官方「内测声明」「添加 API Key」两个引导框已经替换（2026-12-06，用户选照 Cindy 做卡片），见 [Vora 连接](../features/vora.md)。
 
 ### 2.3 外壳排版
 
@@ -66,11 +66,11 @@
 | 左下角「设置」→ Vora 登录用户（已改） | 官方 `@deepseek-ai/dsh-client-ui-settings-general` 的 `settings.launcher` | dsh-vora 以 priority -1 占这个座位，换掉 DeepSeek 账户菜单（[KB-266](../Knowledge/development/knowledge-base.md#kb-266侧栏底部账户位是-settingslauncher-单占位换掉它不影响模型页的-deepseek-登录)） |
 | 导航里的「常用」插件（已改，见下） | `dsh-assistant` 的 `dsh/ui/app-nav.js` | 各产品插件通过 Cordis 服务 `assistantApps.register({ id, label, order, placement, icon, component })` 注册，例如 `dsh-workbench`、`dsh-content` 的 `dsh/client.source.js` |
 
-官方包的源码在 `~/.dsh/profiles/web/node_modules/@deepseek-ai/` 下（链接到当前 runtime）。**槽位替换已经做进 dsh-theme 和 dsh-vora**（[KB-261](../Knowledge/development/knowledge-base.md#kb-261换掉侧栏品牌不用卸官方包用更低的-priority-盖住单占位槽位)）：用 `priority: -1` 注册就能盖住官方品牌，在任何构建档里都只显示 Vora；用户行放在 `sidebar.footer.action`，显示在设置上方。会话首屏的鱼（`conversation.hero.brand.mark`）也换了（[主题 · 品牌位](theme.md#品牌位)）。首屏标题、「预览版」徽标和浏览器标签页标题仍是官方的。
+官方包的源码在 `~/.dsh/profiles/web/node_modules/@deepseek-ai/` 下（链接到当前 runtime）。**槽位替换已经做进 dsh-theme 和 dsh-vora**（[KB-261](../Knowledge/development/knowledge-base.md#kb-261换掉侧栏品牌不用卸官方包用更低的-priority-盖住单占位槽位)）：用 `priority: -1` 注册就能盖住官方品牌，在任何构建档里都只显示 Vora；用户行放在 `sidebar.footer.action`，显示在设置上方。会话首屏的鱼（`conversation.hero.brand.mark`）也换了（[主题 · 品牌位](../features/theme.md#品牌位)）。首屏标题、「预览版」徽标和浏览器标签页标题仍是官方的。
 
-「常用」导航：**已按方案 B 做完**（2026-12-06 用户从三版草稿里选定，未提交）。产品照 Cindy 做成一级行（2026-12-07 起与「新对话」、官方面板排成同一组），其余收进「更多」，「自定义导航」可勾选和拖动排序；「HiEva」分组改叫「伙伴」，排在产品下面。规则见 [DESIGN §7.1](../../DESIGN.md#71-左侧主导航)，实现与存储见 [Assistant](assistant.md)。没做的：Cindy 给新装插件在「更多」里打的「新」标记；伙伴面板标签、Eva 等内部名称里的 HiEva 仍留到第 ⑦ 回合改。
+「常用」导航：**已按方案 B 做完**（2026-12-06 用户从三版草稿里选定，未提交）。产品照 Cindy 做成一级行（2026-12-07 起与「新对话」、官方面板排成同一组），其余收进「更多」，「自定义导航」可勾选和拖动排序；「HiEva」分组改叫「伙伴」，排在产品下面。规则见 [DESIGN §7.1](../../DESIGN.md#71-左侧主导航)，实现与存储见 [Assistant](../features/assistant.md)。没做的：Cindy 给新装插件在「更多」里打的「新」标记；伙伴面板标签、Eva 等内部名称里的 HiEva 仍留到第 ⑦ 回合改。
 
-外壳与统一输入框：**已按定稿做完**（2026-12-08，设计稿 `output/design/shell-composer/`，未提交）。窗口是一块外壳面，会话与页面装在 16px 圆角的内嵌面板里；侧栏不放字标，标志和问候语只在新对话首屏；「新对话」是带真实 `⌘N` 键帽的凸起按钮；选中改为中性 ink 9%，雾蓝只留给开关、复选框、进度、链接和未读点；账户胶囊读真实余额和更新日志；字体随包。新对话首屏是头像加完整字标、与输入框一起居中（2026-12-08 照 Cindy 改），输入框顶部是工作区、Agent 预设、分支的上下文行，分支可切换；伙伴输入框与它同规格。规则见 [DESIGN §6.2、§7](../../DESIGN.md#7-布局)，实现见[主题](theme.md#外壳)和 [Assistant](assistant.md)。没做的：项目对话顶带上的「项目 / 会话标题」面包屑（mock 实例没有模型，进不了进行中的会话，无法验证；会话头也没有放分支的槽位）；「本机」胶囊；右侧文件栏还没装进面板；伙伴头像还是占位图。
+外壳与统一输入框：**已按定稿做完**（2026-12-08，设计稿 `output/design/shell-composer/`，未提交）。窗口是一块外壳面，会话与页面装在 16px 圆角的内嵌面板里；侧栏不放字标，标志和问候语只在新对话首屏；「新对话」是带真实 `⌘N` 键帽的凸起按钮；选中改为中性 ink 9%，雾蓝只留给开关、复选框、进度、链接和未读点；账户胶囊读真实余额和更新日志；字体随包。新对话首屏是头像加完整字标、与输入框一起居中（2026-12-08 照 Cindy 改），输入框顶部是工作区、Agent 预设、分支的上下文行，分支可切换；伙伴输入框与它同规格。规则见 [DESIGN §6.2、§7](../../DESIGN.md#7-布局)，实现见[主题](../features/theme.md#外壳)和 [Assistant](../features/assistant.md)。没做的：项目对话顶带上的「项目 / 会话标题」面包屑（mock 实例没有模型，进不了进行中的会话，无法验证；会话头也没有放分支的槽位）；「本机」胶囊；右侧文件栏还没装进面板；伙伴头像还是占位图。
 
 ## 3. 本机运行与检查
 

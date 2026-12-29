@@ -25,7 +25,7 @@ Vora Agent 以 Vora 账号为主，也可以暂不登录（[系统架构 §2.1](
 
 | 部分 | 文件 | 职责 |
 | --- | --- | --- |
-| Host 会话 | `dsh/session.js` | 登录状态唯一的真源，存在 `$DSH_PLUGINS_HOME/vora/session.json`（格式 2，含令牌和余额）。目录权限 0700，文件 0600，写入用临时文件加重命名保证原子性。坏文件、版本不对或者其他登录方式留下的记录，一律按未登录处理。到期前 1 分钟刷新令牌（并发只刷一次），`accessToken()` 给 Host 里要调 Vora 的代码用。浏览器登录在后台等，读会话时报告 `waiting` 或 `failure`。 |
+| Host 会话 | `dsh/session.js` | 登录状态唯一的真源，存在 `~/.vora-agent/data/vora/session.json`（格式 2，含令牌和余额）。目录权限 0700，文件 0600，写入用临时文件加重命名保证原子性。坏文件、版本不对或者其他登录方式留下的记录，一律按未登录处理。到期前 1 分钟刷新令牌（并发只刷一次），`accessToken()` 给 Host 里要调 Vora 的代码用。浏览器登录在后台等，读会话时报告 `waiting` 或 `failure`。 |
 | Vora 登录 | `dsh/vora-provider.js` | 应用内验证码（`/api/v1/auth/email-code/client-token`）和浏览器登录（PKCE + 127.0.0.1 随机端口回环，10 分钟超时，核对 `state` 和 `iss`）；读登录方式、账户和余额；刷新与吊销。 |
 | 本机标识 | `dsh/device.js` | 随机设备 id 存在 `vora/device.json`，退出不删，再登录还是同一行；设备名在 macOS 上取「电脑名称」。 |
 | 配置 | `dsh/config.js` | `DSH_VORA_ORIGIN`：连哪个 Vora，默认 `https://vora.rightkey.studio`，本机联调设 `http://127.0.0.1:5392`；只接受 https 或本机 http。`DSH_VORA_PROVIDER=mock` 换成离线的模拟登录（任意验证码都能登录，不连 Vora，登录页写明「模拟登录」）。 |

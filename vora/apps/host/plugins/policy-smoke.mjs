@@ -12,7 +12,7 @@ const manifest = JSON.parse(readFileSync(join(root, 'profile/package.json')))
 using temp = mkdtempDisposableSync(join(tmpdir(), 'vora-extension-'))
 const dir = realpathSync.native(temp.path)
 const file = join(dir, 'package.json')
-const name = '@dsh-plugins/example'
+const name = '@vora/example'
 const folder = join(dir, 'node_modules', name)
 const base = manifest.dsh.profile.bundles
 const save = profile => writeFileSync(file, JSON.stringify(profile))
@@ -37,9 +37,9 @@ writeFileSync(packageFile, JSON.stringify({ ...pkg, exports: { ...pkg.exports, '
 assert.throws(() => snapshot(folder, manifest), { reason: 'ui' })
 writeFileSync(packageFile, JSON.stringify(pkg))
 writeFileSync(entry, 'export function apply() {}')
-writeFileSync(patch, '[{"insert":[{"id":"example","name":"@dsh-plugins/another"}]}]')
+writeFileSync(patch, '[{"insert":[{"id":"example","name":"@vora/another"}]}]')
 assert.throws(() => snapshot(folder, manifest), { reason: 'manifest' })
-writeFileSync(patch, '[{"insert":[{"id":"example","name":"@dsh-plugins/example"}]}]')
+writeFileSync(patch, '[{"insert":[{"id":"example","name":"@vora/example"}]}]')
 const allowed = snapshot(folder, manifest).approval
 assert.deepEqual([allowed.id, allowed.version], ['example', '1.0.0'])
 save({ dsh: { profile: { bundles: [...base, name] } }, dependencies: { [name]: pkg.version },

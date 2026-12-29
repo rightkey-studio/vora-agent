@@ -180,7 +180,7 @@ Host 在线要求电脑开机、未休眠、网络可用、DSH Host 及相关插
 | Eva 角色 | [skins.js](../../packages/dsh-call/visual/skins.js)、[model-manifest.js](../../packages/dsh-call/visual/model-manifest.js)、[renderer.source.js](../../packages/dsh-call/visual/renderer.source.js)、[animation.js](../../packages/dsh-call/visual/animation.js) | 资源格式、渲染与动作逻辑、角色参数、主题语义 | 移动构图、触控、性能分级、本地资源解析、Android 播放电平桥接 |
 | Eva 配置 | [presentation-store.js](../../packages/dsh-call/dsh/presentation-store.js)、[visual/index.js](../../packages/dsh-call/visual/index.js) | 角色配置版本、资源校验规则 | 云端资源发布、分页增量历史、设备本地布局、受限附件服务 |
 | Eva 桌面呈现 | [presentation-remote.js](../../packages/dsh-call/dsh/presentation-remote.js)、[visual-service.js](../../packages/dsh-call/dsh/visual-service.js)、[Companion.swift](../../packages/dsh-call/companion/native/Companion.swift) | `dshCallVisual` 的状态语义和视觉生命周期边界 | 新移动状态适配；桌面 Toolbar、Cordis 注入、窗口位置、Swift 窗口管理继续用于桌面 |
-| Assistant | [index.js](../../packages/dsh-assistant/dsh/index.js)、[说明](assistant.md) | 唯一身份、已有主会话解析、队列与 DSH 会话关系 | 仅绑定主会话的消息投递、历史及 PendingInteraction 窄服务 |
+| Assistant | [index.js](../../packages/dsh-assistant/dsh/index.js)、[说明](../features/assistant.md) | 唯一身份、已有主会话解析、队列与 DSH 会话关系 | 仅绑定主会话的消息投递、历史及 PendingInteraction 窄服务 |
 
 Eva 当前属于 `dsh-call` 包内的角色与窗口模块。方案不创建第二个人格或业务执行 Agent。`dshCallVisual` 是进程内 Client 契约；Android 通过移动协议接收对应状态，不能直接调用 Cordis 对象。
 
@@ -504,7 +504,7 @@ apps/eva-android/                 Android APP、原生音频与角色容器
 packages/dsh-remote/              本机连接器与设备授权
 packages/dsh-call/                通话协调、媒体组件与 Eva 资源输出
 packages/dsh-assistant/           已有主会话和原生交互适配
-docs/dsh-plugin/eva-mobile-plan.md  本方案
+docs/archive/eva-mobile-plan.md  本方案
 ```
 
 Android、闭源云服务和 DSH 插件分别发布，协议独立版本化。中转源码、构建和部署材料放私有仓库。公开插件仓库维护可公开契约与客户端接口，各插件维持自包含规则。第三方依赖使用固定版本、来源记录、许可证及构建哈希。

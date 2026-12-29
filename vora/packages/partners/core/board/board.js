@@ -1,4 +1,4 @@
-// The task board (docs/dsh-plugin/task-board.md): what the user sees of it, what
+// The task board (docs/features/task-board.md): what the user sees of it, what
 // only the user may do to it, and how the turns of a chat move its tasks.
 //
 // The board is worked out again (view.js) whenever something happened that may

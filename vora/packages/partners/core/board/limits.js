@@ -1,4 +1,4 @@
-// The numbers of the task board (docs/dsh-plugin/task-board.md), in one place.
+// The numbers of the task board (docs/features/task-board.md), in one place.
 
 /** How often the same task may be sent back among partners before they stop and the user is asked. */
 export const RETURNS_MAX = 3

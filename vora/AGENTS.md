@@ -26,22 +26,22 @@
 
 当这些规则与其他更通用的沟通、格式或工程建议冲突时，以这些规则为准；但不得覆盖更高优先级的安全要求和用户明确指令。
 
-# DSH 插件项目规范
+# Vora Agent 项目规范
 
-系统定位、职责分层与数据所有权以 [docs/Knowledge/architecture/system-architecture.md](docs/Knowledge/architecture/system-architecture.md) 为唯一真源；实现规范以 [docs/Knowledge/standards/conventions.md](docs/Knowledge/standards/conventions.md) 和 [DSH 技术架构](docs/Knowledge/development/architecture.md) 为准。产品定位为 Vora 的本地 Agent（Vora Agent），视觉与交互规则以 [DESIGN.md](DESIGN.md) 为准。DSH 是插件宿主与默认执行引擎，伙伴系统按[伙伴系统规划](docs/dsh-plugin/partners-plan.md)可接入外部 Agent 引擎；Assistant 组织伙伴身份、长期记忆和长期会话，语音与角色属于交互层，控制能力面向获授权的 DSH 会话。产品按能否独立使用、职责与数据归属划分，不机械地按功能拆包；各管自己的数据，由主会话按用户需求分别调用业务契约。遵循已明确的目标边界，区分目标与实际拆分进度；不因独立插件而要求独立 Agent，不擅自扩展拆分、合并或开发优先级。
+系统定位、职责分层与数据所有权以 [docs/Knowledge/architecture/system-architecture.md](docs/Knowledge/architecture/system-architecture.md) 为唯一真源；实现规范以[工程约定](docs/Knowledge/standards/conventions.md)和 [DSH 技术架构](docs/Knowledge/development/architecture.md) 为准。产品定位为 Vora 的本地 Agent（Vora Agent），视觉与交互规则以 [DESIGN.md](DESIGN.md) 为准。界面、账号、伙伴和各个产品都是 Vora 自己的模块（`apps/`、`packages/`，包名 `@vora/`），不做成 DSH 插件；DSH 只是默认的执行引擎，伙伴系统按[伙伴系统规划](docs/features/partners-plan.md)还可以接入其他 Agent 引擎。用户数据都在 `~/.vora-agent/data`，位置只由 [packages/data-home](packages/data-home/README.md) 决定。产品按能否独立使用、职责与数据归属划分，不机械地按功能拆包；各管自己的数据，由伙伴按用户需求分别调用业务契约。遵循已明确的目标边界，区分目标与实际进度，不擅自扩展拆分、合并或开发优先级。
 
 文档须区分设计约束、当前源码事实和演进方向；注册能力不代表实机验收，聊天历史保留不代表长期记忆全链路已实现。根 README 只维护入口，产品决策写系统架构，技术细节写对应实现文档，技能引用真源而不复制架构。纯文档任务核验链接、Mermaid、术语、版本和事实边界，不因此启动服务、操作设备或修改业务代码。
 
-独立客户端的应用和页面统一使用 `packages/ui`、`packages/icons`、`packages/design-tokens` 和 `packages/plugin-sdk`。这些私有包由 Vora 构建工具一起编译。独立客户端禁止依赖官方客户端、插件私有界面、宿主样式和模块加载器。每个页面沿用原版 Vora Agent 视觉与交互。优先迁移已有自研实现。按[截图验收规则](docs/Knowledge/development/independent-client-migration.md#页面截图验收)保存证据。
+独立客户端的应用和页面统一使用 `packages/ui`、`packages/icons`、`packages/design-tokens` 和 `packages/plugin-sdk`。这些私有包由 Vora 构建工具一起编译。独立客户端禁止依赖官方客户端、宿主样式和模块加载器。按[截图验收规则](docs/Knowledge/development/independent-client-migration.md#页面截图验收)保存证据。
 
-旧版插件的 Web Client 禁止渲染系统原生 `<select>`，也禁止自行实现 Select 的键盘、焦点和浮层定位逻辑。每个插件必须在自己的包内维护基于 Radix UI、Base UI 等成熟无障碍 primitive 的 Select 包装与样式，不因 UI 复用引入跨插件 import；组件至少支持受控值、禁用态、键盘导航、Esc/点击外部关闭、正确的 `combobox`/`listbox` 语义、Portal 定位与 DSH 主题变量。`npm run check` 必须拒绝新增原生 Select 和手写 Select 交互内核。
+界面禁止渲染系统原生 `<select>`，也禁止自行实现下拉的键盘、焦点和浮层定位逻辑，统一用 `packages/ui` 的组件。
 
-Vora Agent 同时发布 macOS 与 Windows，所有插件和共用脚本必须遵循 [macOS 与 Windows 兼容规则](docs/Knowledge/standards/conventions.md#macos-与-windows-兼容)。改动涉及文件路径、链接、改名删除、子进程、解包、代理、窗口设置或标题栏与侧栏折叠这类窗口外壳布局时，动手前先读该节，并主动提示另一平台的风险；没有在 Windows 实机验证的，交付时明确说明。新发现的平台问题，诊断写进知识库，通用做法补进该节。
+Vora Agent 同时发布 macOS 与 Windows，所有模块和共用脚本必须遵循 [macOS 与 Windows 兼容规则](docs/Knowledge/standards/conventions.md#macos-与-windows-兼容)。改动涉及文件路径、链接、改名删除、子进程、解包、代理、窗口设置或标题栏与侧栏折叠这类窗口外壳布局时，动手前先读该节，并主动提示另一平台的风险；没有在 Windows 实机验证的，交付时明确说明。新发现的平台问题，诊断写进知识库，通用做法补进该节。
 
-每个 DSH 插件任务完成前必须执行“学习审计”。发现已验证、可复用且无法直接从代码获得的新 API 契约、BUG 根因、失败方案或回归验证时，在同一任务更新 `docs/Knowledge/development/knowledge-base.md` 及相关架构/流程文档；开发 Agent 应在任务内主动判断验收报告、诊断结果和失败尝试中哪些结论值得沉淀，核验后直接更新对应真源；不自动归档或批量复制报告，没有新知识时不制造记录。调研只保留在 `references/research/`，正式文档必须独立表达已采纳的结论，不要求继续阅读调研；`output/` 与 `.playwright-cli/` 是本地产物。不得沉淀猜测、密钥、会话 ID、临时路径或一次性日志。
+每个开发任务完成前必须执行“学习审计”。发现已验证、可复用且无法直接从代码获得的新 API 契约、BUG 根因、失败方案或回归验证时，在同一任务更新 `docs/Knowledge/development/knowledge-base.md` 及相关架构/流程文档；开发 Agent 应在任务内主动判断验收报告、诊断结果和失败尝试中哪些结论值得沉淀，核验后直接更新对应真源；不自动归档或批量复制报告，没有新知识时不制造记录。调研只保留在 `references/research/`，正式文档必须独立表达已采纳的结论，不要求继续阅读调研；`output/` 与 `.playwright-cli/` 是本地产物。不得沉淀猜测、密钥、会话 ID、临时路径或一次性日志。
 
-新增或修改模型上下文必须遵循 [上下文模块开发规范](docs/Knowledge/standards/context-modules.md)。可编辑默认规则只在所属插件的 `prompts/rules.json` 登记，设置字段由构建生成；稳定 ID、显示分类、类型与注入 slot 分开。禁止按业务名称新增散落的拼接分支，禁止手改生成的 `contextRule` 字段；新增位置须提供发送适配器和对应预览。执行 `npm run build:clients`、`npm run check:context` 及相关完整检查，验证默认/覆盖、目标位置和失败边界。
+新增或修改模型上下文必须遵循 [上下文模块开发规范](docs/Knowledge/standards/context-modules.md)。可编辑默认规则只在所属包的 `prompts/rules.json` 登记，设置字段由构建生成；稳定 ID、显示分类、类型与注入 slot 分开。禁止按业务名称新增散落的拼接分支，禁止手改生成的 `contextRule` 字段；新增位置须提供发送适配器和对应预览。执行 `npm run build:clients`、`npm run check:context` 及相关完整检查，验证默认/覆盖、目标位置和失败边界。
 
 # Vora Agent 仓库
 
-本目录是 Vora Agent 仓库里的插件工作区，文中路径都相对 `vora/`。仓库其余部分是 DeepSeek Harness 上游代码：对上游文件的改动只能是换品牌所必需的最小改动，加 `VORA-PATCH(<id>)` 标记并登记在 [UPSTREAM_CHANGES.md](UPSTREAM_CHANGES.md)，`node vora/scripts/check-upstream-changes.mjs` 必须通过。产品版本与所基于的上游 tag 在 `release.json`；发版按[发布手册](docs/release.md)，跟进上游见[跟进上游](docs/upstream-sync.md)。
+本目录是 Vora Agent 仓库里的产品工作区，文中路径都相对 `vora/`。仓库其余部分是 DeepSeek Harness 上游代码：对上游文件的改动只能是换品牌所必需的最小改动，加 `VORA-PATCH(<id>)` 标记并登记在 [UPSTREAM_CHANGES.md](UPSTREAM_CHANGES.md)，`node vora/scripts/check-upstream-changes.mjs` 必须通过。产品版本与所基于的上游 tag 在 `release.json`；发版按[发布手册](docs/release.md)，跟进上游见[跟进上游](docs/upstream-sync.md)。

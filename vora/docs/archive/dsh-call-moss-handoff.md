@@ -4,7 +4,7 @@
 
 ## 1. 一句话现状
 
-云端语音线路已从豆包换成 MOSS-Live，2026-11-22 合入主干。对话、打断、安静、结束对话在桌面应用里实测可用；语音委托与近期对话已经接上 Eva（[Assistant「语音委托」](assistant.md#语音委托)），只在模拟服务与脚本引擎上验证过，还没在真机上跑。本地语音线路冻结，按键线路与手机端仍不可用。
+云端语音线路已从豆包换成 MOSS-Live，2026-11-22 合入主干。对话、打断、安静、结束对话在桌面应用里实测可用；语音委托与近期对话已经接上 Eva（[Assistant「语音委托」](../features/assistant.md#语音委托)），只在模拟服务与脚本引擎上验证过，还没在真机上跑。本地语音线路冻结，按键线路与手机端仍不可用。
 
 ## 2. 东西在哪
 
@@ -52,7 +52,7 @@ packages/dsh-call/
 
 ### 4.1 语音委托与 Eva 的上下文（已接上，待真机验证）
 
-做法见 [Assistant「语音委托」](assistant.md#语音委托)：委托排队、每件各自播报，通话记录写进 Eva 的时间线并随她下一条输入带给模型，45 秒报一次还在处理、10 分钟转为结果留在聊天里。真机上要确认的：
+做法见 [Assistant「语音委托」](../features/assistant.md#语音委托)：委托排队、每件各自播报，通话记录写进 Eva 的时间线并随她下一条输入带给模型，45 秒报一次还在处理、10 分钟转为结果留在聊天里。真机上要确认的：
 
 - 模型是否稳定地把查询、修改类请求交给后台，而不是自己答（探针里 8 次漏了 1 次）；承接语是否自然、不提「后台」「主会话」；叫停时是否调用 `cancel_task`，而不是再交一件「停止任务」。
 - 结果回来时，该完整念的（数字、名单、步骤）是否完整念，冗长的是否改成口语；用户正在说话时结果会不会插进来。
@@ -86,7 +86,7 @@ packages/dsh-call/
 
 ### 4.5 文档与收尾
 
-- `docs/dsh-plugin/dsh-call.md`、`dsh-call-capabilities.md`、`dsh-call-local-plan.md`、`eva-mobile-plan.md`、`ai-passport-remote.md`、`system-architecture.md` 第 3 节等仍在描述豆包双线路和旧控制器，其中 4 份还引用着已删除的检查脚本。分支上只同步了 `context-modules.md` 和包内 README。
+- `docs/archive/dsh-call.md`、`dsh-call-capabilities.md`、`dsh-call-local-plan.md`、`eva-mobile-plan.md`、`ai-passport-remote.md`、`system-architecture.md` 第 3 节等仍在描述豆包双线路和旧控制器，其中 4 份还引用着已删除的检查脚本。分支上只同步了 `context-modules.md` 和包内 README。
 - 两条经验还没写进知识库：`assistantMain.resolveExisting()` 只在 Eva 用 DSH 引擎时可用，只需要身份资料的插件不该依赖它；在嵌套 worktree 里构建，产物里的依赖路径注释会和主仓库不同。
 - `packages/dsh-call/dsh/client.js` 是在 worktree 里构建的，带着上面说的路径差异。合并回主干后必须重新执行 `npm run build:clients`，否则「构建产物一致性」检查不过。在 worktree 里这项检查本来就跑不过。
 - `dsh-hub` 里通用的「下拉选项试听」能力还在，现在没有任何插件使用。

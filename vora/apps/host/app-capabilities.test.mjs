@@ -48,7 +48,7 @@ test('hub() shows shipped rules and installed plugins, hides secrets and rejects
     else process.env.VORA_DATA_HOME = previous
     rmSync(root, { recursive: true, force: true })
   })
-  const name = '@dsh-plugins/sample'
+  const name = '@vora/sample'
   const pkg = join(root, 'profile', 'node_modules', name)
   mkdirSync(pkg, { recursive: true })
   writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name, exports: { './package.json': './package.json' },

@@ -9,7 +9,7 @@ import { loadApprovedUpstream } from '../upgrade/lock.mjs'
 export const preinstalled = []
 
 const base = '@deepseek-ai/dsh-base'
-const host = '@dsh-plugins/vora-host'
+const host = '@vora/host'
 const hostVersion = '1.0.0'
 const defaultSource = resolve(import.meta.dirname, '../../../packages/bundle')
 const read = path => readFileSync(path, 'utf8').replaceAll('\r\n', '\n')

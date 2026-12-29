@@ -28,7 +28,7 @@ function install({ theme, lang, wide }) {
   const drafts = new Map()
   const values = {
     'appearance/state': { plugin: { id: 'theme', enabled: true, revision: 'test', config: {} }, uploads: [] },
-    'plugins/list': { plugins: ['news', 'content'].map(id => ({ moduleName: '@dsh-plugins/dsh-' + id, enabled: true, fiberPhase: 'active' })) },
+    'plugins/list': { plugins: ['news', 'content'].map(id => ({ moduleName: '@vora/dsh-' + id, enabled: true, fiberPhase: 'active' })) },
     'plugins/catalog': { plugins: [], extensions: [], builtins: [] },
     'content/social/status': { ok: true, value: [
       { platform: 'douyin', state: 'disconnected', hasSavedSession: false },

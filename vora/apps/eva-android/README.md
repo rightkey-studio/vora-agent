@@ -1,6 +1,6 @@
 # Eva Android
 
-原生 Kotlin / Compose 应用。当前源码包含扫码配对、设备密钥、加密记录、WSS、原生 WebRTC 音频、Eva 角色渲染、主会话委托、断线重连及双向撤销。完整任务边界见[开发计划](../../docs/dsh-plugin/eva-mobile-delivery-plan.md)。
+原生 Kotlin / Compose 应用。当前源码包含扫码配对、设备密钥、加密记录、WSS、原生 WebRTC 音频、Eva 角色渲染、主会话委托、断线重连及双向撤销。完整任务边界见[开发计划](../../docs/archive/eva-mobile-delivery-plan.md)。
 
 ## 公网安装包
 
@@ -72,7 +72,7 @@ Android 仪器测试通过二维码解码库处理 DSH 签发的链接。摄像�
 
 2026-10-13：Android 36 模拟器已完成角色文件校验和实际渲染、原生麦克风上行、播放采样驱动嘴型、任务进入真实 DSH Main、打断播报、停止后重新开始、通话断线清理、重新连接及撤销后媒体清理。普通回归使用确定的测试 Provider，覆盖隔离 Main 缺少模型时的错误回传。真实服务用例另已通过识别、主会话计算与文件执行、结果回传和实际播放。
 
-媒体使用服务签发的 ICE 配置，支持直接连接和 TURN UDP/TCP 转发。语音和角色资源通过 WebRTC 传输，凭据续期会重新协商并保留当前 Call。WSS 负责认证、签名协商和状态。应用显示“已连接电脑”只表示当前认证链路有效。角色加载和语音接通分别显示自身结果。断线后自动恢复角色，重新开启麦克风需要点击开始对话。详细安全与接口契约见 [本地语音与角色连接](../../docs/dsh-plugin/eva-mobile-local.md)。
+媒体使用服务签发的 ICE 配置，支持直接连接和 TURN UDP/TCP 转发。语音和角色资源通过 WebRTC 传输，凭据续期会重新协商并保留当前 Call。WSS 负责认证、签名协商和状态。应用显示“已连接电脑”只表示当前认证链路有效。角色加载和语音接通分别显示自身结果。断线后自动恢复角色，重新开启麦克风需要点击开始对话。详细安全与接口契约见 [本地语音与角色连接](../../docs/archive/eva-mobile-local.md)。
 
 ## 真实 Call 与 Main 联调
 
@@ -117,7 +117,7 @@ node scripts/inject-emulator-speech.mjs \
 
 ## 公网真实服务验证
 
-2026-10-13：公网 `LiveVoiceFlowTest` 通过，耗时 147.884 秒。测试使用实际 Desktop Profile 和既有 Main，完成二维码解码配对、角色连接、强制 TURN TCP 双端 relay、真实语音识别、Main 新建及读回计算文件、手机结果播放、强制断线自动恢复及撤销后拒绝连接。完整范围见[公网真实服务验收](../../docs/dsh-plugin/eva-mobile-local.md#公网真实服务验收)。
+2026-10-13：公网 `LiveVoiceFlowTest` 通过，耗时 147.884 秒。测试使用实际 Desktop Profile 和既有 Main，完成二维码解码配对、角色连接、强制 TURN TCP 双端 relay、真实语音识别、Main 新建及读回计算文件、手机结果播放、强制断线自动恢复及撤销后拒绝连接。完整范围见[公网真实服务验收](../../docs/archive/eva-mobile-local.md#公网真实服务验收)。
 
 公开 origin 的测试参数为 `live=true`、`public=true`。`bridgeToken` 指定仅供本机测试控制的随机认证令牌，测试 APK 通过 ADB 回环端口 18946 取得邀请及观测结果。该通道不传输产品配对请求、WSS 信令或媒体，且不降低可安装应用的 TLS 策略。实际控制宿主需绑定当前用户的 Desktop Profile，并实现本地测试操作 `invite`、`media`、`disconnect`、`revoke`；不得部署至公网中转。
 
@@ -135,4 +135,4 @@ node scripts/inject-emulator-speech.mjs \
 
 `PassportSetupTest` 验证配网页面重复打开、退出、重新创建，以及暂停和恢复。Android 36 模拟器共三项页面回归通过。debug 构建、release 压缩构建和 `lintDebug` 通过。蓝牙扫描、Security 2 握手、错误密码和实际 Wi-Fi 连接仍需手机与板子联合验收。
 
-依赖来源和本地修改见 [provisioning 模块](provisioning/README.md)。完整组件职责、故障恢复和发布步骤见 [Passport 接入](../../docs/dsh-plugin/ai-passport-remote.md)。此更新尚未发布至官网下载地址。
+依赖来源和本地修改见 [provisioning 模块](provisioning/README.md)。完整组件职责、故障恢复和发布步骤见 [Passport 接入](../../docs/archive/ai-passport-remote.md)。此更新尚未发布至官网下载地址。

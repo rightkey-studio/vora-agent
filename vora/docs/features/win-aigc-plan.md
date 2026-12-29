@@ -94,7 +94,7 @@ packages/dsh-win-aigc/
 运行数据不放在仓库和插件目录里，插件更新或重装不会碰到它（改为 App 后目录不变）：
 
 ```text
-%USERPROFILE%\.dsh-plugins\win-aigc\     跟随 DSH_PLUGINS_HOME
+%USERPROFILE%\.vora-agent\data\win-aigc\     跟随 VORA_DATA_HOME
   win-aigc.sqlite
   runtime\                            核心的 Python 虚拟环境与按需缓存的 uv.exe
   logs\

@@ -120,7 +120,7 @@ type GroupEvent =
   | { type: 'attention'; workId: string; attention: GroupAttention | null } | { type: 'group'; group: Group }
   | { type: 'reporting'; partnerId: string; reporting: Detail | null } | { type: 'deleted'; groupId: string } | { type: 'task'; task: BoardTask | null }
 type TaskOwner = { kind: 'partner'; id: string; name: string } | { kind: 'user' } | null
-/** One task of the board, as docs/dsh-plugin/task-board.md describes it. `now` comes with `doing`, `ask` with `confirm`; `ask` names the task the user is to decide on, which may be a part of this one. */
+/** One task of the board, as docs/features/task-board.md describes it. `now` comes with `doing`, `ask` with `confirm`; `ask` names the task the user is to decide on, which may be a part of this one. */
 export type BoardTask = {
   id: string; parentId: string | null; kind: 'task' | 'bug'; title: string; goal: string; steps: string
   owner: TaskOwner; assignedBy: string | null; raisedBy: string | null; crew: string[]

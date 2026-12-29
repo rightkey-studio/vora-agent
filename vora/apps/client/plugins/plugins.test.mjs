@@ -15,7 +15,7 @@ test('the plugin broker rejects path injection and arbitrary RPC selection', () 
   }
   assert(!pluginOperations['plugins/inspect']({ path: '../local' }))
   assert(!pluginOperations['plugins/install']({ path: '/local', digest: 'forged' }))
-  assert(!pluginOperations['plugins/remove']({ name: '@dsh-plugins/../../other' }))
+  assert(!pluginOperations['plugins/remove']({ name: '@vora/../../other' }))
   assert(!pluginOperations['plugins/remove']({ name: 'include:office-kit' }))
   assert(pluginOperations['plugins/toggle']({ name: 'include:office-kit', enabled: false }))
   assert(pluginOperations['plugins/toggle']({ name: 'include:session.log_1', enabled: true }))
@@ -66,7 +66,7 @@ test('local plugins save a revision, explain a rejected package and are removed 
   const copied = []
   Object.defineProperty(window.navigator, 'clipboard', { value: { writeText: async text => { copied.push(text) } } })
   const plugin = {
-    id: 'local-example', package: '@dsh-plugins/local-example', name: '测试插件', version: '1.0.0',
+    id: 'local-example', package: '@vora/local-example', name: '测试插件', version: '1.0.0',
     placement: 'plugins', manageable: true, enabled: true, active: true, config: {}, revision: 'c'.repeat(64),
     schema: { fields: [{ key: 'publish', label: '允许发布', type: 'boolean', default: false }] },
   }

@@ -4,7 +4,9 @@
 - [迁移计划与验收记录](Knowledge/development/independent-client-migration.md)列出阶段依赖、工作量、验证场景和发行切换条件。
 
 - [Knowledge](Knowledge/README.md)：全局架构、工程规范与已验证的开发知识。
-- [dsh-plugin](dsh-plugin/README.md)：单插件说明、使用入口与验收边界。
+- [功能说明](features/README.md)：每个功能怎么用、接口和验收边界。
+- [归档](archive/README.md)：已经删除或被替换的功能，只作查历史用。
+- [数据目录](../packages/data-home/README.md)：用户的数据放在哪里，旧位置怎么搬过来。
 - [群聊设计方案](group-chat/README.md)：群聊怎么运作、为什么这样定，不懂技术也能看。
 - [把一段对话交给别人接着用](conversation-share/README.md)：复制链接和 Markdown、用 `@` 引用以前的对话、伙伴自己新建对话。
 - [定时任务方案](scheduled-tasks/README.md)：定时任务的规则、出现在哪些地方，它怎么运转，以及旧「自动化」页的功能去向；已做完
@@ -17,7 +19,7 @@
 - [发行](distribution.md)：仓库结构、换品牌边界、版本、更新日志与更新发布。
 - [发布](release.md)：定版本、由 GitHub Actions 打包发布、本机验收的执行手册。
 - [Mac 签名与公证](mac-signing.md)：申请证书、配置发布流程、第一次签名版怎么验收。
-- [更新与更新日志](dsh-plugin/updates.md)：版本号、最低可用版本与更新日志。
+- [更新与更新日志](features/updates.md)：版本号、最低可用版本与更新日志。
 - [跟进上游](upstream-sync.md)：合并 DeepSeek Harness 新版本、真机验收与发布。
 
 历史调研和外部参考统一放在仓库根目录的 [references](../references/README.md)。调研结论只有经验证、取舍并写入相应正式文档后，才成为当前开发依据。

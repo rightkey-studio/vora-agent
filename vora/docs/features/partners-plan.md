@@ -62,10 +62,10 @@ flowchart LR
 
 ### 4.1 存储位置与结构
 
-数据根目录沿用插件约定 `~/.dsh-plugins/assistant/`：
+数据根目录是 `~/.vora-agent/data/assistant/`：
 
 ```text
-~/.dsh-plugins/assistant/
+~/.vora-agent/data/assistant/
 ├── partners.db                     插件消息库与伙伴表（node:sqlite）
 ├── partners/<partnerId>/           伙伴目录（对应 Cindy 的 bots/<botId>/）
 │   ├── SOUL.md                     身份：人格、职责、说话习惯，由用户与宿主维护
@@ -389,7 +389,7 @@ flowchart TB
 
 **待定事项**（开发对应期次前决定）：
 
-- Vora 使用 Codex 引擎时，Call 的语音委托如何接入：已决定由 [DSH Call 改用 MOSS-Live 的重构方案](dsh-call-moss-plan.md)的委托口经伙伴协调层接入，与引擎无关；该方案落地前，Vora 在 Codex 上时语音委托提示换回 DSH 模型。
+- Vora 使用 Codex 引擎时，Call 的语音委托如何接入：已决定由 [DSH Call 改用 MOSS-Live 的重构方案](../archive/dsh-call-moss-plan.md)的委托口经伙伴协调层接入，与引擎无关；该方案落地前，Vora 在 Codex 上时语音委托提示换回 DSH 模型。
 - 官方 Desktop 能否关闭自动更新；不能时运行时降级是唯一保护（第 1 期内核实）。
 
 **实现默认**（可在开发前调整）：第一版使用用户自行安装的官方 Codex，不随插件内置二进制；`dsh-assistant` 保留包名与 `dsh.meta.id`，避免已有配置丢失。

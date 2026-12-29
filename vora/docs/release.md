@@ -1,6 +1,6 @@
 # 发布 Vora Agent 新版本
 
-本文是发版的执行手册：本机定版本并推送 tag，GitHub Actions（`.github/workflows/vora-release.yml`）检查、打包并发布为 GitHub 预发布版本，推进更新源，最后装到本机验收。版本号、更新源和安装包命名的设计见[发行](distribution.md)，版本规则与更新日志见[更新与更新日志](dsh-plugin/updates.md)，合并上游后的验收项见[跟进上游](upstream-sync.md#合并前的真机验收)。脚本或工作流的行为与本文不一致时以它们为准，并在同一次改动里更新本文。
+本文是发版的执行手册：本机定版本并推送 tag，GitHub Actions（`.github/workflows/vora-release.yml`）检查、打包并发布为 GitHub 预发布版本，推进更新源，最后装到本机验收。版本号、更新源和安装包命名的设计见[发行](distribution.md)，版本规则与更新日志见[更新与更新日志](features/updates.md)，合并上游后的验收项见[跟进上游](upstream-sync.md#合并前的真机验收)。脚本或工作流的行为与本文不一致时以它们为准，并在同一次改动里更新本文。
 
 ## 分工
 
@@ -29,7 +29,7 @@ node vora/scripts/update-signing-key.mjs
 
 2026-12-29 用户定：每次发版，在改版本号之前把下面几件事一起问一遍，得到答复再往下走。用户说这一版不做的，照常发版。
 
-1. **亮点动画录了没有。** 更新卡片顶部要有动画展示这一版的变化（0.1.12、0.1.13 都没有录）。问录哪一个变化，按 [changelog/README.md](../packages/dsh-hub/changelog/README.md#亮点动画) 录好再发。
+1. **亮点动画录了没有。** 更新卡片顶部要有动画展示这一版的变化（0.1.12、0.1.13 都没有录）。问录哪一个变化，按 [changelog/README.md](../packages/changelog/README.md#亮点动画) 录好再发。
 2. **更新后的引导讲什么。** 更新重启后用新手引导的形式讲一遍这一版的变化，见[更新后的引导](Knowledge/development/independent-client-updates.md#更新后的引导还没做)。功能还没做时，问这一版要不要先把它做出来。
 3. **更新卡片要不要放大。** 用户觉得现在的 320px 太小，尺寸和版式还没定，先出设计稿。做完后删掉这一条。
 4. **旧素材清了没有。** 本机只留当前版本的展示素材，规则见[展示素材只留一份](Knowledge/development/independent-client-updates.md#展示素材只留一份)。
@@ -61,11 +61,11 @@ DSH_RUNTIME_ROOT=$(realpath vora/runtime/node_modules/@deepseek-ai/dsh) npm run 
 
 ## 3. 定版本并推送 tag
 
-改 `vora/release.json` 的 `version`，`minimumVersion` 按上节保持或提高（`upstream` 只由上游同步改写）；先跑 `node vora/scripts/release-rules.mjs check` 确认；按 [changelog/README.md](../packages/dsh-hub/changelog/README.md) 新增 `vora/packages/dsh-hub/changelog/<版本>.md`。提交、打 tag 并推送；推送是对外动作，先向用户确认，用户明确要求发版时视为已确认：
+改 `vora/release.json` 的 `version`，`minimumVersion` 按上节保持或提高（`upstream` 只由上游同步改写）；先跑 `node vora/scripts/release-rules.mjs check` 确认；按 [changelog/README.md](../packages/changelog/README.md) 新增 `vora/packages/changelog/entries/<版本>.md`。提交、打 tag 并推送；推送是对外动作，先向用户确认，用户明确要求发版时视为已确认：
 
 ```sh
 node vora/scripts/changelog.mjs check
-git add vora/release.json vora/packages/dsh-hub/changelog && git commit -m "chore(release): <版本>"
+git add vora/release.json vora/packages/changelog && git commit -m "chore(release): <版本>"
 git tag v<版本>
 git push origin main v<版本>
 ```

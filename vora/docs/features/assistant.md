@@ -1,5 +1,7 @@
 # 个人助理（Assistant）插件：伙伴、Vora 与实现边界
 
+> 本文大部分写于伙伴系统还是 `dsh-assistant` 插件的时期。现在代码在 `packages/partners` 和 `packages/runtime-adapter`，文中的 `dsh/…` 路径、`@dsh-plugins/` 包名和 `scripts/eva-backup.mjs` 已经不存在；`~/.dsh-plugins/` 现在是 `~/.vora-agent/data/`。
+
 > 本文写于 `dsh-assistant` 插件时期，该包已拆为 [`packages/partners`](../../packages/partners) 与 [`packages/runtime-adapter`](../../packages/runtime-adapter)，由 Vora Host 直接创建。文中的 Cordis 服务、RPC 通道与 Preset 路径不再适用。
 
 Assistant 是[系统架构](../Knowledge/architecture/system-architecture.md)中的个人助理基础层。本文维护其当前实现、身份隔离与验证边界；系统分层和跨产品策略以系统架构为准，伙伴系统的设计以[伙伴系统规划](partners-plan.md)为准。
@@ -27,7 +29,7 @@ Assistant 是[系统架构](../Knowledge/architecture/system-architecture.md)中
 
 1. **主助理只有一个解析入口。** “用户的主助理”一律是 Vora 的主任务：跨插件的 `assistantMain`、Vora 页面（产品页与伴随小窗）、维护执行器、上下文预览都经它或伙伴库解析，没有第二条路通向退役的 Main（partners-plan §3 第 1 条）。语音助手（Call）与伙伴的联动不在第 1 期（A-123），见「语音助手」。
 2. **时间线归插件。** 伙伴的完整聊天记录在消息库里；任何入口都不能让用户在 Vora 的引擎 Session 上直接输入：那样的输入不经协调器，不进时间线（翻译层不写 `source: user` 的消息）。
-3. **执行范围按契约授权。** 伙伴的默认工作目录是自己的 `workspace/`；[Home 插件维护](../../packages/dsh-assistant/skills/dsh-plugin-maintain/SKILL.md)只服务 Vora 的主任务，候选副本仍在 Assistant Home，由独立执行器校验、启用与恢复，不直接写正在运行的项目源码。
+3. **执行范围按契约授权。** 伙伴的默认工作目录是自己的 `workspace/`；Home 插件维护只服务 Vora 的主任务，候选副本仍在 Assistant Home，由独立执行器校验、启用与恢复，不直接写正在运行的项目源码。
 4. **配置有真实用途。** `main.rules` 进入 Vora 主任务的后续请求，伙伴规则进入每位伙伴的请求；业务流程由技能目录按需发现，不在长期规则硬编码业务名称。
 5. **启停不删除数据。** Hub 通过插件市场操作 Cordis 生命周期；伙伴库、退役 Main 的日志与状态文件保留。
 
@@ -269,7 +271,7 @@ Host 入口挂载 `dsh/partner-runtime.js`：它在 `~/.dsh-plugins/assistant/` 
 - **维护执行器**：`plugin_maintenance` 只接受 Vora 主任务的 Agent，任务属于她的主任务 ID（重建后不变）；空闲时投递回执、排队启用都经 `assistantMain`；健康端点看她打开着的 Agent。
 - **上下文预览**：Hub 的 Assistant 上下文面板列出规则与目标位置，另列只读的运行时模块「当前时间」（槽位 `partner.time`，说明时钟怎样取时区）；“最近实际请求”与模型用量读 Vora 当前打开的原生会话，并给出她最近一步的时间快照原文。
 
-**旧数据备份与全新 Vora**（A-126）：旧 Vora 与旧预设伙伴的会话、记忆、规则都不迁移。`scripts/eva-backup.mjs` 处理切换（步骤见[切换手册](partners-switch.md)）：
+**旧数据备份与全新 Vora**（A-126）：旧 Vora 与旧预设伙伴的会话、记忆、规则都不迁移。`scripts/eva-backup.mjs` 处理切换（步骤见[切换手册](../archive/partners-switch.md)）：
 
 | 命令 | 作用 |
 | --- | --- |
@@ -301,7 +303,7 @@ Host 入口挂载 `dsh/partner-runtime.js`：它在 `~/.dsh-plugins/assistant/` 
 - 版本围栏：所有包的 `engines.dsh`、`dsh.engines.dsh` 与 `peerDependencies["@deepseek-ai/dsh"]` 统一为 `>=0.2.1-rc.3`：下界是已验证的 Desktop 0.2.1-rc.3，没有上界（A-129），DSH 升级后插件照常加载，新版本缺少的接口只停用用到它的能力（下一条）。由 `scripts/check-dsh-fence.mjs` 检查；`upgrade-gate.mjs <App> --simulate-version 0.3.0` 用应用自己的兼容规则按指定版本号判断围栏。
 - 缺接口只停用伙伴引擎：DSH 缺少伙伴引擎用到的接口时，Assistant 照常激活，伙伴聊天显示「DSH 引擎不可用」，聊天记录与设置可读，其他插件不受影响（`scripts/check-partner-degraded.mjs`、`scripts/check-desktop-degraded.mjs`）。
 - 升级门禁：`ELECTRON_RUN_AS_NODE=1 "<App>/Contents/MacOS/DeepSeek Harness" scripts/upgrade-gate.mjs <App.app>` 在临时 Home 上对该应用内置的 DSH 跑接口契约、真实打开、重启恢复、伙伴切换模型（`check-desktop-model-switch.mjs`）与图片缩小（`check-desktop-image-fit.mjs`）测试，输出通过或不通过。平时的 `npm run check` 跑在 Web 0.1.5 上，只有 Desktop 才有的行为要放进门禁才能被验到（KB-252）。
-- 自动更新：官方 Desktop 不能关闭更新检查，但不会自动安装。依据是 0.2.1-rc.3 的 `app.asar/lib/main.js`：`autoUpdater.autoDownload = false`、`autoInstallOnAppQuit = false`，按 `DSH_DESKTOP_UPDATE_CHECK_INTERVAL_MS`（默认 10 分钟）检查，新版本只弹「Install and Restart / Later」由人确认；另有服务端的强制更新策略（「Update to continue」），命中时不更新就不能继续用，设置里没有关闭开关。因此每次点「安装并重启」前先跑升级门禁（[切换手册](partners-switch.md)第 4 步）。
+- 自动更新：官方 Desktop 不能关闭更新检查，但不会自动安装。依据是 0.2.1-rc.3 的 `app.asar/lib/main.js`：`autoUpdater.autoDownload = false`、`autoInstallOnAppQuit = false`，按 `DSH_DESKTOP_UPDATE_CHECK_INTERVAL_MS`（默认 10 分钟）检查，新版本只弹「Install and Restart / Later」由人确认；另有服务端的强制更新策略（「Update to continue」），命中时不更新就不能继续用，设置里没有关闭开关。因此每次点「安装并重启」前先跑升级门禁（[切换手册](../archive/partners-switch.md)第 4 步）。
 
 ### Codex 引擎（重构第 2 期）
 
@@ -436,7 +438,7 @@ Pi 没有自己的额度，用用户在「API 密钥」里填的密钥运行。�
 - 第二期（Codex 引擎）各阶段在假 app-server 上验收：识别与登录状态、引擎与翻译、伙伴工具经 MCP、模型选择器与手动切换、Codex 下的压缩与文件。
 - 真实环境（2026-11-14，Desktop 0.2.2-rc.1，真实 Codex 与 DeepSeek）：按「真实 Codex 冒烟清单」的对话、记忆、压缩与互相切换；引擎页的断开与恢复；Codex 生图；伙伴用 `self_profile` 读出模型、技能与项目，并用各自引擎的看图工具打开自己的头像文件；`self_profile_update` 改资料、头像、同引擎型号、技能与项目，越权请求（换引擎、工作方式、记忆开关、删除自己、改别的伙伴）被拒；Vora 在 Codex 上读写「任务」、读健身饮食与资讯，其他伙伴拿不到产品工具。这一轮发现的 DSH 换型号报错与大图不能当头像已修（KB-252、KB-253），修复由检查与升级门禁覆盖，尚未在真实环境复测。
 - 任务（2026-12-10，DSH 桩模型与假 app-server）：见上文「任务」的回归检查。Desktop 窗口里的侧栏、新对话与跨引擎切换尚未实机检查。
-- 未验收：Codex 线程打开后才登记的产品工具在真实 Codex 上下一轮出现（假 app-server 覆盖）；官方 Desktop 图形窗口本身的打开与更新提示（由同一应用的 Electron 运行时引导同一 Profile 间接证明）；Call 与伙伴的联动（A-123，第一期不含；改由 [MOSS 重构方案](dsh-call-moss-plan.md)的委托口接入）；Windows。
+- 未验收：Codex 线程打开后才登记的产品工具在真实 Codex 上下一轮出现（假 app-server 覆盖）；官方 Desktop 图形窗口本身的打开与更新提示（由同一应用的 Electron 运行时引导同一 Profile 间接证明）；Call 与伙伴的联动（A-123，第一期不含；改由 [MOSS 重构方案](../archive/dsh-call-moss-plan.md)的委托口接入）；Windows。
 
 现有检查覆盖包与 Hub 元数据、退役预设的登记与所有权、伙伴数据层、引擎与聊天、设置、旧数据备份与全新 Vora、跨插件契约、产品页与伴随小窗、导航与生命周期清理；各检查脚本见上文对应小节。退役 Main 的状态机、`/new` 与「历史会话」随 P5 第 2 次开发删除，相关历史验证记录在[知识库](../Knowledge/development/knowledge-base.md)。
 

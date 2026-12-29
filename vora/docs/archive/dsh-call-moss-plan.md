@@ -18,7 +18,7 @@
 | M1 | 云端线路由豆包实时语音整体换成 MOSS-Live，不保留豆包作为可选线路、兼容开关或故障退路 | `voiceRoute: doubao` 为默认线路 |
 | M2 | 借换线重写 Call 的云端核心（控制器、线路接口、委托口），不做「把豆包 Provider 换成 MOSS Provider」的等位替换 | 在现有 `CallController` 上再加一条线路分支 |
 | M3 | 本地线路保留，迁到同一线路接口。MOSS 只有云端、处于 Beta、正式价格未公布，本地线路是唯一的离线退路；故障仍不自动换线 | 本地线路使用自己的一套方法名 |
-| M4 | 委托口这次一起重写：接伙伴协调层，删除 `MainBridge`。Eva 使用 Codex 引擎时语音委托同样可用，解决[伙伴总规划](partners-plan.md)第 11 节的对应待定事项 | 通过回放 Agent 的 inbox 事件重建队列，自行选择 `steer` 或 `followup` |
+| M4 | 委托口这次一起重写：接伙伴协调层，删除 `MainBridge`。Eva 使用 Codex 引擎时语音委托同样可用，解决[伙伴总规划](../features/partners-plan.md)第 11 节的对应待定事项 | 通过回放 Agent 的 inbox 事件重建队列，自行选择 `steer` 或 `followup` |
 | M5 | 按键线路（AI Passport）迁到 MOSS，用麦克风开关实现按住说话；手机端只保证接口不断，本次不做新的实机验收 | `ButtonProvider` 继承豆包 Provider |
 | M6 | 不依赖官方包 `@mossai/mosslive`。它捆绑了 Pi 执行器，而 Call 只需要委托协议的几个报文，在 MOSS 线路模块内自行实现 | — |
 | M7 | 重构在独立分支完成，旧实现在最后一期删除后再合并；主干不出现双云端线路的过渡期 | — |
@@ -168,7 +168,7 @@ Call 与 Assistant 之间只有这一个执行入口：
 | 2 核心与 MOSS 对话 | 线路接口、状态机与编排、MOSS 线路、原生播放回执、人设、打断、聆听待机 | 能连续对话；插话后从断点接续；断线回到待机且不换线；核心代码中没有线路名 |
 | 3 委托口 | 接伙伴协调层：委托、进度、结果、取消、原生提问、字幕入库、任务写入权限 | 复杂请求由 Eva 给出结论并播报一次；取消真的停下执行；Eva 在 DSH 与 Codex 引擎下都可用；工作台与健身饮食的写入权限判断不回退 |
 | 4 外围迁移 | 本地线路实现线路接口；按键线路、手机服务、用量、设置页迁移 | 本地线路行为与迁移前一致；按键两次发言在同一连接完成；外围目录不再读取控制器内部状态 |
-| 5 删除与文档 | 删除第 5 节的全部旧实现；配置迁移；更新[系统架构](../Knowledge/architecture/system-architecture.md)、[DSH Call](dsh-call.md)、[能力边界](dsh-call-capabilities.md)、[本地语音方案](dsh-call-local-plan.md)、[Eva Android 方案](eva-mobile-plan.md)、[AI Passport](ai-passport-remote.md)、[伙伴总规划](partners-plan.md)和上下文模块规范中涉及豆包的内容 | 仓库源码与正式文档中不再出现豆包线路；`npm run build:clients`、`npm run check:context`、`npm run check` 通过；旧配置升级后可直接进入设置 MOSS Key 的流程 |
+| 5 删除与文档 | 删除第 5 节的全部旧实现；配置迁移；更新[系统架构](../Knowledge/architecture/system-architecture.md)、[DSH Call](dsh-call.md)、[能力边界](dsh-call-capabilities.md)、[本地语音方案](dsh-call-local-plan.md)、[Eva Android 方案](eva-mobile-plan.md)、[AI Passport](ai-passport-remote.md)、[伙伴总规划](../features/partners-plan.md)和上下文模块规范中涉及豆包的内容 | 仓库源码与正式文档中不再出现豆包线路；`npm run build:clients`、`npm run check:context`、`npm run check` 通过；旧配置升级后可直接进入设置 MOSS Key 的流程 |
 
 每期结束按项目规范做对抗式审查与学习审计。
 

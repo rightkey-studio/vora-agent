@@ -22,6 +22,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ApiError, validate } from '../../packages/client-api/index.mjs'
+import { isExtension } from '../../packages/client-api/plugins.mjs'
 import { displayChat, displayGroup } from '../../packages/client-api/tool-details.mjs'
 import { createReplyFiles } from './reply-files.mjs'
 import { createTools } from './tools.mjs'
@@ -271,7 +272,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
       case 'settings/list': return { settings: ctx.settings.describe({ redactSecrets: true }).map(({ ns, revision, applies }) => ({ ns, revision, applies })) }
       case 'plugins/list': {
         const { entries } = await ctx.get('pluginInventory').list()
-        return { plugins: entries.filter(entry => entry.moduleName.startsWith('@dsh-plugins/'))
+        return { plugins: entries.filter(entry => isExtension(entry.moduleName))
           .map(({ moduleName, enabled, fiberPhase }) => ({ moduleName, enabled, fiberPhase })) }
       }
       case 'projects/update': {

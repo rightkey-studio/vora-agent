@@ -38,7 +38,7 @@ npm run dev:mac --prefix vora   # 重打并启动；加 -- --full 强制重建 r
 
 ## Desktop 迁移与回退
 
-Web 到 Desktop 的一次性迁移已在 `0.2.0-rc.2` 完成；当时依赖的会话格式兼容补丁、`runtime-overrides` 与 OpenViking 覆盖包已随零补丁运行删除（partners-plan §10.1），旧主会话不迁移，切换时整份备份后从全新的 Eva 开始（`scripts/eva-backup.mjs`，见 [Assistant](../../dsh-plugin/assistant.md)）。现在安装或升级 Desktop 只用官方包：
+Web 到 Desktop 的一次性迁移已在 `0.2.0-rc.2` 完成；当时依赖的会话格式兼容补丁、`runtime-overrides` 与 OpenViking 覆盖包已随零补丁运行删除（partners-plan §10.1），旧主会话不迁移，切换时整份备份后从全新的 Eva 开始（`scripts/eva-backup.mjs`，见 [Assistant](../../features/assistant.md)）。现在安装或升级 Desktop 只用官方包：
 
 1. 退出 Web 和 Desktop，核对全部会话没有未完成轮次，完整备份 `$DSH_HOME` 与 `$DSH_PLUGINS_HOME`。两个 Profile 不能同时写同一组业务数据。
 2. 应用完整退出时执行 `scripts/desktop/install.mjs <官方应用绝对路径>`，通过内置 CLI 安装当前工作区的自研包，排除 Remote。Profile 的 `dependencies` 只有自研包；出现 `runtime-overrides` 目录或指向它的依赖，说明 Profile 仍是零补丁之前的形态，先用同一 CLI 移除这些依赖、再删除该目录。

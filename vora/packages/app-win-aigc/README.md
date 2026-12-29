@@ -29,7 +29,7 @@ uv run --project vora/packages/app-win-aigc/core win-aigc video --asset <asset_i
 
 ## 数据目录与设置
 
-数据存放在 `<插件数据根目录>/win-aigc/`。根目录默认是 `%USERPROFILE%\.dsh-plugins`，可以用 `DSH_PLUGINS_HOME` 改到别处。内容包括：
+数据存放在 `<数据目录>/win-aigc/`。数据目录默认是 `%USERPROFILE%\.vora-agent\data`，可以用 `VORA_DATA_HOME` 改到别处。内容包括：
 
 - `win-aigc.sqlite`：任务与成品元数据。
 - `runtime\`：Python 虚拟环境 `runtime\venv\`，以及按需校验并缓存的 `runtime\bin\uv.exe`。

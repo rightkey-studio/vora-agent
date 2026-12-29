@@ -612,7 +612,7 @@
 - 根因：运行中字幕经 inject 进入 next-step；同版 Agent 只有在步骤已结算且 next-step 为空时才结束 turn。持续字幕让业务答案后继续产生闲聊回答，结果投影却取同 turn 的最后回答；外部 TTS 字幕再次回流又影响下一任务。真实日志已证明这一过程，而非 taskId/turn 串配。
 - 规则：被动转写先持久暂存，在 Agent 空闲的 maintenance 中归档；新请求通过自足的 followup 执行。Call `dsh-call/11` 区分显式关联补充与被动字幕：前者在原请求运行时通过 `steer` 进入下一步，否则 followup；`inject` 不保证唤醒，不能用于主动补充。排队旧输入必须先移除再唤醒新输入，避免旧条件抢先执行；新旧输入都保留精确身份，旧答案被抑制但执行证据保留。标记“参考资料”不能阻止模型回应 next-step 消息。终态结算按原生输入身份、turn、最终业务文本及事件序号保存；后续消息不能重写结果。不能改取第一条回答来掩盖多步任务。
 - 回归验证：`check-dsh-call.mjs` 使用真实 Session/Inbox，业务答案后接收闲聊和 TTS 字幕，next-step 保持为空，结果及事件序号仍指向业务答案，空闲后转写正常归档。`check-call-continuity.mjs` 另用真实 Session/Inbox 验证显式补充、排队替换、幂等与迟到结果，断言只有最新答案可交付。该回归不代替真实连续口述及播放测试。
-- 证据入口：同版 Inbox/Agent loop、脱敏持久日志、MainBridge 和上述回归；实现边界见 [Call §5.6](../../dsh-plugin/dsh-call.md#56-交付状态与验证边界)。
+- 证据入口：同版 Inbox/Agent loop、脱敏持久日志、MainBridge 和上述回归；实现边界见 [Call §5.6](../../archive/dsh-call.md#56-交付状态与验证边界)。
 
 ## KB-062：任务完成、通知消费和用户听完不能共用重试条件
 
@@ -720,7 +720,7 @@
 - 适用版本：DSH `0.1.2-alpha.3`，Call `dsh-call/8`，Seeduplex 3.0 模型 `1.2.6.1`；2026-09-09 至 10 官方文档及真实服务验证。
 - 旧链路来源：`volc.bigasr.sauc.duration` 是 ASR 1.0，`volc.seedasr.sauc.duration` 是 2.0；RTC 的 2.0 还要求 StreamMode=1/2，二遍需 enable_nonstream。`volc.service_type.10029` 是 TTS 1.0，2.0 要求 seed-tts-2.0 及匹配音色。只选 Seed 2.0 LLM 不会升级 ASR，路径 v3 也不是产品 3.0 证明。
 - 新链路：3.0 使用独立全双工 WebSocket、模型标识 1.2.6.1 和 Function Calling。RTC S2S 参数表仅列 O2.0/SC2.0，不能把新模型标识塞入旧 API。
-- 声纹边界：3.0 全双工公开接口未列声纹注册、匹配或目标说话人过滤参数，不能据此宣称底层模型绝无此能力，也不能把输出音色当作输入身份识别。RTC 的 [VoicePrint](https://www.volcengine.com/docs/6348/1807452?lang=zh)另提供目标说话人降噪与身份识别，[官方更新日志](https://www.volcengine.com/docs/6348/1544162?lang=zh)记录声纹校验后仅将匹配的 ASR 送入模型；该契约不自动适用于当前直连 3.0，与新模型的组合需另行核验。详见[能力边界](../../dsh-plugin/dsh-call-capabilities.md#声纹能力边界)。
+- 声纹边界：3.0 全双工公开接口未列声纹注册、匹配或目标说话人过滤参数，不能据此宣称底层模型绝无此能力，也不能把输出音色当作输入身份识别。RTC 的 [VoicePrint](https://www.volcengine.com/docs/6348/1807452?lang=zh)另提供目标说话人降噪与身份识别，[官方更新日志](https://www.volcengine.com/docs/6348/1544162?lang=zh)记录声纹校验后仅将匹配的 ASR 送入模型；该契约不自动适用于当前直连 3.0，与新模型的组合需另行核验。详见[能力边界](../../archive/dsh-call-capabilities.md#声纹能力边界)。
 - 鉴权：语音 X-Api-Key、方舟 key、云 AK/SK 和 RTC App Key 不可互换。ListAPIKeys（speech_saas_prod、cn-beijing、2025-05-20）可用已有 AK/SK 查询有效语音 key，不创建或扩大凭证权限。已用查询所得有效 key 实际建立并关闭 3.0 会话、识别和合成音频，验证服务可用；通话侧只保留这一 key，主会话模型配置独立。
 - 音色目录：3.0 接口的“音色列表”链接仍指向旧 S2S 锚点，但综合目录顶部已标注 TTS 2.0 / S2S-O2.0 / 全双工。uranus 预设可供 3.0 使用，音色名称的 2.0 不代表降级通话模型。目录混有资源不兼容的 ICL 音色：温婉珊珊返回 `resource ID is mismatched with speaker related resource`，傲娇女友则成功，不能仅按 ICL 前缀判断。设置只开放当前目录中经过逐一短句合成验证的 93 个普通预设，并保留原 Vivi；93 个新增项与原 Vivi 均返回实际音频。目录、Hub 下拉选项和 Host 校验共用 Call schema；搜索只过滤展示，不能改变已保存选择。真实设置页验证了无匹配时保持选择且保存仍禁用、Esc 取消、方向键选择、小何保存后 Host 读取对应 voice_type，以及恢复原音色后的刷新持久化。
 - PCM 根因：输入是 16 kHz int16 little endian、20 ms/640 字节，输出 PCM 实测为 24 kHz float32 little endian。误用 int16 解码输出会产生失真并把播放时长翻倍，可能进一步触发错误的积压断线；按 float32 逐样本验证和实际播放恢复。正常合成可快于播放，不可只允许极短播放缓冲。
@@ -736,13 +736,13 @@
 - 动态切换根因：真实连续背景语音中直接 session.update 可无 ACK；response.cancel 在没有活动回复时也可无 ACK。增加必填字段或仅调整 cancel/update 顺序均未修复。按输入 started/completed 跟踪话轮，主动模式切换必要时强制 commit 并等 ASR 定稿后更新，后台快照只等自然定稿且可被取消；取消回复只发事件、不以缺失回执判失败。真实连续音频四次往返切换通过，空闲四次切换也通过；麦克风始终采集，强制判停只用于主动控制。
 - 更新与保活：session.updated ACK 无可靠请求标识，已发出的更新须收完 ACK 后才能串行发送下一次；调用方取消不能提前释放槽位。关麦停帧时发送 input_audio_mute，恢复先发 unmute 再发音频，否则可能超时或次序错误。音频代理的来源校验和所有权校验分别验证，Origin 正确不等于拥有通话。
 - 长期待机契约（2026-09-12 文档核验，同 DSH/Seeduplex 版本）：[接入必读](https://docs.volcengine.com/docs/6561/2549732?lang=zh) 将 `45000003 / Abnormal silence audio` 定义为超过 10 分钟无交互后释放连接；上行音频保活或静音事件不等于无限会话，公开参数未列取消该限制的开关。文档允许用返回的 `session.id` 接续，默认保留最近 20 轮问答，未在该说明中承诺无限保存时间。排查必须对照实际结束原因，不能把所有长聆听断线归为这一错误。
-- 待机计量边界（同日核验）：[语音计费说明](https://docs.volcengine.com/docs/6561/1359370?lang=zh) 按音频、文本、上下文和缓存等 token 计费，非单按 WebSocket 在线时长。通用实时语音刊例列输入音频 80 元/百万 token、约 6.25 token/秒；该页未单列全双工 3.0 的纯静音扣除规则，不能据此推算确定的静默账单或宣称不播音就无费用。实际额度、模型计量及价格须以账号账单为准。本地关键词检测与当前云端语义聆听是不同能力；仅前者在不上传音频、不调用云端时不产生待机语音推理用量。相关设计边界见 [Call 长期待机](../../dsh-plugin/dsh-call.md#长期待机设计边界)。
+- 待机计量边界（同日核验）：[语音计费说明](https://docs.volcengine.com/docs/6561/1359370?lang=zh) 按音频、文本、上下文和缓存等 token 计费，非单按 WebSocket 在线时长。通用实时语音刊例列输入音频 80 元/百万 token、约 6.25 token/秒；该页未单列全双工 3.0 的纯静音扣除规则，不能据此推算确定的静默账单或宣称不播音就无费用。实际额度、模型计量及价格须以账号账单为准。本地关键词检测与当前云端语义聆听是不同能力；仅前者在不上传音频、不调用云端时不产生待机语音推理用量。相关设计边界见 [Call 长期待机](../../archive/dsh-call.md#长期待机设计边界)。
 - 结果播报：speech_text_buffer.commit/replacement 是指定文本合成，不是 ExternalTextToLLM。实测空闲会话的 replacement.append/commit 未播出独立通知，speech_text_buffer.commit 立即产生 chat_tts_text 音频；背景通知须使用后者。主会话基于完整执行结果产出第一段短摘要后合成，不能截断报告前文当作模型总结；上下文注入也不能假定触发回答。任务查询仍从账本取完整事实。
 - 独立试听：同一 3.0 模型可用空 tools、无 dialog_context 的最小 session.create，随后 input_audio_mute.commit 与固定短句 speech_text_buffer.commit 合成音频，无需构造通话或主 Agent。实测 Vivi、小何、英文 Tim 返回完整样音；浏览器另验证 native audio 的 paused=false、currentTime 前进及正常时长，而非仅检查生成状态。跨音色试听前后已保存参数和 Call 账本哈希保持不变。
 - 试听取消契约：HTTP 响应断开须传播到云端连接，切换请求期间即使旧请求仍在读取配置，也必须结算旧 HTTP 响应；客户端必须用请求身份拒绝迟到的 fetch、play Promise 和 ended 回调。check-voice-preview 用真实本机 HTTP 验证同源围栏、错误恢复、替换、断连与卸载，另以不遵守 AbortSignal 的响应挑战播放围栏和有限缓存；真实设置页验证快速连点后停止及播放中关闭窗口。
 - 扩展配置的类型差异：全双工表格将部分字段标为 string，但官方 Web Demo 和真实服务确认 `extension.dialog.extra`、`location`、`extension.tts.extra.aigc_metadata` 使用对象；`extension.asr.extra.context` 才是 JSON 字符串。不可把表格中的类型错误直接扩散到通用 JSON 覆盖。内置搜索使用独立融合信息搜索 Key，不能复用语音 Key；启用前校验凭据，关闭时不下发搜索 Key。
 - 上下文运行时契约：真实服务验证 create/retrieve/delete 返回带 ID 的 items；update 不依赖未稳定文档化的 ACK，发送后 retrieve 并比较同 ID 文本。create 的回执可能与普通工具回执使用同一事件类别，必须匹配角色和文本，查询/删除匹配目标 ID；只等待事件名会误报成功。预置问答成对注入，恢复语音 Session ID 时不再重复注入 Main 历史。该 ID 与 Main 会话 ID 不同。
-- 配置验收边界：公开样本会话成功接受音乐、响度、退出意图、方言、括号过滤、水印参数并输出有效 PCM；这只证明服务受理与指定文本合成，不证明唱歌质量、所有音色组合或水印提取。真实设置页验证无效上下文、缺少搜索 Key、不兼容方言均在写入前拦截。详见[能力配置说明](../../dsh-plugin/dsh-call-capabilities.md)。
+- 配置验收边界：公开样本会话成功接受音乐、响度、退出意图、方言、括号过滤、水印参数并输出有效 PCM；这只证明服务受理与指定文本合成，不证明唱歌质量、所有音色组合或水印提取。真实设置页验证无效上下文、缺少搜索 Key、不兼容方言均在写入前拦截。详见[能力配置说明](../../archive/dsh-call-capabilities.md)。
 - 回归：check-dsh-call-audio 用真实本机 WebSocket 挑战跨源、错误/重复所有者、非法长度和速率洪泛，另验证 float32、晚到权限、unmute 次序和 ACK 取消竞争。真实浏览器及云端验证与这些隔离回归分层进行。
 - 来源：[当前 ASR](https://docs.volcengine.com/docs/6561/2630027?lang=zh)、[RTC 参数](https://docs.volcengine.com/docs/6348/2123348?lang=zh)、[全双工协议](https://docs.volcengine.com/docs/6561/2549778?lang=zh)、[API Key 查询](https://docs.volcengine.com/docs/6561/1801323?lang=zh) 及受控音频实测。正式通话 API 已用合成语音触发主会话 Bash/date，精确任务完成后短摘要音频返回并清理；英文 Eva/API 合成样本的最终识别正确，二遍修正了中间字母。准确率仍须同批真人语音对照，不由产品代数推断。
 
@@ -772,7 +772,7 @@
 - 易混淆点：账号登录成功、获得 access_token、查询作者作品或获赞数，都不能证明能够读取用户收藏的其他作者内容；网页 Cookie 也不是开放平台授予的只读收藏权限。
 - 已验证契约：抖音扫码授权须匹配应用及用户获准 scope，其当前 OpenAPI 目录未找到个人收藏夹／喜欢列表；小红书账号平台已提供 Web 设备扫码，但当前只开放 basic_info，规划中的 read_notes 指用户发布的笔记；B站公开文档将未列出的数据能力引向商务咨询。目录未列出只能说明没有本次可核验的公开契约，不能扩大为平台内部绝无能力。
 - 规则：渠道立项分别核验身份授权、收藏夹枚举、成员分页与内容展示。第三方工具只能作为其实现方式的证据，不能替代官方开放范围或当前账号实测；文档站“收藏”按钮和视频收藏数不得作为收藏读取接口证据。
-- 验收边界：需用所选账号证明分类身份、跨页完整性、重复导入、会话失效和取消收藏行为；页面读取失败不能当作空集合覆盖本地记录。现有连接器与验收范围见 [工作台](../../dsh-plugin/content.md#本机社交收藏实验)。
+- 验收边界：需用所选账号证明分类身份、跨页完整性、重复导入、会话失效和取消收藏行为；页面读取失败不能当作空集合覆盖本地记录。现有连接器与验收范围见 [工作台](../../features/content.md#本机社交收藏实验)。
 - 来源：[抖音授权码](https://developer.open-douyin.com/docs/resource/zh-CN/dop/develop/openapi/account-permission/douyin-get-permission-code)、[抖音 API 目录](https://developer.open-douyin.com/docs/resource/zh-CN/dop/develop/openapi/list)、[小红书 Scope](https://openaccount.xiaohongshu.com/docs/scope)、[小红书扫码 API](https://openaccount.xiaohongshu.com/docs/api-reference)、[B站未列能力说明](https://open.bilibili.com/doc/4/c381daac-4b6d-9ed3-3604-19a78d358eec)。
 
 ## KB-069：米家设备控制、音箱文字桥接与实时音频必须分别验收
@@ -817,7 +817,7 @@
 - 媒体契约：当前实测小红书视频流使用 `EF4`，仅解析旧 `h264` 字段会显示无媒体；详情中的图片和视频可返回 HTTP CDN 链接，已验证同地址 HTTPS 可用。只对允许的平台 CDN 生成 HTTPS 媒体票据，重定向继续校验，登录 Cookie 不转发给媒体代理。验收须看到视频时间推进、图片自然宽度大于零及关闭预览后媒体元素卸载。
 - 分页边界：当前小红书空专辑响应只有 `boards: []`，不含总数；非空响应缺分页依据仍应报错。抖音实测某夹源计数 39，返回末页后去重为 37，原因未确认；源计数与已读数量须分开展示，不把“末页”解释为已恢复所有历史收藏，也不按读取失败删除本地投递。
 - 回归验证：离线覆盖数值 ID 精度、空／非空专辑分页、夹成员读取、会话失效恢复、账号切换隔离、并发连接与卸载竞态、媒体地址／来源／Range／重定向边界。本人账号实测两平台喜欢与收藏翻页、抖音夹内读取、两平台图集和视频预览；小红书非空专辑缺少实机样本。重复投递同一抖音作品只新增一条 Capture，退出及外部状态变化不删除已保存内容。
-- 来源：[F2 crawler](https://github.com/Johnserf-Seed/f2/blob/7dab3e2ffffaa2535834d28fca99dbc2e89fa9d3/f2/apps/douyin/crawler.py)、[redbook](https://github.com/lucasygu/redbook/tree/1435483c64d8290dcf6e10a74be3586b8921cd66)、小红书当前官网加载的请求客户端与媒体选择代码；实现及实机范围见 [工作台本机社交收藏实验](../../dsh-plugin/content.md#本机社交收藏实验)。
+- 来源：[F2 crawler](https://github.com/Johnserf-Seed/f2/blob/7dab3e2ffffaa2535834d28fca99dbc2e89fa9d3/f2/apps/douyin/crawler.py)、[redbook](https://github.com/lucasygu/redbook/tree/1435483c64d8290dcf6e10a74be3586b8921cd66)、小红书当前官网加载的请求客户端与媒体选择代码；实现及实机范围见 [工作台本机社交收藏实验](../../features/content.md#本机社交收藏实验)。
 - 会话根因与契约（2026-10-03）：专用 `launchPersistentContext` 目录已经保存 Cookie 和网站存储，改造前的连接状态依赖内存浏览器与账号对象，关闭浏览器或重建 Host 会丢失界面状态。现按官网账号确认恢复已有资料，关闭浏览器与卸载保留目录；仅明确退出清除。版本化 0600 状态文件原子保存最近账号、时间与暂停，不能把已保存账号或 Cookie 到期时间当成当前有效性的证明。隔离检查覆盖页面刷新、浏览器重开、Library 重建、账号变化和旧任务迟到；本人抖音资料重开后均读取 12 个收藏夹和 20 条首屏作品。
 - 请求与暂停：改造前独立读取收藏夹和作品会分别确认账号，首屏执行四次平台请求。统一 `social/refresh` 后执行一次账号确认和两次列表读取；同参数进行中操作合并，平台读取串行且默认至少间隔两秒，状态查询完全被动。HTTP 401 / 明确游客进入需要登录；461 / 471、403、429 分别持久暂停为安全验证、访问限制、限流，取消后续读取，手动确认成功才恢复。429 优先有效 `Retry-After`，缺失默认 60 秒。未知业务码、页面变化及网络错误保留资料与已加载内容。异常验证使用本地模拟，没有主动制造真人账号限制，历史风控原因仍未确定。
 - 二维码加载根因：小红书官网在初始化完成前被最小化时，登录按钮未正常响应，二维码等待失败；匿名测试在完成页面 `load` 后再最小化，成功提取官网 PNG。最小化窗口的截图等待也会延迟，直接读取已加载官网图片并在原生窗口状态改变后设置 Chrome 焦点模拟；正式 Desktop 曾在最小化状态停住读取，打开原窗口后立即完成，调整设置顺序后自动恢复首屏成功。官网包装可能忽略 fetch 的超时或取消参数，Host 另设 25 秒等待上限、尝试取消并丢弃迟到结果，模拟挂起请求验证超时后保留账号及手动恢复。错误页可能返回 HTML，HTTP 状态须保留用于安全验证、限制和限流分类；小红书官网客户端抛出的数值业务码也须独立提取。每个平台认证任务归 Host，Client 刷新与切换复用；两分钟超时、官网失效、用户取消及卸载撤销本机短期图片票据，迟到任务无法发布结果。两平台匿名官网二维码及受限 PNG 路由已验证；真人扫码成功仍需用户操作。
@@ -902,7 +902,7 @@
 - 历史身份：Call 把转写保存为官方 `user/message` 的 plugin notice，事件角色不等于实际发言人。视觉投影只接受 `source.kind=user` 的人类消息、`assistant/message` 的 model 正文，以及来源为 `@dsh-plugins/dsh-call`、form=notice、有效 v1 `callRecord` 且符合转写协议的记录；不能凭“用户/语音助理”字样猜角色，也不能把 notice summary、工具、思考或模型上下文当作聊天。测试直接使用 Call 的真实 notice 生产函数，并注入其他来源、无元数据、错误版本和 relay，验证拒绝与原日志不变。Main 忙时未归档的转写可继续用现有实时字幕显示，不改变 Call 归档路径。
 - 有界投影：当前返回最多 200 条、单条 12000 个 UTF-16 代码单元、合计 240000 个代码单元，只扫描最新 20000 个原始事件，并用 `hasMore` / `truncated` 标明截断。此限制约束投影与响应，不能声称 inspect 本身已分页；它仍可能读取完整会话。长期历史的读取成本必须与 UI 轮询频率一起评估。
 - 静态资源：自注册 `webServer` 路由没有 Connection RPC 的自动认证门。EVA 仅提供包内 assets，限制 loopback Host 与同源请求，拒绝路径穿越、二次编码及软链接，限定 MIME 和文件大小，并使用内容 SHA-256 ETag 重验证；不接受浏览器提供的磁盘根目录或远程 URL。`check-dsh-call-scene-host.mjs` 已通过真实本机 HTTP 验证跨源拒绝、恶意路径、软链接、文件内容变化后缓存失效、HEAD、取消和禁用/重新启用。该来源策略面向本机 Web，不等于已支持远程网关部署。
-- 证据来源：同版 `dsh-api-session-controller` 的 inspect 类型与实现、`dsh-client-connection` 的 RPC 认证注册、`dsh-host-webserver` 路由契约；本仓库 Assistant coordinator、Call notice 协议及上述回归脚本。该条目未把隔离测试视为真人语音、角色渲染或远程访问的端到端验收；整体实现见 [EVA 角色与窗口](../../dsh-plugin/dsh-call-visual.md)。
+- 证据来源：同版 `dsh-api-session-controller` 的 inspect 类型与实现、`dsh-client-connection` 的 RPC 认证注册、`dsh-host-webserver` 路由契约；本仓库 Assistant coordinator、Call notice 协议及上述回归脚本。该条目未把隔离测试视为真人语音、角色渲染或远程访问的端到端验收；整体实现见 [EVA 角色与窗口](../../archive/dsh-call-visual.md)。
 
 - DSH `0.1.2-alpha.3` 的真实 `SlotOutlet` 在槽位内容外渲染 `div[data-slot]`，样式为 `display: contents`。它不参与 flex 布局，但仍是 DOM 父节点；工具栏用直接子代选择器隐藏按钮会漏掉槽位提供的沉浸入口。控制样式须覆盖包内控件类的后代，预览夹具保留真实锚点结构；`check-dsh-call-controls.mjs` 验证嵌套按钮收起时同样不可。
 
@@ -1218,7 +1218,7 @@
 - 适用：DSH `0.1.5-rc.2`，插件使用 `ctx.llm.prepareCall()` 独立处理资讯。真实三条公开 RSS 验收中，上游评分的 1,024-token cap 与主会话 High 推理组合产生 `max-tokens`，预筛/结构化成功不能证明评分可用。
 - 根因与规则：推理和最终答案共用输出预算。固定主会话 Provider/模型/reasoning 的同时，应采用模型的默认输出预算；无推理文本模型保留阶段 cap。保存终止回执并识别 `max-tokens`，不能把截断 JSON 当作低评分或重算历史的理由。修复后的三条内容均有不同 receipt ID 的两次评分，并由正式 RPC 回读；入选门槛保持原值。
 - 自定义路由的元数据可解析不等于能够发 HTTP。公开 pi-ai `createProvider()` 的模型描述必须包含 provider、api、baseUrl；Provider 还必须声明 apiKey 认证方式，才能消费适配器传入的密钥。缺少模型 provider 时，隔离真实适配器流报 `Unknown provider: undefined`，单独 `resolveModelInfo()` 不会暴露此错误。
-- 验证方法：本机假 OpenAI-compatible 服务捕获真实官方适配器请求，先解析 A 再切换 B，确认 A 的请求仍到 A 地址并使用 A 假密钥；成功响应恢复不再到达 HTTP，回执没有密钥。另以停用过程中收到响应的隔离用例验证“响应先保存、业务后提交、重新启用零重复发送”。对应检查：`check-news-model.mjs`、`check-news-recovery.mjs`，正式接口和证据边界见[资讯热点](../../dsh-plugin/news.md)。
+- 验证方法：本机假 OpenAI-compatible 服务捕获真实官方适配器请求，先解析 A 再切换 B，确认 A 的请求仍到 A 地址并使用 A 假密钥；成功响应恢复不再到达 HTTP，回执没有密钥。另以停用过程中收到响应的隔离用例验证“响应先保存、业务后提交、重新启用零重复发送”。对应检查：`check-news-model.mjs`、`check-news-recovery.mjs`，正式接口和证据边界见[资讯热点](../../archive/news.md)。
 
 
 ## KB-107：迁入独立 Web 前端时必须统一容器、路由和浮层边界
@@ -1299,7 +1299,7 @@
 - 启动双次加载卡死（2026-10-06）：页面在首个快照前先加载默认模型，快照到达后切换到配置模型，会中止首次加载并重新发起 fetch；实际 WKWebView 中约三分之一概率新请求永远不出网，既无渲染也无报错，角色缺失而工具栏正常。页面须等收到首个快照（`generation !== ''`）再创建渲染器，只加载一次配置模型。用真实 WKWebView 夹具（hello → initialize → 读取 `--eva-hit-region`）连续启动 ≥12 次验证：修复前约 1/3 停在 `inset(50%)`，修复后 14/14 渲染。
 - 唤醒回执超时（2026-10-06）：companion 控制回执默认 5 秒，而 `session.create` 允许 10 秒。唤醒期间点「回到聆听」若正值 `attentionChanging`，旧实现直接丢弃，回执超时后界面报语音超时。`voice/start` 与 `voice/attention` 等待 25 秒；切换进行中把下一次聆听/对话请求排队，完成后补发。回归见 `check-dsh-call-attention.mjs` 与 `check-call-companion.mjs`。
 - 正常关闭与固定悬浮布局（2026-10-06）：从云端对话切回本地唤醒聆听时，`session.closed` 回执丢失属于清理阶段故障，不能覆盖已经完成的聆听状态；控制器保留重新连接路径的错误提示，并将聆听状态显示为“请说唤醒词，继续对话”。应用内浮层使用固定悬浮区域，角色画布按底部中心锚定并单独缩放；气泡使用内容宽度并设置最大宽度，最多显示两行，工具栏尺寸和位置不随角色缩放改变。六个工具栏动作提供悬停说明。回归见 `check-dsh-call-attention.mjs`、`check-dsh-call-controls.mjs`、`check-call-companion.mjs` 和 `check-dsh-call-scene-interaction.mjs`；真实系统窗口鼠标与多显示器几何仍需实机验收。
-- 边界：完整 Web 检查、真实独立 Desktop Host 接口、实际 WKWebView 渲染及模拟故障恢复通过；真实麦克风、正式 Deep Link、实体多显示器和全屏空间的鼠标验收独立安排。原生 alpha 数据保留内部空隙的检查证明几何数据，真实系统鼠标送达仍需要实机验证。窗口实现和安装流程见 [角色与窗口](../../dsh-plugin/dsh-call-visual.md)。
+- 边界：完整 Web 检查、真实独立 Desktop Host 接口、实际 WKWebView 渲染及模拟故障恢复通过；真实麦克风、正式 Deep Link、实体多显示器和全屏空间的鼠标验收独立安排。原生 alpha 数据保留内部空隙的检查证明几何数据，真实系统鼠标送达仍需要实机验证。窗口实现和安装流程见 [角色与窗口](../../archive/dsh-call-visual.md)。
 
 ## KB-112：延迟渲染页面须通过实际 Loader 逐项进入
 
@@ -1397,7 +1397,7 @@
 - 定位：仅创建 `RTCAudioSource`、连接 `RTCAudioSink` 并送入 480 个采样即可在独立 Electron 进程复现；相同代码在普通 Node 收到 480 个采样并正常退出。这证明问题位于原生音频与 Electron 的兼容边界。Electron 官方另说明，外部 ArrayBuffer 与其内存隔离机制存在兼容约束；本次无原生错误文本，未进一步断言内部失败函数。参见 [Electron memory cage](https://www.electronjs.org/blog/v8-memory-cage)。
 - 规则：Electron 内不得加载该 WebRTC 原生模块。独立 Node 子进程只持有媒体连接；Host 保留授权、资源选择、Call Provider 和 Main。IPC 有界，协商有期限，Host 授权失效立即终止媒体进程。子进程丢失 Host 帧或 IPC 后自行退出。
 - 发行运行库边界：本机官方应用附带的 Node 24.21.0 受 macOS Library Validation 限制，加载第三方 `wrtc.node` 时报告 Team IDs 不同。当前验证使用独立安装的 Node。`DSH_CALL_MEDIA_NODE` 必须由启动环境传入；官方加载器拒绝在 `.dsh/.env` 中设置此类 `DSH_` 启动变量。不能依据附带 Node 文件存在就判定媒体可用。
-- 验证：`check-call-mobile.mjs` 覆盖子进程异常退出、重复清理和授权失效。Android `VoiceFlowTest` 经过官方 Electron Host，完成双向音频、真实 Main 队列投递、断线和撤销；Host 持续运行。验收边界见 [本地连接契约](../../dsh-plugin/eva-mobile-local.md)。
+- 验证：`check-call-mobile.mjs` 覆盖子进程异常退出、重复清理和授权失效。Android `VoiceFlowTest` 经过官方 Electron Host，完成双向音频、真实 Main 队列投递、断线和撤销；Host 持续运行。验收边界见 [本地连接契约](../../archive/eva-mobile-local.md)。
 
 ## KB-125：Eva 移动渲染构建需要安装 Pixi 的 CSP 适配器
 
@@ -1438,7 +1438,7 @@
 - 跨引擎计量：llama.cpp 使用 mmap 时，文件映射权重没有全部计入物理足迹。同机 Qwen3.5-4B F16 的物理足迹约 1.59 GiB，RSS 峰值约 8.42 GiB；不能把前者当作完整模型占用。同一 Q4_K_M 改用 `--load-mode none` 后，物理足迹从约 1.59 GiB 升至 3.56 GiB，固定问题的回复一致。跨引擎同时保留物理足迹、RSS、映射方式和模型缓冲区信息，避免直接比较单一指标，也不能将有重叠的指标相加。
 - 验证：隔离测试将 VoxCPM2 缓存限制为 1 GiB 后，进程稳定占用约 4.2 GB；256 MiB 上限下的 6 步合成在该桌面负载中频繁供给不足。缓存容量和实时能力必须联合验收。
 - 播放检查：640/960 ms 启动缓冲仍出现欠载。双模型同进程、顺序使用 GPU 的最终 100 次测试，在 1920 ms 启动缓冲、3200 ms 队列下未出现欠载。取消通过独立控制路径清空队列，迟到 PCM 被拒收。起始音频长度与真实等待分别记录；这组测试还包含短话术回退，不能扩大为任意文本和负载的保证。
-- 限制：单模型性能不能证明双模型与 DSH 实际负载下的表现；模拟播放缓冲不能证明真实扬声器打断延迟。当前推理约束见 [本地语音方案](../../dsh-plugin/dsh-call-local-plan.md#14-本机组件实测形成的约束)。
+- 限制：单模型性能不能证明双模型与 DSH 实际负载下的表现；模拟播放缓冲不能证明真实扬声器打断延迟。当前推理约束见 [本地语音方案](../../archive/dsh-call-local-plan.md#14-本机组件实测形成的约束)。
 
 ## KB-129：自带 Python 需要联合验证 wheel 制品与模型特殊标记
 
@@ -1473,7 +1473,7 @@
 - 单次生成的核对与回流：单次生成 `check` 与 `reply` 在部分固定题中改善事实回答，连续回流仍出现格式和来源错误。普通上下文的 39 轮中有 19 次缺失 JSON；加入中文来源提示后 39 次语法和字段结构通过，仍混淆人物、物品归属与完成状态。格式成功、核对理由和整段事实正确分别验收。协议失败保留用户发言，跳过无效助手回复；内部核对与未交付产物不能成为共同交流事实。
 - 摘要未知范围：未知字段须限定到具体属性。新摘要曾同时保留白茶偏好并笼统写用户偏好未知，也曾保留虚构森林地点后追加地点未知。逐条引用和关键事实覆盖不能发现全部跨条矛盾；需要核验摘要内部的已知值、未知范围、说话者和来源编号。
 - 体验边界：保留自由中文短句，审查后最多定向改写一次，失败时承接当前交流。Qwen3.5-4B 候选在 100 次回归中有 2 次永久陪伴请求采用限定承接；模型仍误读“第一次成功”，也可能暗示现实共同活动。正常安慰误拦、生成编造、语义准确性和自然度必须分开检查。9B 的更多资源消耗没有带来稳定的整体质量收益。
-- 真源：[本地语音方案的事实边界](../../dsh-plugin/dsh-call-local-plan.md#143-小脑事实边界与音色输入)。摘要实验仅调用隔离的官方 LLM 与压缩组件，没有向真实主会话提交业务任务。
+- 真源：[本地语音方案的事实边界](../../archive/dsh-call-local-plan.md#143-小脑事实边界与音色输入)。摘要实验仅调用隔离的官方 LLM 与压缩组件，没有向真实主会话提交业务任务。
 
 ## KB-131：MLX 前缀缓存必须同时管理 token 与计算位置
 
@@ -1482,7 +1482,7 @@
 - 验证：追加输入、替换输入、事实变化、规则变化、会话切换、窗口缩短、取消及取消恢复的 8 项对照中，缓存路径与全新计算的输出 token 一致。4096 token 背景的重复前缀显著减少首个输出等待；完整重算仍有冷计算开销。
 - Qwen3.5 方法：混合使用线性状态与注意力缓存，不能沿用任意前缀裁剪。复制完整静态前缀快照，取消时丢弃工作副本。7 项对照有 5 项 token 完全一致，另外两项措辞不同；新增 32 条审查的缓存与完整重算标签一致。不能声称自由生成逐 token 等价。正式实现还需限制快照数量、会话身份和生命周期。
 - 限制：单个共享前缀的结果不能代表任意变化的历史。前台预算按完整消息保留内容，当前用户发言超出预算时保留原文并交由主会话处理。不能通过截断当前需求制造低延迟指标。
-- 真源：[本地语音方案的前缀缓存](../../dsh-plugin/dsh-call-local-plan.md#144-会话内前缀缓存)。
+- 真源：[本地语音方案的前缀缓存](../../archive/dsh-call-local-plan.md#144-会话内前缀缓存)。
 
 ## KB-132：公网 TURN 验收必须检查协议响应和实际媒体
 
@@ -1490,7 +1490,7 @@
 - 失败证据：公网 TCP socket 曾报告建连成功，实际 STUN 请求仍超时。服务器本机的 STUN 请求成功，公网 3478 抓包未收到测试请求。仅凭建连结果不能确认 TURN 可用。
 - 检查方法：分别检查本机 STUN、公网 STUN、服务器入站包和云安全组。最后强制 relay 候选，验证双向非静音音频。公网信令成功和本地音频成功分别记录。
 - NAT 根因：只有公网 `external-ip` 时，同机 relay/relay 的对端地址会落入私网拒绝范围。配置 `external-ip=公网IPv4/本机内网IPv4` 与明确的 `relay-ip` 后，两条音频路径通过。coturn 完整映射只明确放行该中转地址，其他私网规则继续保留。依据：[coturn 4.7.0 地址映射实现](https://github.com/coturn/coturn/blob/4.7.0/src/apps/relay/mainrelay.c)。
-- 验证：云安全组放行后，公网 UDP/TCP STUN 和两条 relay/relay 双向音频均通过。回环、云元数据、Docker 内网和其他私网权限请求被拒绝。公网协议检查没有使用真实 Call 或 Main。参见[移动连接契约](../../dsh-plugin/eva-mobile-local.md)。
+- 验证：云安全组放行后，公网 UDP/TCP STUN 和两条 relay/relay 双向音频均通过。回环、云元数据、Docker 内网和其他私网权限请求被拒绝。公网协议检查没有使用真实 Call 或 Main。参见[移动连接契约](../../archive/eva-mobile-local.md)。
 
 
 ## KB-133：手机状态回执必须排除桌面麦克风校准数据
@@ -1499,7 +1499,7 @@
 - 症状：手机刚开启真实通话，Host WSS 以 1009 关闭，随后媒体授权失效。关闭时租约仍有二十余秒。
 - 根因：完整 `LocalVoice.state()` 包含桌面唤醒校准数据。本机校准 JSON 约 68 KB，签名后的手机回执超过中转服务 32 KiB 消息限制。没有校准数据的隔离配置未暴露问题。
 - 修复：移动接口明确投影所需状态，限制字幕和最近两项任务的文字长度；开启通话响应只携带阶段和错误。校准及桌面设备设置留在本机。
-- 验证：`check-call-mobile.mjs` 使用大体积校准数据和中文长文本，检查字段隔离及签名消息容量。真实 Desktop 配置随后通过公网 TURN 输入语音，并完成 Main 写入、读回及结果音频生成。完整安卓验收范围见[移动连接契约](../../dsh-plugin/eva-mobile-local.md)。
+- 验证：`check-call-mobile.mjs` 使用大体积校准数据和中文长文本，检查字段隔离及签名消息容量。真实 Desktop 配置随后通过公网 TURN 输入语音，并完成 Main 写入、读回及结果音频生成。完整安卓验收范围见[移动连接契约](../../archive/eva-mobile-local.md)。
 
 ## KB-134：Host 心跳接收不能等待媒体操作完成
 
@@ -1533,7 +1533,7 @@
 - 本机修复（2026-10-15）：SenseVoice 最终识别恢复了“我是谁”样本的尾字。两个模型对同一噪声窗口仍能同时误识别“别取消”为“也取消”。提前一帧或保留更多前置音频后出现正确否定词，证明仅检查两个固定视图不足以保护该样本。最终路径增加有界起点稳定性检查；检查只决定是否需要确认，不选择或拼接猜测文字。
 - 核验范围回归（2026-10-15）：完整音频所有权缓存曾被直接作为 SenseVoice 补充视图。缓存中的前段提示音含“没”“一遍”，即使当前“我是谁呀”正确，也会制造关键字段分歧。独立连续样本 12/12 复现误拦；所有核验视图限制在当前识别起点额外 500 ms 后，12/12 保留原转写且通过。音频所有权连续性与当前语句的核验范围必须分别验证。真人历史可证实连续误拦，但缺少当时录音及候选，不能将该复现当作真人声学原因的完整证明。
 - 业务放行：关键字段分歧发生后，取消本轮生成并读回完整原句。提示播放完毕后重置输入代次，防止后续半句绕过确认。用户的明确确认只能释放当前待确认原句；确认本身有分歧时继续等待。完整更正和新问题替代旧内容。主动停止播报、关闭输入与返回聆听撤销待确认内容。验证必须覆盖否定、含糊确认、旧确认、过期播放回执和新问题恢复。
-- 真源：[中文输入与恢复说话边界](../../dsh-plugin/dsh-call-local-plan.md#145-中文输入与恢复说话边界)。
+- 真源：[中文输入与恢复说话边界](../../archive/dsh-call-local-plan.md#145-中文输入与恢复说话边界)。
 
 ## KB-137：桌面设置转发与语音挂断必须分别验证
 
@@ -1544,7 +1544,7 @@
 - 规则：挂断立即使通话失效并关闭事件连接，再读取配置和保存换线目标。旧播报、识别和工具回执均须服从通话失效状态。
 - 验证：配置检查覆盖无 Origin 的认证请求、匿名请求、跨站来源、伪造 Host 和非回环连接。告别播报检查覆盖静音、关闭、异常、超时和迟到事件；线路测试同时验证待办执行身份保留与通知责任转移。
 - 自动切换（2026-10-15）：保存完成事件由配置存储在原子写入后发布，Host 使用可释放订阅处理线路变化。旧通话先失效，再等待采集、Provider、启动中操作和清理任务。新聆听只接受当前切换版本。失败保存、相同线路保存、连续切换、清理失败、模型失败、显式停止和订阅释放分别回归。
-- 真源：[语音线路](../../dsh-plugin/dsh-call.md#语音线路)。
+- 真源：[语音线路](../../archive/dsh-call.md#语音线路)。
 
 ## KB-138：空应用名称会使 agent-desktop 全局枚举失败
 
@@ -1567,7 +1567,7 @@
 - 播放规则：只有经过校验的指定文本播报起始事件可以建立当前回复。缺少标识的分段归入该回复。打断后保留已结束回复的标识，拒绝旧起始、旧完成和旧播放确认。无法确定起始归属时关闭连接。
 - 失败与修复：直接按标识过滤会丢弃实际服务的音频分段。把流式 float32 音频视作 PCM16 会产生错误波形。按实际格式转换采样率，并使用已确认的起始事件管理后续分段。
 - 验证：自动回归覆盖分段修订、缺少标识、取消、迟到结果与播放确认。真实服务探针在同一连接完成两次合成中文输入及指定回复；探针未创建 Main 任务。板子音频并发和真人收音仍需单独验收。
-- 真源：[Passport Remote 接入](../../dsh-plugin/ai-passport-remote.md)。
+- 真源：[Passport Remote 接入](../../archive/ai-passport-remote.md)。
 
 ## KB-141：板子接入需要交接电脑自动聆听的语音所有权
 
@@ -1576,7 +1576,7 @@
 - 根因与复现：Passport 在准备语音前直接拒绝已有 `controller.active`。带真实 CallController 和 MainBridge 的回归重建电脑待机后，接入在 `AUDIO_BUSY` 处失败。APK 的启动流程已经释放电脑待机，板子此前没有执行这一步。
 - 交接规则：核对电脑客户端与当前通话身份、待机状态及线路状态，释放该待机并等待清理。整个准备期间保留 Passport 语音所有权，防止自动聆听并发重启；清理后重新检查授权。
 - 回归边界：正在通话、其他设备持有的待机、线路切换和并发接入不能自动接管；交接期间撤销授权不能创建新语音会话。
-- 真源：[Passport Remote 接入](../../dsh-plugin/ai-passport-remote.md)。
+- 真源：[Passport Remote 接入](../../archive/ai-passport-remote.md)。
 
 
 ## KB-142：语音前段与实时队列需要一致的容量和处理规则
@@ -1588,7 +1588,7 @@
 - 验证：原实现被六百毫秒前段回归拒绝。修复通过前段、合并到达、队列满、过期、缺帧和 Main 单次交付测试。完整项目检查通过。
 - 实机边界：修复加载后，一条约 6.38 秒录音完整送入 Main，任务已完成。第二次录音在板子触发过期，重连后的播报接收也失败。已确认的输入前段修复与剩余固件问题分别验收。
 - 限制：同次设备断开还记录了 TLS 内存分配失败及多秒发送等待。它们是否独立持续，需要修复加载后的实机证据；主机回归不能证明声音播放正常。
-- 真源：[Passport Remote 接入](../../dsh-plugin/ai-passport-remote.md)。
+- 真源：[Passport Remote 接入](../../archive/ai-passport-remote.md)。
 
 ## KB-140：嵌入式远程握手需要跨端字段与接收时间验证
 
@@ -1598,7 +1598,7 @@
 - 修复方法：在已认证控制连接复用挑战与租约操作，并保持签名、一次性挑战和授权期限。心跳发送独立执行，接收时间在传输回调记录。媒体回复补全 origin，并让实际 DSH 输出通过生产 C 校验。
 - 回归：22.275 秒握手仍受原始授权期限约束；过期、旧 epoch、错误随机数、错误媒体字段、重复证明、连接替换及撤销必须失败。既有 APK 链路继续验证。
 - 限制：本地跨端测试使用隔离数据和确定的语音服务。新固件的持续连接、内存和语音体验仍需烧录后验证。
-- 真源：[Passport Remote 接入](../../dsh-plugin/ai-passport-remote.md)。
+- 真源：[Passport Remote 接入](../../archive/ai-passport-remote.md)。
 
 ## KB-143：「连接手机」是导航「更多」里的动作条目，不进侧栏底部
 
@@ -2104,7 +2104,7 @@
 - 事实一：`dsh-agent` 只有一个进程级工厂槽位，`setFactory()` 在已有工厂时直接抛错；`ctx.agents.create()` / `resume()` 都委托给 `dsh-agent-loop` 注册的这一个工厂。所以不能按会话把 DSH 的 Agent 驱动换成外部引擎，外部引擎只能与 DSH 引擎并列，由插件自己调度。
 - 事实二：DSH Session 是追加日志，非官方事件读回时会被拒绝，也不能伪造需要真实 turn/step 的 `assistant/message`（KB-053）。外部引擎的轮次无法以原生形式存进 DSH Session，同一伙伴跨引擎的连续时间线只能由插件自己的消息库持有，DSH Session 与 Codex 线程都只作引擎句柄。
 - 事实三：预设只能在空会话切换（`dsh-agent-presets`），长期主任务中途更换预设必须按换引擎处理，新开 DSH Session 并交接。
-- 证据：`@deepseek-ai/dsh-agent/lib/types/index.d.ts` 的 `AgentFactory` 与 `setFactory` 注释，`dsh-agent`、`dsh-agent-loop`、`dsh-agent-presets` 的中文 README；设计结论见[伙伴系统规划](../../dsh-plugin/partners-plan.md#5-执行引擎)。
+- 证据：`@deepseek-ai/dsh-agent/lib/types/index.d.ts` 的 `AgentFactory` 与 `setFactory` 注释，`dsh-agent`、`dsh-agent-loop`、`dsh-agent-presets` 的中文 README；设计结论见[伙伴系统规划](../../features/partners-plan.md#5-执行引擎)。
 
 ## KB-200：文件为当前值、数据库存版本快照时，文件写入要放进数据库写锁
 
@@ -2680,7 +2680,7 @@
 
 ## KB-268：单面外壳与内嵌面板只锚在槽位出口和官方 `data-*` 属性上
 
-- 适用：DSH Desktop 0.2.2-rc.5 的 `dsh-client-ui-conversation` 与框架；落在 dsh-theme 的 `dsh/shell.js`（[主题 · 外壳](../../dsh-plugin/theme.md#外壳)）。
+- 适用：DSH Desktop 0.2.2-rc.5 的 `dsh-client-ui-conversation` 与框架；落在 dsh-theme 的 `dsh/shell.js`（[主题 · 外壳](../../features/theme.md#外壳)）。
 - 契约：
   - rc.5 没有 `main.conversation.presentation` 这类能换会话外框的槽位，只能用 CSS。可靠的锚点：`[data-slot="root"]` 下的窗口框、`:has(> [data-slot="sidebar"])` 的侧栏列、`[data-slot="main.conversation"] > [data-phase] > [data-conversation-content]` 的会话内容区（带 `data-content-phase="hero|active"`）、`[data-composer-seat]`、`[data-composer-card]`、`[data-conversation-scroll]`、`[data-global-panel]`。哈希类名（`kiGsTW_composerStack` 之类）每个版本都变，Web 与 Desktop 也不同（KB-151）。
   - 新对话首屏的结构：内容区 > `scrollBody`（hero 阶段 `justify-content: center`）> 输入框座位 > 一列 `composerStack`：首屏标题（含 `conversation.hero.brand.mark`）、工作区行（官方按钮、`conversation.hero.workspace`、`conversation.hero.agentPreset`）、`conversation.composer.bar` 里的输入框卡片。`composerStack` 可以用 `:has(> [data-slot="conversation.composer.bar"])` 选中。
@@ -2700,7 +2700,7 @@
   - 只在 `:root:root` 上重新定义这两个默认值。官方界面和所有插件一起换字，用户自己选的字体照样排在前面。不要直接覆盖 `font-family`，否则用户的设置失效。
   - IBM Plex Mono 的许可保留了字体名（Reserved Font Name）：裁剪或改过的文件不能再叫 IBM Plex Mono，所以按原样随包。Google Sans Flex 没有这条限制，可以裁字符集、去掉斜体轴。
   - 字体文件由 Client 构建内联。Node 检查脚本要导入主题模块时，先用 `scripts/theme-source.mjs` 的 `loadThemeAssets()`（基于 `module.registerHooks`，按构建的做法把字体和 WebP 当作 data URL、把 SVG 当作文本模块）注册加载钩子，再动态 `import`；静态 `import` 会先于钩子求值并报未知扩展名。
-- 回归验证：`scripts/check-theme.mjs` 的字体一节；2026-12-08 Desktop 实测 `body` 计算字体以 Google Sans Flex 开头、`font-stretch` 92%、`"ROND" 0`，见[主题 · 字体](../../dsh-plugin/theme.md#字体)。
+- 回归验证：`scripts/check-theme.mjs` 的字体一节；2026-12-08 Desktop 实测 `body` 计算字体以 Google Sans Flex 开头、`font-stretch` 92%、`"ROND" 0`，见[主题 · 字体](../../features/theme.md#字体)。
 
 ## KB-270：官方超椭圆圆角会把胶囊画成方块，官方 Toast 只能落在窗口顶部
 
@@ -2727,7 +2727,7 @@
 
 ## KB-272：壁纸透出外壳：不改官方令牌，改外壳背景与 `--vora-stage`
 
-- 适用：DSH Desktop 0.2.2-rc.5 的官方主题与 dsh-theme 的壁纸（[主题 · 壁纸](../../dsh-plugin/theme.md#壁纸)）。
+- 适用：DSH Desktop 0.2.2-rc.5 的官方主题与 dsh-theme 的壁纸（[主题 · 壁纸](../../features/theme.md#壁纸)）。
 - 契约：`ctx.theme.overrideTokens` 把 `--dsw-*` 写进 `body` 的内联 `style`。样式表里再声明 `--dsw-alias-bg-base` 之类，不加 `!important` 一律被内联值盖掉。
 - 规则：要让外壳透出壁纸，不去改官方令牌（它们还给对话框、菜单等需要实色的地方用），而是把窗口框和侧栏这两处背景设为透明，由壁纸层自己的遮罩充当外壳色；面板读 `--vora-stage`（主题样式表声明，不在内联里），有壁纸时在 `:root:root body` 上把它改成半透明，面板里重声明的 `--dsw-alias-bg-base` 跟着变。
 - 回归验证：`check-theme.mjs` 断言窗口框、侧栏在 jsdom 里透明、`--vora-stage` 两种模式的半透明取值。2026-12-08 隔离 Desktop（暗色）实测：壁纸层图片已解码，面板背景 `rgb(25 25 25 / 0.19)`（可见度 63%），侧栏透明，首屏头像与输入框左沿同为 416.5px。
@@ -2806,7 +2806,7 @@
 
 ## KB-281：插件热更新只换代码，依赖留在安装包里
 
-- 适用：Vora Agent Desktop（DSH `0.2.2-rc.5` 外壳）的预装插件热更新，见 [更新与更新日志](../../dsh-plugin/updates.md)。
+- 适用：Vora Agent Desktop（DSH `0.2.2-rc.5` 外壳）的预装插件热更新，见 [更新与更新日志](../../features/updates.md)。
 - 事实：预装插件和它们的依赖都平铺在 `app.asar/dsh/node_modules`，Host 是 Electron 以 `ELECTRON_RUN_AS_NODE` 跑的子进程，能读 asar。Loader 以 profile 目录为基准解析插件行名，profile 里有实体目录 `node_modules/@dsh-plugins/<名>` 时插件代码和 Web 客户端都从这里取；`VORA-PATCH(preinstall)` 只删掉该包自己的解析表项，它的依赖表项仍以安装包那份 `package.json` 为声明方，裸导入照样解析到 asar。
 - 限制：`resolveBundleDir` 先查安装树，所以 `cordis.patch.yml`、`dsh.bundle` 和兼容性检查仍读安装包那份；解析表在 Host 启动时算一次，运行中换目录会被拒绝，只能在 Host 启动前替换。
 - 失败方案：官方 `pluginManager.installBundle(file:…)` 走 `pnpm add`，会从 npm 拉全部依赖（`dsh-call` 的原生依赖几百 MB）并要求批准安装脚本；`link:` 或指向 profile 之外的软链接会被当成 linked root，只解析 peer 依赖，普通依赖全部失败。
@@ -2953,7 +2953,7 @@
 
 ## KB-298：把插件设置分到宿主的多个设置页：一个面板槽只能有一处声明，每页各声明一个
 
-- 适用：dsh-hub 的设置页注册（外观、个性化、语音通话、插件页签），DSH Desktop 0.2.2-rc.5。设计见 [Hub](../../dsh-plugin/hub.md#设置页)。
+- 适用：dsh-hub 的设置页注册（外观、个性化、语音通话、插件页签），DSH Desktop 0.2.2-rc.5。设计见 [Hub](../../archive/hub.md#设置页)。
 - 坑：插件面板原来只有 Hub 卡片声明的 keyed 子槽 `dsh-plugins.panel`。把同一张卡片放到外观、个性化、语音通话各页时，若几个注册都在 `children` 里声明 `dsh-plugins.panel`，槽位只认第一处声明，其余页的面板不渲染，`renderSlot` 还会报「slot is not declared by this entry's children」。做法：每一页声明自己的子槽 `dsh-plugins.panel.<settingsPlacement>`，插件按 `dsh.meta.settingsPlacement` 注册到对应的那一个；`check-hub.mjs` 核对声明、位置与注册三者一致。
 - 坑：宿主的导航是 `settings.section` 条目原样投影出来的，用同 id、低 priority 「盖住」一个上游页面并不会少一行，反而多出一行同名导航。要移走上游的页（DeepSeek「账号与余额」）或把上游的行挪到别的页（主题模式、字体、Agent 预设、更新渠道），只能改上游注册（补丁 `settings-layout`），插件侧做不到。
 - 坑：locale 命名空间每种语言只能注册一次，插件无法覆盖上游导航文案（「模型」改「模型供应商」等），同样要走上游补丁。
@@ -2971,7 +2971,7 @@
 
 ## KB-300：插件自带的可执行文件：安装包里要从 `app.asar` 解包，二进制构建时编译、不入库
 
-- 适用：dsh-content 的内容解析器 `native/content-parse/` 与连接窗口程序 `native/`，以及以后任何插件自带的本机程序；electron-builder 打包的 Vora Agent。设计见[内容运营 · 下载程序](../../dsh-plugin/content.md#下载程序)。连接窗口程序已于 2026-12-27 删除，官方页面改为应用内显示（KB-393）。
+- 适用：dsh-content 的内容解析器 `native/content-parse/` 与连接窗口程序 `native/`，以及以后任何插件自带的本机程序；electron-builder 打包的 Vora Agent。设计见[内容运营 · 下载程序](../../features/content.md#下载程序)。连接窗口程序已于 2026-12-27 删除，官方页面改为应用内显示（KB-393）。
 - 坑：安装包里预装插件在 `app.asar` 里，`child_process.spawn` 不能启动 asar 内的文件。做法：`apps/desktop/scripts/electron-builder-config.mjs` 的解包列表加 `**/node_modules/@dsh-plugins/*/native/**/*`（`VORA-PATCH(plugin-native)`），Host 解析程序路径时把 `app.asar` 换成 `app.asar.unpacked`；连接窗口程序原来也有同样的问题，一并改了。
 - 规则：Go 二进制是构建产物，不入库。`build:clients` 只编译本机平台供开发；`pack-plugins` 在暂存目录里为 darwin-arm64、darwin-x64、win32-x64 交叉编译（`CGO_ENABLED=0 -trimpath -buildvcs=false`）。每个平台目录写 `manifest.json`（目标、源码哈希、二进制 SHA-256），源码哈希没变且二进制校验通过就跳过编译；Host 启动前按清单校验，对不上就不启动。
 - 坑：第三方声明要按目标系统分别收集：`go list -deps` 的结果随 `GOOS`/`GOARCH` 变化，`golang.org/x/sys` 只在 Windows 构建里出现，在 macOS 上跑一次会漏掉它。找不到许可证文件的模块直接让构建失败，不生成不完整的声明。
@@ -3305,7 +3305,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 
 ## KB-339：上游出厂默认模型不代表用户的选择，账号头像不能只信响应类型
 
-- 适用范围为[默认模型](../../dsh-plugin/assistant.md#默认模型)和[头像下载](../../../apps/host/account-avatars.mjs)。规则由下列检查覆盖，Windows 未验证。
+- 适用范围为[默认模型](../../features/assistant.md#默认模型)和[头像下载](../../../apps/host/account-avatars.mjs)。规则由下列检查覆盖，Windows 未验证。
 - 上游基础配置写死 `deepseek-official / deepseek-flash`，用户登录 DeepSeek 账号后也不会改。设置页直接显示 `agentDefaultModel.currentSelection()` 时，没登录的用户会看到一个报错的“默认模型”，而新任务实际已经落到其他引擎。KB-326 只挡住了发送，没有解决显示。
 - 规则：用户的选择单独保存；界面和新任务都读同一个解析结果，再把结果写回引擎。不要把引擎当前值当成用户选过的值。判断草稿该不该跟随默认模型，要看包含待切换的下一条路由；只看会话当前路由时，旧的待切换会一直留着，手动选的跨引擎模型也可能被覆盖。
 - 对象存储常用 `binary/octet-stream` 或不带类型返回用户上传的图片。头像下载对这类响应按文件签名判断，明确声明为其他类型的仍拒绝。2026-12-22 用真实 DeepSeek 账号核对：同一账号修改前没有头像，修改后正常显示。
@@ -3314,7 +3314,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 
 ## KB-340：同一个 `agy acp` 进程里，一个项目的规则会作用到其他会话
 
-- 适用范围为 [Antigravity 引擎](../../dsh-plugin/assistant.md#antigravity-引擎)。在 macOS arm64 上用真实 `agy` 1.6.2 验证，Windows 未验证。
+- 适用范围为 [Antigravity 引擎](../../features/assistant.md#antigravity-引擎)。在 macOS arm64 上用真实 `agy` 1.6.2 验证，Windows 未验证。
 - 症状：两个会话分别打开项目甲和项目乙，甲的 `AGENTS.md` 规则和 `.agents/skills` 在乙的会话里同样生效。进程的启动目录也对所有会话生效。
 - 规则：必须带 `--process-per-session`，并从中性目录启动。最低版本定为 1.6.1：官方更新日志写明这一版修复了工作进程过早退出、恢复会话后命令仍在旧目录，以及并发刷新登录令牌导致掉登录。
 - `--app-data-dir` 只接受相对 `~/.gemini` 的路径，绝对路径会报错。沿用用户配置又要保留会话时，用相对路径指回自己的数据目录。
@@ -3459,7 +3459,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 
 ## KB-357：OpenCode 同一进程里，同一目录的会话共用 MCP 服务
 
-- 适用范围为 [OpenCode 引擎](../../dsh-plugin/assistant.md#opencode-引擎)，依据 OpenCode 2.6.7 的源码；没有在真实程序上复现。
+- 适用范围为 [OpenCode 引擎](../../features/assistant.md#opencode-引擎)，依据 OpenCode 2.6.7 的源码；没有在真实程序上复现。
 - 根因：`opencode acp` 按目录保存 MCP 服务，后开的会话用同一个名字登记时会替换前一个。
 - 后果：两位伙伴在同一个项目目录里工作时，会用到对方的工具和记忆。
 - 规则：每个会话单独起一个 `opencode acp` 进程。类似的 `agy` 问题见 KB-340。接入新的外部引擎时，先确认 MCP、规则和权限是按会话还是按目录、进程保存。

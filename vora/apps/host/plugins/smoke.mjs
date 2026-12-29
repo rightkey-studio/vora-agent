@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url'
 import { createPlugins } from './index.mjs'
 import { choosePlugin } from '../../desktop/plugin-install.mjs'
 
-const name = '@dsh-plugins/local-example'
+const name = '@vora/local-example'
 const id = 'local-example'
 const runtime = realpathSync.native(process.argv[2])
 const home = process.env.DSH_HOME
@@ -44,7 +44,7 @@ async function exercise(ctx) {
   assert(coreBuiltin && !coreBuiltin.manageable && coreBuiltin.readOnlyReason === 'core-required')
   const protectedBuiltin = initial.builtins.find(row => row.entryId === 'include:plugin-manager')
   assert(protectedBuiltin && !protectedBuiltin.manageable && protectedBuiltin.readOnlyReason === 'management-required')
-  await assert.rejects(request('toggle', { name: '@dsh-plugins/dsh-assistant', enabled: false }), { code: 'access-denied' })
+  await assert.rejects(request('toggle', { name: '@vora/partners', enabled: false }), { code: 'access-denied' })
   await assert.rejects(request('toggle', { name: 'include:agent', enabled: false }), { code: 'access-denied' })
   await assert.rejects(request('toggle', { name: 'include:plugin-manager', enabled: false }), { code: 'access-denied' })
   await assert.rejects(request('toggle', { name: 'include:nonexistent-builtin', enabled: false }), { code: 'not-found' })
@@ -55,7 +55,7 @@ async function exercise(ctx) {
     const toggledOn = await request('toggle', { name: manageableBuiltin.entryId, enabled: true })
     assert.equal(toggledOn.name, manageableBuiltin.entryId)
     mkdirSync(path)
-    writeFileSync(join(path, 'cordis.patch.yml'), '- insert:\n    - id: local-example\n      name: "@dsh-plugins/local-example"\n')
+    writeFileSync(join(path, 'cordis.patch.yml'), '- insert:\n    - id: local-example\n      name: "@vora/local-example"\n')
     writeFileSync(join(path, 'index.mjs'), "export const name = 'local-example'; export function apply(ctx) { ctx.provide('localExample', { active: true }) }\n")
     meta({ ...manifest, dsh: { ...manifest.dsh, client: {} } })
     assert.deepEqual(await install(1), { compatible: false, reason: 'ui' })
@@ -101,21 +101,21 @@ async function exercise(ctx) {
   } else if (stage === 'reinstalled') {
     assert.equal((await local()).config.quantity, 4)
     assert(ctx.get('localExample').active)
-    meta({ ...manifest, name: '@dsh-plugins/broken-test', dsh: { ...manifest.dsh, meta: { id: 'broken-test' } } })
-    writeFileSync(join(path, 'cordis.patch.yml'), '- insert:\n    - id: broken-test\n      name: "@dsh-plugins/broken-test"\n')
+    meta({ ...manifest, name: '@vora/broken-test', dsh: { ...manifest.dsh, meta: { id: 'broken-test' } } })
+    writeFileSync(join(path, 'cordis.patch.yml'), '- insert:\n    - id: broken-test\n      name: "@vora/broken-test"\n')
     writeFileSync(join(path, 'index.mjs'), "export const name = 'broken-test'; export function apply() { throw Error('broken-local-fixture') }\n")
     await assert.rejects(install(1), { code: 'request-failed' })
     assert.equal((await catalog()).extensions.length, 1)
     assert(ctx.get('localExample').active)
-    const delayed = { ...manifest, name: '@dsh-plugins/delayed-test', dsh: { ...manifest.dsh, meta: { id: 'delayed-test' } } }
+    const delayed = { ...manifest, name: '@vora/delayed-test', dsh: { ...manifest.dsh, meta: { id: 'delayed-test' } } }
     meta(delayed)
-    writeFileSync(join(path, 'cordis.patch.yml'), '- insert:\n    - id: delayed-test\n      name: "@dsh-plugins/delayed-test"\n')
+    writeFileSync(join(path, 'cordis.patch.yml'), '- insert:\n    - id: delayed-test\n      name: "@vora/delayed-test"\n')
     writeFileSync(join(path, 'index.mjs'), "import {existsSync} from 'node:fs'; import {join} from 'node:path'; export const name = 'delayed-test'; export function apply() { if (existsSync(join(process.env.DSH_HOME, 'test-break'))) throw Error('broken-local-fixture') }\n")
     await install(1)
     writeFileSync(join(home, 'test-break'), '')
   } else if (stage === 'broken' || stage === 'recovered') {
     assert(ctx.get('localExample').active)
-    const broken = (await catalog()).extensions.find(row => row.name === '@dsh-plugins/delayed-test')
+    const broken = (await catalog()).extensions.find(row => row.name === '@vora/delayed-test')
     assert.equal(broken.enabled, false)
     assert(['activation-failed','startup-interrupted'].includes(broken.issue))
     assert.equal((await local()).config.quantity, 4)
