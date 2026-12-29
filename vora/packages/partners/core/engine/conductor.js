@@ -18,7 +18,6 @@ import { Conversations } from '../conversations/index.js'
 import { approvedText, planFacts, writePlan } from './plan.js'
 import { inputTimeZone } from './time-zone.js'
 import { partnerTools } from './tools.js'
-import { movedPath } from '../../../data-home/index.mjs'
 import { ABILITIES } from '../partners/abilities.js'
 import { NO_CONNECTORS } from './connectors.js'
 import { LEAD_NOTES, voiceCallContent, voiceCallLead } from './voice-call.js'
@@ -103,9 +102,11 @@ export class PartnerConductor {
    * @param {import('./connectors.js').PartnerConnectors} [options.connectors] - the services the user connected.
    * @param {{ silenceMs?: number, offMs?: number }} [options.quickTiming] - when the primary model answers for the quick one (quick.js).
    * @param {{ afterMs: number, share: number }} [options.idleCompaction] - when a partner's own chat is compacted unasked.
+   * @param {(path: string) => string | null} [options.moved] - where a path from before the user's data moved is now.
    */
-  constructor({ registry, engines = [], unavailable = () => null, defaultRoute, rules, report = (error, context) => console.error(`伙伴运行时：${context}`, error), editHoldMs = EDIT_HOLD_MS, projects = { list: () => [] }, products = new ProductCapabilities(), connectors = NO_CONNECTORS, idleCompaction = IDLE_COMPACTION, quickTiming = {} }) {
+  constructor({ registry, engines = [], unavailable = () => null, defaultRoute, rules, report = (error, context) => console.error(`伙伴运行时：${context}`, error), editHoldMs = EDIT_HOLD_MS, projects = { list: () => [] }, products = new ProductCapabilities(), connectors = NO_CONNECTORS, idleCompaction = IDLE_COMPACTION, quickTiming = {}, moved = () => null }) {
     this.registry = registry
+    this.moved = moved
     this.quickTiming = quickTiming
     this.idleCompaction = idleCompaction
     // partnerId → the quick model's side of its chat, while this Host has used it.
@@ -1632,7 +1633,7 @@ export class PartnerConductor {
     if (!session.taskKind || !session.workspace) return false
     const desired = { cwd: chat.workingDir, roots: chat.writableRoots }
     // The user's data may have moved since: a folder of its own is still the same one.
-    const now = path => movedPath(path) ?? path
+    const now = path => this.moved(path) ?? path
     const recorded = { cwd: now(session.workspace.cwd), roots: session.workspace.roots.map(now) }
     return JSON.stringify(recorded) !== JSON.stringify(desired)
   }

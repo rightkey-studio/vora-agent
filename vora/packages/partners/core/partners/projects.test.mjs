@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, renameSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { PartnerRegistry, DATABASE_FILE } from './registry.js'
 import { PartnerConductor } from '../engine/conductor.js'
@@ -309,6 +309,33 @@ test('conductor rebuilds native session on next message when project folders cha
   const switchRows = registry.messages(task.id).filter(row => row.role === 'agent_switch')
   assert.equal(switchRows.length, 1)
   assert.equal(switchRows[0].content.reason, 'project-folders')
+})
+
+test('conductor keeps the native session of a task whose folder moved with the user\'s data', async t => {
+  const former = makeTempDir(t)
+  const root = former + '-moved'
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const { engine, started } = makeMockEngine('dsh')
+  const open = (at, moved) => {
+    const registry = new PartnerRegistry(at)
+    return { registry, conductor: new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: 'dsh' }, rules: () => ({}), projects: { list: () => [] }, moved }) }
+  }
+  const before = open(former)
+  const task = before.registry.createTask({ kind: 'dialogue', route: { engine: 'dsh' } })
+  await before.conductor.send(task.id, { text: 'first turn', clientId: 'c1' })
+  await new Promise(resolve => setTimeout(resolve, 20))
+  const { cwd } = before.registry.task(task.id).workspace
+  assert.ok(cwd.startsWith(former))
+  await before.conductor.close()
+  before.registry.close()
+  renameSync(former, root)
+
+  const after = open(root, path => path.startsWith(former + sep) ? root + path.slice(former.length) : null)
+  t.after(async () => { await after.conductor.close(); after.registry.close() })
+  await after.conductor.send(task.id, { text: 'second turn', clientId: 'c2' })
+  await new Promise(resolve => setTimeout(resolve, 30))
+  assert.equal(started.at(-1).spec.workingDir, root + cwd.slice(former.length))
+  assert.deepEqual(after.registry.messages(task.id).filter(row => row.role === 'agent_switch'), [])
 })
 
 test('Codex engine wiring receives writableRoots and project prompt', async t => {
