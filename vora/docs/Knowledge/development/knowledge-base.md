@@ -3128,6 +3128,8 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
   - `/ws?clientId=…` 的编号对应提交体的 `client_id`。按事件 `data.prompt_id` 区分任务。`progress` 里的 `value/max` 表示节点完成比例，768×1344 原图实测 KSampler 为 8 步，Real-ESRGAN 为 6 块。单块放大可能始终没有中间百分比。断线测试中，采样第 1 步后切断连接，HTTP 轮询仍在第 31.39 秒确认入库，下一项放大重新收到分块进度。
   - 293×512 的 WebP 连续上传 8 次，交替选 2 倍和 4 倍，结果为 586×1024 和 1172×2048。通过 `/history` 核对每次上传的文件名都含对应任务编号且不重复。冷启动耗时和显存见[实测表](../../../packages/app-win-aigc/README.md#用原图生成)。
 
+- LoRA 文件识别（Windows，ComfyUI 0.48.0）：`/object_info/LoraLoaderModelOnly` 的子目录名含反斜杠，读取 `/view_metadata/loras` 时要把清单里的完整相对名作为 `filename` 查询参数传入。实测 71 个文件中，52 个能由 `base_model`、`ss_base_model_version` 或 `modelspec.architecture` 识别模型系列。其余文件可能只返回作者和来源，或直接返回 404。目录名、文件名和作者均不能用来判定兼容性。固定供 Tela 使用的 LoRA 只在 Tela 清单内，不能混进 ComfyUI 图片选项。
+
 ## KB-318：桌面中文输入、授权返回与 Codex 启动验证
 
 - 输入框的同步刷新可能在 Base UI 读取合成文字前恢复旧草稿。直接设置 `textarea.value` 的用例会漏掉这个问题。[桌面自检](../../../apps/desktop/self-test.mjs)通过键盘事件输入英文，再用 `Input.imeSetComposition` 检查每个候选阶段，确认后回读 Host 草稿。

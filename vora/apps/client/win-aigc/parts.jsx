@@ -47,7 +47,8 @@ export const givenOf = item => item.workflow?.inputs.filter(input => item.inputs
   ...input, item: { id: item.inputs[input.key], kind: 'image', deleted_at: true },
 })) ?? []
 
-export const LoraFace = () => <span className="wn-lora-face" data-bare=""><Icon name="image" size={18} /></span>
+export const LoraFace = ({ sample }) => sample ? <span className="wn-lora-face"><Shot item={{ kind: 'image', id: sample }} /></span>
+  : <span className="wn-lora-face" data-bare=""><Icon name="image" size={18} /></span>
 /** Seconds since a moment, while something is waited for. */
 export function useWaited(since) {
   const [, tick] = useState(0)

@@ -8,6 +8,10 @@ import { call } from './api.mjs'
 import { Small } from './parts.jsx'
 
 const check = (doctor, id) => doctor?.checks.find(row => row.id === id)
+const available = (pc, kind) => {
+  const part = pc.doctor.capabilities[kind]
+  return part.available && pc.status?.engines[part.engine]?.available !== false
+}
 const blocked = (doctor, id) => check(doctor, id)?.status === 'blocked'
 const gigabytes = value => value.toFixed(1) + ' GB'
 const queueSize = status => status.queue.running + status.queue.queued
@@ -27,21 +31,24 @@ export function reason({ doctor, error, status }, flow) {
   return ''
 }
 
-function standing({ error, doctor, status, checking }) {
+function standing(pc) {
+  const { error, doctor, status, checking, waiting } = pc
   if (checking) return ['正在检查', 'busy']
   if (error) return ['核心没启动', 'error']
   if (!status || !doctor) return ['正在启动', 'busy']
   if (blocked(doctor, 'platform_gpu')) return [check(doctor, 'platform_gpu').reason_code === 'vram_too_small' ? '显存不够' : '显卡不可用', 'error']
+  if (blocked(doctor, 'assets_dir')) return ['作品文件夹不可用', 'error']
   if (status.paused) return ['已暂停', 'warn']
+  if (waiting) return [waiting.includes('显存') ? '显卡被占用' : '等待其他任务', 'warn']
   if (queueSize(status)) return ['正在生成 ' + queueSize(status) + ' 个', 'busy']
-  if (!ready(doctor)) return ['还不能生成', 'warn']
-  return [doctor.capabilities.image.available ? doctor.capabilities.video.available ? '可以生成' : '可以生图' : '可以做视频', 'ok']
+  if (!available(pc, 'image') && !available(pc, 'video')) return ['还不能生成', 'warn']
+  return [available(pc, 'image') ? available(pc, 'video') ? '可以生成' : '可以生图' : '可以做视频', 'ok']
 }
 
 const Gigabytes = ({ used, total }) => <div className="wn-memory"><p><span>显存</span><span>{used.toFixed(1)} / {+total.toFixed(1)} GB</span></p><i><b style={{ width: used / total * 100 + '%' }} data-high={used / total > 0.9 || undefined} /></i></div>
 const FIELDS = [
   { key: 'comfyuiUrl', label: 'ComfyUI 地址', placeholder: '留空时使用 http://127.0.0.1:8000' },
-  { key: 'comfyuiDir', label: 'ComfyUI 安装目录', placeholder: '留空时只连接已运行的 ComfyUI' },
+  { key: 'comfyuiDir', label: 'ComfyUI 安装目录', placeholder: '也可以填共享模型根目录，用来打开模型文件夹' },
   { key: 'telaBin', label: 'Tela 程序', placeholder: '留空时自动查找 tela.exe' },
   { key: 'telaModelsDir', label: 'H3 模型目录', placeholder: '留空时使用系统变量 TELA_MODELS' },
   { key: 'assetsDir', label: '成品目录' },
@@ -71,10 +78,21 @@ export function Settings({ settings, close, act }) {
   </Dialog>
 }
 
-function Missing({ row }) {
+function Missing({ row, act }) {
   const missing = row?.details?.missing
   if (!missing?.length) return row && row.status !== 'ok' ? <p>{row.message} {row.hint}</p> : null
-  return <ul className="wn-files">{missing.map((part, i) => <li key={i}><span>{part.filename || part.message}</span><small>{part.target_dir || part.hint}</small></li>)}</ul>
+  const engine = row.id === 'tela' ? 'tela' : 'comfyui'
+  const files = new Map()
+  for (const part of missing) {
+    const name = part.type === 'node' ? part.message : part.filename || part.name || part.message
+    files.set(JSON.stringify([name, part.target_dir]), { name, folder: part.target_dir })
+  }
+  return <><ul className="wn-files">{[...files].map(([key, { name, folder }]) => {
+    const category = folder?.split('/').at(-1)
+    const target = engine === 'tela' && folder && category !== 'bin' ? 'H3 模型目录/' + folder : folder
+    return <li key={key}><div><span>{name}</span><small>{target}</small></div>
+      {category && <Button size="sm" onClick={() => act.folder(engine, category)}>打开文件夹</Button>}</li>
+  })}</ul>{row.reason_code === 'ffmpeg_missing' && <p>{row.hint}</p>}</>
 }
 const parts = [['comfyui', 'makeImage', 'ComfyUI', '已连接'], ['comfyui_workflows', 'model', '图片模型', '已就绪'], ['tela', 'makeVideo', '视频组件', '已安装'], ['assets_dir', 'folder', '作品文件夹', '可用']]
 
@@ -83,23 +101,31 @@ function Card({ pc, act, close }) {
   const [freeing, setFreeing] = useState(false)
   const gpu = status?.gpu ?? doctor?.gpu
   const queue = status && queueSize(status)
+  const comfy = status?.engines.comfyui
+  const busy = queue > 0 || comfy?.details.queue_running > 0 || comfy?.details.queue_pending > 0
   const open = () => { close(); act.settings() }
   return <>
     {error && <div className="wn-problem"><Icon name="alert" size={18} /><b>生成核心没启动起来</b><p>{error}</p></div>}
-    {gpu && <header className="wn-gpu"><div><b>{gpu.name}</b><Button size="sm" busy={freeing} disabled={!status || queue > 0} onClick={async () => {
+    {gpu && <header className="wn-gpu"><div><b>{gpu.name}</b><Button size="sm" busy={freeing} disabled={!status || !comfy?.available || busy} onClick={async () => {
       setFreeing(true)
       try { await act.release() } finally { setFreeing(false) }
     }}>释放显存</Button></div>
-      <Gigabytes used={gpu.used_mib / 1024} total={gpu.total_gb} />
+      {gpu.used_mib != null && <Gigabytes used={gpu.used_mib / 1024} total={gpu.total_gb} />}
+      {pc.waiting && !status?.paused && <p>{pc.waiting}</p>}
       {blocked(doctor, 'platform_gpu') && <p>{check(doctor, 'platform_gpu').message}</p>}</header>}
     {doctor && <div className="wn-parts">{parts.map(([id, icon, name, done]) => {
-      const row = check(doctor, id)
+      const live = status?.engines[id]
+      const row = live?.available === false && !blocked(doctor, id)
+        ? { ...live, status: 'blocked', id } : check(doctor, id)
       if (!row) return null
-      const sub = id === 'assets_dir' ? settings?.values.assetsDir || settings?.defaultAssetsDir : id === 'comfyui' ? settings?.values.comfyuiUrl
+      const sub = id === 'assets_dir' ? settings?.values.assetsDir || settings?.defaultAssetsDir : id === 'comfyui' ? row.status === 'ok' ? '生成图片用的程序' : '请先打开 ComfyUI'
         : id === 'tela' ? 'Tela 和 MiniMax-H3' : pc.options.workflows.filter(flow => flow.kind === 'image' && !flow.own).map(flow => flow.model?.name).filter(Boolean).filter((value, i, all) => all.indexOf(value) === i).join('、')
-      return <SettingItem key={id} mark={<Icon name={icon} size={16} />} name={name} sub={sub} status={row.status === 'ok' ? [done, 'ok'] : ['需要处理', 'warn']}
-        action={['comfyui', 'assets_dir'].includes(id) ? { label: '设置', run: open } : undefined}>
-        {row.status !== 'ok' && <Missing row={row} />}
+      const free = row.details?.free_gb
+      const word = id === 'assets_dir' && free != null ? '剩 ' + gigabytes(free) : done
+      const action = id === 'assets_dir' ? { label: '打开', run: () => act.reveal() } : id === 'comfyui' ? { label: '设置', run: open } : undefined
+      return <SettingItem key={id} data-part={id} mark={<Icon name={icon} size={16} />} name={name} sub={sub} status={row.status === 'ok' ? [word, 'ok'] : [id === 'comfyui' ? '未连接' : '需要处理', 'warn']}
+        action={action}>
+        {row.status !== 'ok' && <Missing row={row} act={act} />}
       </SettingItem>
     })}</div>}
     <footer className="wn-queue">
@@ -148,7 +174,7 @@ export function Prepare({ pc, act, canvas }) {
         {now && <Button variant="primary" busy={checking} onClick={act.recheck}>重新检查</Button>}
       </li>
     })}</ol>
-    {doctor.checks.filter(row => row.status === 'blocked' && row.id !== 'platform_gpu').map(row => <Missing key={row.id} row={row} />)}
+    {doctor.checks.filter(row => row.status === 'blocked' && row.id !== 'platform_gpu' && row.id !== 'comfyui').map(row => <Missing key={row.id} row={row} act={act} />)}
     <Button variant="ghost" onClick={act.settings}>引擎设置</Button>
   </section>
 }

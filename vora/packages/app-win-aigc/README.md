@@ -46,6 +46,21 @@ ComfyUI 通过 `/ws?clientId=…` 发送节点进度，核心按 `prompt_id` 匹
 | 高清放大，2 倍 | 1536×2688 | 9.14 秒 | 2288 / 6385 |
 | 高清放大，4 倍 | 3072×5376 | 9.95 秒 | 2284 / 6385 |
 
+## LoRA 与本机状态
+
+在 ComfyUI 中放好 LoRA 后，点「这台电脑」里的「重新检查」。图片工作流可选的文件以当前 ComfyUI 的 `LoraLoaderModelOnly.lora_name` 为准。提交时使用清单里的完整相对名，例如 `{"name":"styles\\ink.safetensors","weight":0.8}`。页面显示不带扩展名的文件名，同名时显示相对名。核心按文件元数据识别模型系列，只有两个系列都已知且不一致才会拒绝。清单和元数据在环境检查与提交时读取，队列轮询不读取。
+
+「选示例图」只列出本机生成且未删除的图片。`loras/sample` 接受 `{name,asset_id}`，SQLite 的 `lora_samples` 按完整相对名记住作品编号，不复制图片。删除作品会隐藏示例图，恢复作品后可以继续使用。
+
+在 RTX 4060 Ti 16 GB、ComfyUI 0.48.0 上，两次文生图各使用一个强度为 0.8 的 LoRA。每次先释放模型，从核心受理到成品入库计时，按 `nvidia-smi` 采样整卡显存。
+
+| 工作流与 LoRA | 输出尺寸 | 用时 | 基线 / 峰值（MiB） |
+| --- | --- | --- | --- |
+| Krea-2 Turbo，softwatercolor | 768×1344 | 48.73 秒 | 2294 / 15741 |
+| Z-Image Turbo，pixel_art_style_z_image_turbo | 768×1344 | 26.30 秒 | 2209 / 15598 |
+
+先自行打开 ComfyUI。缺少模型时展开对应检查项，按文件名和目录补齐后重新检查。`models/folder` 仅接受引擎和预设目录类别。ComfyUI 安装目录下有 `models` 时从该目录查找，否则把设置值当作共享模型根目录。H3 模型用设置里的目录或 `TELA_MODELS`。目录未配置或不存在时，请在引擎设置中填写本机路径。页面不会下载、安装或关闭 ComfyUI、Tela 和模型。
+
 ## 添加工作流
 
 在 [core/win_aigc/workflows](core/win_aigc/workflows/) 放入一份 ComfyUI 导出（API）的 JSON 和一份同目录的 `*.spec.json` 声明。参考 [Krea-2 Turbo](core/win_aigc/workflows/krea2_turbo.spec.json)。本机测试可以将两份文件放进 `<数据目录>/win-aigc/workflows/`，重开页面后查看 `options/get`。自带和用户目录分开读取。用户文件不能覆盖自带编号、引用其他目录、指定输出文件名或调用任意节点。可用的本地图片节点见 [USER_NODES](core/win_aigc/workflows/__init__.py)。

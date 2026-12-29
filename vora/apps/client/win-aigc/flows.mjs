@@ -3,7 +3,15 @@ const controls = new Set(['number', 'count', 'ratio', 'text', 'choice', 'switch'
 export const issueOf = flow => flow.reason || (flow.inputs.some(input => input.type !== 'image') || flow.params.some(spec => !controls.has(spec.type)) ? '更新 Vora 后可用' : flow.disabled ? '工作流不可用' : '')
 export const titleOf = flow => [flow.model?.name, flow.name].filter(Boolean).join(' ')
 export const placeOf = spec => spec.group ?? 'main'
-export const loraName = file => file.replace(/\.[^.\\/]+$/, '')
+export const loraName = file => file.split(/[\\/]/).at(-1).replace(/\.[^.]+$/, '')
+export function loraLabels(names) {
+  const counts = new Map()
+  for (const file of names) {
+    const name = loraName(file)
+    counts.set(name, (counts.get(name) ?? 0) + 1)
+  }
+  return new Map(names.map(file => [file, counts.get(loraName(file)) > 1 ? file : loraName(file)]))
+}
 const initial = spec => spec.default ?? (spec.type === 'loras' ? [] : '')
 export const valueOf = (spec, params) => placeOf(spec) !== 'hidden' && Object.hasOwn(params, spec.key) ? params[spec.key] : initial(spec)
 export const wordOf = (spec, value) => spec.type === 'choice' ? spec.options.find(([one]) => one === value)?.[1] ?? String(value)

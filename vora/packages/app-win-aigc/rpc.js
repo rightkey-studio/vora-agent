@@ -132,6 +132,18 @@ export function createRpcHandler(core, settings) {
         checkFields(raw, endpoint, [])
         return core.callJson('/v1/options', { signal })
 
+      case 'models/folder': {
+        const { engine, category } = checkFields(raw, endpoint, ['engine', 'category'])
+        if (!['comfyui', 'tela'].includes(engine)) bad('引擎无效')
+        return core.callJson('/v1/models/folder', { method: 'POST', json: { engine, category: requireSafeId(category, '目录类别') }, signal })
+      }
+
+      case 'loras/sample': {
+        const p = checkFields(raw, endpoint, ['name', 'asset_id'])
+        const body = { name: requireText(p.name, 'LoRA 名称', 512), asset_id: requireSafeId(p.asset_id, '示例图编号') }
+        return core.callJson('/v1/loras/sample', { method: 'POST', json: body, signal })
+      }
+
       case 'jobs/submit': {
         const body = validateJobSubmitPayload(raw)
         return core.callJson('/v1/jobs', { method: 'POST', json: body, signal })

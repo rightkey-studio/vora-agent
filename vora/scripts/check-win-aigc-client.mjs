@@ -146,7 +146,7 @@ const workflows = ['krea2_turbo', 'z_image_turbo', 'tela_h3_i2v', 'krea2_i2i', '
   return JSON.parse(readFileSync(file))
 })
 const flow = id => workflows.find(row => row.id === id)
-const loras = ['anime_line.safetensors']
+const loras = ['anime_line.safetensors', 'styles\\ink.safetensors', 'other\\watercolor.safetensors']
 
 function makeFakeBackend() {
   const now = Math.floor(Date.now() / 1000)
@@ -413,7 +413,15 @@ function makeFakeBackend() {
           }
         }
         case 'options/get':
-          return { ok: true, value: { workflows, loras } }
+          return { ok: true, value: { workflows, loras, lora_info: [
+            { name: loras[1], sample: state.sample },
+            { name: loras[2], family: 'Z-Image', incompatible: ['krea2_turbo'] },
+          ] } }
+        case 'loras/sample':
+          state.sample = payload.asset_id
+          return { ok: true, value: { ok: true } }
+        case 'models/folder':
+          return { ok: true, value: { ok: true } }
         case 'batches/list': {
           const batches = new Map()
           for (const job of state.jobs) {
@@ -595,6 +603,8 @@ async function esc(node) {
   assert.match(textOf(document.body), /先把这台电脑准备好/)
   assert.match(textOf(document.body), /krea2_turbo_fp8_scaled\.safetensors/)
   assert.match(textOf(document.body), /models\/diffusion_models/)
+  await press('打开文件夹')
+  assert.deepEqual(last(state, 'models/folder'), { engine: 'comfyui', category: 'diffusion_models' })
   assert.ok(!document.querySelector('.wn-box'))
   await press('引擎设置')
   const dialog = find('.wn-settings')
@@ -667,6 +677,29 @@ async function esc(node) {
   assert.equal(last(state, 'engines/release').id, 'comfyui')
 }
 
+{
+  const state = await mount()
+  await typeInto(byLabel('提示词'), '晴天的山谷')
+  await tap('LoRA')
+  await tap('打开 LoRA 文件夹')
+  assert.deepEqual(last(state, 'models/folder'), { engine: 'comfyui', category: 'loras' })
+  const mismatch = button('watercolor')
+  assert.equal(mismatch.getAttribute('aria-disabled'), 'true')
+  assert.match(mismatch.getAttribute('aria-description'), /只能配 Z-Image/)
+  await click(mismatch)
+  assert.equal(mismatch.getAttribute('aria-checked'), 'false')
+  await press('选示例图', button('ink').closest('.wn-lora'))
+  await settle(3, 8)
+  assert.equal(last(state, 'assets/list').origin, 'generated')
+  assert.equal(last(state, 'assets/list').kind, 'image')
+  await tap('用这张')
+  await settle(3, 8)
+  assert.deepEqual(last(state, 'loras/sample'), { name: loras[1], asset_id: 'ast_img_1' })
+  assert.match(find('img', undefined, button('ink')).src, /ast_img_1\/thumb$/)
+  await tap('ink')
+  await click(find('.wn-go'))
+  assert.deepEqual(last(state, 'jobs/submit').params.loras, [{ name: loras[1], weight: 0.8 }])
+}
 const openWorks = async () => {
   await press('作品', find('.wn-views'))
   await settle(3, 10)

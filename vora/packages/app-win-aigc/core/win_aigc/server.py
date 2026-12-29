@@ -29,6 +29,7 @@ from win_aigc.gpu import GpuInfo, query_gpu
 from win_aigc.queue import JobQueue
 from win_aigc.runner import build_engines
 from win_aigc.store import CoreStore
+from win_aigc.workflows.parameters import relative_name, safe_key
 
 API_VERSION = "v1"
 MAX_JSON_BYTES = 2 * 1024 * 1024
@@ -554,26 +555,30 @@ class CoreServer:
         return _serialize_doctor(report)
 
     def _build_options(self) -> dict[str, Any]:
-        assert self.engines is not None
+        assert self.engines is not None and self.store is not None
         per_engine: dict[str, Any] = {}
         workflows: list[dict[str, Any]] = []
         models: dict[str, list[str]] = {}
         loras: list[str] = []
+        info = {}
         for eid, eng in self.engines.items():
             opt = eng.options().to_dict()
             per_engine[eid] = _strip_paths(opt, details=False)
             workflows.extend(opt["workflows"])
             for k, v in opt["models"].items():
                 models[f"{eid}.{k}"] = list(v)
-            for lora in opt["loras"]:
-                if lora not in loras:
-                    loras.append(lora)
+            if isinstance(eng, ComfyUIEngine) or eng.simulates_all:
+                loras = list(dict.fromkeys(opt["loras"]))
+                if isinstance(eng, ComfyUIEngine):
+                    info = eng.lora_info(loras)
+        samples = self.store.lora_samples()
         return {
             "api_version": API_VERSION,
             "engines": per_engine,
             "workflows": _strip_paths(workflows, details=False),
             "models": _strip_paths(models, details=False),
             "loras": _strip_paths(loras),
+            "lora_info": [{"name": name, **info.get(name, {}), "sample": samples.get(name)} for name in loras],
         }
 
     def _make_handler_class(self) -> type[http.server.BaseHTTPRequestHandler]:
@@ -815,6 +820,35 @@ class CoreServer:
                     if method not in ("GET", "HEAD"):
                         raise CoreError("method_not_allowed", "该接口仅支持 GET 请求")
                     self._send_json(200, core._build_options())
+                    return
+
+                if path == "/v1/models/folder":
+                    if method != "POST":
+                        raise CoreError("method_not_allowed", "该接口仅支持 POST 请求")
+                    if not core._local_mode:
+                        raise CoreError("unsupported_operation", "远程模式不支持打开模型文件夹")
+                    body = self._read_json()
+                    if body.keys() != {"engine", "category"}:
+                        raise CoreError("invalid_params", "请指定引擎和模型目录类别")
+                    core._reveal_fn(core.config.model_folder(body["engine"], body["category"]))
+                    self._send_json(200, {"ok": True})
+                    return
+
+                if path == "/v1/loras/sample":
+                    if method != "POST":
+                        raise CoreError("method_not_allowed", "该接口仅支持 POST 请求")
+                    body = self._read_json()
+                    if (body.keys() != {"name", "asset_id"} or not relative_name(body["name"])
+                            or not safe_key(body["asset_id"])):
+                        raise CoreError("invalid_params", "请指定 LoRA 名称和示例图编号")
+                    engine = core.engines.get("comfyui") or core.engines.get("mock")
+                    names = engine.lora_names() if isinstance(engine, ComfyUIEngine) else (
+                        engine.options().loras if engine and engine.simulates_all else []
+                    )
+                    if body["name"] not in names:
+                        raise CoreError("model_missing", "找不到这个 LoRA，请重新检查")
+                    core.store.set_lora_sample(body["name"], body["asset_id"])
+                    self._send_json(200, {"ok": True})
                     return
 
                 # --- Queue controls ---

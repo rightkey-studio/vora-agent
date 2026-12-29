@@ -98,6 +98,11 @@ CREATE TABLE IF NOT EXISTS assets (
 );
 
 CREATE INDEX IF NOT EXISTS idx_assets_created ON assets(deleted_at, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS lora_samples (
+    name TEXT PRIMARY KEY,
+    asset_id TEXT NOT NULL REFERENCES assets(id)
+);
 """
 
 
@@ -921,6 +926,27 @@ class CoreStore:
             if not row:
                 return None
             return self._asset_metadata(row)
+
+    def set_lora_sample(self, name: str, asset_id: str) -> None:
+        """Only a visible, generated image can be picked from Works."""
+        with self._lock, self._conn:
+            row = self._conn.execute(
+                "SELECT id FROM assets WHERE id=? AND deleted_at IS NULL AND kind='image' AND origin='generated'",
+                (asset_id,),
+            ).fetchone()
+            if not row:
+                raise CoreError("invalid_params", "请从作品中选一张未删除的图片")
+            self._conn.execute(
+                "INSERT INTO lora_samples(name, asset_id) VALUES(?, ?) "
+                "ON CONFLICT(name) DO UPDATE SET asset_id=excluded.asset_id", (name, asset_id),
+            )
+
+    def lora_samples(self) -> dict[str, str]:
+        """Hide trashed samples until the corresponding work is restored."""
+        with self._lock:
+            return dict(self._conn.execute(
+                "SELECT name, asset_id FROM lora_samples JOIN assets ON id=asset_id WHERE deleted_at IS NULL"
+            ))
 
     def _asset_metadata(self, row: sqlite3.Row) -> dict[str, Any]:
         asset = self._row_to_asset(row)

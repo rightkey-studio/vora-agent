@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Button, ContextMenu, Input, Menu, ScrollArea, Select } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
-import { loraName, titleOf } from './flows.mjs'
+import { loraLabels, titleOf } from './flows.mjs'
 import { Next, Shot, Small, lengthOf, nextOf, promptOf, ratioOf } from './parts.jsx'
 
 export const allOf = { kind: '', workflow_id: '', lora: '', ratio: '', time: '', source: '', q: '' }
@@ -56,7 +56,7 @@ export function Works({ act, filter, setFilter, query, setQuery, create, gone, s
     options={[{ value: 'all', label: name }, ...rows.map(([value, label]) => ({ value: 'v:' + value, label }))]} />
   return <div className="wn-works">
     <div className="wn-filters" role="toolbar" aria-label="筛选">{gone ? <><Small icon="chevronLeft" label="返回作品" onClick={() => setGone(false)} /><b>回收站</b></> : <>
-      <div className="wn-filter-row" onWheel={event => { if (!event.deltaX && !event.shiftKey) event.currentTarget.scrollLeft += event.deltaY }}>{pick('kind', '全部类型', [['image', '图片'], ['video', '视频']])}{pick('workflow_id', '全部工作流', [...new Map(workflows.map(flow => [flow.id, titleOf(flow)]))])}{pick('lora', '全部 LoRA', [...loras.map(lora => [lora, loraName(lora)]), ['none', '没用 LoRA']])}
+      <div className="wn-filter-row" onWheel={event => { if (!event.deltaX && !event.shiftKey) event.currentTarget.scrollLeft += event.deltaY }}>{pick('kind', '全部类型', [['image', '图片'], ['video', '视频']])}{pick('workflow_id', '全部工作流', [...new Map(workflows.map(flow => [flow.id, titleOf(flow)]))])}{pick('lora', '全部 LoRA', [...loraLabels(loras), ['none', '没用 LoRA']])}
         {pick('ratio', '全部比例', ratios.map(ratio => [ratio, ratio]))}{pick('time', '全部时间', [['today', '今天'], ['week', '最近 7 天'], ['month', '最近 30 天']])}{pick('source', '全部来源', [['me', '我提交的'], ['vora', '伙伴提交的']])}
         {chosen && <Button variant="ghost" size="sm" onClick={clear}>清除</Button>}</div>
       <label className="wn-search"><Icon name="search" size={14} /><Input value={query} maxLength={200} placeholder="搜索作品" aria-label="搜索作品" onChange={event => setQuery(event.target.value)} /></label>

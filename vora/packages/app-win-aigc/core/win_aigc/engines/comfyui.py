@@ -24,6 +24,17 @@ from win_aigc.engines.progress import ComfyProgress
 from win_aigc.errors import CoreError
 from win_aigc.gpu import GpuInfo, query_gpu, wait_for_vram_release
 from win_aigc.workflows import MODEL_FIELDS, WorkflowTemplate, compile_comfyui_graph
+from win_aigc.workflows.parameters import relative_name
+
+# Exact identifiers emitted by trainers. Names, folders and tags are not evidence of compatibility.
+_MODEL_FAMILIES = {"krea2_turbo": "Krea-2", "z_image_turbo": "Z-Image"}
+_METADATA_FAMILIES = {
+    "krea/krea-2-turbo": "Krea-2", "krea2": "Krea-2", "krea-2/lora": "Krea-2", "krea2/lora": "Krea-2",
+    "zimage": "Z-Image", "tongyi-mai/z-image-turbo": "Z-Image",
+    "moss_image": "MOSS-Image", "moss-image/lora": "MOSS-Image", "moss/lora": "MOSS-Image",
+    "openmoss-team/moss-image-sft": "MOSS-Image", "openmoss/moss-image-sft": "MOSS-Image",
+    "qwen/qwen-image-2.1": "Qwen-Image", "qwen_image_2": "Qwen-Image",
+}
 
 
 def _norm_model_name(name: str) -> str:
@@ -310,22 +321,55 @@ class ComfyUIEngine(Engine):
                                             "message": f"缺少模型文件 {value}"})
         return missing
 
+    def lora_names(self) -> list[str]:
+        """Return safe relative names using the spelling and separators of the loader."""
+        node = self._fetch_node_info(["LoraLoaderModelOnly"]).get("LoraLoaderModelOnly")
+        if node is None:
+            raise CoreError("node_missing", "缺少 ComfyUI 节点 LoraLoaderModelOnly")
+        return [name for name in _extract_choice_list(node, "lora_name") if relative_name(name)]
+
+    def lora_info(self, names: list[str]) -> dict[str, dict[str, Any]]:
+        """Use explicit, consistent metadata only. Optional reads never delay queue polling."""
+        result = {}
+        if not names:
+            return result
+        deadline = time.monotonic() + 2
+        with self._client(timeout_s=1) as client:
+            for name in names:
+                if time.monotonic() >= deadline:
+                    break
+                if not relative_name(name) or not name.lower().endswith(".safetensors"):
+                    continue
+                try:
+                    response = client.get("/view_metadata/loras", params={"filename": name})
+                    metadata = response.json() if response.status_code == 200 else None
+                except (ValueError, httpx.HTTPError):
+                    continue
+                if not isinstance(metadata, dict):
+                    continue
+                families = {_METADATA_FAMILIES[value.lower()] for key in (
+                    "base_model", "ss_base_model_version", "modelspec.architecture"
+                ) if isinstance(value := metadata.get(key), str) and value.lower() in _METADATA_FAMILIES}
+                if len(families) == 1:
+                    family = families.pop()
+                    result[name] = {"family": family, "incompatible": [
+                        key for key, known in _MODEL_FAMILIES.items() if family != known
+                    ]}
+        return result
+
     def options(self) -> EngineOptions:
         workflows = [tpl.to_option_dict() for tpl in self.workflows()]
         models: dict[str, list[str]] = {}
         loras: list[str] = []
         try:
-            node_map = self._fetch_node_info(
-                ["UNETLoader", "CLIPLoader", "VAELoader", "LoraLoaderModelOnly"]
-            )
+            node_map = self._fetch_node_info(["UNETLoader", "CLIPLoader", "VAELoader"])
             if "UNETLoader" in node_map:
                 models["unet"] = _extract_choice_list(node_map["UNETLoader"], "unet_name")
             if "CLIPLoader" in node_map:
                 models["clip"] = _extract_choice_list(node_map["CLIPLoader"], "clip_name")
             if "VAELoader" in node_map:
                 models["vae"] = _extract_choice_list(node_map["VAELoader"], "vae_name")
-            if "LoraLoaderModelOnly" in node_map:
-                loras = _extract_choice_list(node_map["LoraLoaderModelOnly"], "lora_name")
+            loras = self.lora_names()
         except CoreError:
             pass
         return EngineOptions(
@@ -373,20 +417,10 @@ class ComfyUIEngine(Engine):
 
             lora_key = next((item["key"] for item in template.spec["params"] if item["type"] == "loras"), None)
             if lora_key and resolved.get(lora_key):
-                lora_info = self._fetch_node_info(["LoraLoaderModelOnly"])
-                if "LoraLoaderModelOnly" not in lora_info:
-                    return ValidationResult(
-                        ok=False,
-                        workflow_id=template.id,
-                        workflow_hash=template.content_hash,
-                        min_free_vram_mib=template.min_free_vram_mib,
-                        error=CoreError("node_missing", "缺少 ComfyUI 节点 LoraLoaderModelOnly"),
-                    )
-                available_loras = _extract_choice_list(lora_info["LoraLoaderModelOnly"], "lora_name")
                 canonical_loras: list[dict[str, Any]] = []
-                names = {_norm_model_name(name): name for name in available_loras}
+                names = {name.replace("\\", "/"): name for name in self.lora_names()}
                 for item in resolved[lora_key]:
-                    matched = names.get(_norm_model_name(item["name"]))
+                    matched = names.get(item["name"].replace("\\", "/"))
                     if matched is None:
                         matched = item["name"]
                         return ValidationResult(
@@ -401,6 +435,10 @@ class ComfyUIEngine(Engine):
                             ),
                         )
                     canonical_loras.append({"name": matched, "weight": float(item["weight"])})
+                model_id = (template.spec.get("model") or {}).get("id")
+                for name, info in self.lora_info([item["name"] for item in canonical_loras]).items():
+                    if model_id in info["incompatible"]:
+                        raise CoreError("lora_unsupported", f"LoRA {name} 只能配 {info['family']}")
                 resolved[lora_key] = canonical_loras
         except CoreError as exc:
             return ValidationResult(ok=False, error=exc)

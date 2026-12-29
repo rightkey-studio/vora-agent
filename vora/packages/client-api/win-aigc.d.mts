@@ -8,6 +8,8 @@ export interface WinAigcCalls {
   'win-aigc/status/get': Operation<Empty>
   'win-aigc/doctor/run': Operation<Empty>
   'win-aigc/options/get': Operation<Empty>
+  'win-aigc/models/folder': Operation<{ engine: 'comfyui' | 'tela'; category: string }>
+  'win-aigc/loras/sample': Operation<{ name: string; asset_id: string }>
   'win-aigc/settings/get': Operation<Empty>
   'win-aigc/settings/update': Operation<{ values: Partial<Settings> }>
   'win-aigc/jobs/submit': Operation<{ request_id: string; workflow_id: string; prompt?: string; params?: Record<string, unknown>; inputs?: Record<string, string>; source?: Record<string, unknown> }>

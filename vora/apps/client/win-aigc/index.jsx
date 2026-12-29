@@ -20,12 +20,13 @@ const requestId = () => 'ui_' + crypto.randomUUID()
 /** @param {object} props The shell mounts this page once and pauses its reads while hidden. */
 export function WinAigc({ visible = true, talk, canvas }) {
   const notify = useToast()
-  const { pc, history, refresh, recheck, revision, changeAsset } = useComputer({ visible, notify })
+  const { pc, history, refresh, recheck, revision, changeAsset, sample } = useComputer({ visible, notify })
   const [view, setView] = useState('make'), [draft, setDraft] = useState(emptyDraft), [focus, setFocus] = useState(0)
   const [query, setQuery] = useState(''), [filter, setFilter] = useState(allOf), [gone, setGone] = useState(false)
   const [viewer, setViewer] = useState(null), [settings, setSettings] = useState(false), [hint, setHint] = useState(null)
   const [sending, setSending] = useState(false), submitting = useRef(false), timer = useRef(null)
   const flows = pc.options?.workflows ?? [], loras = pc.options?.loras ?? [], flow = current(flows, draft)
+  const loraInfo = useMemo(() => new Map(pc.options?.lora_info?.map(item => [item.name, item])), [pc.options])
   const enabled = visible && history.loaded
   const filters = useMemo(() => criteria(filter, gone), [filter, gone])
   const page = useAssets({ enabled: enabled && view === 'works', criteria: filters, revision, notify })
@@ -78,6 +79,7 @@ export function WinAigc({ visible = true, talk, canvas }) {
     await run(async () => {
       const { asset } = await call(deleted ? 'assets/delete' : 'assets/restore', { id: item.id })
       changeAsset(asset)
+      if (!deleted || [...loraInfo.values()].some(row => row.sample === asset.id)) recheck()
       setViewer(null)
       if (deleted) tell('已移到回收站', () => change(item, false))
     })
@@ -89,7 +91,15 @@ export function WinAigc({ visible = true, talk, canvas }) {
     refresh()
   })
   const act = {
-    flows, send, again, notify, recheck, release,
+    flows, send, again, notify, recheck, release, loraInfo, revision,
+    sample: (name, assetId) => run(() => sample(name, assetId)),
+    folder: (engine, category) => run(async () => {
+      try { await call('models/folder', { engine, category }) }
+      catch (error) {
+        if (['asset_file_missing', 'invalid_params'].includes(error.code)) setSettings(true)
+        throw error
+      }
+    }),
     settings: () => setSettings(true),
     pause: paused => run(async () => { await call(paused ? 'queue/pause' : 'queue/resume'); refresh() }),
     stop: async jobs => {

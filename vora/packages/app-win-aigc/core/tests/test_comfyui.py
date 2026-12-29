@@ -148,6 +148,33 @@ def test_comfyui_submit_poll_cancel_and_lora_normalization(tmp_path: pathlib.Pat
     assert backend.interrupts[-1] == {"prompt_id": "pid-1"}
 
 
+def test_lora_metadata_and_catalog_are_checked_independently(tmp_path):
+    backend = FakeComfyBackend()
+    metadata = {"ss_base_model_version": "zimage"}
+
+    def handle(request):
+        if request.url.path == "/view_metadata/loras":
+            assert request.url.params["filename"] == r"demo\sample.safetensors"
+            return httpx.Response(200, json=metadata)
+        return backend.handler(request)
+
+    engine = ComfyUIEngine(transport=httpx.MockTransport(handle))
+    name = engine.lora_names()[0]
+    assert engine.lora_info([name])[name]["incompatible"] == ["krea2_turbo"]
+
+    def validate(file, workflow="krea2_turbo"):
+        return engine.validate(GenerateRequest(get_workflow(workflow), "山谷", tmp_path,
+                                               {"loras": [{"name": file}]}))
+    assert validate(name).error.code == "lora_unsupported"
+    assert validate(name, "z_image_turbo").ok
+    assert validate("sample.safetensors").error.code == "model_missing"
+    metadata["base_model"] = "krea/Krea-2-Turbo"
+    assert validate(name).ok
+    metadata.clear()
+    assert validate(name).ok
+    assert not engine.lora_info([name])
+
+
 def test_comfyui_respects_external_queue_on_release_and_submit(tmp_path: pathlib.Path) -> None:
     backend = FakeComfyBackend(external_queue=True)
     now = [0.0]

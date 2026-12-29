@@ -10,7 +10,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from win_aigc.config import CoreConfig
+from win_aigc.config import CoreConfig, discover_tela_bin
 from win_aigc.engines.comfyui import ComfyUIEngine
 from win_aigc.engines.tela import TelaEngine
 from win_aigc.errors import CoreError
@@ -310,6 +310,8 @@ def run_doctor(
         models_dir=config.tela_models_dir,
         gpu_query_fn=gpu_query_fn,
     )
+    if not tela.tela_bin:
+        tela.tela_bin = discover_tela_bin()
     tela_probe = tela.probe()
     video_available = False
     video_reason = tela_probe.reason_code
@@ -320,6 +322,11 @@ def run_doctor(
             if tela_probe.reason_code == "ffmpeg_missing"
             else "请安装 Tela 并配置 tela.exe 与 MiniMax-H3 模型目录"
         )
+        details = dict(tela_probe.details)
+        if tela_probe.reason_code == "tela_not_found":
+            details["missing"] = [{"name": "tela.exe", "target_dir": "%LOCALAPPDATA%/tela/bin"}]
+        elif tela_probe.reason_code == "ffmpeg_missing":
+            details["missing"] = [{"name": "ffmpeg.exe", "target_dir": "%LOCALAPPDATA%/tela/bin"}]
         checks.append(
             DoctorCheck(
                 id="tela",
@@ -328,7 +335,7 @@ def run_doctor(
                 reason_code=tela_probe.reason_code,
                 message=tela_probe.message,
                 hint=hint,
-                details=tela_probe.details,
+                details=details,
             )
         )
     else:

@@ -7,6 +7,7 @@ import pathlib
 import re
 import sqlite3
 import time
+from contextlib import closing
 from typing import Any
 
 import httpx
@@ -167,6 +168,22 @@ def test_http_api_full_contract_range_import_trash_and_no_path_leak(tmp_path: pa
             )
             assert r_imp2.status_code == 201
             assert r_imp2.json()["asset"]["origin"] == "imported"
+
+            sample = {"name": r"styles\portrait.safetensors", "asset_id": img_asset_id}
+            for invalid in ({"asset_id": imp1["id"]}, {"asset_id": vid_asset_id},
+                            {"name": r"..\outside.safetensors"}, {"name": r"C:\bad.safetensors"},
+                            {"asset_id": "ast_missing"}, {"file": "file"}):
+                assert client.post("/v1/loras/sample", json=sample | invalid).status_code == 400
+            assert client.post("/v1/loras/sample", json=sample | {"name": "unknown.safetensors"}).status_code == 422
+            assert client.post("/v1/loras/sample", json=sample).status_code == 200
+            assert client.get("/v1/options").json()["lora_info"][-1]["sample"] == img_asset_id
+            with closing(sqlite3.connect(cfg.db_path)) as db:
+                assert db.execute("SELECT name, asset_id FROM lora_samples").fetchone() == (sample["name"], img_asset_id)
+            assert client.post(f"/v1/assets/{img_asset_id}/delete").status_code == 200
+            assert client.post("/v1/loras/sample", json=sample).status_code == 400
+            assert client.get("/v1/options").json()["lora_info"][-1]["sample"] is None
+            assert client.post(f"/v1/assets/{img_asset_id}/restore").status_code == 200
+            assert client.get("/v1/options").json()["lora_info"][-1]["sample"] == img_asset_id
 
             # 5. Cursor pagination & filtering on GET /v1/assets (total = 6 active assets)
             collected_ids: list[str] = []
@@ -469,3 +486,33 @@ def test_asset_reveal_local_and_remote_mode(tmp_path: pathlib.Path) -> None:
             assert remote_calls == []
     finally:
         remote_server.stop()
+
+
+def test_model_folders_only_open_local_configured_categories(tmp_path):
+    comfy = tmp_path / "comfy"
+    loras = comfy / "models" / "loras"
+    vae = tmp_path / "tela" / "vae"
+    loras.mkdir(parents=True)
+    vae.mkdir(parents=True)
+    cfg = CoreConfig.resolve(data_dir=tmp_path / "data", engine_mode="mock",
+                             comfyui_dir=comfy, tela_models_dir=vae.parent)
+    calls = []
+    for local in (False, True):
+        server = CoreServer(cfg, token="folders", local_mode=local, reveal_fn=calls.append)
+        url = server.start_background()
+        try:
+            with httpx.Client(base_url=url, headers={"Authorization": "Bearer folders"}, trust_env=False) as client:
+                def reveal(category, engine="comfyui", **extra):
+                    return client.post("/v1/models/folder", json={"category": category, "engine": engine, **extra})
+                if not local:
+                    assert reveal("loras").status_code == 501
+                    assert calls == []
+                    continue
+                for category in ("..", "models/loras", "file://evil", r"\\server\loras", ["loras"]):
+                    assert reveal(category).status_code == 400
+                assert reveal("loras", path=str(tmp_path)).status_code == 400
+                assert reveal("vae").status_code == 404
+                assert reveal("loras").status_code == reveal("vae", "tela").status_code == 200
+                assert calls == [loras, vae]
+        finally:
+            server.stop()

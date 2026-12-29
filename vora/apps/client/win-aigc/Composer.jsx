@@ -7,7 +7,8 @@ import { Popup } from '../canvas/board/generate/Popup.jsx'
 import { ReferenceButton, ReferenceRow } from '../canvas/board/generate/References.jsx'
 import { shake } from '../canvas/board/generate/Notice.jsx'
 import { call, readImageFileForImport } from './api.mjs'
-import { applies, current, issueOf, keep, loraName, placeOf, savedOf, switchTo, valueOf } from './flows.mjs'
+import { useAssets } from './data.jsx'
+import { applies, current, issueOf, keep, loraLabels, loraName, placeOf, savedOf, switchTo, valueOf } from './flows.mjs'
 import { MainParams, MoreParams } from './Fields.jsx'
 import { glyph, LoraFace, Shot, Small } from './parts.jsx'
 
@@ -37,18 +38,39 @@ function Flows({ flows, flow, onPick }) {
         <Icon name={glyph(row.icon)} size={18} /><span><b><span>{row.name}</span></b><small>{off || row.about}</small></span>{row.id === flow.id && <Icon name="check" size={14} />}</button></div> })}</section>)}</div></>}</Popup>
 }
 
-function Loras({ loras, most, chosen, onChange }) {
+function Samples({ name, act, back }) {
+  const { items, cursor, more, loading } = useAssets({ enabled: true, criteria: { kind: 'image', origin: 'generated' }, revision: act.revision, notify: act.notify, limit: 12 })
+  const [saving, setSaving] = useState(false)
+  async function pick(item) {
+    if (saving) return
+    setSaving(true)
+    if (await act.sample(name, item.id)) back()
+    else setSaving(false)
+  }
+  return <><header><Small icon="chevronLeft" label="返回" onClick={back} /><b>给 {loraName(name)} 选示例图</b></header>
+    {items.length ? <div className="wn-loras" aria-busy={saving}>{items.map(item => <button key={item.id} type="button" className="wn-lora" aria-label="用这张" aria-disabled={saving || undefined} onClick={() => pick(item)}><span className="wn-lora-face"><Shot item={item} /></span></button>)}</div>
+      : !loading && <p className="board-none">还没有图片，先用它生成一张</p>}
+    {cursor && <Button size="sm" busy={loading} onClick={more}>加载更多</Button>}</>
+}
+
+function Loras({ loras, model, act, most, chosen, onChange }) {
+  const [sampling, setSampling] = useState(null)
+  if (sampling) return <Samples name={sampling} act={act} back={() => setSampling(null)} />
+  const labels = loraLabels(loras), info = name => act.loraInfo.get(name)
+  const mismatch = name => info(name)?.incompatible?.includes(model?.id) ?? false
   const full = chosen.length >= most, has = id => chosen.some(row => row.name === id)
-  return <><header><b>LoRA</b><small>{chosen.length} / {most}</small></header>
+  return <><header><b>LoRA</b><small>{chosen.length} / {most}</small><Small icon="folderOpen" size={14} label="打开 LoRA 文件夹" onClick={() => act.folder('comfyui', 'loras')} /></header>
     {!loras.length && <p className="board-none">没有可用的 LoRA</p>}
-    <div className="wn-loras">{loras.map(id => {
-      const on = has(id), why = full && !on ? `最多选 ${most} 个` : null
+    <div className="wn-loras">{loras.toSorted((a, b) => mismatch(a) - mismatch(b)).map(id => {
+      const on = has(id), sample = info(id)?.sample, label = labels.get(id)
+      const why = mismatch(id) ? `只能配 ${info(id).family}` : full && !on ? `最多选 ${most} 个` : null
       return <div key={id} className="wn-lora" data-off={why ? '' : undefined}>
-        <Tooltip label={why}><button type="button" role="checkbox" aria-checked={on} aria-disabled={why ? true : undefined} aria-label={loraName(id)} onClick={() => { if (!why) onChange(on ? chosen.filter(row => row.name !== id) : [...chosen, { name: id, weight: 0.8 }]) }}>
-          <LoraFace />{on && <i><Icon name="check" size={12} /></i>}<span>{loraName(id)}</span></button></Tooltip>
+        <Tooltip label={why || id}><button type="button" role="checkbox" aria-checked={on} aria-disabled={why ? true : undefined} aria-label={label} aria-description={why} onClick={() => { if (!why) onChange(on ? chosen.filter(row => row.name !== id) : [...chosen, { name: id, weight: 0.8 }]) }}>
+          <LoraFace sample={sample} />{on && <i><Icon name="check" size={12} /></i>}<span>{label}</span></button></Tooltip>
+        {!why && <Button size="sm" data-change={sample ? '' : undefined} onClick={() => setSampling(id)}>{sample ? '换示例图' : '选示例图'}</Button>}
       </div> })}</div>
-    {chosen.length > 0 && <ul className="wn-weights">{chosen.map(({ name: id, weight }) => <li key={id}><LoraFace /><span>{loraName(id)}</span>
-      <Slider label={loraName(id) + '强度'} value={weight} min={-4} max={4} step={0.1} onChange={value => onChange(chosen.map(row => row.name === id ? { name: id, weight: value } : row))} />
+    {chosen.length > 0 && <ul className="wn-weights">{chosen.map(({ name: id, weight }) => <li key={id}><LoraFace sample={info(id)?.sample} /><span>{labels.get(id) ?? loraName(id)}</span>
+      <Slider label={(labels.get(id) ?? loraName(id)) + '强度'} value={weight} min={-4} max={4} step={0.1} onChange={value => onChange(chosen.map(row => row.name === id ? { name: id, weight: value } : row))} />
       <Small icon="close" size={14} label="移除" onClick={() => onChange(chosen.filter(row => row.name !== id))} /></li>)}</ul>}</>
 }
 
@@ -133,7 +155,7 @@ export function Composer({ flows, flow, draft, setDraft, loras, pictures, focus,
   }
   const lora = flow.params.find(spec => spec.type === 'loras' && placeOf(spec) !== 'hidden' && applies(flow, spec, params))
   const chosen = lora ? valueOf(lora, params) : [], names = chosen.map(row => loraName(row.name))
-  const editor = lora && <Loras loras={loras} most={lora.max} chosen={chosen} onChange={next => param(lora.key, next)} />
+  const editor = lora && <Loras loras={loras} model={flow.model} act={act} most={lora.max} chosen={chosen} onChange={next => param(lora.key, next)} />
   const accepts = event => flow.inputs.length && !issue && event.dataTransfer.types.includes('Files')
   return <div className="wn-box" data-over={over || undefined}
     onDragOver={event => { if (accepts(event)) { event.preventDefault(); setOver(true) } }}
@@ -152,7 +174,7 @@ export function Composer({ flows, flow, draft, setDraft, loras, pictures, focus,
       <i className="wn-line" aria-hidden="true" />
       <Flows {...{ flows, flow }} onPick={pick} />
       {!issue && <MainParams {...{ flow, params }} onChange={param} />}
-      {!issue && lora && placeOf(lora) === 'main' && <Popup label={lora.label} hint={lora.label} value={names.join('、')} sheet="wn-lora-sheet" chip="board-chip wn-lora-chip" face={<>{names.length ? <span className="wn-stack">{chosen.slice(0, 3).map(({ name }) => <LoraFace key={name} />)}</span> : <Icon name="layers" size={14} />}
+      {!issue && lora && placeOf(lora) === 'main' && <Popup label={lora.label} hint={lora.label} value={names.join('、')} sheet="wn-lora-sheet" chip="board-chip wn-lora-chip" face={<>{names.length ? <span className="wn-stack">{chosen.slice(0, 3).map(({ name }) => <LoraFace key={name} sample={act.loraInfo.get(name)?.sample} />)}</span> : <Icon name="layers" size={14} />}
         <span className="board-summary"><span>{names.length > 1 ? names.length + ' 个 LoRA' : names[0] ?? lora.label}</span></span><Icon name="chevronDown" size={14} /></>}>
         {() => editor}</Popup>}
       <span className="board-editor-end">{!issue && <MoreParams {...{ flow, params }} onChange={param}

@@ -29,7 +29,7 @@ export function useComputer({ visible, notify }) {
         patch({ settings })
         const doctor = await call('doctor/run', {}, signal)
         const options = await call('options/get', {}, signal)
-        patch({ doctor, options, checking: false, error: null, failed: false })
+        patch({ doctor, options, status: null, waiting: null, checking: false, error: null, failed: false })
       } catch (error) {
         if (!isAbort(error)) patch({ checking: false, failed: true, error: error.message, unsupported: error.code === 'unsupported_platform' })
       }
@@ -61,7 +61,9 @@ export function useComputer({ visible, notify }) {
           cursor: old.loaded && old.batches.some(row => !rows.some(next => next.batch_id === row.batch_id)) ? old.cursor : cursor, loaded: true,
         }))
         const status = await call('status/get', {}, signal)
-        patch({ status, error: null })
+        const waiting = !status.queue.running && status.queue.queued > 0
+          ? rows.flatMap(batch => batch.jobs).find(job => job.status === 'queued' && job.queue_reason)?.queue_reason : null
+        patch({ status, waiting, error: null })
         busy ||= status.queue.running + status.queue.queued > 0
       } catch (error) {
         if (!isAbort(error)) patch({ error: error.message })
@@ -85,6 +87,11 @@ export function useComputer({ visible, notify }) {
     finally { setLoading(false) }
   }
   const refresh = () => update(value => value + 1)
+  async function sample(name, asset_id) {
+    await call('loras/sample', { name, asset_id })
+    setPc(old => ({ ...old, options: { ...old.options, lora_info: old.options.lora_info.map(item =>
+      item.name === name ? { ...item, sample: asset_id } : item) } }))
+  }
   function changeAsset(asset) {
     bump(value => value + 1)
     setHistory(old => ({ ...old, batches: old.batches.map(batch => ({ ...batch,
@@ -93,7 +100,7 @@ export function useComputer({ visible, notify }) {
     refresh()
   }
   const revision = mutation + ':' + history.batches.flatMap(row => row.jobs.filter(job => job.asset_id && !job.asset?.deleted_at).map(job => job.asset_id)).join(',')
-  return { pc, history: { ...history, batches: history.batches.toReversed(), loading, older }, changeAsset, revision, refresh, recheck: () => recheck(value => value + 1) }
+  return { pc, history: { ...history, batches: history.batches.toReversed(), loading, older }, changeAsset, sample, revision, refresh, recheck: () => recheck(value => value + 1) }
 }
 
 /** @param {object} props A change of filter discards the previous cursor. Refreshing keeps the loaded page count. */

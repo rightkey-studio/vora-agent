@@ -78,6 +78,11 @@ class MockEngine(Engine):
     def validate(self, request: GenerateRequest) -> ValidationResult:
         try:
             resolved = request.resolved()
+            for field in request.template.spec["params"]:
+                if field["type"] == "loras":
+                    for item in resolved.get(field["key"], []):
+                        if item["name"] not in self.options().loras:
+                            raise CoreError("model_missing", "找不到这个 LoRA，请重新检查")
         except CoreError as exc:
             return ValidationResult(ok=False, error=exc)
         return ValidationResult(

@@ -541,6 +541,9 @@ test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 7 个 
       ['assets/import', { data: TINY_PNG_BASE64, media_type: 'application/octet-stream' }],
       ['assets/get', { id: '../secret' }],
       ['engines/release', { id: 'BAD/ENGINE' }],
+      ['models/folder', { engine: 'comfyui', category: '../loras' }],
+      ['models/folder', { engine: 'tela', category: 'vae', path: 'D:\\' }],
+      ['loras/sample', { name: 'style.safetensors', asset_id: '../secret' }],
     ]) {
       const res = await rpc(endpoint, payload)
       assert.equal(res.ok, false, `${endpoint} should reject invalid payload`)
@@ -548,6 +551,10 @@ test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 7 个 
       assert.match(res.error.message, /[一-鿿]/u, `${endpoint} error message must be Chinese`)
       assertNoLeak(res, { forbiddenPaths, token: coreToken })
     }
+
+    const lora = { name: 'styles\\portrait.safetensors', weight: 0.8 }
+    const submitted = await rpc('jobs/submit', { request_id: 'local_style', workflow_id: 'krea2_turbo', prompt: '山谷', params: { loras: [lora] } })
+    assert.deepEqual(submitted.value.jobs[0].params.loras, [lora])
 
     // Aborted RPC returns aborted envelope with details.issues: []
     const aborted = await rpc('status/get', {}, AbortSignal.abort())

@@ -102,17 +102,22 @@
 :is(.wn-cell,.wn-card) > .canvas-case-tools:has([aria-expanded=true]) { opacity:1!important }
 
 /* LoRA: chosen by eye */
-.wn-lora-sheet { width:500px; max-height:calc(var(--room) - 50px); padding:12px }
+.wn-lora-sheet { display:flex; flex-direction:column; width:500px; max-height:calc(var(--room) - 50px); padding:12px }
+.wn-lora-sheet > header b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.wn-lora-sheet > header small + .vora-button { margin-left:auto }
 .wn-lora-sheet > header { display:flex; align-items:center; gap:8px; min-height:28px; margin-bottom:8px } .wn-lora-sheet > header b { font-weight:500 } .wn-lora-sheet > header small { color:var(--vora-muted); font-variant-numeric:tabular-nums }
 .wn-more .wn-lora-sheet { width:auto; padding:0; max-height:none }
-.wn-loras { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px }
-.wn-lora { position:relative } .wn-lora > button:first-child { position:relative; display:grid; gap:6px; width:100%; padding:0; border:0; background:none; color:var(--vora-ink); text-align:left; cursor:pointer }
+.wn-loras { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(90px,100%),1fr)); gap:8px; overflow-y:auto; margin:-4px; padding:4px }
+.wn-lora { position:relative } button.wn-lora, .wn-lora > button:first-child { position:relative; display:grid; gap:6px; width:100%; padding:0; border:0; background:none; color:var(--vora-ink); text-align:left; cursor:pointer }
 .wn-lora-face { display:grid; place-items:center; aspect-ratio:3/4; overflow:hidden; border-radius:var(--vora-radius-button); background:var(--vora-hover); color:var(--vora-faint) } .wn-lora-face > :is(img,video) { width:100%; height:100%; object-fit:cover }
 .wn-lora > button > span:last-child:not(.wn-lora-face) { overflow:hidden; font-size:var(--vora-caption); text-overflow:ellipsis; white-space:nowrap }
 .wn-lora > button[aria-checked] > .wn-lora-face { box-shadow:0 0 0 0 var(--vora-ink); transition:box-shadow var(--vora-duration-feedback) } .wn-lora > button[aria-checked=true] > .wn-lora-face { box-shadow:0 0 0 2px var(--vora-raised),0 0 0 3.5px var(--vora-ink) }
 .wn-lora > button > i { position:absolute; top:6px; right:6px; display:grid; place-items:center; width:20px; height:20px; border-radius:50%; background:var(--vora-ink); color:var(--vora-raised) }
 .wn-lora[data-off] > button { opacity:.4; cursor:default }
-.wn-weights { display:grid; gap:4px; margin:12px 0 0; padding:8px 0 0; border-top:1px solid var(--vora-edge-inner); list-style:none }
+.wn-lora > .vora-button { position:absolute; left:50%; top:calc((100% - 26px) / 2 + 22px); translate:-50% 0; height:26px; min-height:26px; font-size:var(--vora-caption) }
+.wn-lora:not(:hover,:has(:focus-visible)) > [data-change] { opacity:0; pointer-events:none }
+.wn-lora-sheet > .vora-button { align-self:center; margin-top:8px }
+.wn-weights { display:grid; grid-template-columns:minmax(0,1fr); flex:none; gap:4px; margin:12px 0 0; padding:8px 0 0; border-top:1px solid var(--vora-edge-inner); list-style:none }
 .wn-weights li { display:flex; align-items:center; gap:10px; min-height:36px } .wn-weights .wn-lora-face, .wn-used .wn-lora-face { flex:none; width:28px; height:28px; aspect-ratio:auto; border-radius:var(--vora-radius-sm) } .wn-weights li > span:nth-child(2) { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 
 /* 作品 */
@@ -160,13 +165,18 @@
 .wn-asked, .wn-batch, .wn-asked > div, .wn-dock, .wn-end, .wn-box > footer, .wn-inputs { min-width:0 }
 .wn-asked p { white-space:pre-wrap }
 .wn-facts dd, .wn-used li span, .wn-files, .wn-asked small, .wn-bad, .wn-prepare { overflow-wrap:anywhere }
-.wn-files li { flex-wrap:wrap; gap:6px }
+.wn-files li { align-items:center; flex-wrap:wrap; gap:6px }
+.wn-files li > div { display:grid; flex:1; min-width:0; gap:2px }
+.wn-files li > .vora-button { flex:none }
+.wn-queue { flex-wrap:wrap }
 .wn-pill { max-width:100% }
 .wn-pill > span { overflow:auto; white-space:normal; max-height:80px; overflow-wrap:anywhere }
 .wn-dock > .wn-pill:not(.vora-button), .wn-stage .wn-gone { height:auto; min-height:36px }
 .wn-bad { overflow-y:auto; align-content:safe center }
 .wn-batch > footer, .wn-given { flex-wrap:wrap }
 .wn-weights .setting-slider { max-width:55% }
+.wn-used li span:nth-child(2) { min-width:0 }
+.wn-lora-chip { max-width:160px }
 .wn-settings .setting-control { flex:1; width:auto }
 .wn-settings .setting-control .vora-input { width:100% }
 .wn-end .wn-state { height:28px; font:inherit }

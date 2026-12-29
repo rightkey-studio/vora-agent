@@ -8,7 +8,13 @@ import shutil
 import sys
 from dataclasses import dataclass
 
+from win_aigc.errors import CoreError
+
 DEFAULT_COMFYUI_URL = "http://127.0.0.1:8000"
+_FOLDERS = {
+    "comfyui": {"diffusion_models", "text_encoders", "vae", "checkpoints", "loras", "upscale_models"},
+    "tela": {"diffusion_models", "text_encoders", "vae", "loras", "bin"},
+}
 
 
 def default_data_dir() -> pathlib.Path:
@@ -65,6 +71,25 @@ class CoreConfig:
     tela_models_dir: pathlib.Path | None
     engine_mode: str = "real"
     vram_override_free_mib: int | None = None
+
+    def model_folder(self, engine: str, category: str) -> pathlib.Path:
+        """Open only existing local folders selected by category under configured roots."""
+        if (not isinstance(engine, str) or not isinstance(category, str)
+                or category not in _FOLDERS.get(engine, set())):
+            raise CoreError("invalid_params", "模型目录类别无效")
+        root = self.comfyui_dir if engine == "comfyui" else self.tela_models_dir
+        if category == "bin":
+            base = os.environ.get("LOCALAPPDATA")
+            root = pathlib.Path(base) / "tela" if base else None
+        if not root or not root.is_absolute() or str(root).startswith(("\\\\", "//")):
+            raise CoreError("invalid_params", "请先在引擎设置中填写本机的 ComfyUI 或 H3 模型目录")
+        if engine == "comfyui" and (root / "models").is_dir():
+            root = root / "models"
+        target = root / category
+        if (root.is_symlink() or root.is_junction() or target.is_symlink() or target.is_junction()
+                or not target.is_dir() or target.resolve() != target):
+            raise CoreError("asset_file_missing", f"找不到本机的 {category} 文件夹，请检查引擎设置")
+        return target
 
     @classmethod
     def resolve(
