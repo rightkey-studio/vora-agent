@@ -27,7 +27,7 @@ export function shelvesOf(flows) {
   for (const flow of flows.toSorted((a, b) => Boolean(a.own) - Boolean(b.own))) { const name = flow.own ? '我的' : flow.model?.name ?? '通用'; shelves.set(name, [...shelves.get(name) ?? [], flow]) }
   return [...shelves]
 }
-function Flows({ flows, flow, onPick }) {
+function Flows({ flows, flow, onPick, bring }) {
   const model = flow.model
   // A model with one workflow needs no second name.
   const alone = !flow.own && model && flows.filter(one => one.model?.id === flow.model.id && !one.own).length === 1
@@ -35,7 +35,9 @@ function Flows({ flows, flow, onPick }) {
   return <Popup label="工作流" hint={'工作流 · ' + words.join(' ')} value={words.join(' ')} rows sheet="wn-pick wn-flows" chip="board-chip wn-flow-chip" face={<><Icon name={glyph(flow.icon)} size={14} /><span className="board-summary">{words.map(word => <span key={word}>{word}</span>)}</span><Icon name="chevronDown" size={14} /></>}>
     {close => <><div role="radiogroup" aria-label="工作流">{shelvesOf(flows.filter(one => one.kind === flow.kind)).map(([name, rows]) => <section key={name}><p className="vora-menu-label">{name}</p>{rows.map(row => { const off = issueOf(row)
       return <div key={row.id} className="wn-flow"><button type="button" role="radio" className="board-model" data-menu-row="" aria-checked={row.id === flow.id} aria-disabled={off ? true : undefined} data-disabled={off ? true : undefined} onClick={() => { if (!off) { close(); onPick(row) } }}>
-        <Icon name={glyph(row.icon)} size={18} /><span><b><span>{row.name}</span></b><small>{off || row.about}</small></span>{row.id === flow.id && <Icon name="check" size={14} />}</button></div> })}</section>)}</div></>}</Popup>
+        <Icon name={glyph(row.icon)} size={18} /><span><b><span>{row.name}</span></b><small>{off || row.about}</small></span>{row.id === flow.id && <Icon name="check" size={14} />}</button>
+        {row.editable && <Small icon="edit" size={14} label="编辑" onClick={() => { close(); bring(row) }} />}</div> })}</section>)}</div>
+      <footer><button type="button" className="board-row" data-menu-row="" onClick={() => { close(); bring(null) }}><Icon name="upload" size={16} /><span>导入工作流</span></button></footer></>}</Popup>
 }
 
 function Samples({ name, act, back }) {
@@ -79,7 +81,7 @@ const say = (key, args) => key === 'takeReference' ? '移除' + args.name : labe
 const Preview = ({ item }) => <Shot item={item} />
 
 /** @param {object} props Slots for a workflow or its preview, sharing import, selection and swapping. */
-export function Inputs({ dropRef, flow, inputs, change, pictures, look, notify, busy, setBusy }) {
+export function Inputs({ dropRef, flow, inputs, change, pictures, look, notify, busy, setBusy, trial }) {
   const file = useRef(null), slot = useRef(null), pending = useRef(false)
   const give = (key, item) => change(old => {
     const next = { ...old }
@@ -101,7 +103,7 @@ export function Inputs({ dropRef, flow, inputs, change, pictures, look, notify, 
     const slots = key ? [key] : flow.inputs.map(row => row.key).sort((a, b) => Boolean(inputs[a]) - Boolean(inputs[b]))
     try {
       for (const [i, one] of [...files].slice(0, slots.length).entries()) {
-        const { asset } = await call('assets/import', await readImageFileForImport(one))
+        const { asset } = await call('assets/import', { ...await readImageFileForImport(one), ...(trial && { trial }) })
         give(slots[i], asset)
       }
       if (files.length > slots.length) notify('只放入了前 ' + slots.length + ' 张图')
@@ -112,7 +114,7 @@ export function Inputs({ dropRef, flow, inputs, change, pictures, look, notify, 
   const refs = flow.inputs.filter(input => inputs[input.key]).map(input => ({
     ...inputs[input.key], edge: input.key, slot: input.key, tag: input.label, label: input.label,
   }))
-  return <div className="wn-inputs" aria-busy={busy} onDrop={event => {
+  return <div className="wn-inputs" aria-busy={busy} onDragOver={event => event.preventDefault()} onDrop={event => {
     event.preventDefault()
     event.stopPropagation()
     void take(event.dataTransfer.files, event.target.closest('[data-slot]')?.dataset.slot)
@@ -172,7 +174,7 @@ export function Composer({ flows, flow, draft, setDraft, loras, pictures, focus,
     <footer>
       <Kinds kind={flow.kind} onPick={kind => pick(current(flows, draft, kind))} />
       <i className="wn-line" aria-hidden="true" />
-      <Flows {...{ flows, flow }} onPick={pick} />
+      <Flows {...{ flows, flow }} onPick={pick} bring={act.bring} />
       {!issue && <MainParams {...{ flow, params }} onChange={param} />}
       {!issue && lora && placeOf(lora) === 'main' && <Popup label={lora.label} hint={lora.label} value={names.join('、')} sheet="wn-lora-sheet" chip="board-chip wn-lora-chip" face={<>{names.length ? <span className="wn-stack">{chosen.slice(0, 3).map(({ name }) => <LoraFace key={name} sample={act.loraInfo.get(name)?.sample} />)}</span> : <Icon name="layers" size={14} />}
         <span className="board-summary"><span>{names.length > 1 ? names.length + ' 个 LoRA' : names[0] ?? lora.label}</span></span><Icon name="chevronDown" size={14} /></>}>

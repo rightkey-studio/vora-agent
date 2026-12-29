@@ -22,6 +22,7 @@ from win_aigc.engines.base import (
     ValidationResult,
 )
 from win_aigc.errors import CoreError
+from win_aigc.gpu import retry_win_fs
 
 
 def _box(box_type: bytes, payload: bytes) -> bytes:
@@ -167,6 +168,7 @@ class MockEngine(Engine):
     def cancel(self, ref: EngineJobRef) -> None:
         if ref.ref_id in self._jobs:
             self._jobs[ref.ref_id]["status"] = "canceled"
+            retry_win_fs(lambda: self._jobs[ref.ref_id]["output_path"].unlink(missing_ok=True))
 
     def release(self) -> ReleaseResult:
         return ReleaseResult(released=True, reason_code="ok", message="Mock 引擎无需释放显存")

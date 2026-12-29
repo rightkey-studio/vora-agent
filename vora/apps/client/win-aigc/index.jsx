@@ -5,7 +5,8 @@ import { call } from './api.mjs'
 import { Intro, Pill, Prepare, Settings, ready, reason } from './Computer.jsx'
 import { Create, records } from './Create.jsx'
 import { useAssets, useComputer } from './data.jsx'
-import { current, emptyDraft, issueOf, keep, restore, savedOf, select, submission } from './flows.mjs'
+import { current, emptyDraft, issueOf, keep, restore, savedOf, select, submission, switchTo } from './flows.mjs'
+import { Import } from './Import.jsx'
 import { Guide } from './Guide.jsx'
 import { clock, Small } from './parts.jsx'
 import { Look } from './Viewer.jsx'
@@ -25,19 +26,20 @@ export function WinAigc({ visible = true, talk, canvas }) {
   const [query, setQuery] = useState(''), [filter, setFilter] = useState(allOf), [gone, setGone] = useState(false)
   const [viewer, setViewer] = useState(null), [settings, setSettings] = useState(false), [hint, setHint] = useState(null)
   const [sending, setSending] = useState(false), submitting = useRef(false), timer = useRef(null)
+  const [bringing, setBringing] = useState(null)
   const flows = pc.options?.workflows ?? [], loras = pc.options?.loras ?? [], flow = current(flows, draft)
   const loraInfo = useMemo(() => new Map(pc.options?.lora_info?.map(item => [item.name, item])), [pc.options])
   const enabled = visible && history.loaded
   const filters = useMemo(() => criteria(filter, gone), [filter, gone])
   const page = useAssets({ enabled: enabled && view === 'works', criteria: filters, revision, notify })
-  const { items: pictures } = useAssets({ enabled: enabled && view === 'make' && flow?.inputs.length > 0,
+  const { items: pictures } = useAssets({ enabled: enabled && view === 'make' && Boolean(bringing || flow?.inputs.length),
     criteria: { kind: 'image', origin: 'generated' }, revision, notify, limit: 24 })
   useEffect(() => {
     const delay = setTimeout(() => setFilter(old => old.q === query.trim() ? old : { ...old, q: query.trim() }), 250)
     return () => clearTimeout(delay)
   }, [query])
   useEffect(() => () => clearTimeout(timer.current), [])
-  useEffect(() => { if (!visible) { setViewer(null); setSettings(false) } }, [visible])
+  useEffect(() => { if (!visible) { setViewer(null); setSettings(false); setBringing(null) } }, [visible])
 
   function tell(words, run) {
     clearTimeout(timer.current)
@@ -92,6 +94,7 @@ export function WinAigc({ visible = true, talk, canvas }) {
   })
   const act = {
     flows, send, again, notify, recheck, release, loraInfo, revision,
+    bring: flow => setBringing({ flow }),
     sample: (name, assetId) => run(() => sample(name, assetId)),
     folder: (engine, category) => run(async () => {
       try { await call('models/folder', { engine, category }) }
@@ -157,6 +160,13 @@ export function WinAigc({ visible = true, talk, canvas }) {
     </div>
     {visible && prepared && view === 'make' && ready(pc.doctor) && !issueOf(flow) && !pc.error && <Guide />}
     {visible && settings && <Settings settings={pc.settings} act={act} close={() => setSettings(false)} />}
+    {visible && bringing && <Import given={bringing.flow} pictures={pictures} act={act} close={() => setBringing(null)}
+      done={next => { setBringing(null); put(switchTo(draft, flow, next)); recheck() }}
+      drop={id => {
+        setBringing(null)
+        recheck()
+        tell('已删除「' + bringing.flow.name + '」', () => run(async () => { await call('workflows/undo', { id }); recheck() }))
+      }} />}
     {visible && viewer && <Look items={viewer.items} at={viewer.id} go={id => setViewer({ ...viewer, id })} close={() => setViewer(null)} act={act} />}
   </>
 }

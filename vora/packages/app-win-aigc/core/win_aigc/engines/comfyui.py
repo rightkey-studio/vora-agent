@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import io
+import logging
 import pathlib
 import time
 import uuid
 from typing import Any, Callable
 
 import httpx
+from PIL import Image
 
 from win_aigc.engines.base import (
     Engine,
@@ -22,8 +25,9 @@ from win_aigc.engines.base import (
 )
 from win_aigc.engines.progress import ComfyProgress
 from win_aigc.errors import CoreError
-from win_aigc.gpu import GpuInfo, query_gpu, wait_for_vram_release
+from win_aigc.gpu import GpuInfo, query_gpu, retry_win_fs, wait_for_vram_release
 from win_aigc.workflows import MODEL_FIELDS, WorkflowTemplate, compile_comfyui_graph
+from win_aigc.workflows.inspect import choices
 from win_aigc.workflows.parameters import relative_name
 
 # Exact identifiers emitted by trainers. Names, folders and tags are not evidence of compatibility.
@@ -44,12 +48,7 @@ def _norm_model_name(name: str) -> str:
 def _extract_choice_list(node_info: dict[str, Any], field_name: str) -> list[str]:
     required = (node_info.get("input") or {}).get("required") or {}
     spec = required.get(field_name) or (node_info.get("input", {}).get("optional") or {}).get(field_name)
-    if isinstance(spec, list) and len(spec) > 1 and spec[0] == "COMBO" and isinstance(spec[1], dict):
-        options = spec[1].get("options")
-        return [str(item) for item in options] if isinstance(options, list) else []
-    if isinstance(spec, list) and spec and isinstance(spec[0], list):
-        return [str(item) for item in spec[0]]
-    return []
+    return [str(item) for item in choices(spec)] if isinstance(spec, list) else []
 
 
 def _format_comfyui_prompt_error(body: dict[str, Any], status_code: int) -> CoreError:
@@ -253,6 +252,10 @@ class ComfyUIEngine(Engine):
                 "pytorch_version": sys_info.get("pytorch_version", ""),
             },
         )
+
+    def node_catalog(self) -> dict[str, dict[str, Any]]:
+        """Read the complete catalog without putting any untrusted node names in a URL."""
+        return self._get_json("/object_info")
 
     def _fetch_node_info(self, node_types: list[str]) -> dict[str, dict[str, Any]]:
         result: dict[str, dict[str, Any]] = {}
@@ -472,22 +475,38 @@ class ComfyUIEngine(Engine):
         resolved = validation.resolved_params
         probe = self.probe()
         prefix = f"win_aigc_{request.client_tag or uuid.uuid4().hex}"
+        trial = bool(request.client_tag and request.client_tag.startswith("trial_"))
+        destination = "temp" if trial else "input"
         uploaded = {}
-        for idx, (key, path) in enumerate(request.inputs.items()):
-            name = f"{prefix}_{idx}_{uuid.uuid4().hex[:8]}{path.suffix}"
+        for idx, slot in enumerate(template.spec["inputs"]):
+            key = slot["key"]
+            path = request.inputs.get(key)
+            name = f"{prefix}_{idx}_{uuid.uuid4().hex[:8]}{path.suffix if path else '.png'}"
             try:
-                with self._client(timeout_s=60) as client, path.open("rb") as image:
-                    response = client.post("/upload/image", files={"image": (name, image)}, data={"overwrite": "false"})
+                with self._client(timeout_s=60) as client, (path.open("rb") if path else io.BytesIO()) as image:
+                    if not path:
+                        # LoadImage always needs a file, including for an unfilled optional slot.
+                        Image.new("RGBA", (1, 1)).save(image, format="PNG")
+                        image.seek(0)
+                    data = {"overwrite": "false", **({"type": "temp"} if trial else {})}
+                    response = client.post("/upload/image", files={"image": (name, image)}, data=data)
                     response.raise_for_status()
                     body = response.json()
                     if (body.get("name") != name or body.get("subfolder", "") != ""
-                            or body.get("type", "input") != "input"):
+                            or body.get("type", "input") != destination):
                         raise CoreError("invalid_params", "ComfyUI 未确认接收输入图片")
-                    uploaded[key] = name
+                    uploaded[key] = name + (" [temp]" if trial else "")
             except (OSError, httpx.HTTPError, ValueError, AttributeError) as exc:
                 raise CoreError("comfyui_submit_failed", "上传输入图片到 ComfyUI 失败") from exc
         graph = compile_comfyui_graph(template, resolved, prompt=request.prompt,
                                       inputs=uploaded, filename_prefix=prefix)
+        previews = []
+        if trial:
+            for node_id, node in graph.items():
+                if node["class_type"] == "SaveImage":
+                    node["class_type"] = "PreviewImage"
+                    node["inputs"].pop("filename_prefix")
+                    previews.append(node_id)
 
         extra_data: dict[str, Any] = {"win_aigc_client_id": self._client_id}
         if request.client_tag:
@@ -524,7 +543,7 @@ class ComfyUIEngine(Engine):
             workflow_hash=template.content_hash,
             engine_version=probe.version,
             resolved_params=resolved,
-            extra={"output_dir": str(request.output_dir)},
+            extra={"output_dir": str(request.output_dir), "previews": previews},
         )
 
     def _download_output_image(
@@ -546,13 +565,18 @@ class ComfyUIEngine(Engine):
                             f"从 ComfyUI 读取成品图片失败（HTTP {resp.status_code}）",
                             {"filename": filename, "status_code": resp.status_code},
                         )
-                    with dest_path.open("wb") as fh:
+                    with dest_path.open("xb") as fh:
                         for chunk in resp.iter_bytes():
                             fh.write(chunk)
-        except httpx.HTTPError as exc:
+        except (OSError, httpx.HTTPError) as exc:
+            if not isinstance(exc, FileExistsError):
+                try:
+                    retry_win_fs(lambda: dest_path.unlink(missing_ok=True))
+                except OSError:
+                    logging.getLogger(__name__).warning("下载未完成的临时文件将在下次启动时清理")
             raise CoreError(
                 "output_download_failed",
-                "从 ComfyUI 下载成品图片时连接中断",
+                "从 ComfyUI 读取成品图片失败，请检查连接和文件夹权限",
                 {"filename": filename, "error": str(exc)},
             ) from exc
         return dest_path
@@ -590,10 +614,14 @@ class ComfyUIEngine(Engine):
             return PollResult(status="failed", progress=0, stage="failed", error=err)
 
         outputs = rec.get("outputs") or {}
-        for node_out in outputs.values():
+        previews = ref.extra.get("previews")
+        for node_id, node_out in outputs.items():
+            if previews and node_id not in previews:
+                continue
             images = node_out.get("images") or []
             if images:
-                img = next((i for i in images if i.get("type", "output") == "output"), None)
+                target = "temp" if previews else "output"
+                img = next((i for i in images if i.get("type", "output") == target), None)
                 if img is None:
                     continue
                 out_dir = pathlib.Path(str(ref.extra["output_dir"]))

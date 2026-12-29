@@ -26,6 +26,7 @@ from win_aigc.engines.comfyui import ComfyUIEngine
 from win_aigc.engines.tela import TelaEngine
 from win_aigc.errors import CoreError
 from win_aigc.gpu import GpuInfo, query_gpu
+from win_aigc.imports import WorkflowImports
 from win_aigc.queue import JobQueue
 from win_aigc.runner import build_engines
 from win_aigc.store import CoreStore
@@ -453,6 +454,7 @@ class CoreServer:
                     external_retry_interval_s=self._external_retry_interval_s,
                 )
             self.queue.start()
+            self.imports = WorkflowImports(self.queue)
 
             handler_cls = self._make_handler_class()
             self._httpd = _ThreadedLoopbackHTTPServer((self.host, self._requested_port), handler_cls)
@@ -822,6 +824,14 @@ class CoreServer:
                     self._send_json(200, core._build_options())
                     return
 
+                if path.startswith("/v1/workflows/"):
+                    if method != "POST":
+                        raise CoreError("method_not_allowed", "该接口仅支持 POST 请求")
+                    action = path.removeprefix("/v1/workflows/")
+                    result = core.imports.handle(action, self._read_json())
+                    self._send_json(200, _strip_paths(result, details=False))
+                    return
+
                 if path == "/v1/models/folder":
                     if method != "POST":
                         raise CoreError("method_not_allowed", "该接口仅支持 POST 请求")
@@ -1010,7 +1020,9 @@ class CoreServer:
                         img_bytes = _extract_multipart_file_bytes(content_type, body)
                     else:
                         img_bytes = body
-                    asset = core.store.ingest_image_bytes(img_bytes, origin="imported")
+                    trial = query.get("trial", [None])[0]
+                    asset = (core.imports.upload(trial, img_bytes) if trial is not None else
+                             core.store.ingest_image_bytes(img_bytes, origin="imported"))
                     self._send_json(201, {"asset": _serialize_asset(asset)})
                     return
 

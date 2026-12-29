@@ -153,6 +153,7 @@ class WorkflowTemplate:
         return {
             "id": self.id, "name": self.name, "engine": self.engine, "kind": self.kind,
             "own": self.own, "disabled": bool(self.reason), "reason": self.reason,
+            "editable": self.own and spec.get("imported") is True,
             "default": self.is_default, "content_hash": self.content_hash,
             "about": spec.get("about", ""), "icon": spec.get("icon", "puzzle"),
             "model": {"id": model["id"], "name": model["name"]} if model else None,

@@ -21,6 +21,7 @@ function json(value, depth = 0) {
 }
 const none = shape()
 const asset = shape({ id })
+const fields = shape({ name: text(64), params: value => record(value) && json(value), inputs: value => record(value) && json(value) })
 const stream = shape({ streamId: value => typeof value === 'string' && /^[a-f0-9]{32}$/u.test(value) })
 const settings = shape({}, Object.fromEntries(['comfyuiUrl', 'comfyuiDir', 'telaBin', 'telaModelsDir', 'assetsDir'].map(key => [key, text(4096)])))
 const submit = shape({ request_id: text(128), workflow_id: id }, {
@@ -33,6 +34,15 @@ export const winAigcOperations = {
   'win-aigc/status/get': none,
   'win-aigc/doctor/run': none,
   'win-aigc/options/get': none,
+  'win-aigc/workflows/inspect': shape({ name: text(64), json: text(1024 * 1024) }),
+  'win-aigc/workflows/edit': shape({ id, hash: id }),
+  'win-aigc/workflows/trial': shape({ id, fields, prompt: text(10000), params: value => record(value) && json(value),
+    inputs: value => record(value) && json(value) && Object.values(value).every(id) }),
+  'win-aigc/workflows/status': asset,
+  'win-aigc/workflows/save': shape({ id, fields }),
+  'win-aigc/workflows/delete': asset,
+  'win-aigc/workflows/undo': asset,
+  'win-aigc/workflows/close': asset,
   'win-aigc/models/folder': shape({ engine: choice('comfyui', 'tela'), category: id }),
   'win-aigc/loras/sample': shape({ name: text(512), asset_id: id }),
   'win-aigc/settings/get': none,
@@ -58,7 +68,7 @@ export const winAigcOperations = {
   }),
   'win-aigc/assets/get': shape({ id }, { include_deleted: bool }),
   'win-aigc/assets/import': shape({ data: value => typeof value === 'string' && value.length <= 70 * 1024 * 1024 && /^[A-Za-z0-9+/]*={0,2}$/u.test(value) },
-    { media_type: choice('image/png', 'image/jpeg', 'image/webp', 'image/bmp') }),
+    { media_type: choice('image/png', 'image/jpeg', 'image/webp', 'image/bmp'), trial: id }),
   'win-aigc/assets/delete': asset,
   'win-aigc/assets/restore': asset,
   'win-aigc/assets/reveal': asset,
@@ -70,7 +80,14 @@ export const winAigcOperations = {
 }
 
 const job = { id: 'job_1' }
+const draft = { id: 'trial_1', fields: { name: '缩放', inputs: {}, params: {} } }
 export const winAigcExamples = {
+  'win-aigc/workflows/inspect': { name: '缩放', json: '{}' },
+  'win-aigc/workflows/edit': { id: 'imported_1', hash: 'abc' },
+  'win-aigc/workflows/trial': { ...draft, prompt: '', params: {}, inputs: {} },
+  'win-aigc/workflows/status': { id: draft.id }, 'win-aigc/workflows/save': draft,
+  'win-aigc/workflows/delete': { id: draft.id }, 'win-aigc/workflows/undo': { id: draft.id },
+  'win-aigc/workflows/close': { id: draft.id },
   'win-aigc/status/get': {}, 'win-aigc/doctor/run': {}, 'win-aigc/options/get': {}, 'win-aigc/settings/get': {},
   'win-aigc/settings/update': { values: { comfyuiUrl: 'http://127.0.0.1:8000', comfyuiDir: '', telaBin: '', telaModelsDir: '', assetsDir: '' } },
   'win-aigc/jobs/submit': { request_id: 'ui_1', workflow_id: 'krea2_turbo', prompt: '雨夜街头', params: { count: 4, loras: [{ name: 'a.safetensors', weight: 0.8 }] }, inputs: {}, source: { by: 'me' } },

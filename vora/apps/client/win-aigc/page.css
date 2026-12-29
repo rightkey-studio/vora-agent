@@ -101,6 +101,48 @@
 .wn-given { display:flex; gap:14px } .wn-given h3 { margin-bottom:8px!important }
 :is(.wn-cell,.wn-card) > .canvas-case-tools:has([aria-expanded=true]) { opacity:1!important }
 
+.wn-flow:has(> .vora-button) .board-model { padding-right:42px } .wn-flow > .vora-button { position:absolute; top:50%; right:8px; translate:0 -50%; width:28px; min-height:28px; height:28px }
+.wn-flow:not(:hover,:focus-within) > .vora-button { opacity:0 }
+.wn-flows > footer { position:sticky; bottom:-4px; margin:4px -4px -4px; padding:4px; border-top:1px solid var(--vora-edge-inner); background:var(--vora-raised) } .wn-flows > footer .board-row { min-height:36px; padding:0 10px } .wn-flows > footer svg { flex:none; color:var(--vora-muted) }
+/* Bringing one in */
+.vora-dialog.wn-import { width:min(460px,100vw - 32px) } .vora-dialog.wn-import-set { width:min(860px,100vw - 32px); height:min(700px,100dvh - 32px) } .wn-import-set .vora-dialog-body { flex:1; overflow:hidden }
+.wn-import { font-size:var(--vora-text) } .wn-import h3 { margin:0; color:var(--vora-muted); font-size:var(--vora-caption); font-weight:500 }
+.wn-drop { display:grid; justify-items:center; gap:6px; box-sizing:border-box; width:100%; padding:44px 20px; border:1px dashed var(--vora-line-strong); border-radius:var(--vora-radius-card); background:none; color:var(--vora-ink); font:inherit; cursor:pointer } .wn-drop:is(:hover,[aria-expanded=true]) { background:var(--vora-hover) }
+.wn-drop > svg { color:var(--vora-muted) } .wn-drop b { font-weight:500 } .wn-drop small { color:var(--vora-muted); font-size:var(--vora-caption) }
+.wn-lacking { display:grid; gap:12px; justify-items:start } .wn-lacking ul { display:grid; gap:4px; width:100%; margin:0; padding:0; list-style:none } .wn-lacking li { display:flex; gap:12px; padding:10px 0 } .wn-lacking li > svg { flex:none; margin-top:2px; color:var(--vora-warning) } .wn-lacking li > div { display:grid; gap:2px } .wn-lacking b { font-weight:500 } .wn-lacking small { color:var(--vora-muted); font-size:var(--vora-caption) }
+.wn-import-body { display:grid; grid-template-columns:minmax(0,1fr) 312px; gap:24px; height:100% }
+.wn-found { min-height:0; padding:2px 2px 8px; overflow-y:auto; scrollbar-width:thin } .wn-found h3 { margin:18px 0 6px } .wn-found ul { display:grid; gap:6px; margin:0; padding:0; list-style:none }
+.wn-found li { display:grid; grid-template-columns:132px minmax(0,1fr) 108px; align-items:center; gap:12px } .wn-found li small { overflow:hidden; color:var(--vora-muted); font-size:var(--vora-caption); text-overflow:ellipsis; white-space:nowrap } .wn-found li[data-off] > :is(small,.vora-input) { opacity:.5 } .wn-found li .vora-select { width:100% }
+.wn-called { display:grid; gap:6px } .wn-called > span { color:var(--vora-muted); font-size:var(--vora-caption) } .wn-called .vora-input { width:240px }
+.wn-preview { display:grid; align-content:start; gap:14px; min-height:0; padding:14px; overflow-y:auto; scrollbar-width:thin; border-radius:var(--vora-radius-card); background:var(--vora-surface); box-shadow:inset 0 0 0 1px var(--vora-edge-card) } .wn-preview > h3:not(:first-child) { padding-top:12px; border-top:1px solid var(--vora-edge-inner) }
+.wn-preview figure { order:-1; display:flex; align-items:center; gap:12px; margin:0 } .wn-preview figure > button { flex:none; width:66px; height:88px; padding:0; border:0; background:none; cursor:zoom-in; overflow:hidden; border-radius:var(--vora-radius-button) } .wn-preview figure img { width:100%; height:100%; object-fit:cover } .wn-preview figcaption { display:flex; align-items:center; gap:6px } .wn-preview figcaption svg { color:var(--vora-success) }
+.vora-dialog.wn-trial-picture { width:min(760px,100vw - 32px) }
+.wn-trial-picture img { display:block; max-height:calc(100dvh - 144px); max-width:100%; margin:auto }
+.wn-left { margin-right:auto; color:var(--vora-error) } .wn-trying { display:flex; align-items:center; gap:10px; margin-right:auto; color:var(--vora-muted); font-size:var(--vora-caption) }
+.wn-found p { color:var(--vora-muted); font-size:var(--vora-caption); overflow-wrap:anywhere }
+.wn-preview { grid-template-columns:minmax(0,1fr); box-sizing:border-box }
+.wn-preview .board-references { position:relative; flex-wrap:wrap }
+.wn-preview .board-anchor:has(.board-reference-list) { position:static }
+.wn-preview .board-reference-list { width:100% }
+.wn-preview .board-look { top:calc(100% + 8px); bottom:auto; width:140px; height:148px }
+.wn-preview .board-look::after { inset:auto 0 100% }
+.wn-preview .board-reference:nth-child(n+4) .board-look { right:0; left:auto }
+.wn-preview .board-param-row > .setting-slider { width:100% }
+.wn-preview .board-param-row > .vora-switch { justify-self:end }
+.wn-preview .wn-name, .wn-lacking li { overflow-wrap:anywhere }
+.wn-preview .wn-words { min-height:48px }
+.wn-import-error { margin-right:auto; color:var(--vora-error); font-size:var(--vora-caption); max-height:56px; overflow:auto; overflow-wrap:anywhere }
+.wn-import-body[inert] { user-select:none }
+.wn-lacking { grid-template-columns:minmax(0,1fr) }
+@media (max-width:800px) {
+  .wn-import-body { display:block; overflow:auto }
+  .wn-found, .wn-preview { overflow:visible }
+  .wn-found li { grid-template-columns:minmax(0,1fr) 108px; gap:4px 12px }
+  .wn-found li small { grid-row:2; grid-column:1/-1 }
+  .wn-preview { margin-top:12px }
+  .wn-called .vora-input { max-width:100% }
+}
+
 /* LoRA: chosen by eye */
 .wn-lora-sheet { display:flex; flex-direction:column; width:500px; max-height:calc(var(--room) - 50px); padding:12px }
 .wn-lora-sheet > header b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }

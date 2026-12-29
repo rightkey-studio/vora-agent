@@ -132,6 +132,37 @@ export function createRpcHandler(core, settings) {
         checkFields(raw, endpoint, [])
         return core.callJson('/v1/options', { signal })
 
+      case 'workflows/inspect': {
+        const p = checkFields(raw, endpoint, ['name', 'json'])
+        const body = { name: requireText(p.name, '工作流名称', 64), json: requireText(p.json, '工作流文件', 1024 * 1024) }
+        return core.callJson('/v1/workflows/inspect', { method: 'POST', json: body, signal })
+      }
+      case 'workflows/edit':
+      case 'workflows/trial':
+      case 'workflows/status':
+      case 'workflows/save':
+      case 'workflows/delete':
+      case 'workflows/undo':
+      case 'workflows/close': {
+        const trial = endpoint === 'workflows/trial', save = endpoint === 'workflows/save', edit = endpoint === 'workflows/edit'
+        const p = checkFields(raw, endpoint, trial ? ['id', 'fields', 'prompt', 'params', 'inputs']
+          : save ? ['id', 'fields'] : edit ? ['id', 'hash'] : ['id'])
+        const body = { id: requireSafeId(p.id, '工作流编号') }
+        if (edit) body.hash = requireSafeId(p.hash, '工作流版本')
+        if (trial || save) {
+          checkFields(p.fields, '工作流设置', ['name', 'params', 'inputs'])
+          checkJson(p.fields)
+          body.fields = p.fields
+        }
+        if (trial) {
+          const { prompt, params, inputs } = validateJobSubmitPayload({
+            request_id: body.id, workflow_id: body.id, prompt: p.prompt, params: p.params, inputs: p.inputs,
+          })
+          Object.assign(body, { prompt, params, inputs })
+        }
+        return core.callJson('/v1/' + endpoint, { method: 'POST', json: body, signal })
+      }
+
       case 'models/folder': {
         const { engine, category } = checkFields(raw, endpoint, ['engine', 'category'])
         if (!['comfyui', 'tela'].includes(engine)) bad('引擎无效')
@@ -251,7 +282,7 @@ export function createRpcHandler(core, settings) {
       }
 
       case 'assets/import': {
-        const p = checkFields(raw, endpoint, ['data', 'media_type'])
+        const p = checkFields(raw, endpoint, ['data', 'media_type', 'trial'])
         if (typeof p.data !== 'string' || !p.data.trim()) bad('缺少图片数据')
         const mediaType = typeof p.media_type === 'string' && p.media_type.trim() ? p.media_type.trim().toLowerCase() : 'image/png'
         if (!ALLOWED_IMPORT_TYPES.has(mediaType)) bad('仅支持 PNG、JPEG、WebP 或 BMP 图片')
@@ -259,7 +290,8 @@ export function createRpcHandler(core, settings) {
         if (approxBytes > MAX_IMPORT_BYTES) bad('图片超过 50 MB 上限')
         const bytes = Buffer.from(p.data, 'base64')
         if (!bytes.length || bytes.length > MAX_IMPORT_BYTES) bad('图片数据无效或超过上限')
-        return core.callJson('/v1/assets/import', {
+        const query = p.trial === undefined ? '' : buildQuery({ trial: requireSafeId(p.trial, '试跑编号') })
+        return core.callJson('/v1/assets/import' + query, {
           method: 'POST',
           rawBody: bytes,
           headers: { 'Content-Type': mediaType },

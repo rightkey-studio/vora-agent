@@ -312,6 +312,18 @@ function makeFakeBackend() {
       }
 
       switch (endpoint) {
+        case 'workflows/inspect':
+          return { ok: true, value: { id: 'trial_1', flow: {
+            id: 'imported_1', name: payload.name, engine: 'comfyui', kind: 'image', own: true, prompt: null,
+            inputs: [{ key: 'source', label: '风景', type: 'image', required: true }],
+            params: [{ key: 'radius', label: '半径', type: 'number', min: 1, max: 30, default: 2, step: 1 }],
+          }, origin: { source: '加载图像 #1', radius: 'ImageBlur #2' }, models: [] } }
+        case 'workflows/trial':
+          return { ok: true, value: { status: 'running', progress: null } }
+        case 'workflows/status':
+          return { ok: true, value: { status: 'succeeded', started_at: now, finished_at: now + 1, asset_id: 'ast_trial' } }
+        case 'workflows/close':
+          return { ok: true, value: {} }
         case 'status/get': {
           const running = state.jobs.filter((j) => j.status === 'running').length
           const queued = state.jobs.filter((j) => j.status === 'queued').length
@@ -867,6 +879,36 @@ const openWork = async id => {
   assert.deepEqual(sent.inputs, { base: before[1], style: before[0] })
   assert.equal(sent.prompt, '')
   assert.deepEqual(sent.params, { enabled: true, mode: 2, amount: 0.6, caption: '带上参数', adapter: [{ name: loras[0], weight: 0.8 }] })
+}
+{
+  const state = await mount()
+  await pointerClick(chip('工作流'))
+  await press('导入工作流')
+  const drop = new Event('drop', { bubbles: true, cancelable: true })
+  Object.defineProperty(drop, 'dataTransfer', { value: { files: [{ name: '柔光.json', size: 2, text: async () => '{}' }] } })
+  await act(async () => find('.wn-drop').dispatchEvent(drop))
+  await settle()
+  assert.deepEqual(last(state, 'workflows/inspect'), { name: '柔光', json: '{}' })
+  assert.equal(all('.wn-import button').some(node => textOf(node) === '保存'), false)
+  await press('试跑一次')
+  assert.equal(last(state, 'workflows/trial'), undefined)
+  find('.wn-import [role=alert]', /先加风景/)
+  const picture = new Event('drop', { bubbles: true, cancelable: true })
+  Object.defineProperty(picture, 'dataTransfer', { value: { files: [new File(['a'], 'a.png', { type: 'image/png' })] } })
+  await act(async () => find('.wn-preview .wn-inputs').dispatchEvent(picture))
+  await settle(3, 8)
+  assert.equal(last(state, 'assets/import').trial, 'trial_1')
+  await typeInto(byLabel('名称，ImageBlur #2'), '柔光半径')
+  await press('试跑一次')
+  const trial = last(state, 'workflows/trial')
+  assert.deepEqual(trial.inputs, { source: 'ast_imp_10' })
+  assert.deepEqual(trial.fields.params.radius, { label: '柔光半径', group: 'main' })
+  assert.equal(last(state, 'jobs/submit'), undefined)
+  await settle(1, 800)
+  find('.wn-preview figcaption', /试跑成功/)
+  find('.wn-import button', '保存')
+  await press('取消', find('.wn-import'))
+  assert.deepEqual(last(state, 'workflows/close'), { id: 'trial_1' })
 }
 await act(async () => root.unmount())
 console.error = originalError

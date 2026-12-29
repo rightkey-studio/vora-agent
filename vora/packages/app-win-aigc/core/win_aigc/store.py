@@ -227,6 +227,7 @@ class CoreStore:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.assets_dir.mkdir(parents=True, exist_ok=True)
         self.temp_dir.mkdir(parents=True, exist_ok=True)
+        self._check_temp_dir()
         self.thumbs_dir.mkdir(parents=True, exist_ok=True)
         self.trash_dir.mkdir(parents=True, exist_ok=True)
 
@@ -373,7 +374,7 @@ class CoreStore:
             raise CoreError("invalid_workflow", "任务的工作流记录已损坏")
         return template
 
-    def input_paths(self, template: WorkflowTemplate, inputs: dict[str, str]) -> dict[str, pathlib.Path]:
+    def input_paths(self, template: WorkflowTemplate, inputs: dict[str, str], *, trial: str | None = None) -> dict[str, pathlib.Path]:
         paths = {}
         for slot in template.spec["inputs"]:
             key, label = slot["key"], slot["label"]
@@ -383,15 +384,44 @@ class CoreStore:
             if not safe_key(asset_id):
                 raise CoreError("invalid_params", f"{label}成品编号无效")
             asset = self.get_asset(asset_id)
-            if not asset:
+            if not asset or (asset["origin"].startswith("trial_") and asset["origin"] != trial):
                 raise CoreError("asset_not_found", f"找不到{label}，请重新选择")
             if asset["kind"] != "image":
                 raise CoreError("invalid_params", f"{label}必须是图片")
             paths[key] = self.resolve_asset_path(asset)
         return paths
 
+    def _check_temp_dir(self) -> None:
+        if self.temp_dir.is_symlink() or self.temp_dir.is_junction() or self.temp_dir.resolve().parent != self.assets_dir:
+            raise CoreError("invalid_asset_path", "临时文件夹不能是链接，请检查作品目录")
+
+    def discard_trials(self, owner: str | None = None) -> None:
+        """Drop one closed import's private media, jobs and unreferenced snapshots, or all after a crash."""
+        self._check_temp_dir()
+        if owner is not None and (not safe_key(owner) or not owner.startswith("trial_")):
+            raise CoreError("invalid_params", "试跑编号无效")
+        with self._lock, self._conn:
+            pattern = owner or "trial_*"
+            assets = self._conn.execute("SELECT path,thumb_path FROM assets WHERE origin GLOB ?", (pattern,))
+            for row in assets:
+                for relative in row:
+                    if relative and pathlib.PurePosixPath(relative).parent == pathlib.PurePosixPath(".tmp"):
+                        path = self.assets_dir / relative
+                        if path.parent == self.temp_dir:
+                            retry_win_fs(lambda: path.unlink(missing_ok=True))
+            self._conn.execute("DELETE FROM assets WHERE origin GLOB ?", (pattern,))
+            jobs = self._conn.execute(
+                "SELECT id, request_id, workflow_hash FROM jobs WHERE batch_id GLOB ? AND id GLOB 'trial_*'",
+                (pattern,)).fetchall()
+            for job_id, request_id, digest in jobs:
+                self._conn.execute("DELETE FROM jobs WHERE id=?", (job_id,))
+                self._conn.execute("DELETE FROM job_requests WHERE request_id=?", (request_id,))
+                self._conn.execute("DELETE FROM workflow_snapshots WHERE workflow_hash=? AND NOT EXISTS "
+                                   "(SELECT 1 FROM jobs WHERE workflow_hash=?)", (digest, digest))
+
     def cleanup_temp_files(self) -> int:
         """Remove stale temporary files inside the assets temp directory."""
+        self._check_temp_dir()
         removed = 0
         if not self.temp_dir.is_dir():
             return 0
@@ -675,7 +705,7 @@ class CoreStore:
         limit: int = 100,
     ) -> list[dict[str, Any]]:
         with self._lock:
-            clauses: list[str] = []
+            clauses: list[str] = ["id NOT GLOB 'trial_*'"]
             args: list[Any] = []
             if since is not None:
                 clauses.append("updated_at > ?")
@@ -706,7 +736,7 @@ class CoreStore:
             args.extend([stamp, batch_id])
         with self._lock:
             rows = self._conn.execute(
-                f"""SELECT batch_id, MIN(created_at) AS t FROM jobs GROUP BY batch_id
+                f"""SELECT batch_id, MIN(created_at) AS t FROM jobs WHERE id NOT GLOB 'trial_*' GROUP BY batch_id
                     {having} ORDER BY t DESC, batch_id DESC LIMIT ?""", [*args, limit + 1]).fetchall()
             batches = []
             for row in rows[:limit]:
@@ -726,7 +756,7 @@ class CoreStore:
     def count_jobs_by_status(self) -> dict[str, int]:
         with self._lock:
             rows = self._conn.execute(
-                "SELECT status, COUNT(*) AS cnt FROM jobs GROUP BY status"
+                "SELECT status, COUNT(*) AS cnt FROM jobs WHERE id NOT GLOB 'trial_*' OR status IN ('queued','running') GROUP BY status"
             ).fetchall()
             return {str(r["status"]): int(r["cnt"]) for r in rows}
 
@@ -753,6 +783,7 @@ class CoreStore:
         if not ext:
             ext = ".png" if kind == "image" else ".mp4"
 
+        temporary = origin.startswith("trial_")
         asset_id = f"ast_{uuid.uuid4().hex[:12]}"
         # Stage inside assets/.tmp so final os.replace never crosses drive letters on Windows.
         staged_path = self.temp_dir / f"{asset_id}{ext}"
@@ -777,7 +808,7 @@ class CoreStore:
                     im.verify()
                 with Image.open(staged_path) as im:
                     width, height = im.size
-                thumb_file = self.thumbs_dir / f"{asset_id}.webp"
+                thumb_file = self.temp_dir / f"{asset_id}.thumb.webp" if temporary else self.thumbs_dir / f"{asset_id}.webp"
                 _generate_thumbnail(staged_path, thumb_file)
                 thumb_rel = thumb_file.relative_to(self.assets_dir).as_posix()
             elif kind == "video":
@@ -802,7 +833,7 @@ class CoreStore:
                 now = self._next_ts()
                 dt = datetime.datetime.fromtimestamp(now)
                 rel_dir = pathlib.Path(f"{dt.year:04d}") / f"{dt.month:02d}"
-                target_dir = self.assets_dir / rel_dir
+                target_dir = self.temp_dir if temporary else self.assets_dir / rel_dir
                 target_dir.mkdir(parents=True, exist_ok=True)
                 final_path = target_dir / f"{asset_id}{ext}"
                 retry_win_fs(lambda: os.replace(staged_path, final_path))
@@ -876,6 +907,7 @@ class CoreStore:
         origin: str = "imported",
     ) -> dict[str, Any]:
         """Validate uploaded image bytes and store them as an imported asset."""
+        self._check_temp_dir()
         if not data:
             raise CoreError("invalid_params", "上传的图片内容为空")
         probe_path = self.temp_dir / f".upload_{uuid.uuid4().hex[:12]}.bin"
@@ -974,7 +1006,7 @@ class CoreStore:
     ) -> dict[str, Any]:
         """List assets with stable keyset cursor pagination and optional filters."""
         with self._lock:
-            clauses: list[str] = []
+            clauses: list[str] = ["a.origin NOT GLOB 'trial_*'"]
             args: list[Any] = []
             if deleted == "exclude":
                 clauses.append("a.deleted_at IS NULL")
@@ -1091,7 +1123,7 @@ class CoreStore:
         """Soft-delete an asset by moving its file and thumbnail into assets/trash/."""
         with self._lock:
             asset = self.get_asset(asset_id, include_deleted=True)
-            if asset is None:
+            if asset is None or asset["origin"].startswith("trial_"):
                 raise CoreError("asset_not_found", f"找不到成品：{asset_id}", {"asset_id": asset_id})
             if asset["deleted_at"] is not None:
                 return asset

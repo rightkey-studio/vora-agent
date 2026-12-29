@@ -284,6 +284,13 @@ def test_upload_image_uses_owned_tag_without_reusing_embedded_filename(tmp_path)
     with pytest.raises(CoreError, match="ComfyUI"):
         engine.submit(req)
     assert len(backend.submitted_prompts) == 2
+    metadata.clear()
+    metadata["type"] = "temp"
+    ref = engine.submit(GenerateRequest(req.template, "", tmp_path, inputs={"photo": path}, client_tag="trial_test"))
+    preview = backend.submitted_prompts[-1]["prompt"]
+    assert preview["1"]["inputs"]["image"] == uploaded[-1] + " [temp]"
+    assert preview["2"] == {"class_type": "PreviewImage", "inputs": {"images": ["1", 0]}}
+    assert ref.extra["previews"] == ["2"]
     denied = engine.validate(GenerateRequest(get_workflow("krea2_turbo"), "test", tmp_path,
                                              params={"loras": [{"name": "missing.safetensors"}]}))
     assert not denied.ok and denied.error.code == "model_missing"

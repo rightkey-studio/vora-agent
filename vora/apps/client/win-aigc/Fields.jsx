@@ -33,7 +33,7 @@ export function Field({ spec, params, onChange, open }) {
   const pick = next => set(type === 'choice' ? spec.options[Number(next)][0] : Number(next))
   if (type === 'ratio') return <div className="board-param"><p><span className="wn-name">{name}</span><span>{ratioShape(spec, value)?.replace(':', '×')}</span></p>
     <RatioChoices {...{ label, value }} options={spec.options.map(([one, w, h]) => ({ value: one, label: one, shape: w + ':' + h }))} say={ratioLabel} onChange={set} /></div>
-  if (open && choices && choices.length <= (type === 'count' ? 8 : FEW)) return <div className="board-param"><p><span className="wn-name">{name}</span></p><Segmented label={label} value={choice} options={choices} onValueChange={pick} /></div>
+  if (open && choices && choices.length <= (type === 'count' ? 8 : FEW) && choices.every(item => item.label.length * choices.length <= 20)) return <div className="board-param"><p><span className="wn-name">{name}</span></p><Segmented label={label} value={choice} options={choices} onValueChange={pick} /></div>
   if (open && type === 'number') return <div className="board-param"><p><span className="wn-name">{name}</span></p><Slider {...{ label, value }} unit={spec.unit} min={spec.min} max={spec.max} step={spec.step} onChange={set} /></div>
   return <div className="board-param-row"><span className="wn-name">{name}</span>{choices ? <Select aria-label={label} options={choices} value={choice} onValueChange={pick} />
     : type === 'number' ? <Slider {...{ label, value }} unit={spec.unit} min={spec.min} max={spec.max} step={spec.step} onChange={set} />

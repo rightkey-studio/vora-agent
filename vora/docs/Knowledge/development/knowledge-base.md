@@ -3130,6 +3130,8 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 
 - LoRA 文件识别（Windows，ComfyUI 0.48.0）：`/object_info/LoraLoaderModelOnly` 的子目录名含反斜杠，读取 `/view_metadata/loras` 时要把清单里的完整相对名作为 `filename` 查询参数传入。实测 71 个文件中，52 个能由 `base_model`、`ss_base_model_version` 或 `modelspec.architecture` 识别模型系列。其余文件可能只返回作者和来源，或直接返回 404。目录名、文件名和作者均不能用来判定兼容性。固定供 Tela 使用的 LoRA 只在 Tela 清单内，不能混进 ComfyUI 图片选项。
 
+- 导入试跑（Windows，ComfyUI 0.48.0）：`POST /upload/image` 表单传 `type=temp` 时，`LoadImage.image` 需要文件名加空格和 `[temp]`。把试跑图的 `SaveImage` 换成 `PreviewImage` 并去掉文件前缀，按原保存节点编号和 `type=temp` 从历史记录取结果，可以避开图中其他预览节点。实机从 ComfyUI 前端导出双图混合与缩放的 API 图，试跑时 Vora 的任务和作品列表均为空，关闭后两份上传、结果和三张缩略图全部清除。ComfyUI 的临时目录保留自己的缓存，正式输出目录只有正常生成的图。
+
 ## KB-318：桌面中文输入、授权返回与 Codex 启动验证
 
 - 输入框的同步刷新可能在 Base UI 读取合成文字前恢复旧草稿。直接设置 `textarea.value` 的用例会漏掉这个问题。[桌面自检](../../../apps/desktop/self-test.mjs)通过键盘事件输入英文，再用 `Input.imeSetComposition` 检查每个候选阶段，确认后回读 Host 草稿。

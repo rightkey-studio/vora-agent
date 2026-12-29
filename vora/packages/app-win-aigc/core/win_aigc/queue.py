@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import threading
 import time
 import uuid
@@ -58,6 +59,7 @@ class JobQueue:
         self._active_engine: Engine | None = None
         self._active_ref: EngineJobRef | None = None
         self._cancel_requested: set[str] = set()
+        self._discard: dict[str, str] = {}
         self._recovered_active: list[tuple[dict[str, Any], Engine, EngineJobRef]] = []
 
     @property
@@ -72,11 +74,12 @@ class JobQueue:
 
     def start(self) -> None:
         """Reconcile any crashed running jobs, then launch the background FIFO worker."""
-        self.store.cleanup_temp_files()
-        self.recover_on_startup()
         with self._state_lock:
             if self._worker is not None and self._worker.is_alive():
                 return
+            self.store.cleanup_temp_files()
+            self.store.discard_trials()
+            self.recover_on_startup()
             self._stop_event.clear()
             self._worker = threading.Thread(
                 target=self._worker_loop,
@@ -87,7 +90,18 @@ class JobQueue:
 
     def stop(self, timeout_s: float = 5.0) -> None:
         """Stop the worker thread and shut down core-owned local child processes."""
-        self._stop_event.set()
+        with self._state_lock:
+            self._stop_event.set()
+            trial = self._active_job_id and self._active_job_id.startswith("trial_")
+            if trial:
+                self._cancel_requested.add(self._active_job_id)
+            engine, ref = self._active_engine, self._active_ref
+        if trial and engine and ref:
+            with self._cancel_lock:
+                try:
+                    engine.cancel(ref)
+                except CoreError as exc:
+                    logging.getLogger(__name__).warning("无法停止试跑：%s", exc.message)
         self._wakeup.set()
         worker = self._worker
         if worker is not None and worker.is_alive():
@@ -97,6 +111,8 @@ class JobQueue:
                 engine.shutdown()
             except Exception:
                 pass
+        if worker is None or not worker.is_alive():
+            self.store.discard_trials()
 
     def recover_on_startup(self) -> list[dict[str, Any]]:
         """Inspect persisted `running` jobs from a previous run without ever auto-restarting them.
@@ -286,12 +302,28 @@ class JobQueue:
         return self._enqueue(req_id, template, prompt, {} if params is None else params,
                              {} if inputs is None else inputs, source)
 
+    def submit_trial(self, owner: str, template: WorkflowTemplate, prompt: str, params: dict, inputs: dict) -> dict:
+        """Run exactly one output through the same validation, FIFO and GPU scheduler."""
+        return self._enqueue("#" + uuid.uuid4().hex, template, prompt, params, inputs, None,
+                             single=True, trial=owner)["jobs"][0]
+
+    def discard_trial(self, owner: str, job_id: str | None) -> None:
+        """Keep an active trial's files alive until the worker has finished using them."""
+        with self._state_lock:
+            if job_id and job_id == self._active_job_id:
+                self._discard[job_id] = owner
+                self._cancel_requested.add(job_id)
+                self._wakeup.set()
+            else:
+                self.store.discard_trials(owner)
+
     def _enqueue(self, request_id: str, template: WorkflowTemplate, prompt: str, params: dict[str, Any],
-                 inputs: dict[str, str], source: dict[str, Any] | None, *, single: bool = False) -> dict[str, Any]:
+                 inputs: dict[str, str], source: dict[str, Any] | None, *, single: bool = False,
+                 trial: str | None = None) -> dict[str, Any]:
         check(source is None or (isinstance(source, dict) and source.get("by", "me") in ("me", "vora")
                                  and len(json.dumps(source, ensure_ascii=False).encode()) <= 8192), "提交来源无效")
         values = resolve(template.spec, prompt, params, inputs)
-        paths = self.store.input_paths(template, inputs)
+        paths = self.store.input_paths(template, inputs, trial=trial)
         engine = next((e for e in self.engines.values() if e.simulates_all or e.engine_id == template.engine), None)
         if engine is None:
             raise CoreError("engine_not_found", f"找不到工作流需要的引擎：{template.engine}")
@@ -304,8 +336,10 @@ class JobQueue:
              "params": item, "prompt": prompt, "inputs": inputs, "source": source}
             for item in batch
         ]
+        if trial:
+            items[0]["job_id"] = "trial_" + uuid.uuid4().hex
         batch_id, jobs, deduplicated = self.store.create_job_batch(
-            request_id=request_id, items=items, template=template,
+            request_id=request_id, batch_id=trial, items=items, template=template,
         )
         if not deduplicated:
             self._wakeup.set()
@@ -320,7 +354,7 @@ class JobQueue:
     ) -> dict[str, Any]:
         """Retry a single output with its original graph, inputs and resolved settings."""
         original = self.store.get_job(job_id)
-        if original is None:
+        if original is None or job_id.startswith("trial_"):
             raise CoreError("job_not_found", f"找不到任务：{job_id}", {"job_id": job_id})
         check(request_id is None or (isinstance(request_id, str) and 0 < len(request_id.strip()) <= 128 and "#" not in request_id),
               "请求编号无效")
@@ -455,7 +489,8 @@ class JobQueue:
 
         try:
             template = self.store.job_template(job)
-            paths = self.store.input_paths(template, job["inputs"])
+            paths = self.store.input_paths(template, job["inputs"],
+                                           trial=job["batch_id"] if job_id.startswith("trial_") else None)
             min_free_mib = template.min_free_vram_mib
             prepare_gpu_for(
                 self.store,
@@ -566,11 +601,18 @@ class JobQueue:
 
     def _clear_active(self) -> None:
         with self._state_lock:
+            discard = self._discard.pop(self._active_job_id, None)
             if self._active_job_id is not None:
                 self._cancel_requested.discard(self._active_job_id)
             self._active_job_id = None
             self._active_engine = None
             self._active_ref = None
+        if discard:
+            try:
+                self.store.discard_trials(discard)
+            except (OSError, CoreError):
+                # Locked temporary files are retried before the next startup recovery.
+                logging.getLogger(__name__).warning("试跑文件仍被占用，将在下次启动时清理")
 
     def _finalize_succeeded(
         self,
@@ -605,7 +647,7 @@ class JobQueue:
             self.store.ingest_asset(
                 poll_res.output_path,
                 kind=str(job["kind"]),
-                origin="generated",
+                origin=job["batch_id"] if job_id.startswith("trial_") else "generated",
                 job_id=job_id,
                 move_source=True,
                 fallback_width=int(poll_res.media_info.get("width", width)),
