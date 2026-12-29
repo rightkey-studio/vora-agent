@@ -1515,7 +1515,7 @@
 - 失败证据：角色帧数已超过三十，页面状态为空，实际画布高度仍为零。旧播放器将渲染高度限制为一个像素，因此仅检查帧数会误报成功。
 - 修复：创建 WebView 时明确设置宽高为 `ViewGroup.LayoutParams.MATCH_PARENT`。HTML 使用视口尺寸。只把 CSS 百分比高度换成视口高度，仍未修复原生测量约束。
 - 验证：`PresentationTest` 同时检查帧数、加载状态和有效渲染尺寸。历史模拟器截图确认旧角色实际可见；更换精灵素材后重新执行画面验收。连接后角色也由 `VoiceFlowTest` 检查尺寸。
-- 真源：[Android 界面与验收](../../../apps/eva-android/README.md#手机界面)。
+- 真源：当时的 `apps/eva-android/README.md`，该应用已于 2026-12-29 删除，见 git 历史。
 
 ## KB-136：语音结束决策必须保护恢复说话的输入边界
 

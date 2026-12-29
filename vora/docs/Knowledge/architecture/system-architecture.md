@@ -191,7 +191,7 @@ Vora 通过 `dshCallVisual` 等本项目契约消费通话快照、转交明确�
 
 ### 4.1 Vora Android 与托管远程连接的演进方向
 
-现行的手机连接在 `apps/desktop/remote`，说明见 [README](../../../apps/desktop/remote/README.md)。下文记录旧插件 `dsh-remote` 时期的决定，该插件已于 2026-12-29 删除。
+现行的手机连接在 `apps/desktop/remote`，说明见 [README](../../../apps/desktop/remote/README.md)。下文记录旧插件 `dsh-remote` 时期的决定，该插件和当时的 Android 应用 `apps/eva-android` 已于 2026-12-29 删除，手机应用现在在私有仓库 `vora-mobile`。
 
 2026-10-12 用户确定随身语音助手方向并授权开发。[Vora Android 方案](../../archive/eva-mobile-plan.md)记录交互、协议、复用范围、改造依赖与验收标准。[移动认证实现契约](../../archive/remote-mobile-protocol.md)记录已开发的配对、正式 DSH 入口、Android 连接及 WSS 自动化证据；语音、角色和主会话能力的源码与验收范围见[移动连接契约](../../archive/eva-mobile-local.md)，手机实机仍待验收。
 
