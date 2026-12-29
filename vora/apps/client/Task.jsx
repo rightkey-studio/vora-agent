@@ -15,6 +15,8 @@ import { requestsOf, settlesOf } from './groups/state.mjs'
 import { Waiting } from './groups/Waiting.jsx'
 import { PlanCard } from './board/Plan.jsx'
 import { taskSession, initial } from './conversation/session.mjs'
+import { useAbout } from './canvas/about.mjs'
+import { readCanvas, withCanvas } from './canvas/handover.mjs'
 import { Attachments } from './conversation/Attachments.jsx'
 import { Approval } from './conversation/Approval.jsx'
 import { Gallery, ReplyContext } from './conversation/ReplyFile.jsx'
@@ -128,6 +130,9 @@ function TaskMenu({ label, items, icon, disabled }) {
   } />
 }
 
+/** A message without what names the canvas it is about. */
+const wordsOf = text => readCanvas(text ?? '')?.text ?? text
+
 /** Whose conversation it is and how it stands, then what can be done with the view. */
 function PreviewHeading({ preview, partner, title, name, waits, live, lang, children }) {
   const t = strings[lang]
@@ -152,8 +157,9 @@ function PreviewHeading({ preview, partner, title, name, waits, live, lang, chil
  * Keep one editor and one Host subscription while the shell changes its placement.
  * @param {object} props `preview` shows one conversation beside or over the page, with that place's own heading:
  *   `{ chatId, place, enter, dock, float, close }`, where `dock` is missing without room for it. The page itself has none.
+ *   `onCanvas` is the canvas it stands beside, `lead` what its heading starts with there, and `calm` leaves the focus where it is.
  */
-export function Task({ preview, canvas, onContext, edits, lang, openProviders, settingsOpen, visible, compact, workspaceOpen, onOpen, onOpenGroup, group, target, notify, onVisit, roomy }) {
+export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onContext, edits, lang, openProviders, settingsOpen, visible, compact, workspaceOpen, onOpen, onOpenGroup, group, target, notify, onVisit, roomy }) {
   const t = labels[lang]
   const { preferences, openPage } = useGeneral()
   const [view, render] = useState(initial)
@@ -192,10 +198,13 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   const commands = useRef(null)
   const open = useRef(onOpen)
   const active = useRef(visible)
+  const aboutNow = useRef(null), langNow = useRef(lang)
+  langNow.current = lang
   open.current = onOpen
   active.current = visible
   useEffect(() => {
-    const session = taskSession(render, destination => open.current?.(destination), () => active.current, preview && { chatId: preview.chatId, root: () => stage.current })
+    const session = taskSession(render, destination => open.current?.(destination), () => active.current, preview && { chatId: preview.chatId, root: () => stage.current },
+      { put: text => aboutNow.current ? withCanvas(text, aboutNow.current, langNow.current) : text, take: wordsOf })
     commands.current = session
     const onReload = () => void session.reload().catch(session.report)
     window.addEventListener('vora:task-reload', onReload)
@@ -221,6 +230,9 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   useEffect(() => { setModelReady(null) }, [id])
   const { files = [], images = [], quote, edit } = view.draft ?? {}
   const text = edit ? view.draft.text : view.text
+  const said = useMemo(() => [...(chat?.messages ?? []).filter(row => row.role === 'user').map(row => row.content), ...(chat?.queue.inputs ?? []).map(row => row.content ?? row), ...(view.outbox ?? []).map(row => row.content ?? row)], [chat?.messages, chat?.queue.inputs, view.outbox])
+  const [about, forgoAbout] = useAbout(ready ? onCanvas : null, id, said)
+  aboutNow.current = about
   const interaction = chat?.interactions.find(row => row.kind === 'approval')
   const subject = chat?.partner ?? chat?.task
   const asks = useMemo(() => [...requestsOf(chat?.requests), ...settlesOf(chat?.boardTask)], [chat?.requests, chat?.boardTask])
@@ -288,7 +300,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
   useLayoutEffect(() => {
     if (ready && !preview) document.body.dataset.ready = 'yes'
     // Opened beside the page it leaves the focus where the user has it, until something is sent from here.
-    if (preview && !wrote.current && !edit) return
+    if ((preview || calm) && !wrote.current && !edit) return
     if (visible && ready && uncovered && !sending && !document.querySelector('[role="dialog"]')) {
       input.current?.focus({ preventScroll: true })
       wrote.current = false
@@ -435,7 +447,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
       {preview ? <PreviewHeading {...{ preview, title, lang }} partner={chat?.partner ?? worker} name={chat?.partner ? '' : worker?.name} waits={Boolean(chat?.interactions.length || asks.length)} live={!talk && (live || tasks.length > 0)}>{partnerSettings}</PreviewHeading> : <header className="task-heading">
         {!starting && <>
           {from && <Tooltip label={strings[lang].group.back}><Button size="icon" variant="ghost" aria-label={strings[lang].group.back} onClick={() => onOpenGroup(from)}><Icon name="chevronLeft" size={16} /></Button></Tooltip>}
-          {chat?.partner ? <PartnerAvatar partner={chat.partner} /> : worker ? <CrewBadge partner={worker} /> : compact && <img className="task-avatar" src={avatar} alt="" />}
+          {lead ?? (chat?.partner ? <PartnerAvatar partner={chat.partner} /> : worker ? <CrewBadge partner={worker} /> : compact && <img className="task-avatar" src={avatar} alt="" />)}
           <span className="task-title">{title}</span>
           {chat?.task?.group && <FromGroup name={chat.task.group.name} t={strings[lang].group} />}
           {!talk && (live || tasks.length > 0) && <WorkingLamp label={t.replying} />}
@@ -479,7 +491,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
         </div>}
         <div ref={dock} className={talk ? 'task-column task-dock pt-dock' : 'task-column task-dock'}>
           {talk && modelControls}
-          {chat && <QueuePanel key={'queue:' + id} {...{ chat, store, edit, live }} chatId={id} onContinue={chat.partner ? undefined : () => commands.current.continueInNew().catch(commands.current.report)} />}
+          {chat && <QueuePanel key={'queue:' + id} {...{ chat, store, edit, live }} wordsOf={wordsOf} chatId={id} onContinue={chat.partner ? undefined : () => commands.current.continueInNew().catch(commands.current.report)} />}
           {view.notice && <div className="pc-error" role="alert">{view.notice}<Button size="sm" onClick={() => store.dismissNotice(id)}>{t.close}</Button></div>}
           {engineOff && <div className="pc-error" role="status">{subject.engine.message}<Button size="sm" onClick={openProviders}>{t.configure}</Button></div>}
           {paused && <div className="pc-composer-chip">{t.paused}<Button size="sm" onClick={() => store.resumePartner(id, (chat.partner ?? worker).id).then(() => run('refresh'))}>{t.resume}</Button></div>}
@@ -487,6 +499,8 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
             <Button size="sm" disabled={disabled} onClick={() => store.cancelEdit(id)}>{t.cancel}</Button></div>}
           {view.begins && !edit && <div className="pc-composer-chip"><span>{strings[lang].board.begins(view.begins.title)}</span>
             <Button size="sm" disabled={locked} onClick={() => run('detach')}>{strings[lang].board.detach}</Button></div>}
+          {about && !edit && <div className="pc-composer-chip"><Icon name="canvas" size={14} /><span>{about.name}</span>
+            <Button size="sm" disabled={locked} onClick={forgoAbout}>{t.remove}</Button></div>}
           {quote && !talk && <div className="pc-composer-chip"><span>{quote.text || t.image}</span>
             <Button size="sm" disabled={locked} onClick={() => modify({ quote: null })}>{t.remove}</Button></div>}
           <div className="task-feedback">

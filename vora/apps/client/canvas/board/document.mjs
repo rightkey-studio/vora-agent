@@ -8,7 +8,7 @@ import { applyChanges, createCanvasSync, layEvent } from './model/ops.mjs'
 import { boardOf, canRedo, canUndo, diffBoard, parseHistory, record, serializeHistory, step } from './model/history.mjs'
 import { ENTERING, EXITING, present } from './model/marks.mjs'
 import { nodeIn, nodeOut } from './model/nodes.mjs'
-import { retryDelay, saveFailureAction, oversizedNodeIds, withoutUploads } from './model/state.mjs'
+import { isUploading, retryDelay, saveFailureAction, oversizedNodeIds, withoutUploads } from './model/state.mjs'
 import { createResults } from './results.mjs'
 import { createTexts } from './texts.mjs'
 
@@ -58,8 +58,9 @@ const pageChange = change => change.node ? { ...change, node: nodeIn(change.node
  * @param {(kind: string, values?: object) => void} options.notify Says something to the user by its name in the texts.
  * @param {() => { x: number, y: number, zoom: number } | null} options.view Where the board is looked at, saved along with a change.
  * @param {() => boolean} [options.still] Whether motion is off.
+ * @param {() => void} [options.ended] A generation the page watched came to its end, well or not.
  */
-export function createDocument({ canvasId, untitled, request, notify, view, still = () => false }) {
+export function createDocument({ canvasId, untitled, request, notify, view, still = () => false, ended }) {
   let state = { phase: 'loading', code: null, canvas: null, viewport: null, nodes: [], edges: [], save: 'saved', undo: false, redo: false, settings: null }
   const listeners = new Set()
   const timers = new Set()
@@ -245,10 +246,14 @@ export function createDocument({ canvasId, untitled, request, notify, view, stil
     } else {
       sync.reset(board)
       const kept = new Map(state.nodes.map(node => [node.id, node]))
+      // Vora knows nothing of a file that is still on its way.
+      const coming = state.nodes.filter(node => isUploading(node) && present(node))
+      const ends = new Set([...nodes, ...coming].map(node => node.id))
+      const links = state.edges.filter(edge => coming.some(node => node.id === edge.source || node.id === edge.target) && ends.has(edge.source) && ends.has(edge.target))
       history = { stack: fresh && history.base ? history.stack : parseHistory(answer.history), base: board }
       set({
-        phase: 'ready', code: null, canvas: answer.canvas, viewport: answer.viewport, edges: board.edges, save: 'saved',
-        nodes: nodes.map(node => ({ ...results.dress(node), ...(kept.get(node.id)?.measured && { measured: kept.get(node.id).measured }) })),
+        phase: 'ready', code: null, canvas: answer.canvas, viewport: answer.viewport, edges: [...board.edges, ...links], save: 'saved',
+        nodes: [...nodes.map(node => ({ ...results.dress(node), ...(kept.get(node.id)?.measured && { measured: kept.get(node.id).measured }) })), ...coming],
         undo: canUndo(history.stack), redo: canRedo(history.stack),
       })
     }
@@ -263,6 +268,7 @@ export function createDocument({ canvasId, untitled, request, notify, view, stil
     show(dress) { set({ nodes: state.nodes.map(dress) }) },
     // A finished generation has written the words of its text node on the server.
     finished(ids) { texts.reread(ids) },
+    ended,
     later, live: () => live,
   })
   const texts = createTexts({
@@ -382,6 +388,24 @@ export function createDocument({ canvasId, untitled, request, notify, view, stil
     notify(direction < 0 ? 'undone' : 'redone', { kind: taken.entry.kind, count: taken.entry.count })
   }
 
+  let modelsAt = 0
+  /** The models and what this account may use change while a canvas is open: a copy older than `age` is read again. What was read stays in use while it cannot be. */
+  async function readModels(age = 60_000) {
+    if (state.settings && Date.now() - modelsAt < age) return
+    modelsAt = Date.now()
+    try {
+      const { settings } = await request('canvas/board/models', {})
+      if (live) set({ settings, settingsFailed: false })
+    } catch { if (live && !state.settings) set({ settingsFailed: true }) }
+  }
+  /** Puts a run just made, a generation or one of an image tool, on its node. The newest one is what the node shows. */
+  function adopt(id, run) {
+    results.take(run)
+    const [field, runId] = run.generation_id ? ['generation_ids', run.generation_id] : ['task_ids', run.id]
+    setNodes(old => old.map(node => node.id !== id ? node : results.dress({ ...node, data: { ...node.data,
+      [field]: [...(node.data[field] ?? []).filter(item => item !== runId), runId], ...(run.generation_id && { selected: undefined }) } })))
+    results.follow()
+  }
   const updateData = (id, patch) => setNodes(old => old.map(node => node.id === id ? { ...node, data: { ...node.data, ...patch } } : node))
 
   return {
@@ -393,13 +417,14 @@ export function createDocument({ canvasId, untitled, request, notify, view, stil
     node: id => state.nodes.find(node => node.id === id),
     get moving() { return Boolean(gliding) },
     open: () => {
-      request('canvas/board/models', {}).then(({ settings }) => { if (live) set({ settings }) }, () => { /* Links into a video node then follow the default limits. */ })
+      leaving = false
+      void readModels()
       return enqueue(() => load({}))
     },
     reload: () => { set({ phase: 'loading' }); return enqueue(() => load({})) },
     /** Shown only: selecting and measuring change nothing in the canvas. */
     show(nodes, edges = state.edges) { if (nodes !== state.nodes || edges !== state.edges) set({ nodes, edges }) },
-    setNodes, setEdges, adjust, updateData, select, add, remove, glide, travel, commit,
+    setNodes, setEdges, adjust, updateData, adopt, readModels, select, add, remove, glide, travel, commit,
     editText: texts.edit,
     /** Writes what is due now; also what 重试 does. Settles once everything asked so far has been answered. */
     async flush() {
@@ -415,10 +440,15 @@ export function createDocument({ canvasId, untitled, request, notify, view, stil
       // The connection works again, so what could not be written is tried.
       if (state.save === 'failed' && event.kind === 'event' && !reading) schedule()
     },
-    /** Leaves the canvas: what is still due is written first. */
-    async close() {
+    /** The canvas is no longer looked at. It goes on writing until it is closed, or is looked at again with `open`. */
+    leave() {
+      if (leaving) return
       leaving = true
       request('canvas/board/unfollow', { canvasId }).catch(() => { /* Following ends with the next canvas opened. */ })
+    },
+    /** Leaves the canvas for good: what is still due is written first. */
+    async close() {
+      this.leave()
       const written = this.flush()
       if (gliding) cancelAnimationFrame(gliding.frame)
       await written

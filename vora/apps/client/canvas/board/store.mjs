@@ -18,17 +18,17 @@ export function createStore(initial) {
 
 /**
  * How this user likes canvases, kept on this computer.
- * @typedef {{ snap: boolean, sizing: 'uniform' | 'resolution', tidyMode: 'keep' | 'relayout' }} Preferences
+ * @typedef {{ snap: boolean, sizing: 'uniform' | 'resolution', tidyMode: 'keep' | 'relayout', records: 'grid' | 'list' }} Preferences
  */
 const PREFERENCES = 'canvasBoard'
-const usual = { snap: false, sizing: 'uniform', tidyMode: 'keep' }
+const usual = { snap: false, sizing: 'uniform', tidyMode: 'keep', records: 'grid' }
 
 /** @returns The preferences as a store that writes what is set. */
 export function createPreferences(storage = globalThis.localStorage) {
   let kept = {}
   try { kept = JSON.parse(storage.getItem(PREFERENCES)) ?? {} } catch { /* SyntaxError: the usual ones then. */ }
   const store = createStore({
-    snap: kept.snap === true, sizing: kept.sizing === 'resolution' ? 'resolution' : usual.sizing, tidyMode: kept.tidyMode === 'relayout' ? 'relayout' : usual.tidyMode,
+    records: kept.records === 'list' ? 'list' : usual.records, snap: kept.snap === true, sizing: kept.sizing === 'resolution' ? 'resolution' : usual.sizing, tidyMode: kept.tidyMode === 'relayout' ? 'relayout' : usual.tidyMode,
   })
   return { ...store, set(patch) {
     store.set(patch)

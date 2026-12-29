@@ -1,4 +1,4 @@
-/** A group's workflow parameters. This client does not run workflows: it only keeps what the website stored. */
+/** A group's workflow parameters. This client runs no workflow: it keeps what the website stored, and fills a prompt that names one. */
 
 export const MAX_PARAMS = 50, MAX_VALUES = 20, TITLE_MAX = 40, HINT_MAX = 200, TEXT_MAX = 2000, SOURCE_TEXT_MAX = 20000
 
@@ -53,5 +53,59 @@ export function splitVars(text) {
     last = match.index + match[0].length
   }
   if (last < text.length) out.push(text.slice(last))
+  return out
+}
+
+// ——— Values: what a node run by hand reads ———
+
+export const formOf = group => ({ params: group?.data?.form?.params || [], order: group?.data?.form?.order || [], ...(group?.data?.form?.app ? { app: group.data.form.app } : {}) })
+export const groupOf = (nodes, node) => node?.parentId ? nodes.find(item => item.id === node.parentId && item.type === 'group') || null : null
+const promptKind = kind => kind === 'variable' || kind === 'text'
+
+// A param option's default: its first bound node's (canvas order) current value of the parameter.
+export function paramDefault(nodes, groupId, param) {
+  for (const node of nodes) {
+    if (node.parentId !== groupId || node.type !== 'generate') continue
+    if (node.data?.bind?.[param.param] === param.key) return node.data?.draft?.parameters?.[param.param] ?? ''
+  }
+  return ''
+}
+// The values a parameter takes by default.
+export function defaultChoice(param, nodes, groupId) {
+  if (param.kind === 'variable') return param.defaults?.[0] || ''
+  if (param.kind === 'param') { const value = paramDefault(nodes, groupId, param); return value ? [value] : [] }
+  return (param.defaults || []).filter(value => param.values?.some(item => item.value === value))
+}
+// What a variable or text option puts into a prompt for `chosen` (a variable's text; a text option's values).
+export function promptText(param, chosen) {
+  if (param.kind === 'variable') return String(chosen ?? '').trim()
+  const picked = new Set(chosen || [])
+  return (param.values || []).filter(value => picked.has(value.value)).map(value => (value.text || '').trim()).filter(Boolean).join('，')
+}
+// The texts of a group's prompt parameters at `choices` (key → chosen; missing keys take their defaults).
+export function promptTexts(form, nodes, groupId, choices = {}) {
+  const out = {}
+  for (const param of form.params) if (promptKind(param.kind)) {
+    const own = choices[param.key]
+    const given = param.kind === 'variable' ? (String(own ?? '').trim() ? own : defaultChoice(param)) : own ?? defaultChoice(param, nodes, groupId)
+    out[param.key] = promptText(param, given)
+  }
+  return out
+}
+
+// An editor prompt with its parameters put in, as the server fills a stored one: a block of a key the
+// texts have becomes its words; any other {{…}} loses its braces (a case's replaceable words, a key the
+// group does not define). Chips stay as they are.
+const ANY_KEY = /\{\{([^{}]*)\}\}/g
+export const fillText = (text, texts) => text.includes('{{') ? text.replace(ANY_KEY, (_, inner) => Object.hasOwn(texts, inner.trim()) ? texts[inner.trim()] : inner) : text
+export function fillSegments(segments, texts) {
+  const out = []
+  const push = text => { if (!text) return; if (typeof out.at(-1) === 'string') out[out.length - 1] += text; else out.push(text) }
+  for (const segment of segments || []) {
+    if (typeof segment === 'string') push(fillText(segment, texts))
+    else if (segment?.var) push(Object.hasOwn(texts, segment.var) ? texts[segment.var] : segment.var)
+    else if (typeof segment?.slot === 'string') out.push({ ...segment, slot: fillText(segment.slot, texts) })
+    else out.push(segment)
+  }
   return out
 }

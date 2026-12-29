@@ -97,7 +97,7 @@ function MenuItems({ kit: Kit, items }) {
         {mark(item.icon)}<span>{item.label}</span>{item.badge}{item.note && <small>{item.note}</small>}<Icon name="chevronRight" size={14} className="vora-item-end" />
       </Kit.SubTrigger>
       <Kit.Portal><Kit.SubContent className={classes('vora-pop vora-menu', Kit === Context && 'vora-context', item.className)} sideOffset={8} alignOffset={-4} collisionPadding={item.collisionPadding ?? 12}>
-        <Highlight /><MenuItems kit={Kit} items={item.items} />
+        <MenuHighlight /><MenuItems kit={Kit} items={item.items} />
       </Kit.SubContent></Kit.Portal>
     </Kit.Sub>
     : item.on !== undefined ? <Kit.CheckboxItem key={item.id ?? index} className="vora-item" data-menu-row="" checked={item.on} disabled={item.disabled}
@@ -115,7 +115,8 @@ function MenuItems({ kit: Kit, items }) {
     </Kit.Item>)
 }
 
-function Highlight() {
+/** The hover ground its rows (`data-menu-row`) share, as a direct child of the panel that scrolls. */
+export function MenuHighlight() {
   const layer = useRef(null)
   useEffect(() => attachMenuHighlight(layer.current.parentElement, layer.current), [])
   return <span ref={layer} aria-hidden="true" className="vora-highlight" />
@@ -137,7 +138,7 @@ export function Select({ options, value, onValueChange, placeholder, disabled, c
     <Choice.Portal>
       <Choice.Content ref={setList} className="vora-pop vora-menu vora-options" position="popper" side={side} align={align} sideOffset={6} collisionPadding={12}>
         <Choice.Viewport className="vora-options-list">
-          <Highlight />
+          <MenuHighlight />
           {options.map((item, index) => item.options ? <Choice.Group key={'group-' + index}>
             <Choice.Label className="vora-menu-label">{item.label}</Choice.Label>{item.options.map(choice)}
           </Choice.Group> : choice(item))}
@@ -154,7 +155,7 @@ export function ContextMenu({ items, children }) {
     <Context.Trigger asChild>{children}</Context.Trigger>
     <Context.Portal>
       <Context.Content className="vora-pop vora-menu vora-context" collisionPadding={12}>
-        <Highlight />
+        <MenuHighlight />
         <MenuItems kit={Context} items={items} />
       </Context.Content>
     </Context.Portal>
@@ -168,7 +169,7 @@ export function Menu({ trigger, items, tooltip, side = 'bottom', align = 'start'
     <Tooltip label={tooltip ?? (provided && trigger?.props?.size === 'icon' ? trigger.props['aria-label'] : null)}><Dropdown.Trigger asChild>{trigger}</Dropdown.Trigger></Tooltip>
     <Dropdown.Portal>
       <Dropdown.Content className={classes('vora-pop vora-menu', className)} side={side} align={align} sideOffset={6} collisionPadding={12}>
-        <Highlight />
+        <MenuHighlight />
         <MenuItems kit={Dropdown} items={items} />
       </Dropdown.Content>
     </Dropdown.Portal>
@@ -234,7 +235,7 @@ export const ScrollArea = forwardRef(function ScrollArea({ className, children, 
 /** Shared draft input, preserving composition and multiline keyboard input. */
 /**
  * One choice among a few short options (DESIGN.md §6.4): arrow keys and WASD move and choose.
- * @param {object} props `options` are `{ value, label }`; `label` names the group.
+ * @param {object} props `options` are `{ value, label }`, with a `hint` for one that cannot be chosen now, saying why; `label` names the group.
  * @returns {React.ReactElement} A radio group with a sliding thumb under the chosen option.
  */
 export function Segmented({ options, value, onValueChange, label, disabled, className, id }) {
@@ -248,14 +249,15 @@ export function Segmented({ options, value, onValueChange, label, disabled, clas
     const step = { ArrowRight: 1, ArrowDown: 1, d: 1, s: 1, ArrowLeft: -1, ArrowUp: -1, a: -1, w: -1 }[event.key]
     if (!step || event.metaKey || event.ctrlKey || event.altKey) return
     event.preventDefault()
-    const next = options[(options.findIndex(item => item.value === value) + step + options.length) % options.length]
+    const open = options.filter(item => !item.hint)
+    const next = open[(open.findIndex(item => item.value === value) + step + open.length) % open.length]
     onValueChange(next.value)
     track.current.querySelector(`[data-value="${CSS.escape(next.value)}"]`)?.focus()
   }
   return <div ref={track} id={id} role="radiogroup" aria-label={label} className={classes('vora-segmented', className)} onKeyDown={onKeyDown}>
     <span className="vora-segmented-thumb" aria-hidden="true" />
-    {options.map(item => <button key={item.value} type="button" role="radio" data-value={item.value} aria-checked={item.value === value}
-      tabIndex={item.value === value ? 0 : -1} disabled={disabled} onClick={() => { if (item.value !== value) onValueChange(item.value) }}>{item.label}</button>)}
+    {options.map(item => <Tooltip key={item.value} label={item.hint}><button type="button" role="radio" data-value={item.value} aria-checked={item.value === value} aria-disabled={item.hint ? true : undefined}
+      tabIndex={item.value === value ? 0 : -1} disabled={disabled} onClick={() => { if (!item.hint && item.value !== value) onValueChange(item.value) }}>{item.label}</button></Tooltip>)}
   </div>
 }
 

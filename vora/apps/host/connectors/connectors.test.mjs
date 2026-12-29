@@ -25,7 +25,7 @@ function setup(t, { signedIn = false, ...options } = {}) {
       open: async (spec, hooks) => {
         await world.open(spec, hooks)
         hooks.signal.throwIfAborted()
-        const link = { spec, hooks, closed: false, tools: [read, write], close: async () => { link.closed = true }, call: (...args) => world.call(link, ...args) }
+        const link = { spec, hooks, closed: false, tools: world.tools ?? [read, write], close: async () => { link.closed = true }, call: (...args) => world.call(link, ...args) }
         world.links.push(link)
         return link
       },
@@ -208,6 +208,16 @@ test('Vora follows the signed-in account and keeps the choice to disconnect', as
   connectors.accountChanged()
   assert.equal((await list(connectors))[0].status, 'signed-out')
   assert.equal(connectors.tools().length, 0)
+})
+
+test('partners get the tools of Vora without its sheets and are told who runs a node', async t => {
+  const world = setup(t, { signedIn: true })
+  world.tools = [read, { ...write, name: 'edit_canvas', description: 'x'.repeat(9000) }, { ...read, name: 'check_workflow', description: 'then request_approval' }, { ...write, name: 'request_approval' }, { ...read, name: 'get_approval' }]
+  const connectors = world.start()
+  await until(connectors, 'Vora', 'on')
+  const tools = Object.fromEntries(connectors.tools().map(row => [row.tool.name, row.tool.description]))
+  assert.deepEqual(Object.keys(tools), ['vora__search', 'vora__edit_canvas', 'vora__check_workflow'])
+  assert.deepEqual(Object.values(tools).map(words => words.endsWith('ask the user to run them on the canvas.')), [false, true, true])
 })
 
 test('addresses and commands show no key, wherever the service wants it', async t => {

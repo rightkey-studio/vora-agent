@@ -65,12 +65,14 @@
 .board-name { min-width:0; padding:0; overflow:hidden; border:0; background:none; color:inherit; font:inherit; text-overflow:ellipsis; cursor:inherit }
 .board-node[data-selected=true] .board-name { color:var(--vora-ink) }
 .board-rename { flex:1; min-width:60px; height:22px; margin:0 -5px; padding:0 4px; border:1px solid var(--vora-line-strong); border-radius:var(--vora-radius-xs); outline:0; background:var(--vora-raised); color:var(--vora-ink); font:inherit; user-select:text }
+.board-meta > i { margin-right:6px; font-style:normal }
 .board-meta { flex:none; margin-left:auto; font-family:var(--vora-font-mono); font-variant-numeric:tabular-nums }
 .board-mark { position:relative; flex:none; height:16px; padding:0 6px 0 16px; border-radius:var(--vora-radius-full); background:var(--vora-hover); font-size:10px; line-height:16px; color:var(--vora-ink) }
 .board-mark::before { content:""; position:absolute; left:6px; top:5px; width:6px; height:6px; border-radius:50%; background:var(--vora-success) }
 .board-mark[data-mark=ng]::before { background:var(--vora-error) }
 :is(.board-author,.board-note) { display:grid; flex:none }
 .board-busy { display:flex; gap:6px; font-family:var(--vora-font) }
+.board-busy b { font-weight:500; font-variant-numeric:tabular-nums }
 .board-busy time { font-family:var(--vora-font-mono) }
 .board-failed { color:var(--vora-error); font-family:var(--vora-font) }
 
@@ -100,7 +102,7 @@
 .board-back { position:absolute; inset:0; padding:0; border:0; border-radius:16px; background:var(--vora-surface); box-shadow:inset 0 0 0 1px var(--vora-line-strong); transform:translate(calc(var(--layer)*4px),calc(var(--layer)*4px)) scale(calc(1 - .035*var(--layer))); transform-origin:100% 100%; transition:transform .32s cubic-bezier(.22,1,.36,1) }
 .board-node[data-selected=true] .board-back { transform:translate(calc(var(--layer)*12px),calc(var(--layer)*4px)) rotate(calc(var(--layer)*5deg)) scale(calc(1 - .035*var(--layer))); cursor:pointer }
 .board-node:not([data-selected=true]) .board-back { pointer-events:none }
-.board-count { position:absolute; top:8px; right:8px; display:flex; align-items:center; gap:4px; height:28px; padding:0 10px; border-radius:var(--vora-radius-full); background:rgb(0 0 0/.45); color:var(--vora-on-media); font-size:12px; font-variant-numeric:tabular-nums; pointer-events:none }
+.board-count { position:absolute; top:8px; right:8px; display:flex; align-items:center; gap:4px; height:28px; padding:0 10px; border-radius:var(--vora-radius-full); background:rgb(0 0 0/.45); color:var(--vora-on-media); font-size:12px; font-variant-numeric:tabular-nums }
 
 .react-flow__resize-control.board-resize { width:24px; height:24px; border:0; background:none }
 .react-flow__resize-control.board-resize::after { content:""; position:absolute; inset:7px; border:2px solid var(--vora-muted); border-radius:3px; background:var(--vora-raised); opacity:0; transition:opacity var(--vora-duration-feedback) }
@@ -126,7 +128,7 @@
 .react-flow__node:is(:hover,.selected) .board-port > .board-port-face, .board-port.connectingfrom > .board-port-face { translate:0 0; transition:transform .18s cubic-bezier(.22,1,.36,1),translate .18s cubic-bezier(.22,1,.36,1) }
 @media (hover:none) { .react-flow__handle.board-port:not(.board-port-end) { opacity:1; pointer-events:auto } }
 /* Several nodes share one handle; their own step aside. */
-.react-flow:has(.board-shared) .react-flow__handle.board-port { opacity:0; pointer-events:none }
+.board-frame[data-sharing] .react-flow__handle.board-port { opacity:0; pointer-events:none }
 .board-shared { position:absolute; top:-40px; left:-14px; z-index:1003; display:grid; place-items:center; width:80px; height:80px; padding:0; border:0; background:none; cursor:crosshair; pointer-events:all; touch-action:none }
 .board-shared[data-dragging] { opacity:.4 }
 .board-line-count { position:absolute; z-index:1003; margin-top:-36px; padding:4px 10px; border-radius:var(--vora-radius-full); background:var(--vora-ink); color:var(--vora-canvas); font-size:12px; white-space:nowrap; translate:-50% 0; pointer-events:none }
@@ -178,3 +180,104 @@ body:has(.canvas-page:not([hidden]) .board-bar) .vora-toast-stack { bottom:84px 
 
 :root[data-motion=reduced] :is(.board-node,.board-back,.board-glow-run,.board-text-body::before) { animation:none!important; transition:none!important }
 @media (prefers-reduced-motion:reduce) { .board-node, .board-back, .board-glow-run, .board-text-body::before { animation:none!important; transition:none!important } }
+
+/* Files on their way */
+.board-upload { position:absolute; inset:0; display:grid; place-items:center }
+.board-upload > :is(img,.canvas-field) { position:absolute; inset:0; width:100%; height:100%; opacity:.5; transition:opacity .2s }
+.board-upload[data-stage=queued] > img { opacity:.35 }
+.board-upload[data-stage=failed] > img { opacity:.25 }
+.board-upload[data-stage=failed] > .canvas-field { display:none }
+.board-upload-track { position:absolute; right:12px; bottom:12px; left:12px; z-index:1; height:3px; overflow:hidden; border-radius:var(--vora-radius-full); background:color-mix(in srgb,var(--vora-ink) 18%,var(--vora-surface)) }
+.board-upload-track > i { display:block; width:100%; height:100%; border-radius:inherit; background:var(--vora-ink); transform-origin:left; transition:scale .3s cubic-bezier(.12,.7,.3,1) }
+.board-upload-failed { position:relative; z-index:1; display:grid; justify-items:center; gap:10px; padding:12px; color:var(--vora-ink); font-size:12px; text-align:center }
+.board-upload-failed > p { margin:0 }
+.board-upload-failed > p > svg { margin:0 4px -3px 0; color:var(--vora-error) }
+.board-upload-failed > span { display:flex; gap:6px }
+.board-spot { position:absolute; top:0; left:0; z-index:7; display:flex; align-items:flex-end; box-sizing:border-box; padding:12px; border-radius:16px; background:color-mix(in srgb,var(--vora-ink) 6%,transparent); box-shadow:inset 0 0 0 1px var(--vora-line-strong); color:var(--vora-ink); font-size:12px; white-space:nowrap; pointer-events:none }
+.board-credits.vora-button { padding:0 8px; color:var(--vora-muted); font-weight:400; font-variant-numeric:tabular-nums }
+.board-credits.vora-button:hover { color:var(--vora-ink) }
+.board-band-end { flex:none }
+.board-share.vora-menu { width:320px; max-width:none; padding:6px }
+.board-share h2 { margin:0; padding:8px 10px 10px; font-size:var(--vora-text); font-weight:600 }
+.board-share h3 { margin:0; padding:10px 10px 4px; color:var(--vora-faint); font-size:var(--vora-caption); font-weight:400 }
+.board-share-who { display:flex; align-items:center; gap:8px; min-height:36px; padding:0 6px 0 10px }
+.board-share-who > span { flex:1 }
+.board-share > .vora-item { width:100%; border:0; background:none; color:inherit; font:inherit; text-align:left }
+.board-share > .vora-item[aria-disabled=true] { opacity:.4 }
+.board-share footer { display:flex; justify-content:flex-end; padding:10px 6px 6px }
+.content-band > .board-transfer { display:flex; align-items:center; gap:4px; flex:none; padding:0; background:none; color:var(--vora-muted); font-size:var(--vora-caption); font-variant-numeric:tabular-nums; white-space:nowrap }
+.board-transfer > button { display:grid; place-items:center; width:20px; height:20px; padding:0; border:0; border-radius:50%; background:none; color:inherit; cursor:pointer }
+.board-transfer > button:hover { background:var(--vora-hover); color:var(--vora-ink) }
+.board-look-main { color:var(--vora-muted); font-size:var(--vora-caption) }
+
+/* Filing */
+.vora-dialog.board-filing { width:min(420px,calc(100vw - 32px)) }
+.board-filing-list { max-height:min(360px,50vh) }
+.board-filing-list ul { display:grid; gap:2px; margin:0; padding:0; list-style:none }
+.board-filing-row { display:flex; align-items:center; gap:10px; width:100%; height:36px; padding:0 10px; border:0; border-radius:var(--vora-radius-button); background:none; color:var(--vora-ink); font:inherit; text-align:left; cursor:pointer }
+.board-filing-row:not([aria-disabled]):hover { background:var(--vora-hover) }
+.board-filing-row[aria-disabled] { cursor:default }
+.board-filing-row[aria-busy] { opacity:.5 }
+.board-filing-row > svg { flex:none; color:var(--vora-muted) }
+.board-filing-row > span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.board-filing-row > small { display:flex; align-items:center; gap:4px; flex:none; color:var(--vora-muted); font-size:var(--vora-caption) }
+.board-filing-row > small:not([data-stored]) { opacity:0 }
+.board-filing-row:is(:hover,:focus-visible) > small { opacity:1 }
+.board-filing-none { display:grid; place-items:center; gap:10px; min-height:96px; margin:0; color:var(--vora-muted) }
+.board-filing-none > .canvas-field { width:100%; height:96px; border-radius:var(--vora-radius-button) }
+.board-filing-failed { margin:8px 0 0; color:var(--vora-error); font-size:var(--vora-caption) }
+.board-filing-new { display:flex; gap:8px; margin-top:12px }
+.board-filing-new > .vora-input { flex:1; min-width:0 }
+.board-filing-add.vora-button { justify-content:flex-start; gap:10px; width:100%; margin-top:8px; padding:0 10px; font-weight:400 }
+@media (prefers-reduced-motion:reduce) { .board-upload-track > i { transition:none } }
+
+/* Cutting a picture. --cut-px is one pixel of the screen, --cut-scale undoes the zoom of the board. */
+.board-frame[data-cutting] .react-flow__node.selected .board-face { border-radius:0; outline:none }
+.board-frame[data-cutting] .react-flow__node.selected .board-face::after { box-shadow:none }
+.board-frame[data-cutting] .react-flow__node.selected :is(.board-port,.board-resize,.board-count,.board-feedback,.board-seam,.board-stack > .board-back) { display:none }
+:is(.board-crop,.board-split) { position:absolute; inset:0; z-index:2; overflow:hidden }
+.board-crop > i { position:absolute; background:rgb(0 0 0/.6); pointer-events:none }
+.board-crop-box { position:absolute; outline:0; box-shadow:0 0 0 var(--cut-px) rgb(255 255 255/.55); cursor:move; touch-action:none }
+.board-crop-box:focus-visible { box-shadow:0 0 0 calc(var(--cut-px) * 2) var(--vora-on-media) }
+.board-crop-box > b { position:absolute; inset:0; opacity:0; pointer-events:none; transition:opacity var(--vora-duration-feedback) }
+.board-crop[data-held] .board-crop-box > b { opacity:1 }
+.board-crop-box > b::before, .board-crop-box > b::after { content:""; position:absolute; border:0 solid rgb(255 255 255/.35) }
+.board-crop-box > b::before { inset:0 33.33%; border-width:0 var(--cut-px) }
+.board-crop-box > b::after { inset:33.33% 0; border-width:var(--cut-px) 0 }
+.board-crop-box > span { position:absolute; box-sizing:border-box; width:calc(var(--cut-px) * 16); height:calc(var(--cut-px) * 16); border:0 solid var(--vora-on-media); touch-action:none }
+.board-crop-box > span::after { content:""; position:absolute; inset:calc(var(--cut-px) * -8) }
+.board-crop-box > [data-at^=n] { top:calc(var(--cut-px) * -2) }
+.board-crop-box > [data-at^=s] { bottom:calc(var(--cut-px) * -2) }
+.board-crop-box > [data-at$=w] { left:calc(var(--cut-px) * -2) }
+.board-crop-box > [data-at$=e] { right:calc(var(--cut-px) * -2) }
+.board-crop-box > [data-at=nw] { border-width:calc(var(--cut-px) * 2) 0 0 calc(var(--cut-px) * 2); cursor:nwse-resize }
+.board-crop-box > [data-at=ne] { border-width:calc(var(--cut-px) * 2) calc(var(--cut-px) * 2) 0 0; cursor:nesw-resize }
+.board-crop-box > [data-at=se] { border-width:0 calc(var(--cut-px) * 2) calc(var(--cut-px) * 2) 0; cursor:nwse-resize }
+.board-crop-box > [data-at=sw] { border-width:0 0 calc(var(--cut-px) * 2) calc(var(--cut-px) * 2); cursor:nesw-resize }
+.board-crop-box > :is([data-at=n],[data-at=s]) { left:calc(50% - var(--cut-px) * 8); height:calc(var(--cut-px) * 2); background:var(--vora-on-media); cursor:ns-resize }
+.board-crop-box > :is([data-at=e],[data-at=w]) { top:calc(50% - var(--cut-px) * 8); width:calc(var(--cut-px) * 2); background:var(--vora-on-media); cursor:ew-resize }
+.board-split { display:grid }
+.board-split > * { position:relative; min-width:0; min-height:0; padding:0; border:0; border-radius:0; background:none; box-shadow:inset 0 0 0 calc(var(--cut-px) * .5) rgb(255 255 255/.55) }
+.board-cell { cursor:pointer; transition:background-color var(--vora-duration-feedback) }
+.board-cell[aria-pressed=false] { background:rgb(0 0 0/.6) }
+.board-cell:focus-visible { outline:calc(var(--cut-px) * 2) solid var(--vora-on-media); outline-offset:calc(var(--cut-px) * -2) }
+.board-cell > i { position:absolute; top:calc(var(--cut-px) * 6); left:calc(var(--cut-px) * 6); display:grid; place-items:center; box-sizing:border-box; width:20px; height:20px; border:1.5px solid var(--vora-on-media); border-radius:50%; background:rgb(0 0 0/.35); color:#111; scale:var(--cut-scale); transform-origin:0 0 }
+.board-cell[aria-pressed=true] > i { background:var(--vora-on-media) }
+.board-cut-dock { display:grid; justify-items:center; gap:8px; color:var(--vora-ink); font-size:var(--vora-body) }
+.board-cut-bar .vora-button[data-variant=primary] kbd { background:color-mix(in srgb,currentColor 16%,transparent); color:inherit }
+.board-cut-bar .board-chip { height:36px; font:inherit }
+.board-cut-bar > span { min-width:88px; padding:0 8px 0 4px; font-variant-numeric:tabular-nums; text-align:center }
+.board-cut-dock > .board-notice { box-sizing:border-box; width:340px; background:var(--vora-raised); box-shadow:inset 0 0 0 1px var(--vora-edge-card),var(--vora-shadow) }
+.board-ratios { width:176px; padding:4px }
+.board-grids { width:216px; padding:4px }
+.board-cut-mark { flex:none!important; width:14px }
+.board-picker { display:grid; gap:8px; margin-top:4px; padding:10px 8px 8px; border-top:1px solid var(--vora-line) }
+.board-picker > p { display:flex; justify-content:space-between; margin:0; color:var(--vora-muted); font-size:var(--vora-caption) }
+.board-picker > div { display:grid; justify-content:space-between; row-gap:8px }
+.board-picker button { width:20px; height:20px; padding:0; border:1px solid var(--vora-line-strong); border-radius:var(--vora-radius-xs); background:none }
+.board-picker button:disabled { opacity:.4 }
+.board-picker button[data-on] { border-color:var(--vora-muted); background:var(--vora-selected) }
+.board-sources { z-index:-1 }
+.board-sources path { fill:none; stroke:var(--vora-line-strong); stroke-width:1.5; stroke-dasharray:4 5; stroke-linecap:round }
+.board-sources .board-source-hit { stroke:transparent; stroke-width:16; stroke-dasharray:none; pointer-events:stroke }
+.board-sources g:hover > path:first-child { stroke:var(--vora-muted) }

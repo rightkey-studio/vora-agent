@@ -3,7 +3,7 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react'
 import { Button, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { hoverPlay } from '../../../packages/ui/player.jsx'
-import { Face } from './Tile.jsx'
+import { Face, dragged, useLabel } from './Tile.jsx'
 
 // An open folder lists this many of its files; the rest are on its own page.
 const FILES = 4
@@ -14,9 +14,9 @@ export const WaitingRows = ({ rows }) => Array.from({ length: rows }, (_, index)
 function File({ t, tile, folder, use, open }) {
   const used = use?.has(tile)
   return <li className="canvas-kid" data-in={folder} data-tile={tile.key}>
-    <button type="button" className="canvas-kid-open" onClick={() => open(tile, folder)} {...hoverPlay}>
+    <button type="button" className="canvas-kid-open" onClick={() => open(tile, folder)} {...hoverPlay} {...dragged(use, tile)}>
       <Face tile={tile} size={256} /><span>{tile.name}</span>{tile.type === 'subject' && <small>{t.subjectTypes[tile.subject]}</small>}</button>
-    {use && <Tooltip label={used ? t.unuse : t.use}><Button size="icon" variant="ghost" className="canvas-kid-use" aria-label={t.use + ' ' + tile.name} aria-pressed={used} onClick={() => use.toggle(tile)}>
+    {use && <Tooltip label={useLabel(t, use, tile)}><Button size="icon" variant="ghost" className="canvas-kid-use" aria-label={useLabel(t, use, tile) + ' ' + tile.name} aria-pressed={use.drags ? undefined : used} onClick={() => use.toggle(tile)}>
       <Icon name={used ? 'check' : 'plus'} size={16} /></Button></Tooltip>}
   </li>
 }

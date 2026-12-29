@@ -235,7 +235,7 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   color: var(--vora-muted); font-size: var(--vora-text); font-weight: 500; white-space: nowrap; transition: color var(--vora-duration-feedback);
 }
 .vora-segmented > button:is(:hover, [aria-checked="true"]):not(:disabled) { color: var(--vora-ink); }
-.vora-segmented > button:disabled { opacity: .4; }
+.vora-segmented > button:is(:disabled, [aria-disabled="true"]) { opacity: .4; }
 :root[data-motion="reduced"] .vora-segmented-thumb { transition: none; }
 @media (prefers-reduced-motion: reduce) { .vora-segmented-thumb { transition: none; } }
 

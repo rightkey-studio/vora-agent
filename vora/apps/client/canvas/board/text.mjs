@@ -1,4 +1,7 @@
 /** Copy of an open canvas. */
+import * as generating from './generate/text.mjs'
+import * as tools from './tools.text.mjs'
+
 const steps = {
   zh: { add: n => `添加 ${n} 个节点`, remove: n => `删除 ${n} 个节点`, move: n => `移动 ${n} 个节点`, link: n => `${n} 条连线`, edit: n => `${n} 个节点的改动`, input: n => `${n} 个节点的输入` },
   en: { add: n => `${n} nodes added`, remove: n => `${n} nodes deleted`, move: n => `${n} nodes moved`, link: n => `${n} links`, edit: n => `changes to ${n} nodes`, input: n => `input of ${n} nodes` },
@@ -7,6 +10,7 @@ const step = (lang, { kind, count }) => (steps[lang][kind] ?? steps[lang].edit)(
 
 export const text = {
   zh: {
+    ...generating.zh, ...tools.zh,
     board: '画布', loading: '正在打开画布', failed: '画布没有读到，检查网络后重试', gone: '画布已不存在，或者你没有权限查看', retry: '重试', back: '返回项目', empty: '双击空白处添加节点',
     unsaved: '未保存', retrying: '正在重试保存', saveFailed: '画布没有保存，请重试', name: '画布名称', renameFailed: '画布名称没有保存，请重试', save: '保存', cancel: '取消',
     locked: '编组正在运行，结构已锁定，改动已撤回', invalid_reference: '有文件的来源不可用，画布未保存。请移除显示“来源不可用”的节点', too_large: '画布超过大小上限，未保存。请删除部分节点或缩短过长的文字', textNotMade: '文本没有存进资产库，请重新打开画布',
@@ -27,6 +31,20 @@ export const text = {
     play: '播放', pause: '暂停', seek: '播放进度', appWeb: '在网页中查看运行过程',
     writer: ({ name }) => `编辑 ${name}`, writerTools: '文本工具', writerPlaceholder: '开始写…', copyAll: '复制全文', copied: '已复制', copyFailed: '没有复制成功，请重试', close: '关闭', length: ({ count }) => `${count} 字`,
     h1: '一级标题', h2: '二级标题', h3: '三级标题', paragraph: '正文', bold: '加粗', italic: '斜体', bullets: '无序列表', numbers: '有序列表', rule: '分隔线',
+    signedOut: '登录已失效，读不到画布', creditsUnread: '暂时读不到', boardCredits: ({ amount }) => `画布积分 ${amount}`, talk: '对话', materialFailed: ({ name }) => `「${name}」没有读到，请重试`, subjectEmpty: ({ name }) => `「${name}」还没有图片`,
+    share: '分享', shareTitle: '分享画布', shareWho: '谁能打开', shareOff: '私有', shareOn: '公开', shareRights: '查看者权限', shareSee: '允许查看提示词和参数', shareSave: '允许下载文件', shareClone: '允许克隆画布',
+    shareLater: '公开后生效', shareCopy: '复制链接', shareCopyLater: '公开后才能复制链接', linkCopied: '链接已复制', shareFailed: '分享设置没有改成，请重试', shareClosed: '暂未开放',
+    upload: '上传文件', dropFiles: '松手上传到画布', uploadQueued: '等待上传', uploadSending: '上传中', uploadChecking: '处理中', uploadFailed: '上传失败',
+    'upload.offline': '网络断开了', 'upload.storage-full': '存储空间已满，清理后重试', 'upload.unsupported-type': '不支持这种文件', 'upload.upload-expired': '上传超过 15 分钟，换个更快的网络重试', 'upload.too-large': '文件超过 5 GB',
+    'upload.signed-out': '登录已失效，重新登录后重试', 'upload.file-changed': '文件在上传时被改动，请重试', 'upload.file-unread': '读不到这个文件，它可能被移动或删除了', 'upload.unknown': '没有传上去，请重试',
+    filesUnsupported: ({ count }) => `${count} 个文件不支持。可以上传图片、GIF、视频（MP4、MOV、WebM）和音频（MP3、WAV、M4A、AAC、FLAC、OGG）`, filesTooLarge: ({ count }) => `${count} 个文件超过 5 GB，没有上传`, filesEmpty: ({ count }) => `${count} 个文件是空的，没有上传`,
+    uploadsLost: ({ count }) => `${count} 个文件没有传上去，不在画布上`,
+    download: '下载', downloadWaiting: '正在准备下载', downloadCount: ({ count }) => `下载 ${count} 个文件`, downloading: ({ part }) => part === null ? '正在下载' : `正在下载 ${part}%`, packing: ({ done, total }) => `正在打包 ${done}/${total}`, cancelDownload: '取消下载',
+    downloaded: '已下载', packed: ({ count }) => `已打包下载 ${count} 个文件`, packedSome: ({ count, failed }) => `已打包 ${count} 个文件，${failed} 个下载失败`,
+    downloadFailed: '下载失败，请重试', downloadOffline: '网络断开，没有下载完', downloadDiskFull: '磁盘空间不足，没有下载', downloadNotWritten: '这个位置不能写入，换个文件夹重试', downloadGone: '文件已不存在', downloadTooLarge: '打包后超过 4 GB，请分几次下载',
+    view: '全屏查看', previousFile: '上一个', nextFile: '下一个', viewFailed: '这个文件没有读到，请重试', isMainPicture: '当前主图',
+    saveToLibrary: '存到文件夹', saveCount: ({ count }) => `把 ${count} 个文件存到文件夹`, favorite: '加入收藏', unfavorite: '取消收藏', favoriteFailed: '收藏没有改成，请重试',
+    storeInto: '存入', stored: '已存入', storeFailed: ({ name }) => `没有存入「${name}」，请重试`, newFolder: '新建文件夹', folderName: '文件夹名称', folderFailed: '文件夹没有建好，请重试', noFolders: '还没有文件夹', foldersFailed: '文件夹没有读到',
     'canvas.invalidConnection': '请选择不同节点，并避免重复或循环连接', 'canvas.mediaTakesNoInput': '文件节点不接收输入，请连到生成节点或工具节点', 'app.card.noInput': '运行卡的输入是这次运行用的文件，不能再连入',
     'canvas.referenceGif': 'GIF 不能作为生图参考', 'canvas.referenceVideo': '视频暂不能作为生图参考', 'canvas.referenceAudio': '音频不能作为生图参考', 'tool.link.one': '这个节点只接一张图片，先断开原来的连线', 'tool.link.picture': '这个节点只能接静态图片',
     'canvas.video.noGif': 'GIF 不能作为视频参考', 'canvas.video.framesImageOnly': '首尾帧只能放图片', 'canvas.video.firstFrameOnly': '这个模型只接受首帧', 'canvas.video.framesFull': '首帧和尾帧都放好了',
@@ -35,10 +53,11 @@ export const text = {
     'canvas.video.noVideos': '这个模型不接受参考视频', 'canvas.video.limitAudios': ({ count }) => `参考音频最多 ${count} 个`, 'canvas.video.noAudios': '这个模型不接受参考音频',
     'fail.upstream': '上游连接中断', 'fail.moderation': '内容未通过审核', 'fail.upstreamModeration': '模型服务方的内容审核未通过，请修改描述或参考文件后重试', 'fail.contentCheck': '内容审核暂时不可用，请稍后重试',
     'fail.promptBlocked': '输入内容未通过安全审核，请修改描述或参考文件后重试', 'fail.service': '生成服务暂不可用，请换个模型或稍后重试', 'fail.copyright': '生成结果可能涉及版权内容，请调整提示词或参考文件后重试',
-    'fail.likeness': '参考文件涉及真人或公众人物，请更换后重试', 'fail.imageSize': '参考图的边长超出模型允许的范围，请换一张重试', 'fail.busy': '模型暂时无法完成这次生成，请几分钟后重试', 'fail.interrupted': '生成被中断', 'fail.reference': '参考图不可用',
-    'fail.input': '生成参数无效', 'fail.rejected': '参数不被接受，请调整后重试', 'fail.noImage': '模型没有出图', 'fail.save': '结果保存失败', 'fail.model': '模型暂时不可用', 'fail.unknown': '上游生成失败', 'fail.tool': '处理失败',
+    'fail.likeness': '参考文件涉及真人或公众人物，请更换后重试', 'fail.imageSize': '参考图的边长超出模型允许的范围，请换一张重试', 'fail.busy': '模型暂时无法完成这次生成，请几分钟后重试', 'fail.interrupted': '生成被中断', 'fail.reference': '参考文件不可用',
+    'fail.input': '生成参数无效', 'fail.rejected': '参数不被接受，请调整后重试', 'fail.noImage': '模型没有返回结果', 'fail.save': '结果保存失败', 'fail.model': '模型暂时不可用', 'fail.unknown': '上游生成失败', 'fail.tool': '处理失败',
   },
   en: {
+    ...generating.en, ...tools.en,
     board: 'Canvas', loading: 'Opening the canvas', failed: 'Could not read the canvas. Check the network and try again.', gone: 'This canvas no longer exists, or you cannot view it', retry: 'Retry', back: 'Back to projects', empty: 'Double-click anywhere to add a node',
     unsaved: 'Not saved', retrying: 'Saving again', saveFailed: 'The canvas was not saved. Try again', name: 'Canvas name', renameFailed: 'The canvas name was not saved. Try again', save: 'Save', cancel: 'Cancel',
     locked: 'The group is running, so its structure is locked. Your change was taken back', invalid_reference: 'A source is unavailable, so the canvas was not saved. Remove the nodes that say so', too_large: 'The canvas is over its size limit and was not saved. Remove some nodes or shorten long text', textNotMade: 'The text was not added to the library. Open the canvas again',
@@ -59,6 +78,20 @@ export const text = {
     play: 'Play', pause: 'Pause', seek: 'Progress', appWeb: 'See the run on the web',
     writer: ({ name }) => `Edit ${name}`, writerTools: 'Text tools', writerPlaceholder: 'Start writing…', copyAll: 'Copy all', copied: 'Copied', copyFailed: 'Copy failed, try again', close: 'Close', length: ({ count }) => `${count} characters`,
     h1: 'Heading 1', h2: 'Heading 2', h3: 'Heading 3', paragraph: 'Body text', bold: 'Bold', italic: 'Italic', bullets: 'Bulleted list', numbers: 'Numbered list', rule: 'Divider',
+    signedOut: 'Your sign-in has expired, so the canvas cannot be read', creditsUnread: 'Unavailable', boardCredits: ({ amount }) => `Canvas credits ${amount}`, talk: 'Chat', materialFailed: ({ name }) => `Could not read “${name}”. Try again.`, subjectEmpty: ({ name }) => `“${name}” has no pictures yet`,
+    share: 'Share', shareTitle: 'Share canvas', shareWho: 'Who can open', shareOff: 'Private', shareOn: 'Public', shareRights: 'Viewers can', shareSee: 'See prompts and settings', shareSave: 'Download files', shareClone: 'Clone the canvas',
+    shareLater: 'Applies once public', shareCopy: 'Copy link', shareCopyLater: 'Make it public to copy the link', linkCopied: 'Link copied', shareFailed: 'Sharing was not changed. Try again.', shareClosed: 'Not open yet',
+    upload: 'Upload files', dropFiles: 'Release to upload', uploadQueued: 'Waiting', uploadSending: 'Uploading', uploadChecking: 'Processing', uploadFailed: 'Upload failed',
+    'upload.offline': 'The network dropped', 'upload.storage-full': 'Storage is full. Free some space and retry', 'upload.unsupported-type': 'This kind of file is not supported', 'upload.upload-expired': 'The upload took over 15 minutes. Retry on a faster network', 'upload.too-large': 'The file is over 5 GB',
+    'upload.signed-out': 'You are signed out. Sign in and retry', 'upload.file-changed': 'The file changed during the upload. Retry', 'upload.file-unread': 'Could not read this file. It may have been moved or deleted', 'upload.unknown': 'It was not uploaded. Try again',
+    filesUnsupported: ({ count }) => `${count} not supported. You can upload images, GIFs, videos (MP4, MOV, WebM) and audio (MP3, WAV, M4A, AAC, FLAC, OGG)`, filesTooLarge: ({ count }) => `${count} over 5 GB, not uploaded`, filesEmpty: ({ count }) => `${count} empty, not uploaded`,
+    uploadsLost: ({ count }) => `${count} not uploaded, so not on the canvas`,
+    download: 'Download', downloadWaiting: 'Preparing download', downloadCount: ({ count }) => `Download ${count} files`, downloading: ({ part }) => part === null ? 'Downloading' : `Downloading ${part}%`, packing: ({ done, total }) => `Packing ${done}/${total}`, cancelDownload: 'Cancel download',
+    downloaded: 'Downloaded', packed: ({ count }) => `Downloaded ${count} files as one archive`, packedSome: ({ count, failed }) => `Packed ${count} files; ${failed} failed`,
+    downloadFailed: 'Could not download. Try again', downloadOffline: 'The network dropped before the download finished', downloadDiskFull: 'Not enough disk space to download', downloadNotWritten: 'This location is not writable. Choose another folder', downloadGone: 'The file no longer exists', downloadTooLarge: 'The archive would be over 4 GB. Download fewer files at a time',
+    view: 'View full screen', previousFile: 'Previous', nextFile: 'Next', viewFailed: 'Could not read this file. Try again', isMainPicture: 'Main picture',
+    saveToLibrary: 'Save to folder', saveCount: ({ count }) => `Save ${count} files to a folder`, favorite: 'Add to favorites', unfavorite: 'Remove from favorites', favoriteFailed: 'The favorite was not changed. Try again',
+    storeInto: 'Save', stored: 'Saved', storeFailed: ({ name }) => `Not saved to “${name}”. Try again`, newFolder: 'New folder', folderName: 'Folder name', folderFailed: 'The folder was not created. Try again', noFolders: 'No folders yet', foldersFailed: 'Could not read folders',
     'canvas.invalidConnection': 'Choose two different nodes that are not linked yet and do not form a loop', 'canvas.mediaTakesNoInput': 'File nodes take no input. Link into a generation or tool node instead', 'app.card.noInput': 'A run card’s inputs are the files the run used; nothing more links into it',
     'canvas.referenceGif': 'A GIF cannot be a generation reference', 'canvas.referenceVideo': 'A video cannot be a generation reference yet', 'canvas.referenceAudio': 'Audio cannot be an image generation reference', 'tool.link.one': 'This node takes one picture. Disconnect the current one first', 'tool.link.picture': 'This node takes still pictures only',
     'canvas.video.noGif': 'A GIF cannot be a video reference', 'canvas.video.framesImageOnly': 'A frame has to be a still image', 'canvas.video.firstFrameOnly': 'This model takes a first frame only', 'canvas.video.framesFull': 'Both frames are already set',
@@ -67,8 +100,8 @@ export const text = {
     'canvas.video.noVideos': 'This model takes no reference videos', 'canvas.video.limitAudios': ({ count }) => `At most ${count} reference audio files`, 'canvas.video.noAudios': 'This model takes no reference audio',
     'fail.upstream': 'Upstream connection dropped', 'fail.moderation': 'Blocked by content moderation', 'fail.upstreamModeration': 'The model provider’s content review blocked it. Edit the prompt or reference files and try again', 'fail.contentCheck': 'Content checks are unavailable right now. Try again later',
     'fail.promptBlocked': 'The input did not pass the content check. Edit the prompt or reference files and try again', 'fail.service': 'Generation service unavailable. Try another model or try again later', 'fail.copyright': 'The result may involve copyrighted content. Edit the prompt or reference files and try again',
-    'fail.likeness': 'The reference files show a real person or public figure. Replace them and try again', 'fail.imageSize': 'A reference image is outside the side lengths the model takes. Try another one', 'fail.busy': 'The model could not complete this right now. Try again in a few minutes', 'fail.interrupted': 'Generation was interrupted', 'fail.reference': 'A reference image is unavailable',
-    'fail.input': 'Invalid generation settings', 'fail.rejected': 'These settings were not accepted. Adjust them and try again', 'fail.noImage': 'The model returned no image', 'fail.save': 'Could not save the result', 'fail.model': 'The model is unavailable right now', 'fail.unknown': 'Upstream generation failed', 'fail.tool': 'It failed',
+    'fail.likeness': 'The reference files show a real person or public figure. Replace them and try again', 'fail.imageSize': 'A reference image is outside the side lengths the model takes. Try another one', 'fail.busy': 'The model could not complete this right now. Try again in a few minutes', 'fail.interrupted': 'Generation was interrupted', 'fail.reference': 'A reference file is unavailable',
+    'fail.input': 'Invalid generation settings', 'fail.rejected': 'These settings were not accepted. Adjust them and try again', 'fail.noImage': 'The model returned nothing', 'fail.save': 'Could not save the result', 'fail.model': 'The model is unavailable right now', 'fail.unknown': 'Upstream generation failed', 'fail.tool': 'It failed',
   },
 }
 

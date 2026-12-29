@@ -4,10 +4,12 @@ import { app, Menu, nativeImage, Tray } from 'electron'
 const labels = {
   en: { open: 'Show Vora Agent', newChat: 'New chat', settings: 'Settings…', quit: 'Quit Vora Agent',
     file: 'File', failed: 'Vora Agent could not start. Check the installation and reopen the app.',
-    stop: 'Vora Agent could not finish closing. Check running tasks and try again.' },
+    stop: 'Vora Agent could not finish closing. Check running tasks and try again.',
+    uploading: count => count === 1 ? 'A file is still uploading' : `${count} files are still uploading`, uploadingHint: 'If you quit now, what has not finished will not be uploaded.', stay: 'Keep uploading', leave: 'Quit' },
   zh: { open: '显示 Vora Agent', newChat: '新建对话', settings: '设置…', quit: '退出 Vora Agent',
     file: '文件', failed: 'Vora Agent 启动失败。请检查安装目录后重新打开应用。',
-    stop: 'Vora Agent 未能完成退出。请检查运行中的任务后重试。' },
+    stop: 'Vora Agent 未能完成退出。请检查运行中的任务后重试。',
+    uploading: count => `还有 ${count} 个文件没传完`, uploadingHint: '现在退出，没传完的文件不会上传。', stay: '继续上传', leave: '退出' },
 }
 
 /**

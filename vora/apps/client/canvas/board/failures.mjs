@@ -12,10 +12,16 @@ const rules = [
   [/stream|disconnect|EOF|time.?out|did not finish within|name resolution|gateway|connection|unavailable|overloaded|\b50[234]\b/i, 'upstream'],
 ]
 
+const toolRules = [
+  [/^rejected$/, 'toolRejected'], [/^(unauthorized|unavailable)$/, 'toolOff'], [/^timeout$/, 'toolTimeout'], [/^too_large$/, 'toolTooLarge'], [/^source_unavailable$/, 'toolSource'], [/^(result_unavailable|invalid)$/, 'toolResult'],
+  [/^save_failed$/, 'toolSave'], [/^interrupted$/, 'toolInterrupted'], [/^moderation_blocked$/, 'toolModeration'], [/^moderation_unavailable$/, 'contentCheck'],
+]
+
 /** @returns {string} `fail.<reason>`. The provider's own words stay out of the page. */
 export function failureOf(task) {
   const code = task?.error_code || ''
-  return 'fail.' + (rules.find(([pattern]) => pattern.test(code))?.[1] ?? (task?.tool ? 'tool' : 'unknown'))
+  if (task?.tool) return 'fail.' + (toolRules.find(([pattern]) => pattern.test(code))?.[1] ?? 'tool')
+  return 'fail.' + (rules.find(([pattern]) => pattern.test(code))?.[1] ?? 'unknown')
 }
 
 /** @returns {number} Milliseconds the run took, or has taken so far. */

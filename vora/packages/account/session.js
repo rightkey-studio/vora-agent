@@ -10,6 +10,7 @@ const REFRESH_MARGIN_MS = 60_000
 // How often a read goes back to Vora to see that this computer is still signed in, and how long it waits for that.
 const CHECK_EVERY_MS = 60_000
 const CHECK_WAIT_MS = 2_000
+const FRESH_WAIT_MS = 10_000
 
 function validAccount(account) {
   if (account === null || typeof account !== 'object') throw new Error('provider returned no account')
@@ -112,9 +113,10 @@ export class VoraSession {
   }
 
   // The view for a page: signed out, with the methods Vora offers; signed in, after making sure (briefly) that Vora
-  // still knows this computer.
-  async get() {
-    if (this.#record?.credentials && this.#now() - (this.#record.checkedAt ?? 0) >= CHECK_EVERY_MS) await settleWithin(this.#check(), CHECK_WAIT_MS)
+  // still knows this computer. `fresh`: the balance was just spent or topped up and is read again now. A read that
+  // meets another under way waits for it, so its answer is not the older one.
+  async get({ fresh = false } = {}) {
+    if (this.#record?.credentials && (fresh || this.#checking || this.#now() - (this.#record.checkedAt ?? 0) >= CHECK_EVERY_MS)) await settleWithin(this.#check(), fresh ? FRESH_WAIT_MS : CHECK_WAIT_MS)
     return this.withMethods(this.view())
   }
 

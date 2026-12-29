@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createDelivery, nameFrom, obstacle, readCanvas, withCanvas } from './handover.mjs'
+import { createDelivery, lastCanvas, nameFrom, obstacle, readCanvas, withCanvas } from './handover.mjs'
 
 const url = 'https://vora.example/projects/p1/canvases/c1'
 
@@ -75,4 +75,10 @@ test('A refused message, or another one, is simply sent', async () => {
   await assert.rejects(other(message))
   await other({ ...message, text: 'y' })
   for (const { seen } of [refused, changed]) assert.deepEqual(seen.map(([operation]) => operation), ['partners/send', 'partners/send'])
+})
+
+test('A conversation is about the canvas named last in it', () => {
+  const on = id => ({ text: withCanvas('做图', { name: 'n', url: `https://vora.test/projects/p/canvases/${id}` }, 'zh') })
+  assert.equal(lastCanvas([on('a'), on('b'), { text: '好的' }, {}]), 'b')
+  assert.equal(lastCanvas([{ text: '你好' }]), undefined)
 })

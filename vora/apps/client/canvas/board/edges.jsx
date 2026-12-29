@@ -1,5 +1,5 @@
 /** Links between nodes, and the line that follows the pointer while one is made. */
-import React, { memo, useRef, useState } from 'react'
+import React, { memo, useCallback, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BaseEdge, EdgeLabelRenderer, getBezierPath, Position, useReactFlow, useStore, ViewportPortal } from '@xyflow/react'
 import { Icon } from '../../../../packages/icons/index.jsx'
@@ -50,6 +50,30 @@ export function DraggedLine({ fromNode, fromPosition, toX, toY }) {
 }
 
 /**
+ * From a picture to what was cut out of it. Nothing flows along these lines, so they are no links: they cannot be chosen or cut.
+ * A grid has one, to its group; a cell taken out of the group has its own.
+ */
+export function SourceLines() {
+  const { nameOf, say } = useBoard()
+  const lines = useStore(({ nodeLookup }) => {
+    const found = []
+    for (const node of nodeLookup.values()) {
+      const origin = node.data?.origin
+      const from = origin?.node && nodeLookup.get(origin.node)
+      if (!from || (node.parentId && nodeLookup.get(node.parentId)?.data?.origin?.node === origin.node)) continue
+      found.push([node.id, curve(nodeBoundary(from, 'right'), nodeBoundary(node, 'left'))[0], origin.op, nameOf(from)])
+    }
+    return found
+  }, sameLines)
+  if (!lines.length) return null
+  return <ViewportPortal><svg className="board-lines board-sources">{lines.map(([id, path, op, name]) => {
+    const label = say(op === 'split' ? 'fromSplit' : 'fromCrop', { name })
+    return <g key={id}><path d={path} /><Tooltip label={label}><path className="board-source-hit" d={path} role="img" aria-label={label} /></Tooltip></g>
+  })}</svg></ViewportPortal>
+}
+const sameLines = (a, b) => a.length === b.length && a.every((line, index) => line.every((part, at) => part === b[index][at]))
+
+/**
  * The one handle several selected nodes share. Dragged, it links all of them into one node; pressed, it adds a node they all feed.
  * @param {{ ids: string[], bounds: { right: number, top: number, bottom: number }, onHover: (event: PointerEvent | null) => void, onDrop: (event: PointerEvent) => void, onMenu: (at: DOMRect) => void }} props
  */
@@ -59,6 +83,12 @@ export function SelectionLink({ ids, bounds, onHover, onDrop, onMenu }) {
   const target = usePart(view, state => state.target)
   const [point, setPoint] = useState(null)
   const press = useRef(null)
+  const frame = useRef(null)
+  // While this handle is up the nodes' own ports are hidden. The mark is an attribute because `:has()` restyled every port at each step of a drag.
+  const mark = useCallback(button => {
+    if (button) frame.current = button.closest('.board-frame')
+    frame.current?.toggleAttribute('data-sharing', Boolean(button))
+  }, [])
   const at = { x: bounds.right + PORT_OUTSIDE, y: (bounds.top + bounds.bottom) / 2 }
   const over = target && getInternalNode(target.id)
   const move = event => {
@@ -80,7 +110,7 @@ export function SelectionLink({ ids, bounds, onHover, onDrop, onMenu }) {
       return <Line key={node.id} path={curve(from, point)[0]} from={from} to={point} id={'board-lines-' + index} refused={target && !target.valid} />
     })}</svg>}
     {point && over && target.count > 0 && <div className="board-line-count" role="status" style={{ transform: `translate(${over.internals.positionAbsolute.x + (over.measured?.width ?? 0) / 2}px,${over.internals.positionAbsolute.y}px)` }}>{say('linkHere', { count: target.count })}</div>}
-    <button type="button" className="board-shared nodrag nopan" data-dragging={point ? '' : undefined} style={{ transform: `translate(${at.x}px,${at.y}px)` }} aria-label={say('linkSelection', { count: ids.length })}
+    <button ref={mark} type="button" className="board-shared nodrag nopan" data-dragging={point ? '' : undefined} style={{ transform: `translate(${at.x}px,${at.y}px)` }} aria-label={say('linkSelection', { count: ids.length })}
       onPointerDown={event => { if (event.button) return; event.preventDefault(); event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId); press.current = { x: event.clientX, y: event.clientY, moved: false } }}
       onPointerMove={move} onPointerUp={end} onLostPointerCapture={() => { if (press.current) { press.current = null; setPoint(null); onHover(null) } }}
       onClick={event => { if (event.detail === 0) onMenu(event.currentTarget.getBoundingClientRect()) }}><span className="board-port-face"><Icon name="plus" size={14} /></span></button>

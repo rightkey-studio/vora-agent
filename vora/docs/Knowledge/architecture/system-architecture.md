@@ -111,7 +111,7 @@ flowchart LR
 ### 2.3 内置 Vora MCP
 
 - 内置连接器以用户身份调用 Vora MCP（画布、素材库、主体等），Vora Agent 在 Vora 的 Agent 接入列表中排在首位。
-- **生成必须由用户启动**：生成会花积分，沿用 Vora MCP 现有做法，Agent 把一轮生成节点交给用户审批（`request_approval`），用户通过后才运行；Agent 不能自行花费积分。
+- **生成必须由用户启动**：生成会花积分，沿用 Vora MCP 现有做法，Agent 把一轮生成节点交给用户审批（`request_approval`），用户通过后才运行；Agent 不能自行花费积分。客户端里的伙伴例外：内置连接器不给它们审批工具，排好节点后在对话里说明，由用户在画布的节点上点生成，见[画布设计说明](../../canvas/README.md)。
 - Vora 的画布、素材、生成结果与积分权威都在 Vora 服务端，客户端不另建一份权威数据，只保留本地缓存。媒体访问 URL 会过期，不作为素材身份持久化。
 
 ### 2.4 管理员能力
@@ -258,9 +258,9 @@ sequenceDiagram
     Vora-->>Main: 稳定素材引用
   end
   Main->>Conn: 在画布上排布生成节点
-  Conn->>Vora: 写入画布并请求用户审批
-  Vora-->>User: 确认单：模型、参数、价格
-  User->>Vora: 通过审批，生成开始运行
+  Conn->>Vora: 写入画布
+  Main-->>User: 说明排好了哪些节点
+  User->>Vora: 在画布上看过价格，点生成
   Main->>Conn: 查询生成状态
   Vora-->>Main: 结果的素材引用或失败原因
   Main-->>User: 报告实际结果

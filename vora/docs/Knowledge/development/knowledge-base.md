@@ -3803,3 +3803,39 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - Windows 的桌面程序继承启动进程的 PATH。在机器和用户 PATH 上只找到 Node.js 20.12.2，同一份旧安装包从开发工具启动时还找到 24.24.0，因此同一台电脑上可能分别出现「下载 Node.js」和「复制安装命令」。Electron 自带的运行时没有作为外部 `node.exe` 被探测。
 - 旧脚本版 Pi 的入口存在时，安装前检查会选符合 22.19 要求的版本，启动却曾选到 PATH 中第一个过旧的版本。[Pi 启动程序](../../../packages/partners/core/pi/cli.js) 将通过检查的目录放到 PATH 首位，再用该目录中的 `node.exe` 检查版本和启动 RPC。由 Vora 安装的原生 `pi.exe` 可直接运行。
 - 回归时分别使用不含 Node.js、只有旧版本和旧版本排在新版本之前的 PATH。既要检查引擎行的状态，也要在应用重启后核对实际执行文件和版本。Windows 安装流程见[引擎安装](../../features/assistant.md#windows-引擎安装)。
+
+## KB-401：替身会盖住权限问题，花积分的接口要用「一定被拒绝」的请求核对
+
+- 适用：客户端新接一个 Vora 接口，尤其是不能真的调用的接口（生成、重试）。
+- 现象：画布的积分余额在测试页里正常，在真实应用里读不到。后端按令牌分了两份名单：界面令牌（`vui_at_`）只能调画布接口，账户、积分、订阅只认 MCP 令牌（`vmcp_at_`），用错的那种一律返回 403 `agent token is not accepted here`。单元测试和测试页都用替身，看不出来。
+- 做法：接口归哪种令牌，先查 micro-service 的 `internal/handler/agent_client.go`（`AgentUIRoutes`、`AgentAccountRoutes`）。再在真实应用里直连后端，发一个一定不会成立的请求，例如不存在的模型、不存在的生成 ID：返回 400 说明权限通过、走到了业务校验，返回 403 说明令牌不对。这样不花积分。
+- 走完整流程时，只把花积分的两个接口和查进度的接口转给替身，其余仍连真实后端，并在前后各读一次余额。换回真实连接时要新建原始的 `Agent`，不能用替身那个类的构造函数，否则请求还是发给了替身。
+- 替身的图片要有横有竖：缩略图用网格居中而没有写死行高时，竖图会撑出方框，只有横图时看不出来。
+- 账号会话的余额一分钟内只读一次。刚花过或刚充值时用 `account/session/get` 的 `fresh`，否则会用旧余额误报「积分不足」。
+- 回归验证：`node vora/scripts/check-vora.mjs`、`node --test vora/apps/client/canvas/board/generator.test.mjs`。
+
+## KB-402：隔离测试数据要用 `VORA_INDEPENDENT_HOME`，`VORA_DATA_HOME` 不够
+
+- `VORA_DATA_HOME` 只换数据目录，不换 Electron 的 `userData`。打包应用这样启动会和本机正式版抢同一把单实例锁，自己以退出码 0 退出，并把正式版的窗口唤到前面。
+- `VORA_INDEPENDENT_HOME` 同时换掉数据、引擎目录和 `userData`。启动后看该目录下有没有 `desktop/SingletonLock`，就知道隔离是否生效。
+
+## KB-403：Electron 44 的主进程剪贴板是异步的，旧写法不报错也不生效
+
+- 现象：主进程里 `clipboard.readText() === words` 永远不成立，`clipboard.write({ text, image })` 不再可用，单元测试看不出来。
+- 事实：Electron 44.7 的 `clipboard` 只有 `clear / has / read / readText / write / writeText`，照 W3C 的写法返回 Promise；`readHTML`、`readImage`、`availableFormats` 都没有了。写入图片要用 `electron` 导出的 `ClipboardItem`，`image/png` 的值是 `Blob`，文字和图片放在同一个 `ClipboardItem` 里一次写入。
+- 在真实应用里测剪贴板会覆盖用户正在复制的内容：先用 `read()` 看类型，只有纯文本时才动，测完写回去。
+
+## KB-404：文件传完不等于上传完成，退出确认和更新锁要等到云端确认
+
+- 现象：上传进度到 100% 后立刻退出，应用不询问就关了，文件没有留在画布上。
+- 根因：「正在上传的数量」在字节发完时就减掉了，之后 Vora 还要核对文件，本机后端实测 2 秒以上。
+- 做法：`uploads.mjs` 到 `complete` 成功才算结束；`complete` 暂时失败、等用户重试的不算，免得一直拦着退出和更新。
+- 回归验证：`node --test vora/apps/desktop/canvas/files.test.mjs`。
+
+## KB-405：画布里的 `:has()` 会让拖动变慢，性能要用客户端的全部样式量
+
+- 现象：500 个节点的画布，拖动时 p95 从 17 毫秒升到 40 毫秒以上，看全图拖动从约 55 帧降到约 43 帧。JavaScript 的耗时没有变化。
+- 根因：`.react-flow:has(.board-shared) .react-flow__handle.board-port` 用来在多选时隐藏端口。拖动的每一步都改动 `.react-flow` 里的元素，浏览器要重新判断这条规则，并重算所有端口的样式。
+- 为什么 2A、2B 没发现：测试页只打包了画布自己的样式。客户端实际只有一份 `app.css`，要拿打包后的这一份来量。
+- 做法：由出现的组件在 `.board-frame` 上加 `data-sharing`，消失时去掉。只去掉其他文件里带 `:hover` 的 `:has()` 没有效果，不必为此改它们。
+- 找法：从 `app.css` 里分组删掉 `:has()` 规则，各量一次拖动，几次就能定位到具体一条。

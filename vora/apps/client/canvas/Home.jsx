@@ -68,7 +68,7 @@ const STATES = { running: 'refresh', failed: 'alert', waiting: 'schedule' }
 function Result({ t, node, state, box, size, open }) {
   const label = state && t.states[state]
   return <button type="button" className="canvas-result" data-state={state} data-blank={!node.asset || undefined}
-    style={{ left: box.x, top: box.y, width: box.width, height: box.height }} aria-label={[t.openWeb, node.title, label].filter(Boolean).join(' ')} onClick={open}>
+    style={{ left: box.x, top: box.y, width: box.width, height: box.height }} aria-label={[t.open, node.title, label].filter(Boolean).join(' ')} onClick={open}>
     {node.asset ? <Picture asset={node.asset} size={size} /> : !state && <span className="canvas-result-text">{node.text}</span>}
     {state && <span className="canvas-result-state"><Icon name={STATES[state]} size={13} /><span>{label}</span></span>}
     {!node.asset && state && node.title && <small>{node.title}</small>}
@@ -84,7 +84,7 @@ function Stage({ t, lang, project, blank, actions, create, visible }) {
   const open = () => actions.openProject(project)
   const day = project?.updatedAt && new Date(project.updatedAt).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en')
   return <div ref={box} className="canvas-stage" aria-busy={busy || blank?.wait || undefined}>
-    {!blank?.hold && <button type="button" className="canvas-stage-open" aria-label={project ? project.name + ' ' + t.openWeb : t.addProject} onClick={project ? open : create} />}
+    {!blank?.hold && <button type="button" className="canvas-stage-open" aria-label={project ? project.name + ' ' + t.open : t.addProject} onClick={project ? open : create} />}
     <div className="canvas-stage-world" key={project?.id ?? NEW}>
       {nodes.map((node, index) => <Result key={node.id} {...{ t, node, open }} state={preview.states[node.id]} box={boxes[index]} size={index ? width / 2 : width} />)}
       {project ? !nodes.length && !busy && <div className="canvas-stage-blank"><strong>{project.name}</strong><span>{preview ? t.blank : t.previewFailed}</span></div>
@@ -95,7 +95,7 @@ function Stage({ t, lang, project, blank, actions, create, visible }) {
     </div>
     {project && <div className="canvas-stage-top">
       <span className="canvas-stage-name"><b>{project.name}</b><i aria-hidden="true">·</i><span>{t.count(project.canvasIds.length)}</span>{day && <><i aria-hidden="true">·</i><span>{day}</span></>}</span>
-      <span className="canvas-stage-enter" aria-hidden="true">{t.openWeb}<Icon name="expand" size={13} /></span>
+      <span className="canvas-stage-enter" aria-hidden="true">{t.open}<Icon name="expand" size={13} /></span>
     </div>}
   </div>
 }
@@ -153,9 +153,9 @@ function useCrew(visible) {
  * @param {object} props.state Snapshot of the cloud projects.
  * @param {object} props.actions What the mode does with projects (index.jsx).
  * @param {[object, Function]} props.kept What is typed and attached; the page keeps it while another page is open.
- * @param {(id: string) => void} props.openChat Open a partner's conversation.
+ * @param {(canvas: object, chatId: string) => void} props.work Open a canvas with a partner's conversation beside it.
  */
-export function Home({ lang, state, actions, visible, kept, go, openChat, manage, openProviders, settingsOpen, showAssets }) {
+export function Home({ lang, state, actions, visible, kept, go, work, manage, openProviders, settingsOpen, showAssets }) {
   const { t, stop } = actions
   const notify = useToast()
   const { preferences } = useGeneral()
@@ -223,7 +223,7 @@ export function Home({ lang, state, actions, visible, kept, go, openChat, manage
         ...(files.length && { files: files.map(withoutMeta) }), ...(images.length && { images: images.map(withoutMeta) }) })
       made.current = null
       change({ text: '', files: [], images: [], references: [], taken: null })
-      openChat(partner.id)
+      work(canvas, partner.id)
     } catch { notify(made.current ? t.notSent : t.error) }
     finally { setSending(false) }
   }

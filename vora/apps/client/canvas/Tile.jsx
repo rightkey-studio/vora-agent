@@ -1,7 +1,24 @@
 /** One thing of the cloud library as a square picture, or its glyph when it has none. */
 import React, { useEffect, useState } from 'react'
 import { Icon } from '../../../packages/icons/index.jsx'
+import { MATERIAL, carry } from './carry.mjs'
 import { Picture } from './Picture.jsx'
+
+/** What the button on a tile does, in words. */
+export const useLabel = (t, use, tile) => use.drags ? t.putOn : use.has(tile) ? t.unuse : t.use
+
+/** Makes a tile something to drag onto the open canvas. */
+export const dragged = (use, tile) => use?.drags && {
+  draggable: true,
+  onDragStart(event) {
+    carry.take(tile)
+    event.dataTransfer.effectAllowed = 'copy'
+    event.dataTransfer.setData(MATERIAL, tile.key)
+    const face = event.currentTarget.querySelector('.canvas-face')
+    event.dataTransfer.setDragImage(face, face.clientWidth / 2, face.clientHeight / 2)
+  },
+  onDragEnd: carry.drop,
+}
 
 const GLYPHS = { audio: 'music', text: 'text', subject: 'user', video: 'play' }
 

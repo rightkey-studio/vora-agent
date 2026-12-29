@@ -37,11 +37,11 @@ export function createSessionStore(call, { now = Date.now } = {}) {
   const withSession = (session) => (session?.status === 'signed-in' ? { session, prompting: false, wanted: null } : { session })
   const failure = (error) => (error instanceof RequestError ? { code: error.code, message: error.message, field: error.field } : { code: 'local', message: '连不上 Vora Agent 的本地服务，请重试', field: null })
 
-  const read = async () => {
+  const read = async (payload = {}) => {
     if (action) return
     const id = ++latest
     try {
-      const session = await call('session/get')
+      const session = await call('session/get', payload)
       if (id === latest) set({ ...withSession(session), ...(state.session === null ? { error: null } : {}) })
     } catch (error) {
       // A failed background read never signs the user out; only the very first one has nothing else to show.
@@ -69,7 +69,9 @@ export function createSessionStore(call, { now = Date.now } = {}) {
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener) },
     getSnapshot: () => state,
     // Another window may have signed in or out meanwhile; a browser sign-in finishes in another app.
-    refresh: read,
+    refresh: () => read(),
+    // Credits were just spent or bought: the balance is read from Vora now, not within the minute.
+    refreshCredits: () => read({ fresh: true }),
     sendCode: (email) => act('send-code', 'session/send-code', { email }, () => ({ sent: { email, at: now() } })),
     signInWithCode: (email, code) => act('sign-in', 'session/sign-in', { method: 'email', email, code }),
     signInWithBrowser: (provider = null) => act(provider ?? 'browser', 'session/sign-in', { method: 'browser', ...(provider ? { provider } : {}) }),

@@ -14,7 +14,7 @@ const email = (value) => {
 }
 
 const ENDPOINTS = {
-  'session/get': { keys: [], run: session => session.get() },
+  'session/get': { keys: ['fresh'], run: (session, payload) => session.get({ fresh: payload.fresh === true }) },
   'session/send-code': { keys: ['email'], run: (session, payload) => session.sendCode(email(payload.email)) },
   'session/sign-in': {
     keys: ['method', 'email', 'code', 'provider'],

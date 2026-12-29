@@ -162,7 +162,7 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/engines/codex/disconnect': [Empty, Detail]
   'partners/engines/codex/own-config': [{ enabled: boolean }, Detail]
   'account/avatar': [{ ticket: string }, string | null]
-  'account/session/get': [Empty, Detail]
+  'account/session/get': [{ fresh?: boolean }, Detail]
   'account/session/send-code': [{ email: string }, Detail]
   'account/session/sign-in': [{ method: 'email'; email: string; code: string } | { method: 'browser'; provider?: string }, Detail]
   'account/session/skip': [Empty, Detail]

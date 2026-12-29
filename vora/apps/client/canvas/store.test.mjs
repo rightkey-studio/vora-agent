@@ -104,3 +104,16 @@ test('Renaming shows at once in the project and among its canvases', async () =>
   const { projects, canvases } = store.getSnapshot()
   assert.deepEqual([projects[0].name, canvases.a.items[0].name], ['夏季大片', '主视觉'])
 })
+
+test('A deleted canvas is gone from its project at once', async () => {
+  const { store } = setup({
+    'canvas/projects/list': () => ({ projects: [project('a')] }),
+    'canvas/canvases/list': () => ({ canvases: [canvas('c-a', 'a')] }),
+    'canvas/canvases/delete': ({ canvasId }) => { assert.equal(canvasId, 'c-a'); return {} },
+  })
+  store.setAccount('u1'); await turn()
+  await store.readCanvases('a')
+  await store.removeCanvas('a', 'c-a')
+  const { projects, canvases } = store.getSnapshot()
+  assert.deepEqual([projects[0].canvasIds, canvases.a.items], [[], []])
+})

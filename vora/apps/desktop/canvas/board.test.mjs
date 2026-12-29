@@ -12,7 +12,7 @@ import { createThumbnails } from './thumbnails.mjs'
 
 const origin = 'https://vora.test'
 const storage = 'https://storage.test/'
-const json = (data, status = 200, code = 0) => Response.json({ code, message: 'x', data }, { status })
+const json = (data, status = 200, code = 0, message = 'x') => Response.json({ code, message, data }, { status })
 const until = async check => { for (let i = 0; i < 400; i++) { if (check()) return; await new Promise(resolve => setTimeout(resolve, 5)) } assert.fail('never happened: ' + check) }
 
 /** An event stream written by the test. */
@@ -34,7 +34,7 @@ function setup(routes = {}, options = {}) {
   async function fetch(address, request) {
     const url = String(address)
     if (url.startsWith(storage)) { seen.storage.push(url); return world.serve(url, request) }
-    const path = url.slice((origin + '/api/v1/vora').length), body = request.body && JSON.parse(request.body)
+    const path = url.slice((origin + (url.startsWith(origin + '/api/v1/vora/') ? '/api/v1/vora' : '/api/v1')).length), body = request.body && JSON.parse(request.body)
     seen.vora.push({ method: request.method, path, body, headers: request.headers })
     if (path === '/access-urls') return json({ files: body.items.map(item => ({ ...item, url: storage + item.id, expires_at: Date.now() / 1000 + 1800 })) })
     const route = routes[request.method + ' ' + path.split('?')[0]]
@@ -68,15 +68,15 @@ test('A change goes out as operations, and a refusal says what it is about', asy
   await assert.rejects(world.call('canvas/board/commit', { ...change, ops: [] }), { code: 'invalid-argument' })
 })
 
-test('Results are asked for a hundred at a time and come without prompts or storage names', async () => {
+test('Results are asked for a hundred at a time and come without storage names', async () => {
   const world = setup({
     'POST /generations/lookup': ({ ids }) => json({ generations: ids.map(id => ({ generation_id: id, status: 'succeeded', input: { prompt: 'long', n: 1, parameters: { resolution: '2K' } }, images: [{ file_id: 'f', object_id: 'o', sha256: 's', content_type: 'image/png', width: 3, height: 4 }], charged: 5 })) }),
     'POST /image-tools/tasks/lookup': () => json({ tasks: [{ id: 't', tool: 'convert', status: 'succeeded', source: { kind: 'upload', id: 'u' }, result: { kind: 'upload', id: 'r' }, output_width: 3 }] }),
   })
   const { generations, tasks } = await world.call('canvas/board/results', { generations: Array.from({ length: 130 }, (_, index) => 'g' + index), tasks: ['t'] })
   assert.deepEqual([generations.length, world.seen.vora.length], [130, 3])
-  assert.deepEqual(generations[0], { generation_id: 'g0', status: 'succeeded', input: { n: 1, parameters: { resolution: '2K' } }, images: [{ file_id: 'f', content_type: 'image/png', width: 3, height: 4 }], failures: [] })
-  assert.deepEqual(tasks[0], { id: 't', tool: 'convert', status: 'succeeded', output_width: 3, result: { kind: 'upload', id: 'r' } })
+  assert.deepEqual(generations[0], { generation_id: 'g0', status: 'succeeded', input: { n: 1, prompt: 'long', parameters: { resolution: '2K' } }, images: [{ file_id: 'f', content_type: 'image/png', width: 3, height: 4 }], failures: [] })
+  assert.deepEqual(tasks[0], { id: 't', tool: 'convert', status: 'succeeded', output_width: 3, source: { kind: 'upload', id: 'u' }, result: { kind: 'upload', id: 'r' } })
 })
 
 test('The words of a text node are made once, however often they are asked for', async () => {

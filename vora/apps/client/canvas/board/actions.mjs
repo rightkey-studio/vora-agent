@@ -2,14 +2,20 @@
 import { boardTidyLayout, duplicateNodes, estimatedHeight, freeRow, freeSpot, groupTidyLayout, markLayout, spotChanges } from './model/graph.mjs'
 import { absolute, besideAnchor, groupable, groupNodes, intoGroup, isGroup, settleGroups, ungroupNodes, withMembers } from './model/groups.mjs'
 import { present } from './model/marks.mjs'
+import { reorderEdges } from './model/edges.mjs'
 import { isToolType, nodeId } from './model/nodes.mjs'
+import { isUploading } from './model/state.mjs'
 import { pixelScale } from './model/scale.mjs'
+import { isVideoFile, nodePicture } from './model/tasks.mjs'
+import { swapFrames } from './model/video.mjs'
 import { admit, edgeOf } from './links.mjs'
 
 export const NODE_WIDTH = 320
 const SWING = 750
 const BESIDE = 80
 const GAP = 24
+// The line from a picture to what was cut out of it needs room to be seen.
+const CUT_BESIDE = 110
 const sizeOf = node => ({ w: node.measured?.width ?? node.width ?? NODE_WIDTH, h: node.measured?.height ?? node.height ?? estimatedHeight(node, NODE_WIDTH) })
 
 /** Nodes that can be added empty, by name. */
@@ -46,9 +52,12 @@ export function createActions({ document, view, preferences, center, reveal, nam
     setTimeout(() => view.set(({ flashes }) => ({ flashes: Object.fromEntries(Object.entries(flashes).filter(([, flash]) => flash.key !== key)) })), SWING)
   }
 
-  /** @param {string} [felt] The node that already answered while the link was dragged over it. */
-  function connect({ source, target }, felt) {
-    const made = admit(document.node(source), document.node(target), board())
+  /**
+   * @param {string} [felt] The node that already answered while the link was dragged over it.
+   * @param {string} [slot] The place of a video node it is meant for: `first`, `last` or `source`.
+   */
+  function connect({ source, target }, felt, slot) {
+    const made = admit(document.node(source), document.node(target), { ...board(), slot })
     if (made.refusal) { say(made.refusal, made.values); return false }
     document.add({ edges: [edgeOf(source, target, made)], keepSelection: true })
     swing({ ...(felt !== source && { [source]: 'source' }), ...(felt !== target && { [target]: 'target' }) })
@@ -86,12 +95,17 @@ export function createActions({ document, view, preferences, center, reveal, nam
     return count
   }
 
+  /** Whether this node takes something that is not on the board yet. */
+  const takes = (source, id) => !admit(source, document.node(id), board()).refusal
+
   /**
-   * Puts new nodes on the board: beside a node and linked to it, at a point, or at the free spot nearest the middle.
+   * Puts new nodes on the board: beside a node and linked to it, at a point, or at the free spot nearest `near` or the middle.
    * @param {object[]} created Nodes without a position.
-   * @param {{ nodeId?: string, side?: 'left' | 'right', position?: { x: number, y: number }, sources?: string[] }} [link]
+   * @param {{ nodeId?: string, side?: 'left' | 'right', position?: { x: number, y: number }, near?: { x: number, y: number }, sources?: string[], slot?: string }} [link] `slot`: the place of a video node that files on its left are meant for.
    */
   function place(created, link = null) {
+    // Several on the left stand in a row away from the node, wherever the line was let go.
+    if (link?.position && link.side === 'left' && created.length > 1) link = { ...link, position: undefined }
     const anchor = link?.nodeId ? document.node(link.nodeId) : null
     const { board: all, at, home, obstacles } = besideAnchor(document.nodes.filter(present), anchor && !link.position ? anchor.id : null)
     const sizes = created.map(node => {
@@ -104,17 +118,17 @@ export function createActions({ document, view, preferences, center, reveal, nam
     const row = width + GAP
     const direction = anchor && link.side === 'left' && !link.position ? -1 : 1
     const span = direction * (created.length - 1) * row
-    const middle = center()
+    const middle = link?.near ?? center()
     const origin = link?.position || (anchor
       ? freeRow({ x: link.side === 'right' ? at.x + sizeOf(anchor).w + BESIDE : at.x - width - BESIDE, y: at.y }, span, obstacles, { width, height, away: link.side === 'right' ? 1 : -1 })
-      : freeSpot({ x: middle.x - NODE_WIDTH / 2, y: middle.y - 120 }, { width: Math.abs(span) + width, height }, all, { width }))
+      : freeSpot({ x: middle.x - NODE_WIDTH / 2, y: middle.y - (link?.near ? Math.min(height, NODE_WIDTH) / 2 : 120) }, { width: Math.abs(span) + width, height }, all, { width }))
     const placed = created.map((node, index) => ({ ...node, ...intoGroup({ x: origin.x + direction * index * row, y: origin.y }, home), selected: index === created.length - 1 }))
     const { nodes, settings } = board()
     let edges = document.edges
     let refused = null
     const added = []
     const link1 = (source, target) => {
-      const made = admit(source, target, { nodes: [...nodes, ...placed], edges, settings })
+      const made = admit(source, target, { nodes: [...nodes, ...placed], edges, settings, slot: link.side === 'left' ? link.slot : '' })
       if (made.refusal) { refused ??= made; return }
       const edge = edgeOf(source.id, target.id, made)
       added.push(edge)
@@ -144,18 +158,22 @@ export function createActions({ document, view, preferences, center, reveal, nam
     if (!copy.nodes.length) return
     document.add(copy)
   }
-  function duplicate(ids = chosenIds()) { put(duplicateNodes(document.nodes.filter(present), document.edges, ids)) }
+  // A file still on its way has nothing to copy yet.
+  const copyable = () => document.nodes.filter(node => present(node) && !isUploading(node))
+  function duplicate(ids = chosenIds()) { put(duplicateNodes(copyable(), document.edges, ids)) }
   /** @returns {string} The nodes' names, for the clipboard. */
   function copy(ids = chosenIds()) {
-    if (!ids.length) return ''
-    const nodes = document.nodes.filter(present)
+    const nodes = copyable()
+    if (!nodes.some(node => ids.includes(node.id))) return ''
     held = { canvasId: document.canvasId, ids, nodes, edges: document.edges, names: nodes.filter(node => ids.includes(node.id)).map(node => nameOf(node)).join('\n') }
     return held.names
   }
+  /** Whether the clipboard's words stand for the nodes copied last. */
+  const holds = words => held !== null && words.replaceAll('\r\n', '\n') === held.names
   /** Puts back what the clipboard's words stand for: the nodes copied last, else a text node that holds them. */
-  function pasteWords(words) {
-    if (held && words === held.names) paste()
-    else if (words.trim()) place([{ ...fresh.text(), data: { title: '', text: words } }])
+  function pasteWords(words, link = null) {
+    if (holds(words)) paste()
+    else if (words.trim()) place([{ ...fresh.text(), data: { title: '', text: words } }], link)
   }
   function paste() {
     if (!held) return
@@ -222,10 +240,68 @@ export function createActions({ document, view, preferences, center, reveal, nam
   }
 
   return {
-    chosenIds, connect, connectAll, countInto, place, remove, removeNow, duplicate, copy, paste, pasteWords, group, ungroup, tidy,
+    takes,
+    chosenIds, connect, connectAll, countInto, place, remove, removeNow, duplicate, copy, holds, paste, pasteWords, group, ungroup, tidy,
     canPaste: () => held !== null,
     canLink: (source, target) => !admit(document.node(source), document.node(target), board()).refusal,
     addNode: (kind, link) => place([fresh[kind]()], link)[0],
+    /** One result of a generation as a node of its own, below the node that made it. The selection stays, so that several can be taken. */
+    takeOut(id, asset, image) {
+      const node = document.node(id)
+      const at = absolute(document.nodes).get(id)
+      const picture = { id: nodeId('n'), type: 'media', data: { title: node.data.title || '', asset, width: image.width, height: image.height, ...(image.content_type === 'image/gif' && { gif: true }), ...(isVideoFile(image) && { video: true, ...(image.duration_ms > 0 && { duration_ms: image.duration_ms }) }) } }
+      const height = image.width > 0 && image.height > 0 ? Math.round(NODE_WIDTH * image.height / image.width) : NODE_WIDTH
+      const position = freeSpot({ x: at.x, y: at.y + sizeOf(node).h + BESIDE }, { width: NODE_WIDTH, height }, document.nodes.filter(item => !item.parentId && present(item)), { width: NODE_WIDTH })
+      document.add({ nodes: [{ ...picture, position }], keepSelection: true })
+      say('takenOut')
+    },
+    /**
+     * Puts what was cut out of a picture beside it, clear of what is there.
+     * @param {string} id The picture's node.
+     * @param {object[]} made Nodes without a place, or one group first and then its members with their places in it.
+     * @param {{ width: number, height: number }} size What they take up.
+     */
+    placeCut(id, made, size) {
+      const { board: all, at, home, obstacles } = besideAnchor(document.nodes.filter(present), id)
+      const [first, ...members] = made
+      // Groups do not nest: a grid goes beside the group its picture is in.
+      const inside = isGroup(first) ? null : home
+      const spot = freeRow({ x: at.x + sizeOf(document.node(id)).w + CUT_BESIDE, y: at.y }, 0, inside ? obstacles : all, { ...size, away: 1 })
+      document.commit()
+      document.add({ nodes: [{ ...first, ...intoGroup(spot, inside), selected: true }, ...members] })
+    },
+    /**
+     * Has a reference converted to what its model takes: a 转格式 node of the picture takes its place, in the prompt too.
+     * @param {string} edgeId The link of the reference.
+     * @param {number} most Its size limit in MB.
+     * @returns {string | null} The new node, still to be run.
+     */
+    convertReference(edgeId, most) {
+      const edge = document.edges.find(item => item.id === edgeId)
+      const from = edge && document.node(edge.source)
+      if (!from || !nodePicture(from)) return null
+      const node = { ...fresh.convert(), data: { parameters: { max_mb: String(most) } } }
+      const { at, home, obstacles } = besideAnchor(document.nodes.filter(present), from.id)
+      const spot = freeRow({ x: at.x + sizeOf(from).w + BESIDE, y: at.y }, 0, obstacles, { width: NODE_WIDTH, height: sizeOf(from).h, away: 1 })
+      document.commit()
+      document.add({ nodes: [{ ...node, ...intoGroup(spot, home) }], edges: [edgeOf(from.id, node.id)], keepSelection: true })
+      document.setEdges(edges => edges.map(item => item.id === edgeId ? { ...item, id: nodeId('e'), source: node.id } : item))
+      document.setNodes(nodes => nodes.map(item => item.id !== edge.target || !item.data.draft?.segments ? item
+        : { ...item, data: { ...item.data, draft: { ...item.data.draft, segments: item.data.draft.segments.map(segment => segment?.ref === from.id ? { ...segment, ref: node.id } : segment) } } }))
+      document.commit()
+      return node.id
+    },
+    swapFrames: id => document.setEdges(edges => swapFrames(edges, id)),
+    /** Sets the order a node reads its references in. */
+    orderReferences: ids => document.setEdges(edges => reorderEdges(edges, ids)),
+    /** A setting tied to an option of the group: the other nodes tied to it follow. */
+    shareParameter(id, name, value) {
+      const { parentId, data } = document.node(id)
+      const key = data.bind?.[name]
+      if (!parentId || !key) return
+      document.setNodes(nodes => nodes.map(node => node.id !== id && node.parentId === parentId && node.type === 'generate' && node.data.bind?.[name] === key && node.data.draft
+        ? { ...node, data: { ...node.data, draft: { ...node.data.draft, parameters: { ...node.data.draft.parameters, [name]: value } } } } : node))
+    },
     settle: ids => document.setNodes(nodes => settleGroups(nodes, ids)),
     rename(id, title) {
       const node = document.node(id)

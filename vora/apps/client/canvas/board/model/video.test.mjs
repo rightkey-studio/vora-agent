@@ -4,7 +4,7 @@ import { edgeOut, sameLink } from './edges.mjs'
 import { duplicateNodes } from './graph.mjs'
 import { resolveModel } from './models.mjs'
 import { TOOL_NODE_TYPES, nodeIn, nodeOut } from './nodes.mjs'
-import { edgeLive, frameNames, isVideoGen, liveEdges, modeLimits, modesOf, nodeMode, resolveMode, sourceKind, videoLink, videoModes } from './video.mjs'
+import { edgeLive, frameNames, isVideoGen, liveEdges, modeLimits, modesOf, nodeMode, openKinds, progressOf, resolveMode, sourceKind, swapFrames, switchMode, videoLink, videoModes } from './video.mjs'
 // A video model as generation settings pass it on: the declaration under /v1/videos plus Vora's own `modes`.
 const wan = {
   model: 'wan-3-0-video', display_name: 'Wan 3.0',
@@ -177,4 +177,30 @@ test('视频编辑 links the first video as the one to edit and holds every vide
   assert.equal(videoLink({ mode: 'edit', limits, kind: 'video', held, ms: 11000 }).refusal, 'canvas.video.editTooLong')
   assert.equal(videoLink({ mode: 'edit', limits, kind: 'image', slot: 'source' }).refusal, 'canvas.video.editSourceVideoOnly')
   assert.equal(videoLink({ mode: 'edit', limits, kind: 'video', held, slot: 'source', ms: 1000 }).refusal, 'canvas.video.editSourceTaken')
+})
+
+test('each mode keeps its own words while another is used', () => {
+  const words = { output: 'video', mode: 'reference', segments: ['甲'] }
+  const away = switchMode(words, 'reference', 'frames')
+  assert.deepEqual([away.mode, away.segments, away.mode_segments], ['frames', [], { reference: ['甲'] }])
+  const back = switchMode({ ...away, segments: ['乙'] }, 'frames', 'reference')
+  assert.deepEqual([back.segments, back.mode_segments], [['甲'], { frames: ['乙'] }])
+})
+
+test('frames change places, one alone moves over, and other links are left', () => {
+  const edges = [{ id: '1', target: 'n', mode: 'frames', slot: 'first' }, { id: '2', target: 'n', mode: 'reference' }, { id: '3', target: 'm', mode: 'frames', slot: 'first' }]
+  assert.deepEqual(swapFrames(edges, 'n').map(edge => edge.slot), ['last', undefined, 'first'])
+})
+
+test('what a node can still take leaves out the kinds that are full', () => {
+  const limits = { images: 1, videos: 1, audios: 0, total: 3 }
+  assert.deepEqual(openKinds('reference', limits, []), ['image', 'video'])
+  assert.deepEqual(openKinds('reference', limits, [{ edge: '1', kind: 'image' }, { edge: '2', kind: 'text' }]), ['video'])
+  assert.deepEqual(openKinds('edit', limits, [{ edge: '1', kind: 'video', slot: 'source' }]), ['image', 'video'])
+  assert.deepEqual(openKinds('frames', limits, []), [])
+})
+
+test('progress is read in order and only while a run goes on', () => {
+  const progress = [{ slot: 1, progress: 12.4 }, { slot: 0, progress: 80 }]
+  assert.deepEqual([progressOf({ status: 'running', progress }), progressOf({ status: 'succeeded', progress }), progressOf({ status: 'running' })], [[80, 12], [], []])
 })
