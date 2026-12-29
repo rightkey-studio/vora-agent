@@ -2,7 +2,7 @@
 const mac = (globalThis.navigator?.platform ?? '').startsWith('Mac')
 
 const chords = {
-  select: 'KeyV', hand: 'KeyH', add: 'KeyN', text: 'KeyT', image: 'KeyG', video: 'Shift+KeyG', rename: 'F2', remove: 'Backspace', escape: 'Escape',
+  select: 'KeyV', hand: 'KeyH', add: 'KeyN', text: 'KeyT', image: 'KeyG', video: 'Shift+KeyG', upload: 'KeyI', rename: 'F2', remove: 'Backspace', escape: 'Escape',
   undo: 'Mod+KeyZ', redo: 'Mod+Shift+KeyZ', all: 'Mod+KeyA', copy: 'Mod+KeyC', paste: 'Mod+KeyV', duplicate: 'Mod+KeyD', group: 'Mod+KeyG', ungroup: 'Mod+Shift+KeyG',
   tidy: 'Shift+KeyA', tidyMarks: 'Shift+KeyM', snap: 'Shift+Quote', zoomIn: 'Mod+Equal', zoomOut: 'Mod+Minus', zoomReset: 'Mod+Digit0', fit: 'Shift+Digit1', fitChosen: 'Shift+Digit2', generate: 'Mod+Enter',
 }

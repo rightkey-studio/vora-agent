@@ -8,6 +8,7 @@ import { NODE_WIDTH } from '../actions.mjs'
 import { useBoard, usePart } from '../context.jsx'
 import { failureOf } from '../failures.mjs'
 import { NodeVideo } from '../media.jsx'
+import { recordFile } from '../model/files.mjs'
 import { activeStatuses, isVideoFile, mainResult } from '../model/tasks.mjs'
 import { Busy } from '../nodes.jsx'
 import { Picture } from '../../Picture.jsx'
@@ -46,8 +47,11 @@ function State({ task }) {
   return <div className="board-record-state" data-failed=""><Icon name="alert" size={20} /><p>{say(failureOf(task))}</p><small>{say(task.error_code === 'prompt_blocked' ? 'notCharged' : 'refunded')}</small></div>
 }
 function Tools({ node, task, image, main }) {
-  const { actions, document, say } = useBoard()
+  const { actions, document, transfers, view, nameOf, say } = useBoard()
+  const icon = (name, kind, run) => <Tooltip label={say(kind)}><button type="button" className="board-record-tool" aria-label={say(kind)} onClick={run}><Icon name={name} size={16} /></button></Tooltip>
   return <span className="board-record-tools">
+    {icon('expand', 'view', () => view.set({ look: { id: node, key: image.file_id } }))}
+    {icon('download', 'download', () => void transfers.download([{ ...recordFile(task, image), name: nameOf(document.node(node)) }], ''))}
     <Tooltip label={say('takeOut')}><button type="button" className="board-record-tool" aria-label={say('takeOut')} onClick={() => actions.takeOut(node, assetOf(task, image), image)}><Icon name="duplicate" size={16} /></button></Tooltip>
     {main ? <span className="board-record-tool">{say('isMain')}</span> : <button type="button" className="board-record-tool" onClick={() => document.updateData(node, { selected: image.file_id })}>{say('setMain')}</button>}
   </span>

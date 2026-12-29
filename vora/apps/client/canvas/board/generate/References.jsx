@@ -122,8 +122,9 @@ export function References({ references, issues, pinned, model, children }) {
  * @param {object[]} props.references What is linked already.
  * @param {object[]} props.others Nodes of the canvas that could be linked, drawn like references.
  * @param {(item: object) => void} props.onPick
+ * @param {() => void} [props.onUpload] Adds pictures of this computer.
  */
-export function ReferenceList({ references, others, onPick, close, label }) {
+export function ReferenceList({ references, others, onPick, onUpload, close, label }) {
   const { say } = useBoard()
   const [query, setQuery] = useState('')
   const root = useRef(null)
@@ -149,9 +150,10 @@ export function ReferenceList({ references, others, onPick, close, label }) {
   return <span ref={root} className="board-list-host" onKeyDown={key}><Sheet label={label} className="board-reference-list" rows>
     <label className="board-search"><Icon name="search" size={16} /><input ref={search} value={query} placeholder={say(references.length ? 'pickReference' : 'searchNodes')} aria-label={say('searchNodes')} onChange={event => setQuery(event.target.value)} /></label>
     <div className="board-list">
+      {onUpload && !words && <button type="button" className="board-row" data-menu-row="" onClick={onUpload}><span className="board-row-still"><Icon name="upload" size={16} /></span><span>{say('upload')}</span></button>}
       {linked.length > 0 && <p className="vora-menu-label">{say('linkedReferences')}</p>}{linked.map(({ item, number }) => row(item, number))}
       {free.length > 0 && <p className="vora-menu-label">{say('onCanvas')}</p>}{free.map(item => row(item))}
-      {!linked.length && !free.length && <p className="board-none">{say(words ? 'referenceNone' : 'nothingToAdd')}</p>}
+      {!linked.length && !free.length && (words || !onUpload) && <p className="board-none">{say(words ? 'referenceNone' : 'nothingToAdd')}</p>}
     </div>
   </Sheet></span>
 }

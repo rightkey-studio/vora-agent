@@ -1,5 +1,5 @@
 /** Vora Desktop. The primary main frame owns a single Host supervisor and workspace. */
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, powerMonitor, powerSaveBlocker, protocol, safeStorage, screen, session, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeTheme, net, powerMonitor, powerSaveBlocker, protocol, safeStorage, screen, session, shell, systemPreferences } from 'electron'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -236,6 +236,22 @@ function exit(code) {
   app.exit(code)
 }
 
+let asking = false
+/** Quitting gives up the files a canvas is still sending, so that is asked first. */
+async function quit() {
+  const count = testMode || stopping ? 0 : canvas?.uploading() ?? 0
+  if (count) {
+    if (asking) return
+    asking = true
+    const text = messages()
+    show()
+    const { response } = await dialog.showMessageBox(window, { type: 'warning', message: text.uploading(count), detail: text.uploadingHint, buttons: [text.stay, text.leave], defaultId: 0, cancelId: 0, noLink: true })
+      .finally(() => { asking = false })
+    if (response === 0) return
+  }
+  await shutdown(0)
+}
+
 async function shutdown(code) {
   if (finished || stopping) return
   stopping = true
@@ -456,7 +472,17 @@ async function start() {
   const token = createInterfaceToken({
     file: join(userData, 'interface-token.json'), cipher: keychain, refresh: createVoraProvider({ origin: voraOrigin() }).refreshInterface,
   })
-  canvas = createCanvas({ account: token, folder: join(userData, 'canvas-thumbnails'), emit: send })
+  canvas = createCanvas({
+    account: token, folder: join(userData, 'canvas-thumbnails'), emit: send, lease: () => updateLock.acquire('upload', 'canvas'),
+    async choosePath(defaultPath) {
+      const { canceled, filePath } = await dialog.showSaveDialog(window, { defaultPath })
+      return canceled || !filePath ? null : filePath
+    },
+    async copy(words, picture) {
+      if (await clipboard.readText() !== words) return
+      await clipboard.write([new ClipboardItem({ 'text/plain': words, 'image/png': new Blob([picture], { type: 'image/png' }) })])
+    },
+  })
   supervisor = createSupervisor({ runtime, home, dataHome, testMode,
     emit(event) { send(event); remote?.hostEvent(event); companion?.hostEvent(event) },
     onInterface(change) { token.accept(change); canvas.accountChanged(change); remote?.accountChanged(change) },
@@ -555,7 +581,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', event => {
     if (finished) return
     event.preventDefault()
-    void shutdown(0)
+    void quit()
   })
   app.whenReady().then(start).catch(startupFailure)
 }

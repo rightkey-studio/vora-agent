@@ -35,8 +35,8 @@ export function referencesOf(id, nodes, edges) {
       const file = main?.image
       found.push({ ...base, kind: (main ? isVideoFile(file) : isVideoGen(node)) ? 'video' : 'image', pending: !main,
         ...(main && { asset: { kind: 'generation', id: file.file_id, generation_id: main.task.generation_id }, gif: file.content_type === GIF, width: file.width, ...(file.size_bytes > 0 && { size: file.size_bytes, type: file.content_type }) }) })
-    } else if (node.type === 'media' && data.asset) {
-      found.push({ ...base, kind: data.video ? 'video' : data.audio ? 'audio' : 'image', asset: data.asset, gif: Boolean(data.gif), width: data.width })
+    } else if (node.type === 'media' && (data.asset || data.upload)) {
+      found.push({ ...base, kind: data.video ? 'video' : data.audio ? 'audio' : 'image', ...(data.asset ? { asset: data.asset } : { pending: true }), gif: Boolean(data.gif), width: data.width })
     }
   }
   return found

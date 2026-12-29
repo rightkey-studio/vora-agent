@@ -8,8 +8,8 @@ import { useBoard, usePart } from './context.jsx'
 import { keysOf } from './keys.mjs'
 import { present } from './model/marks.mjs'
 
-/** Everything that can be added, as rows of a menu. */
-export function addItems({ say, actions, link, writes }) {
+/** Everything that can be added, as rows of a menu. A file takes no input, so nothing of this computer is offered after a node. */
+export function addItems({ say, actions, pick, link, writes }) {
   const add = kind => () => {
     const made = actions.addNode(kind, link)
     if (kind === 'text') writes(made.id)
@@ -19,7 +19,8 @@ export function addItems({ say, actions, link, writes }) {
     { label: say('imageNode'), icon: 'makeImage', keys: keysOf('image'), onSelect: add('image') },
     { label: say('videoNode'), icon: 'makeVideo', keys: keysOf('video'), onSelect: add('video') },
     { label: say('addTools'), icon: 'tool', items: [{ label: say('upscale'), icon: 'hd', onSelect: add('upscale') }, { label: say('convert'), icon: 'convert', onSelect: add('convert') }] },
-    ...(!link?.nodeId && actions.canPaste() ? [{ separator: true }, { label: say('paste'), icon: 'copy', keys: keysOf('paste'), onSelect: actions.paste }] : []),
+    ...(!link?.nodeId || link.side === 'left' ? [{ separator: true }, { label: say('upload'), icon: 'upload', keys: keysOf('upload'), onSelect: () => pick(link) }] : []),
+    ...(!link?.nodeId && actions.canPaste() ? [{ label: say('paste'), icon: 'copy', keys: keysOf('paste'), onSelect: actions.paste }] : []),
   ]
 }
 
@@ -29,7 +30,7 @@ function Tool({ icon, label, keys, ...props }) {
 
 /** @param {{ fit: () => void, adding: boolean, setAdding: (open: boolean) => void }} props `adding`: its own add menu, which a key opens too. */
 export function Toolbar({ fit, adding, setAdding }) {
-  const { document, actions, view, preferences, say } = useBoard()
+  const { document, actions, view, preferences, say, pick } = useBoard()
   const { zoomIn, zoomOut, zoomTo } = useReactFlow()
   const zoom = useStore(state => Math.round(state.transform[2] * 100))
   const undo = usePart(document, state => state.undo)
@@ -41,7 +42,7 @@ export function Toolbar({ fit, adding, setAdding }) {
   const quick = { duration: still() ? 0 : 150 }
   const other = tidyMode === 'keep' ? 'relayout' : 'keep'
   return <div className="board-bar" role="toolbar" aria-label={say('tools')}>
-    <Menu open={adding} onOpenChange={setAdding} side="top" tooltip={say('add')} items={addItems({ say, actions, writes: id => view.set({ writing: id }) })}
+    <Menu open={adding} onOpenChange={setAdding} side="top" tooltip={say('add')} items={addItems({ say, actions, pick, writes: id => view.set({ writing: id }) })}
       trigger={<Button size="icon" variant="ghost" aria-label={say('add')}><Icon name="plus" size={20} /></Button>} />
     <Tool icon="cursor" label={say('select')} keys={keysOf('select')} aria-pressed={tool === 'select'} onClick={() => view.set({ tool: 'select' })} />
     <Tool icon="hand" label={say('hand')} keys={keysOf('hand')} aria-pressed={tool === 'hand'} onClick={() => view.set({ tool: 'hand' })} />

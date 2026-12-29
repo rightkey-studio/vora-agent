@@ -6,6 +6,7 @@ import { pictureSource } from '../../../packages/client-api/canvas.mjs'
 import { Player } from '../../../packages/ui/player.jsx'
 import { Viewer as Shell } from '../../../packages/ui/viewer.jsx'
 import { Picture } from './Picture.jsx'
+import './assets.css'
 
 function Words({ id, t }) {
   const [state, setState] = useState({ text: null, failed: false })

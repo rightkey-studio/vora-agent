@@ -2,22 +2,32 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { ReactFlowProvider } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
+import { pictureSource } from '../../../../packages/client-api/canvas.mjs'
 import { Button, Dialog, Input, Tooltip, useToast } from '../../../../packages/ui/index.jsx'
 import { still } from '../../../../packages/ui/motion.mjs'
 import { createActions } from './actions.mjs'
+import { pngOf } from './clipboard.mjs'
 import { BoardContext, usePart } from './context.jsx'
 import { createDocument } from './document.mjs'
+import { Filing, Look, Transfers } from './Files.jsx'
 import { Flow } from './Flow.jsx'
 import { createGenerator } from './generator.mjs'
+import { createMaterials } from './materials.mjs'
+import { fileOf } from './media.jsx'
+import { ACCEPT, ACCEPT_STILL, nodesWithFiles, shownFile } from './model/files.mjs'
+import { isGroup } from './model/groups.mjs'
 import { generationNodeName, isToolType } from './model/nodes.mjs'
 import { isVideoGen } from './model/video.mjs'
+import { previewOf, sizeOf } from './probe.mjs'
 import { createPreferences, createStore } from './store.mjs'
 import { speaker, text } from './text.mjs'
+import { createTransfers } from './transfers.mjs'
+import { createUploads } from './uploads.mjs'
 import Writer from './Writer.jsx'
 import './board.css'
 
 const preferences = createPreferences()
-const request = (operation, payload) => window.vora.request(operation, payload)
+const request = (operation, payload, id) => window.vora.request(operation, payload, id)
 
 /** Canvases with something still to write, so that leaving the window can wait for them. */
 const open = new Set()
@@ -41,38 +51,93 @@ const namer = say => (node, own = false) => {
   return typeof data.title === 'string' && data.title.trim() || (own ? '' : say(kind))
 }
 
+/** What is open over a canvas, and the tool in hand: gone whenever it is left. */
+const resting = { tool: 'select', hidden: false, target: null, flashes: {}, guides: [], renaming: null, writing: null, menu: null, press: null, records: null, ready: null, spot: null, look: null, filing: null, question: null }
+
+// Canvases left while files or a generation are still under way. Coming back finds them as they are.
+const left = new Map()
+
+/** Everything behind an open canvas, whether or not it is looked at. */
+function createBoard({ canvasId, lang, notify, balance }) {
+  const words = speaker(lang)
+  const say = (kind, values) => notify(words(kind, values))
+  const view = createStore(resting)
+  const nameOf = namer(words)
+  // A run that failed has given its credits back.
+  const document = createDocument({ canvasId, untitled: words('textNode'), request, notify: say, view: () => view.get().ready?.viewport() ?? null, still, ended: () => void generator.credits() })
+  const generator = createGenerator({ document, request, balance, label: n => words('pictureNumber', { n }) })
+  /** Opens where credits or a membership are bought. */
+  const account = place => void request('desktop/canvas/account', { place }).catch(() => say('accountFailed'))
+  const center = () => view.get().ready?.center() ?? { x: 0, y: 0 }
+  const actions = createActions({ document, view, preferences, nameOf, say, ask: question => view.set({ question }), center, reveal: ids => view.get().ready?.reveal(ids) })
+  const uploads = createUploads({ document, request, say, place(made, link) { const placed = actions.place(made, link); view.get().ready?.show(placed.map(node => node.id)); return placed }, sizeOf, previewOf })
+  const transfers = createTransfers({ request, say })
+  const materials = createMaterials({ request, say })
+  const files = (ids = actions.chosenIds()) => nodesWithFiles(document.nodes, ids).map(node => ({ ...shownFile(node), name: nameOf(node) }))
+  const write = { async flush() { await generator.idle(); await document.flush() } }
+  let stop = null
+  let turn = null
+
+  /** One still picture is copied as a picture too, for other programs. Until it has been read its name is what they paste. */
+  function copyPicture(words) {
+    const chosen = document.nodes.filter(node => actions.chosenIds().includes(node.id))
+    const file = chosen.length === 1 && shownFile(chosen[0])
+    if (file && file.type === 'image') pngOf(pictureSource(fileOf(file.asset))).then(bytes => request('canvas/files/copy', { words, bytes })).catch(() => { /* The nodes are copied all the same. */ })
+  }
+  return { document, actions, generator, uploads, transfers, materials, account, lang, view, preferences, nameOf, say: words, copyPicture, openMenu: (at, link) => view.get().ready.openMenu(at, link),
+    minutes(ms) { const seconds = Math.floor(ms / 1000); return text[lang].minutes(Math.floor(seconds / 60), seconds % 60) },
+    copyWords: words => navigator.clipboard.writeText(words).then(() => say('copied'), () => say('copyFailed')),
+    copyNodes() { const names = actions.copy(); if (names) navigator.clipboard.writeText(names).then(() => copyPicture(names), () => say('copyFailed')) },
+    /** Files chosen in the system's own window. `still`: pictures only. */
+    pick(link = null, still = false) {
+      const to = link ?? { near: center() }
+      const input = Object.assign(window.document.createElement('input'), { type: 'file', multiple: true, accept: still ? ACCEPT_STILL : ACCEPT })
+      input.addEventListener('change', () => void uploads.take([...input.files], to))
+      input.click()
+    },
+    download(ids) {
+      const chosen = files(ids)
+      const group = ids?.length === 1 && document.node(ids[0])
+      if (chosen.length) void transfers.download(chosen, group && isGroup(group) ? nameOf(group) : document.getSnapshot().canvas?.name || words('board'))
+    },
+    file: ids => view.set({ filing: files(ids).map(({ asset }) => ({ kind: asset.kind, id: asset.id })) }),
+    enter() {
+      turn = null
+      left.delete(canvasId)
+      open.add(write)
+      stop ??= window.vora.subscribe(event => { if (event.type === 'canvas.board') document.receive(event); else if (event.type === 'canvas.transfer') transfers.receive(event) })
+      void document.open()
+    },
+    /** What is under way ends first: a generation finds its node, and a file its place. */
+    async leave() {
+      const mine = turn = {}
+      view.set(resting)
+      left.set(canvasId, this)
+      document.leave()
+      await Promise.all([generator.idle(), uploads.idle()])
+      if (turn !== mine) return
+      if (left.get(canvasId) === this) left.delete(canvasId)
+      const lost = uploads.failed()
+      uploads.close()
+      try { await document.close() } finally { open.delete(write); stop() }
+      if (lost) say('uploadsLost', { count: lost })
+    },
+  }
+}
+
 /** @param {{ canvasId: string, lang: 'zh' | 'en', visible: boolean, balance: () => Promise<number | null>, rename: (name: string) => Promise<void>, back: () => void }} props `balance` reads the account's credits now. */
 export default function Board({ canvasId, lang, visible, balance, rename, back }) {
   const notify = useToast()
-  const [question, setQuestion] = useState(null)
   const board = useMemo(() => {
-    const words = speaker(lang)
-    const say = (kind, values) => notify(words(kind, values))
-    const view = createStore({ tool: 'select', hidden: false, target: null, flashes: {}, guides: [], renaming: null, writing: null, menu: null, press: null, records: null, ready: null })
-    const nameOf = namer(words)
-    // A run that failed has given its credits back.
-    const document = createDocument({ canvasId, untitled: words('textNode'), request, notify: say, view: () => view.get().ready?.viewport() ?? null, still, ended: () => void generator.credits() })
-    const generator = createGenerator({ document, request, balance, label: n => words('pictureNumber', { n }) })
-    /** Opens where credits or a membership are bought. */
-    const account = place => void request('desktop/canvas/account', { place }).catch(() => say('accountFailed'))
-    const actions = createActions({ document, view, preferences, nameOf, say, ask: setQuestion, center: () => view.get().ready.center(), reveal: ids => view.get().ready?.reveal(ids) })
-    return { document, actions, generator, account, lang, view, preferences, nameOf, say: words, openMenu: (at, link) => view.get().ready.openMenu(at, link),
-      minutes(ms) { const seconds = Math.floor(ms / 1000); return text[lang].minutes(Math.floor(seconds / 60), seconds % 60) },
-      copyWords: words => navigator.clipboard.writeText(words).then(() => say('copied'), () => say('copyFailed')),
-      copyNodes: () => navigator.clipboard.writeText(actions.copy()).catch(() => say('copyFailed')) }
+    const kept = left.get(canvasId)
+    return kept?.lang === lang ? kept : createBoard({ canvasId, lang, notify, balance })
   }, [canvasId, lang, notify, balance])
   const { document, view, actions, generator, say } = board
   useEffect(() => {
     answerLeaving()
-    const leaving = { async flush() { await generator.idle(); await document.flush() } }
-    open.add(leaving)
-    const stop = window.vora.subscribe(event => { if (event.type === 'canvas.board') document.receive(event) })
-    void document.open()
-    return () => {
-      const done = () => { open.delete(leaving); stop() }
-      generator.idle().then(() => document.close()).then(done, done)
-    }
-  }, [document, generator])
+    board.enter()
+    return () => void board.leave()
+  }, [board])
   // Credits and memberships are bought in a browser: what they change is read again on the way back.
   useEffect(() => {
     if (!visible) return
@@ -83,10 +148,12 @@ export default function Board({ canvasId, lang, visible, balance, rename, back }
   const phase = usePart(document, state => state.phase)
   const writing = usePart(view, state => state.writing)
   const closeWriter = useCallback(() => view.set({ writing: null }), [view])
-  const answer = act => () => { setQuestion(null); act() }
+  const question = usePart(view, state => state.question)
+  const forgo = () => view.set({ question: null })
+  const answer = act => () => { forgo(); act() }
   return <BoardContext.Provider value={board}>
     <header className="content-band board-band">
-      <Title {...{ rename }} /><Saving />
+      <Title {...{ rename }} /><Saving /><Transfers />
     </header>
     <div className="board-page">
       {phase === 'loading' ? <div className="board-wait canvas-field" role="status" aria-label={say('loading')} />
@@ -95,8 +162,9 @@ export default function Board({ canvasId, lang, visible, balance, rename, back }
           {phase === 'ended' ? <Button onClick={back}>{say('back')}</Button> : <Button onClick={() => document.reload()}>{say('retry')}</Button>}</div>}
     </div>
     {writing && phase === 'ready' && <Writer key={writing} id={writing} onClose={closeWriter} />}
-    {question && <Dialog open title={say('removeGroup', { name: question.name || say('newGroup'), count: question.count })} description={say('removeGroupHint')} closeLabel={say('cancel')} onOpenChange={next => { if (!next) setQuestion(null) }}
-      footer={<><Button onClick={() => setQuestion(null)}>{say('cancel')}</Button><Button onClick={answer(() => actions.ungroup(question.ids))}>{say('ungroupOnly')}</Button>
+    <Look /><Filing />
+    {question && <Dialog open title={say('removeGroup', { name: question.name || say('newGroup'), count: question.count })} description={say('removeGroupHint')} closeLabel={say('cancel')} onOpenChange={next => { if (!next) forgo() }}
+      footer={<><Button onClick={forgo}>{say('cancel')}</Button><Button onClick={answer(() => actions.ungroup(question.ids))}>{say('ungroupOnly')}</Button>
         <Button variant="danger" onClick={answer(() => actions.removeNow(question.ids))}>{say('removeAll')}</Button></>} />}
   </BoardContext.Provider>
 }

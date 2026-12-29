@@ -28,6 +28,16 @@ const stream = shape({ streamId: value => typeof value === 'string' && /^[a-f0-9
 export const pictureWidths = [256, 512, 1024, 2048, 4096]
 const width = value => pictureWidths.includes(value)
 
+/** What the cloud keeps, by the name storage gives it. */
+export const mediaKinds = { 'image/jpeg': 'image', 'image/png': 'image', 'image/webp': 'image', 'image/gif': 'gif', 'video/mp4': 'video', 'video/quicktime': 'video', 'video/webm': 'video',
+  'audio/mpeg': 'audio', 'audio/wav': 'audio', 'audio/ogg': 'audio', 'audio/mp4': 'audio', 'audio/aac': 'audio', 'audio/flac': 'audio' }
+/** The largest file storage takes, and the largest piece of one a page hands over at a time. */
+export const FILE_LIMIT = 5 * 2 ** 30
+export const PIECE = 2 ** 20
+const between = (least, most) => value => Number.isSafeInteger(value) && value >= least && value <= most
+const material = { kind: choice('upload', 'generation', 'text'), id }
+const original = value => { const found = readPictureSource(value); return found !== null && found.width === null }
+
 const picture = /^\/canvas-media\/(upload|generation|character|case)\/([A-Za-z0-9_-]{1,64})\/([A-Za-z0-9_-]{1,64})\/(256|512|1024|2048|4096|file)$/u
 
 /**
@@ -71,10 +81,21 @@ export const canvasOperations = {
     images: some(100, shape({ kind: choice('upload', 'generation'), id }, { generationId: id })) }),
   'canvas/board/retry': shape({ generationId: id, slot: count(100), clientToken: id }),
   'canvas/board/facts': shape({ files: some(100, shape({ kind: choice('upload', 'generation'), id })) }),
+  'canvas/uploads/start': shape({ name: words(255), type: value => Object.hasOwn(mediaKinds, value), size: between(1, FILE_LIMIT) }, { width: between(1, 1e6), height: between(1, 1e6), durationMs: between(1, 86_400_000) }),
+  'canvas/uploads/send': shape({ uploadId: id, bytes: value => ArrayBuffer.isView(value) && value.byteLength > 0 && value.byteLength <= PIECE }),
+  'canvas/uploads/finish': shape({ uploadId: id }),
+  'canvas/uploads/cancel': shape({ uploadId: id }),
+  'canvas/files/save': shape({ transferId: id, path: original, name: words(255) }),
+  'canvas/files/pack': shape({ transferId: id, files: value => value?.length > 0 && some(2000, shape({ path: original, name: words(255) }))(value), name: words(255) }),
+  'canvas/files/copy': shape({ words: words(20_000), bytes: value => ArrayBuffer.isView(value) && value.byteLength > 0 && value.byteLength <= 2 ** 28 }),
+  'canvas/files/read': shape(material),
+  'canvas/files/favorite': shape({ ...material, on: flag }),
   'canvas/files/list': shape({}, { type: choice('image', 'gif', 'video', 'audio', 'text'), projectId: id, keyword, cursor }),
   'canvas/texts/read': shape({ textId: id }),
   'canvas/folders/list': shape(),
   'canvas/folders/items': shape({ folderId: id }, { cursor }),
+  'canvas/folders/create': shape({ clientToken: id, name }, { parentId: id }),
+  'canvas/folders/put': shape({ folderId: id, ...material, on: flag }),
   'canvas/subjects/list': shape({}, { type: choice('character', 'scene', 'prop', 'style'), keyword, cursor }),
   'canvas/subjects/read': shape({ subjectId: id }),
   'canvas/cases/list': shape({ kind: caseKind }, { industry: id, keyword, favorites: flag, cursor }),
@@ -108,10 +129,21 @@ export const canvasExamples = {
   'canvas/board/generate': { canvasId: 'c1', projectId: 'p1', nodeId: 'n1', clientToken: 'token', model: 'image-1', prompt: '一只猫', parameters: { n: '1' }, images: [{ kind: 'generation', id: 'f1', generationId: 'g1' }] },
   'canvas/board/retry': { generationId: 'g1', slot: 0, clientToken: 'token' },
   'canvas/board/facts': { files: [{ kind: 'upload', id: 'u1' }] },
+  'canvas/uploads/start': { name: '侧光.png', type: 'image/png', size: 3, width: 1, height: 1 },
+  'canvas/uploads/send': { uploadId: 'u1', bytes: new Uint8Array([1, 2, 3]) },
+  'canvas/uploads/finish': { uploadId: 'u1' },
+  'canvas/uploads/cancel': { uploadId: 'u1' },
+  'canvas/files/save': { transferId: 't1', path: '/canvas-media/upload/u1/u1/file', name: '侧光' },
+  'canvas/files/pack': { transferId: 't1', files: [{ path: '/canvas-media/upload/u1/u1/file', name: '侧光' }], name: '夏季大片' },
+  'canvas/files/copy': { words: '侧光', bytes: new Uint8Array([1]) },
+  'canvas/files/read': { kind: 'upload', id: 'u1' },
+  'canvas/files/favorite': { kind: 'upload', id: 'u1', on: true },
   'canvas/files/list': { type: 'image', keyword: '侧光' },
   'canvas/texts/read': { textId: 't1' },
   'canvas/folders/list': {},
   'canvas/folders/items': { folderId: 'f1' },
+  'canvas/folders/create': { clientToken: 'token', name: '参考', parentId: 'f1' },
+  'canvas/folders/put': { folderId: 'f1', kind: 'upload', id: 'u1', on: true },
   'canvas/subjects/list': { type: 'character' },
   'canvas/subjects/read': { subjectId: 's1' },
   'canvas/cases/list': { kind: 'image', industry: 'ecommerce', favorites: true, cursor: '2' },

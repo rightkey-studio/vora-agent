@@ -29,6 +29,10 @@ Board.jsx（页面、画布名、询问） -> Flow.jsx（React Flow：拖动、�
 - 余额由外层 `index.jsx` 从账号会话读（`session.refreshCredits`），不走画布的接口：界面令牌读余额会被拒绝。
 - 提示词编辑器 [generate/prompt.mjs](board/generate/prompt.mjs) 直接读写 `contenteditable`；引用是不可编辑的小块，对应一条连线，删掉连线后显示「已断开的引用」。
 - 生成记录 [generate/Records.jsx](board/generate/Records.jsx) 画在画布里、随画布缩放，和输入面板不同时出现。
+- 本机文件：[uploads.mjs](board/uploads.mjs) 先放节点再上传，同时传 3 个。上传中的节点只在这台电脑上（`data.upload`），不会存出去，传完换成 `data.asset` 才保存。最后一步没有回应时，重试只再问一次，不重传。
+- 离开画布时，还在上传或生成的那张留在 [Board.jsx](board/Board.jsx) 的 `left` 里继续，回来接着显示；全部结束后才真正关闭。退出应用不等上传，由主进程先问用户。
+- 下载在 [transfers.mjs](board/transfers.mjs)，收藏和文件夹在 [materials.mjs](board/materials.mjs)，界面都在 [Files.jsx](board/Files.jsx)。
+- 复制单张图片时，先写节点名称，再由主进程把图片补进剪贴板，别的应用可以直接粘贴图片。粘贴时先认画布自己的内容，再认文件，最后是文字。
 - 界面自己的状态（工具、菜单、正在改名的节点）放在 [store.mjs](board/store.mjs)，组件只订阅用到的部分。节点内容只在数据、选中和尺寸变化时重画。
 - [near.mjs](board/near.mjs) 只让视野附近的连线进入 React Flow。每一步拖动都会通知所有画出来的连线，1,428 条全画时拖动约 50 帧，这样之后约 80 帧。
 - 连线的端点由端口位置直接推算（`PORT_REACH`），改端口的命中范围时要一起改。

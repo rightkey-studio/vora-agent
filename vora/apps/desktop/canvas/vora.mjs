@@ -3,8 +3,9 @@ import { voraOrigin } from '../../../packages/account/config.js'
 import { failure } from '../../host/state.mjs'
 
 const TIMEOUT_MS = 15_000
-// What a write to a canvas is refused for says more than its status.
-const reasons = { 23005: 'version-conflict', 23009: 'invalid-reference', 23010: 'too-large', 23013: 'group-running' }
+// What a write is refused for says more than its status.
+const reasons = { 23005: 'version-conflict', 23009: 'invalid-reference', 23010: 'too-large', 23013: 'group-running',
+  10012: 'unsupported-type', 20003: 'upload-expired', 20004: 'storage-full', 23011: 'storage-full' }
 const refusals = { 413: 'too-large', 400: 'invalid-argument', 401: 'signed-out', 403: 'access-denied', 404: 'not-found', 409: 'version-conflict' }
 
 /** Where credits are bought and a membership is taken on the website. */

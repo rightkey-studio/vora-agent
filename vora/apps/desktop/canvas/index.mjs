@@ -3,8 +3,10 @@ import { canvasOperations } from '../../../packages/client-api/canvas.mjs'
 import { createMediaStreams } from '../../host/media.mjs'
 import { failure } from '../../host/state.mjs'
 import { createBoard } from './board.mjs'
+import { createDownloads } from './downloads.mjs'
 import { createPictures } from './pictures.mjs'
 import { createThumbnails } from './thumbnails.mjs'
+import { createUploads } from './uploads.mjs'
 import { canvasAddress, createVora } from './vora.mjs'
 
 const PAGE = 60
@@ -74,11 +76,14 @@ const node = ({ id, type, data = {} }) => ({
  * @param {string} [options.origin] Vora web origin.
  * @param {typeof globalThis.fetch} [options.fetch] Transport, replaced in tests.
  * @param {string} [options.folder] Where thumbnails are kept between runs.
- * @param {(event: object) => void} [options.emit] Sends `canvas.board` events to the page.
- * @returns {Function & { accountChanged(change: { owner: string | null }): void, settle(): Promise<void>, close(): void }} Handler for `canvasOperations`.
- *   `accountChanged` removes what is kept of anyone else. `settle`, before `close`, lets an open canvas write what is still due.
+ * @param {(event: object) => void} [options.emit] Sends `canvas.board` and `canvas.transfer` events to the page.
+ * @param {(name: string) => Promise<string | null>} [options.choosePath] Asks where a download goes, with a name to start from.
+ * @param {(words: string, picture: Uint8Array) => Promise<void>} [options.copy] Puts a PNG beside the words on the clipboard, unless something else was copied since.
+ * @param {() => () => void} [options.lease] Holds back an update of the app while a file is sent; returns what lets go.
+ * @returns {Function & { accountChanged(change: { owner: string | null }): void, uploading(): number, settle(): Promise<void>, close(): void }} Handler for `canvasOperations`.
+ *   `accountChanged` removes what is kept of anyone else. `uploading` is how many files are being sent. `settle`, before `close`, lets an open canvas write what is still due.
  */
-export function createCanvas({ account, folder, emit = () => {}, follow, settle, ...transport }) {
+export function createCanvas({ account, folder, emit = () => {}, follow, settle, choosePath = async () => null, copy = async () => {}, lease, still, ...transport }) {
   const canvas = dto => ({ id: dto.canvas_id, projectId: dto.project_id, name: text(dto.name), cover: cover(dto),
     url: canvasAddress(dto.project_id, dto.canvas_id, transport.origin) })
   const vora = createVora({ account, ...transport })
@@ -86,6 +91,8 @@ export function createCanvas({ account, folder, emit = () => {}, follow, settle,
   const pictures = createPictures({ vora, disk, ...transport })
   const board = createBoard({ vora, canvas, emit, follow, settle })
   const media = createMediaStreams(pictures, 'canvas')
+  const uploads = createUploads({ vora, lease, still, ...transport })
+  const downloads = createDownloads({ pictures, choosePath, emit, still, retries: transport.retries })
 
   const react = kind => async ({ caseId, on }, signal) => ({
     case: featured((await vora.request('/cases/' + path(caseId) + '/' + kind, { method: on ? 'PUT' : 'DELETE', signal })).case),
@@ -145,6 +152,24 @@ export function createCanvas({ account, folder, emit = () => {}, follow, settle,
       return { cursor: answer.next_cursor ?? null, items: list(answer.members)
         .map(item => item.subject ? { subject: subject(item.subject) } : item.material ? { file: file(item.material) } : null).filter(Boolean) }
     },
+    async 'folders/create'({ clientToken, name, parentId }, signal) {
+      const { folder } = await vora.request('/folders', { method: 'POST', body: { client_token: clientToken, name: name.trim(), ...(parentId && { parent_id: parentId }) }, signal })
+      return { folder: { id: folder.folder_id, name: text(folder.name), parentId: folder.parent_id ?? null } }
+    },
+    /** Puts a file into a folder, or takes it out. The file itself stays in the library either way. */
+    async 'folders/put'({ folderId, kind, id, on }, signal) {
+      await vora.request('/folders/' + path(folderId) + '/members/' + kind + '/' + path(id), { method: on ? 'PUT' : 'DELETE', signal })
+      return {}
+    },
+    async 'files/copy'({ words, bytes }) { await copy(words, bytes); return {} },
+    async 'files/read'({ kind, id }, signal) {
+      const { material, locations } = (await vora.request('/materials/' + kind + '/' + path(id), { signal })).material
+      return { file: file(material), favorite: Boolean(material.favorite), folders: list(locations).filter(place => place.kind === 'folder').map(place => place.id) }
+    },
+    async 'files/favorite'({ kind, id, on }, signal) {
+      await vora.request('/favorites/' + kind + '/' + path(id), { method: on ? 'PUT' : 'DELETE', signal })
+      return {}
+    },
     async 'subjects/list'({ type, keyword, cursor }, signal) {
       const answer = await vora.request('/characters' + query({ type, keyword: keyword?.trim(), cursor, limit: PAGE }), { signal })
       return { subjects: list(answer.characters).map(subject), cursor: answer.next_cursor ?? null }
@@ -170,6 +195,8 @@ export function createCanvas({ account, folder, emit = () => {}, follow, settle,
     'cases/like': react('like'),
     'cases/favorite': react('favorite'),
     ...board.actions,
+    ...uploads.actions,
+    ...downloads.actions,
   }
 
   async function addCanvas(projectId, clientToken, name, signal) {
@@ -186,11 +213,14 @@ export function createCanvas({ account, folder, emit = () => {}, follow, settle,
   return Object.assign(request, {
     accountChanged({ owner }) {
       board.close()
+      uploads.close(owner)
       disk?.account(owner)
     },
+    uploading: uploads.count,
     settle: board.settle,
     close() {
       board.close()
+      uploads.close()
       media.closeAll()
     },
   })

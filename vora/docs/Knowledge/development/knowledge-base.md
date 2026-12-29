@@ -3806,3 +3806,16 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 
 - `VORA_DATA_HOME` 只换数据目录，不换 Electron 的 `userData`。打包应用这样启动会和本机正式版抢同一把单实例锁，自己以退出码 0 退出，并把正式版的窗口唤到前面。
 - `VORA_INDEPENDENT_HOME` 同时换掉数据、引擎目录和 `userData`。启动后看该目录下有没有 `desktop/SingletonLock`，就知道隔离是否生效。
+
+## KB-401：Electron 44 的主进程剪贴板是异步的，旧写法不报错也不生效
+
+- 现象：主进程里 `clipboard.readText() === words` 永远不成立，`clipboard.write({ text, image })` 不再可用，单元测试看不出来。
+- 事实：Electron 44.7 的 `clipboard` 只有 `clear / has / read / readText / write / writeText`，照 W3C 的写法返回 Promise；`readHTML`、`readImage`、`availableFormats` 都没有了。写入图片要用 `electron` 导出的 `ClipboardItem`，`image/png` 的值是 `Blob`，文字和图片放在同一个 `ClipboardItem` 里一次写入。
+- 在真实应用里测剪贴板会覆盖用户正在复制的内容：先用 `read()` 看类型，只有纯文本时才动，测完写回去。
+
+## KB-402：文件传完不等于上传完成，退出确认和更新锁要等到云端确认
+
+- 现象：上传进度到 100% 后立刻退出，应用不询问就关了，文件没有留在画布上。
+- 根因：「正在上传的数量」在字节发完时就减掉了，之后 Vora 还要核对文件，本机后端实测 2 秒以上。
+- 做法：`uploads.mjs` 到 `complete` 成功才算结束；`complete` 暂时失败、等用户重试的不算，免得一直拦着退出和更新。
+- 回归验证：`node --test vora/apps/desktop/canvas/files.test.mjs`。

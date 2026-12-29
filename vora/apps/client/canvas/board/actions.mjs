@@ -4,6 +4,7 @@ import { absolute, besideAnchor, groupable, groupNodes, intoGroup, isGroup, sett
 import { present } from './model/marks.mjs'
 import { reorderEdges } from './model/edges.mjs'
 import { isToolType, nodeId } from './model/nodes.mjs'
+import { isUploading } from './model/state.mjs'
 import { pixelScale } from './model/scale.mjs'
 import { admit, edgeOf } from './links.mjs'
 
@@ -88,11 +89,13 @@ export function createActions({ document, view, preferences, center, reveal, nam
   }
 
   /**
-   * Puts new nodes on the board: beside a node and linked to it, at a point, or at the free spot nearest the middle.
+   * Puts new nodes on the board: beside a node and linked to it, at a point, or at the free spot nearest `near` or the middle.
    * @param {object[]} created Nodes without a position.
-   * @param {{ nodeId?: string, side?: 'left' | 'right', position?: { x: number, y: number }, sources?: string[] }} [link]
+   * @param {{ nodeId?: string, side?: 'left' | 'right', position?: { x: number, y: number }, near?: { x: number, y: number }, sources?: string[] }} [link]
    */
   function place(created, link = null) {
+    // Several on the left stand in a row away from the node, wherever the line was let go.
+    if (link?.position && link.side === 'left' && created.length > 1) link = { ...link, position: undefined }
     const anchor = link?.nodeId ? document.node(link.nodeId) : null
     const { board: all, at, home, obstacles } = besideAnchor(document.nodes.filter(present), anchor && !link.position ? anchor.id : null)
     const sizes = created.map(node => {
@@ -105,10 +108,10 @@ export function createActions({ document, view, preferences, center, reveal, nam
     const row = width + GAP
     const direction = anchor && link.side === 'left' && !link.position ? -1 : 1
     const span = direction * (created.length - 1) * row
-    const middle = center()
+    const middle = link?.near ?? center()
     const origin = link?.position || (anchor
       ? freeRow({ x: link.side === 'right' ? at.x + sizeOf(anchor).w + BESIDE : at.x - width - BESIDE, y: at.y }, span, obstacles, { width, height, away: link.side === 'right' ? 1 : -1 })
-      : freeSpot({ x: middle.x - NODE_WIDTH / 2, y: middle.y - 120 }, { width: Math.abs(span) + width, height }, all, { width }))
+      : freeSpot({ x: middle.x - NODE_WIDTH / 2, y: middle.y - (link?.near ? Math.min(height, NODE_WIDTH) / 2 : 120) }, { width: Math.abs(span) + width, height }, all, { width }))
     const placed = created.map((node, index) => ({ ...node, ...intoGroup({ x: origin.x + direction * index * row, y: origin.y }, home), selected: index === created.length - 1 }))
     const { nodes, settings } = board()
     let edges = document.edges
@@ -145,18 +148,22 @@ export function createActions({ document, view, preferences, center, reveal, nam
     if (!copy.nodes.length) return
     document.add(copy)
   }
-  function duplicate(ids = chosenIds()) { put(duplicateNodes(document.nodes.filter(present), document.edges, ids)) }
+  // A file still on its way has nothing to copy yet.
+  const copyable = () => document.nodes.filter(node => present(node) && !isUploading(node))
+  function duplicate(ids = chosenIds()) { put(duplicateNodes(copyable(), document.edges, ids)) }
   /** @returns {string} The nodes' names, for the clipboard. */
   function copy(ids = chosenIds()) {
-    if (!ids.length) return ''
-    const nodes = document.nodes.filter(present)
+    const nodes = copyable()
+    if (!nodes.some(node => ids.includes(node.id))) return ''
     held = { canvasId: document.canvasId, ids, nodes, edges: document.edges, names: nodes.filter(node => ids.includes(node.id)).map(node => nameOf(node)).join('\n') }
     return held.names
   }
+  /** Whether the clipboard's words stand for the nodes copied last. */
+  const holds = words => held !== null && words.replaceAll('\r\n', '\n') === held.names
   /** Puts back what the clipboard's words stand for: the nodes copied last, else a text node that holds them. */
-  function pasteWords(words) {
-    if (held && words === held.names) paste()
-    else if (words.trim()) place([{ ...fresh.text(), data: { title: '', text: words } }])
+  function pasteWords(words, link = null) {
+    if (holds(words)) paste()
+    else if (words.trim()) place([{ ...fresh.text(), data: { title: '', text: words } }], link)
   }
   function paste() {
     if (!held) return
@@ -223,7 +230,7 @@ export function createActions({ document, view, preferences, center, reveal, nam
   }
 
   return {
-    chosenIds, connect, connectAll, countInto, place, remove, removeNow, duplicate, copy, paste, pasteWords, group, ungroup, tidy,
+    chosenIds, connect, connectAll, countInto, place, remove, removeNow, duplicate, copy, holds, paste, pasteWords, group, ungroup, tidy,
     canPaste: () => held !== null,
     canLink: (source, target) => !admit(document.node(source), document.node(target), board()).refusal,
     addNode: (kind, link) => place([fresh[kind]()], link)[0],

@@ -10,6 +10,7 @@ import { clock } from '../../../../packages/ui/player.jsx'
 import { NODE_WIDTH } from './actions.mjs'
 import { useBoard, usePart } from './context.jsx'
 import { elapsed, failureOf } from './failures.mjs'
+import { UploadFace, UploadStage } from './Files.jsx'
 import { NodePicture, NodeSound, NodeVideo, Seen } from './media.jsx'
 import { magneticOffset } from './model/graph.mjs'
 import { NODE_SIZE_MAX } from './model/nodes.mjs'
@@ -123,17 +124,18 @@ const MediaNode = node(function MediaNode({ id, data, selected, width }) {
   const name = data.title || ''
   const kind = data.audio ? 'audio' : data.video ? 'video' : 'image'
   const made = data.asset?.kind === 'generation'
+  const coming = Boolean(data.upload)
   const ratio = data.audio ? '5 / 2' : data.width > 0 && data.height > 0 ? data.width + ' / ' + data.height : '3 / 4'
   // A file placed before its size was known learns it here, once.
   const learn = (w, h) => { if (!data.width && w > 0 && h > 0) document.updateData(id, { width: w, height: h }) }
   return <div className="board-node" data-kind={kind} data-selected={selected}>
     <NodeResizer isVisible={selected} keepAspectRatio minWidth={120} minHeight={80} maxWidth={NODE_SIZE_MAX} maxHeight={NODE_SIZE_MAX} handleClassName="board-resize" lineClassName="board-resize-line" />
     <Caption {...{ id, data, name }} fallback={say(kind)} icon={data.audio ? 'music' : data.video ? 'video' : made ? 'generated' : 'imageUpload'} iconLabel={made ? say('generated') : data.audio || data.video ? undefined : say('uploaded')} lit={made}>
-      {data.duration_ms > 0 ? clock(data.duration_ms / 1000) : data.width > 0 && data.width + '×' + data.height}</Caption>
-    <div className="board-face" style={{ aspectRatio: ratio }}><Seen>
+      {coming ? <UploadStage id={id} /> : data.duration_ms > 0 ? clock(data.duration_ms / 1000) : data.width > 0 && data.width + '×' + data.height}</Caption>
+    <div className="board-face" style={{ aspectRatio: ratio }}>{coming ? <UploadFace id={id} sound={data.audio} /> : <Seen>
       {data.audio ? <NodeSound asset={data.asset} name={name || say('audio')} /> : data.video ? <NodeVideo asset={data.asset} onSize={learn} />
         : <NodePicture asset={data.asset} width={data.width} height={data.height} gif={data.gif} shownWidth={width || NODE_WIDTH} onSize={learn} />}
-    </Seen></div>
+    </Seen>}</div>
     <LinkFeedback id={id} /><Ports id={id} name={nameOf({ type: 'media', data })} input={false} />
   </div>
 })

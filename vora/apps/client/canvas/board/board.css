@@ -178,3 +178,42 @@ body:has(.canvas-page:not([hidden]) .board-bar) .vora-toast-stack { bottom:84px 
 
 :root[data-motion=reduced] :is(.board-node,.board-back,.board-glow-run,.board-text-body::before) { animation:none!important; transition:none!important }
 @media (prefers-reduced-motion:reduce) { .board-node, .board-back, .board-glow-run, .board-text-body::before { animation:none!important; transition:none!important } }
+
+/* Files on their way */
+.board-upload { position:absolute; inset:0; display:grid; place-items:center }
+.board-upload > :is(img,.canvas-field) { position:absolute; inset:0; width:100%; height:100%; opacity:.5; transition:opacity .2s }
+.board-upload[data-stage=queued] > img { opacity:.35 }
+.board-upload[data-stage=failed] > img { opacity:.25 }
+.board-upload[data-stage=failed] > .canvas-field { display:none }
+.board-upload-track { position:absolute; right:12px; bottom:12px; left:12px; z-index:1; height:3px; overflow:hidden; border-radius:var(--vora-radius-full); background:color-mix(in srgb,var(--vora-ink) 18%,var(--vora-surface)) }
+.board-upload-track > i { display:block; width:100%; height:100%; border-radius:inherit; background:var(--vora-ink); transform-origin:left; transition:scale .3s cubic-bezier(.12,.7,.3,1) }
+.board-upload-failed { position:relative; z-index:1; display:grid; justify-items:center; gap:10px; padding:12px; color:var(--vora-ink); font-size:12px; text-align:center }
+.board-upload-failed > p { margin:0 }
+.board-upload-failed > p > svg { margin:0 4px -3px 0; color:var(--vora-error) }
+.board-upload-failed > span { display:flex; gap:6px }
+.board-spot { position:absolute; top:0; left:0; z-index:7; display:flex; align-items:flex-end; box-sizing:border-box; padding:12px; border-radius:16px; background:color-mix(in srgb,var(--vora-ink) 6%,transparent); box-shadow:inset 0 0 0 1px var(--vora-line-strong); color:var(--vora-ink); font-size:12px; white-space:nowrap; pointer-events:none }
+.content-band > .board-transfer { display:flex; align-items:center; gap:4px; flex:none; padding:0; background:none; color:var(--vora-muted); font-size:var(--vora-caption); font-variant-numeric:tabular-nums; white-space:nowrap }
+.board-transfer > button { display:grid; place-items:center; width:20px; height:20px; padding:0; border:0; border-radius:50%; background:none; color:inherit; cursor:pointer }
+.board-transfer > button:hover { background:var(--vora-hover); color:var(--vora-ink) }
+.board-look-main { color:var(--vora-muted); font-size:var(--vora-caption) }
+
+/* Filing */
+.vora-dialog.board-filing { width:min(420px,calc(100vw - 32px)) }
+.board-filing-list { max-height:min(360px,50vh) }
+.board-filing-list ul { display:grid; gap:2px; margin:0; padding:0; list-style:none }
+.board-filing-row { display:flex; align-items:center; gap:10px; width:100%; height:36px; padding:0 10px; border:0; border-radius:var(--vora-radius-button); background:none; color:var(--vora-ink); font:inherit; text-align:left; cursor:pointer }
+.board-filing-row:not([aria-disabled]):hover { background:var(--vora-hover) }
+.board-filing-row[aria-disabled] { cursor:default }
+.board-filing-row[aria-busy] { opacity:.5 }
+.board-filing-row > svg { flex:none; color:var(--vora-muted) }
+.board-filing-row > span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.board-filing-row > small { display:flex; align-items:center; gap:4px; flex:none; color:var(--vora-muted); font-size:var(--vora-caption) }
+.board-filing-row > small:not([data-stored]) { opacity:0 }
+.board-filing-row:is(:hover,:focus-visible) > small { opacity:1 }
+.board-filing-none { display:grid; place-items:center; gap:10px; min-height:96px; margin:0; color:var(--vora-muted) }
+.board-filing-none > .canvas-field { width:100%; height:96px; border-radius:var(--vora-radius-button) }
+.board-filing-failed { margin:8px 0 0; color:var(--vora-error); font-size:var(--vora-caption) }
+.board-filing-new { display:flex; gap:8px; margin-top:12px }
+.board-filing-new > .vora-input { flex:1; min-width:0 }
+.board-filing-add.vora-button { justify-content:flex-start; gap:10px; width:100%; margin-top:8px; padding:0 10px; font-weight:400 }
+@media (prefers-reduced-motion:reduce) { .board-upload-track > i { transition:none } }

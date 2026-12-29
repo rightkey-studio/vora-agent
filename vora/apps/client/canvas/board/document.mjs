@@ -8,7 +8,7 @@ import { applyChanges, createCanvasSync, layEvent } from './model/ops.mjs'
 import { boardOf, canRedo, canUndo, diffBoard, parseHistory, record, serializeHistory, step } from './model/history.mjs'
 import { ENTERING, EXITING, present } from './model/marks.mjs'
 import { nodeIn, nodeOut } from './model/nodes.mjs'
-import { retryDelay, saveFailureAction, oversizedNodeIds, withoutUploads } from './model/state.mjs'
+import { isUploading, retryDelay, saveFailureAction, oversizedNodeIds, withoutUploads } from './model/state.mjs'
 import { createResults } from './results.mjs'
 import { createTexts } from './texts.mjs'
 
@@ -246,10 +246,14 @@ export function createDocument({ canvasId, untitled, request, notify, view, stil
     } else {
       sync.reset(board)
       const kept = new Map(state.nodes.map(node => [node.id, node]))
+      // Vora knows nothing of a file that is still on its way.
+      const coming = state.nodes.filter(node => isUploading(node) && present(node))
+      const ends = new Set([...nodes, ...coming].map(node => node.id))
+      const links = state.edges.filter(edge => coming.some(node => node.id === edge.source || node.id === edge.target) && ends.has(edge.source) && ends.has(edge.target))
       history = { stack: fresh && history.base ? history.stack : parseHistory(answer.history), base: board }
       set({
-        phase: 'ready', code: null, canvas: answer.canvas, viewport: answer.viewport, edges: board.edges, save: 'saved',
-        nodes: nodes.map(node => ({ ...results.dress(node), ...(kept.get(node.id)?.measured && { measured: kept.get(node.id).measured }) })),
+        phase: 'ready', code: null, canvas: answer.canvas, viewport: answer.viewport, edges: [...board.edges, ...links], save: 'saved',
+        nodes: [...nodes.map(node => ({ ...results.dress(node), ...(kept.get(node.id)?.measured && { measured: kept.get(node.id).measured }) })), ...coming],
         undo: canUndo(history.stack), redo: canRedo(history.stack),
       })
     }
@@ -412,6 +416,7 @@ export function createDocument({ canvasId, untitled, request, notify, view, stil
     node: id => state.nodes.find(node => node.id === id),
     get moving() { return Boolean(gliding) },
     open: () => {
+      leaving = false
       void readModels()
       return enqueue(() => load({}))
     },
@@ -434,10 +439,15 @@ export function createDocument({ canvasId, untitled, request, notify, view, stil
       // The connection works again, so what could not be written is tried.
       if (state.save === 'failed' && event.kind === 'event' && !reading) schedule()
     },
-    /** Leaves the canvas: what is still due is written first. */
-    async close() {
+    /** The canvas is no longer looked at. It goes on writing until it is closed, or is looked at again with `open`. */
+    leave() {
+      if (leaving) return
       leaving = true
       request('canvas/board/unfollow', { canvasId }).catch(() => { /* Following ends with the next canvas opened. */ })
+    },
+    /** Leaves the canvas for good: what is still due is written first. */
+    async close() {
+      this.leave()
       const written = this.flush()
       if (gliding) cancelAnimationFrame(gliding.frame)
       await written

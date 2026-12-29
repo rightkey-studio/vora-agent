@@ -54,7 +54,7 @@ function Notice({ words, action, quiet, onClose }) {
 
 export const Panel = memo(function Panel({ id }) {
   const board = useBoard()
-  const { document, generator, actions, view, say, nameOf } = board
+  const { document, generator, actions, view, say, nameOf, pick } = board
   const data = usePart(document, state => state.nodes.find(node => node.id === id)?.data)
   const settings = usePart(document, state => state.settings)
   const unread = usePart(document, state => state.settingsFailed)
@@ -149,7 +149,7 @@ export const Panel = memo(function Panel({ id }) {
     <References {...{ references, issues, pinned }} model={name}>
       <div className="board-anchor">
         <Tooltip label={say('addReference')}><button type="button" className="board-reference-add" aria-label={say('addReference')} aria-haspopup="dialog" aria-expanded={adding} onPointerDown={event => { if (adding) event.stopPropagation() }} onClick={() => setAdding(!adding)}><Icon name="plus" size={18} /></button></Tooltip>
-        {adding && <ReferenceList label={say('addReference')} references={[]} others={others()} close={() => setAdding(false)} onPick={item => { setAdding(false); take(item) }} />}
+        {adding && <ReferenceList label={say('addReference')} references={[]} others={others()} close={() => setAdding(false)} onPick={item => { setAdding(false); take(item) }} onUpload={() => { setAdding(false); pick({ nodeId: id, side: 'left' }, true) }} />}
       </div>
       <Tooltip label={say(expanded ? 'collapseEditor' : 'expandEditor')}><button type="button" className="board-chip board-chip-icon board-editor-size" aria-label={say(expanded ? 'collapseEditor' : 'expandEditor')} onClick={() => setExpanded(!expanded)}><Icon name={expanded ? 'shrink' : 'expand'} size={16} /></button></Tooltip>
     </References>

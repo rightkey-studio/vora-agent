@@ -35,6 +35,10 @@ export type CanvasQuote = { amount: number; list: number; breakdown: { unit: str
   references: number; referenceAmount: number; prices: { conditions: Record<string, string>; amount: number; rate: number | null; referenceAmount: number }[] } | null }
 /** A refusal is certain: nothing was made or charged. A failed call says neither; sending the same token again is safe. */
 export type CanvasSubmission = { generation: CanvasRun; refusal?: undefined } | { generation?: undefined; refusal: { reason: string; [field: string]: any } }
+/** How far a download is: bytes of one file, with `total` null while unknown, or files of an archive. */
+export type CanvasTransfer = { type: 'canvas.transfer'; transferId: string; done: number; total: number | null }
+/** A file of the library by what it is there, whatever shows it. */
+export type CanvasMaterial = { kind: 'upload' | 'generation' | 'text'; id: string }
 type Page = { cursor: string | null }
 
 export interface CanvasCalls {
@@ -58,10 +62,21 @@ export interface CanvasCalls {
   'canvas/board/generate': [{ canvasId: string; projectId: string; nodeId: string; clientToken: string; model: string; prompt: string; parameters: Record<string, string>; images: { kind: 'upload' | 'generation'; id: string; generationId?: string }[] }, CanvasSubmission]
   'canvas/board/retry': [{ generationId: string; slot: number; clientToken: string }, CanvasSubmission]
   'canvas/board/facts': [{ files: { kind: 'upload' | 'generation'; id: string }[] }, { files: { kind: string; id: string; size: number; type: string }[] }]
+  'canvas/uploads/start': [{ name: string; type: string; size: number; width?: number; height?: number; durationMs?: number }, { uploadId: string }]
+  'canvas/uploads/send': [{ uploadId: string; bytes: Uint8Array }, Empty]
+  'canvas/uploads/finish': [{ uploadId: string }, { asset: { kind: 'upload'; id: string; content_type: string } }]
+  'canvas/uploads/cancel': [{ uploadId: string }, Empty]
+  'canvas/files/save': [{ transferId: string; path: string; name: string }, { saved: string | null }]
+  'canvas/files/pack': [{ transferId: string; files: { path: string; name: string }[]; name: string }, { saved: string | null; packed: number; failed: number }]
+  'canvas/files/copy': [{ words: string; bytes: Uint8Array }, Empty]
+  'canvas/files/read': [CanvasMaterial, { file: CanvasFile; favorite: boolean; folders: string[] }]
+  'canvas/files/favorite': [CanvasMaterial & { on: boolean }, Empty]
   'canvas/files/list': [{ type?: string; projectId?: string; keyword?: string; cursor?: string }, Page & { files: CanvasFile[] }]
   'canvas/texts/read': [{ textId: string }, { text: string }]
   'canvas/folders/list': [Empty, { folders: CanvasFolder[] }]
   'canvas/folders/items': [{ folderId: string; cursor?: string }, Page & { items: ({ file: CanvasFile } | { subject: CanvasSubject })[] }]
+  'canvas/folders/create': [{ clientToken: string; name: string; parentId?: string }, { folder: CanvasFolder }]
+  'canvas/folders/put': [CanvasMaterial & { folderId: string; on: boolean }, Empty]
   'canvas/subjects/list': [{ type?: string; keyword?: string; cursor?: string }, Page & { subjects: CanvasSubject[] }]
   'canvas/subjects/read': [{ subjectId: string }, { pictures: CanvasSubjectPicture[] }]
   'canvas/cases/list': [{ kind: 'image' | 'video'; industry?: string; keyword?: string; favorites?: boolean; cursor?: string }, Page & { cases: CanvasCase[] }]

@@ -5,11 +5,13 @@ import { pictureSource } from '../../../../packages/client-api/canvas.mjs'
 import { Icon } from '../../../../packages/icons/index.jsx'
 import { Player } from '../../../../packages/ui/player.jsx'
 import { Picture } from '../Picture.jsx'
-import { useBoard } from './context.jsx'
+import { useBoard, usePart } from './context.jsx'
 import { detailQueue, hasThumbnail, pictureDetail, THUMBNAIL_WIDTH, watchPicture } from './model/detail.mjs'
 import { boardFrames } from './model/frames.mjs'
 
 const HOVER_DELAY = 150
+// Longer than the picture takes to come in over the one it replaces.
+const HANDOVER = 600
 
 /**
  * A stored file as the page's addresses name it.
@@ -50,16 +52,25 @@ function Missing() {
   return <span className="board-missing"><Icon name="alert" size={16} />{say('missing')}</span>
 }
 
+/** The picture made of a file on this computer. It holds the place of one just uploaded until the cloud's own can be drawn. */
+const useLocal = asset => {
+  const { uploads } = useBoard()
+  return [usePart(uploads, state => state.previews[asset?.id]), () => { setTimeout(() => uploads.shown(asset.id), HANDOVER) }]
+}
+
 // Only the picture's own load tells its size; a thumbnail's is scaled.
 export function NodePicture({ asset, width, height, gif, shownWidth, onSize }) {
+  const [local, shown] = useLocal(asset)
   if (!readable(asset)) return <Missing />
   const file = fileOf(asset)
-  if (!hasThumbnail({ asset, width, gif })) return <Picture asset={file} fallback={<Missing />} onLoad={event => onSize?.(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight)} />
-  return <ScaledPicture key={file.kind + ':' + file.id + ':' + file.file} file={file} width={width} height={height || 0} shownWidth={shownWidth} />
+  const under = local && <img src={local} alt="" draggable={false} />
+  const fallback = local ? null : <Missing />
+  if (!hasThumbnail({ asset, width, gif })) return <>{under}<Picture asset={file} over={Boolean(local)} fallback={fallback} onLoad={event => { onSize?.(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight); if (local) shown() }} /></>
+  return <>{under}<ScaledPicture key={file.kind + ':' + file.id + ':' + file.file} file={file} width={width} height={height || 0} shownWidth={shownWidth} over={Boolean(local)} fallback={fallback} onLoad={local ? shown : undefined} /></>
 }
 
 // The thumbnail stays underneath, and the last sharp copy until a better one can be drawn.
-function ScaledPicture({ file, width, height, shownWidth }) {
+function ScaledPicture({ file, width, height, shownWidth, ...first }) {
   const marker = useRef(null)
   const kept = useRef(null)
   const store = useStoreApi()
@@ -76,7 +87,7 @@ function ScaledPicture({ file, width, height, shownWidth }) {
     return () => { stop(); picture.dispose() }
   }, [store, width, height, shownWidth])
   return <>
-    <Picture asset={file} size={THUMBNAIL_WIDTH} fallback={<Missing />} />
+    <Picture asset={file} size={THUMBNAIL_WIDTH} {...first} />
     {shown !== null && <Sharp key={shown} file={file} size={shown} ready />}
     {pending && <Sharp key={pending.width} file={file} size={pending.width} onLoad={pending.loaded} onError={() => pending.lost(true)} />}
     <span ref={marker} hidden />
@@ -91,19 +102,20 @@ export function NodeVideo({ asset, onSize }) {
   const wait = useRef(null)
   const [frame, setFrame] = useState(undefined)
   const [playing, setPlaying] = useState(false)
+  const [local, shown] = useLocal(asset)
   const src = readable(asset) ? pictureSource(fileOf(asset, true)) : null
   useEffect(() => {
     if (!src) return
     let live = true
     const held = boardFrames(marker.current.closest('.react-flow')).acquire(src, src)
-    held.frame.then(made => { if (live) { setFrame(made); if (made) onSize?.(made.width ?? made.image.width, made.height ?? made.image.height) } })
+    held.frame.then(made => { if (live) { setFrame(made); if (made && local) shown(); if (made) onSize?.(made.width ?? made.image.width, made.height ?? made.image.height) } })
     return () => { live = false; held.release() }
   }, [src])
   useEffect(() => () => clearTimeout(wait.current), [])
   if (!src) return <Missing />
   return <span ref={marker} className="board-video" onPointerEnter={() => { wait.current = setTimeout(() => setPlaying(true), HOVER_DELAY) }}
     onPointerLeave={() => { clearTimeout(wait.current); setPlaying(false) }}>
-    {frame === undefined ? <span className="canvas-field" /> : frame === null ? <Missing /> : frame.url ? <img src={frame.url} alt="" draggable={false} /> : <Drawn frame={frame} />}
+    {frame === undefined ? local ? <img src={local} alt="" draggable={false} /> : <span className="canvas-field" /> : frame === null ? <Missing /> : frame.url ? <img src={frame.url} alt="" draggable={false} /> : <Drawn frame={frame} />}
     {playing && <Playing src={src} />}
     {!playing && frame && <span className="board-play"><Icon name="play" size={16} /></span>}
   </span>
