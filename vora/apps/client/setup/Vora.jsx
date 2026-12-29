@@ -1,5 +1,5 @@
 /** Q 版 Vora beside her words: she talks while they are written, then shows how things stand. */
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import catalog from '../../../packages/companion/catalog.json' with { type: 'json' }
 import { createSmoothFigure } from '../../../packages/companion/smooth.mjs'
 import { still } from '../../../packages/ui/motion.mjs'
@@ -17,35 +17,67 @@ const another = than => {
   return others[Math.floor(Math.random() * others.length)].id
 }
 
-/** @param {object} props `talking` while her words are written, then `moods` in turn. Every answer and every engine that starts to work (`nod`) pleases her once. On each `page` she wears something else; `season` decides what is on her head. */
-export function Vora({ talking, moods, nod, page, season, label }) {
-  const canvas = useRef(null), pleased = useRef(nod)
-  const [figure, setFigure] = useState(null)
-  const worn = useRef({ page, outfit: another() })
-  if (worn.current.page !== page) worn.current = { page, outfit: another(worn.current.outfit) }
-  const { outfit } = worn.current
-  const [plain, setPlain] = useState(false)
-  useEffect(() => {
-    let own = null, live = true
-    read('hats.json').then(response => response.json()).then(async hats => {
-      if (!live) return
-      own = createSmoothFigure({ canvas: canvas.current, load: async file => (await read(file)).blob(), hats, clips: CLIPS })
-      if (!own) return setPlain(true)
-      setFigure(own)
-    }).catch(error => { console.error('[setup] figure:', error); if (live) setPlain(true) })
-    return () => { live = false; own?.dispose() }
+/** The widest she stands on any page (setup.css). */
+const WIDTH = 350
+/** How long she is kept after a page has let go of her. The tour follows the first-run pages within that. */
+const KEEP = 10_000
+let one = null
+
+/**
+ * There is one of her: a second would have to be set up and dressed from the start, which stops the page for a moment,
+ * just when the first-run pages give way to the app.
+ */
+function borrow(host) {
+  if (!one) {
+    const canvas = document.createElement('canvas')
+    one = { canvas, outfit: another(), figure: read('hats.json').then(response => response.json()).then(hats =>
+      createSmoothFigure({ canvas, load: async file => (await read(file)).blob(), hats, clips: CLIPS, width: WIDTH })) }
+  }
+  clearTimeout(one.timer)
+  one.host = host
+  host.append(one.canvas)
+  return one
+}
+function giveBack(her, host) {
+  if (her.host !== host) return
+  her.timer = setTimeout(() => {
+    if (one === her) one = null
+    her.figure.then(figure => figure?.dispose(), () => { /* Said when it was borrowed. */ })
+  }, KEEP)
+}
+
+/** @param {object} props `talking` while her words are written, then `moods` in turn. Every answer and every engine that starts to work (`nod`) pleases her once. On each new `page` she wears something else; without pages she keeps on what she has; `season` decides what is on her head. While she is `paused` she holds what she does. */
+export function Vora({ talking, paused = false, moods, nod, page, season, label, onReady }) {
+  const host = useRef(null), her = useRef(null), pleased = useRef(nod), stood = useRef(page)
+  const [figure, setFigure] = useState(null), [dressed, setDressed] = useState(false), [plain, setPlain] = useState(null)
+  useLayoutEffect(() => {
+    let live = true
+    const place = host.current, own = her.current = borrow(place)
+    own.figure.then(got => { if (live) got ? setFigure(got) : setPlain(own.outfit) }, error => { console.error('[setup] figure:', error); if (live) setPlain(own.outfit) })
+    return () => { live = false; giveBack(own, place) }
   }, [])
   useEffect(() => {
     if (!figure) return
     let live = true
-    const hat = catalog.accessories.find(row => row.season === season)?.id ?? null
-    figure.dress(outfit, hat).then(() => { if (canvas.current) canvas.current.dataset.ready = '' }, error => {
+    const hat = catalog.accessories.find(row => row.season === season)?.id ?? null, turned = stood.current !== page
+    stood.current = page
+    const own = her.current
+    if (turned) own.outfit = own.next ?? another(own.outfit)
+    const { outfit } = own
+    figure.dress(outfit, hat).then(() => {
+      if (!live) return
+      setDressed(true)
+      if (page === undefined) return
+      // What she wears on the next page is there when it turns: she begins every page talking.
+      own.next = another(outfit)
+      return figure.prepare(own.next, 'talk')
+    }).catch(error => {
       console.error('[setup] figure:', error)
       // What she has on stays on; only without any clothes there is nothing to draw.
-      if (live && canvas.current?.dataset.ready === undefined) setPlain(true)
+      if (live) setDressed(old => { if (!old) setPlain(outfit); return old })
     })
     return () => { live = false }
-  }, [figure, outfit])
+  }, [figure, page])
   useEffect(() => {
     if (!figure) return
     figure.rest(still())
@@ -60,7 +92,9 @@ export function Vora({ talking, moods, nod, page, season, label }) {
     const beat = setInterval(() => { at = (at + 1) % list.length; figure.play(list[at]) }, LOOP)
     return () => clearInterval(beat)
   }, [figure, talking, moods, nod])
+  useEffect(() => { figure?.pause(paused) }, [figure, paused])
+  const ready = Boolean(dressed || plain)
+  useEffect(() => { if (ready) onReady?.() }, [ready])
   // Without WebGL, or with a file missing, she stands still.
-  if (plain) return <img className="setup-vora" data-ready="" src={`companion/${outfit}/poster.webp`} alt={label} />
-  return <canvas ref={canvas} className="setup-vora" role="img" aria-label={label} />
+  return <span ref={host} className="setup-vora" role="img" aria-label={label} data-ready={ready ? '' : undefined}>{plain && <img src={`companion/${plain}/poster.webp`} alt="" />}</span>
 }

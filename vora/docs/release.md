@@ -5,7 +5,7 @@
 ## 分工
 
 - **本机只做开发**：迭代功能、修 bug、跑检查，用[开发版](Knowledge/development/development-playbook.md#vora-agent-开发版)直接从源码运行验证。本机不打包、不上传发布文件。2026-12-09 起本机经代理（Shadowrocket TUN）往 GitHub 上传时，持续约 10 秒以上的连接会被断开，几十 MB 的文件传不上去；在 CI 里打包和上传都在 GitHub 自己的网络里完成。
-- **CI 负责发版**：推送 `v<版本>` tag 触发工作流。检查跑在 macOS runner 上（插件检查要编译运行 macOS 原生组件）；打哪些目标由工作流的打包矩阵决定，2026-12-25 的 0.1.9 起只打 `mac-arm64`（`win-x64` 与 `mac-x64` 在 `package.mjs` 里仍可用，恢复时在矩阵里加回）。矩阵里任何一个任务失败都不会发布。没有打的平台，`update-feed` 上的文件保持原样，已安装的应用停在原来的版本。
+- **CI 负责发版**：推送 `v<版本>` tag 触发工作流。检查跑在 macOS runner 上（插件检查要编译运行 macOS 原生组件）；打哪些目标由工作流的打包矩阵决定，0.1.9～0.1.13 只打 `mac-arm64`，0.1.14 起加回 `win-x64`（测试版）；`mac-x64` 在 `package.mjs` 里仍可用，恢复时在矩阵里加回。矩阵里任何一个任务失败都不会发布。没有打的平台，`update-feed` 上的文件保持原样，已安装的应用停在原来的版本。
 - **少发版**：功能攒够、本机验证过再发。仓库 2026-12-10 起公开，托管 runner 不计额度；之前私有时组织的 Free 套餐额度被 macOS 的 10 倍计时耗尽，发布任务直接被拒，改回私有会重现这个问题。
 - Mac 安装包默认未签名（ad-hoc）。证书配好并打开仓库变量 `VORA_SIGNED_RELEASES` 后，推送 tag 打出的 Mac 包都经过签名和公证，步骤见 [Mac 签名与公证](mac-signing.md)。0.1.8 及以前的 macOS 安装包不能在应用内更新（[KB-278](Knowledge/development/knowledge-base.md#kb-278未签名-macos-构建的应用内更新卡在正在准备重启)）：点「下载更新」会打开该版本的发布页，用户下载新 DMG 覆盖安装，profile 与数据保留。0.1.9 和 0.1.10 也一样，只给「下载安装包」（2026-12-25 用 0.1.9 → 0.1.10 实测）。之后的版本在应用内自动下载和替换，用户从 0.1.10 或更早的版本升级时要再手动装最后一次。
 
@@ -21,9 +21,17 @@ node vora/scripts/update-signing-key.mjs
 
 ## 版本与最低可用版本
 
-`vora/release.json` 只有三个字段：`version`、`minimumVersion` 和 `upstream`（只由上游同步改写）。每次发版都打工作流矩阵里的全部安装包目标，不再区分插件发布和安装包发布。
+`vora/release.json` 只有四个字段：`version`、`minimumVersion`、`onboardingVersion` 和 `upstream`（只由上游同步改写）。每次发版都打工作流矩阵里的全部安装包目标，不再区分插件发布和安装包发布。
 
 `minimumVersion` 是还能继续使用的最旧版本，低于它的安装副本打开后先更新。默认沿用上一版的值；只在后端接口不再兼容、需要立即修补的安全问题或旧版本会损坏数据时提高，并在这一版更新日志的头部写一行 `minimumVersionReason: <原因>`，原因会写进 GitHub 发布说明。`node vora/scripts/release-rules.mjs check` 执行这些规则，CI 的检查任务也先跑它：缺失、格式不对、高于 `version`、低于上一个 `v*` tag 的值，或提高了却没写原因，都会失败并说明原因。
+
+### 让所有用户重走引导
+
+`onboardingVersion` 是最近一次要求所有用户重走新手引导的版本，默认沿用上一版的值，更新的人直接进主界面。
+
+用户要求这一版重走时，把它改成和 `version` 一样。更新后第一次打开，所有人都要重新走完问卷、选模式、接引擎和全屏引导，走完才能继续用；范围和细节见[更新后重走引导](onboarding/README.md#更新后重走引导)。它会打断每一个用户，只有用户明确要求才改，改之前复述影响范围。下一版不用改回来，原样沿用就不会再触发。
+
+`release-rules.mjs check` 只接受上一版的值或这一版的版本号，打开时输出「everybody goes through the first-run pages again」。
 
 ## 发版前先问用户
 
@@ -32,7 +40,8 @@ node vora/scripts/update-signing-key.mjs
 1. **亮点动画录了没有。** 更新卡片顶部要有动画展示这一版的变化（0.1.12、0.1.13 都没有录）。问录哪一个变化，按 [changelog/README.md](../packages/changelog/README.md#亮点动画) 录好再发。
 2. **更新后的引导讲什么。** 更新重启后用新手引导的形式讲一遍这一版的变化，见[更新后的引导](Knowledge/development/independent-client-updates.md#更新后的引导还没做)。功能还没做时，问这一版要不要先把它做出来。
 3. **更新卡片要不要放大。** 用户觉得现在的 320px 太小，尺寸和版式还没定，先出设计稿。做完后删掉这一条。
-4. **旧素材清了没有。** 本机只留当前版本的展示素材，规则见[展示素材只留一份](Knowledge/development/independent-client-updates.md#展示素材只留一份)。
+4. **要不要让所有用户重走新手引导。** 默认不重走；要的话按[上一节](#让所有用户重走引导)改 `onboardingVersion`。
+5. **旧素材清了没有。** 本机只留当前版本的展示素材，规则见[展示素材只留一份](Knowledge/development/independent-client-updates.md#展示素材只留一份)。
 
 ## 1. 前置条件
 
@@ -61,7 +70,7 @@ DSH_RUNTIME_ROOT=$(realpath vora/runtime/node_modules/@deepseek-ai/dsh) npm run 
 
 ## 3. 定版本并推送 tag
 
-改 `vora/release.json` 的 `version`，`minimumVersion` 按上节保持或提高（`upstream` 只由上游同步改写）；先跑 `node vora/scripts/release-rules.mjs check` 确认；按 [changelog/README.md](../packages/changelog/README.md) 新增 `vora/packages/changelog/entries/<版本>.md`。提交、打 tag 并推送；推送是对外动作，先向用户确认，用户明确要求发版时视为已确认：
+改 `vora/release.json` 的 `version`，`minimumVersion` 和 `onboardingVersion` 按上节保持或提高（`upstream` 只由上游同步改写）；先跑 `node vora/scripts/release-rules.mjs check` 确认；按 [changelog/README.md](../packages/changelog/README.md) 新增 `vora/packages/changelog/entries/<版本>.md`。提交、打 tag 并推送；推送是对外动作，先向用户确认，用户明确要求发版时视为已确认：
 
 ```sh
 node vora/scripts/changelog.mjs check
@@ -137,5 +146,5 @@ git status -sb                                                                  
 - **未签名 Mac 版的自动更新还没在普通用户的 Mac 上测过**：开发机的 Gatekeeper 是关的，在它上面 0.1.11 → 0.1.12、0.1.12 → 0.1.13 都更新成功（2026-12-29 核对更新记录）。给团队以外的人用之前，仍要在一台没关 Gatekeeper 的 Mac 上从安装走到更新完成。仓库是公开的，提交前确认没有密钥、本机路径、内部地址和不能公开的参考资料。
 - **发布前没有自动的升级演练**：更新方案要求推进 `update-feed` 前用上一个正式版实际跑一遍「下载、替换、启动、回退」，发布脚本还没做；目前靠第 5 步的人工验收。
 - **清单签名密钥只能有一把**：私钥在仓库密钥 `VORA_UPDATE_SIGNING_KEY` 和生成它的电脑的 `~/.config/vora-agent/update-signing-key.pem`。两处都丢了，已安装的应用就再也收不到更新，只能手动重装。
-- **暂不发 Windows**：0.1.9 是只有 macOS 的 Beta；独立客户端在 Windows 上的 `desktop-test.mjs` 还没通过。2026-12-26 用户定：先关掉 `Vora independent Host` 工作流里的 Windows 任务，免得每次推送都是红的。恢复 `win-x64` 前先在该工作流的矩阵里加回来并让它通过，再在 Windows 真机上验收。
+- **Windows 是测试版**：2026-12-29 用户定，0.1.14 起随 Mac 一起发，先给自己人用。Windows 不能在应用内更新，只给「下载安装包」；安装包未签名，会出现 SmartScreen 提示。`Vora independent Host` 工作流里的 Windows 任务同时加回，它不挡发版；其中的 `desktop-test.mjs` 以前没有通过过，结果以最近一次运行为准。真机上的安装、旧数据搬家和从 0.1.8 升级还没有完整走过。
 - **不发 Intel Mac**：三个目标都在 CI 上打成过（`win-x64` 首次是 2026-12-10 的 0.1.3），但托管的 Intel runner 慢，`mac-x64` 的打包冒烟测试会在 LibreOffice 单次转换的 60 秒上限、或 `prepare:dsh` 处超时，0.1.3 因此卡在草稿。恢复 `mac-x64` 前先解决这个超时。任何目标失败，整个版本都不发布。

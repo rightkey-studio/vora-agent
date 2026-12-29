@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useSeason } from '../appearance/index.jsx'
 import { useGateClear } from '../gate.mjs'
-import { Tour, onScreen } from './Tour.jsx'
+import { Dark, Tour, onScreen } from './Tour.jsx'
 import { tour } from './state.mjs'
 import { COMMON, stepsOf } from './steps.mjs'
 import './tour.css'
@@ -29,7 +29,7 @@ async function modelReady() {
 export function Tours({ mode, lang, preferences, covered, prepare, done }) {
   const { due, fresh, shown, asked } = useSyncExternalStore(tour.subscribe, tour.getSnapshot)
   const clear = useGateClear(), season = useSeason(preferences)?.id
-  const [running, setRunning] = useState(null)
+  const [running, setRunning] = useState(null), [spot, light] = useState(null)
   const answered = useRef(asked), wanted = asked > answered.current
   const start = !running && clear && !covered && (wanted || due(mode))
   useEffect(() => {
@@ -53,6 +53,6 @@ export function Tours({ mode, lang, preferences, covered, prepare, done }) {
     })
     return () => { live = false; clearTimeout(timer) }
   }, [start, mode, asked])
-  if (!running || !shown) return null
-  return <Tour {...{ lang, season }} steps={running.steps} end={() => { tour.end(running.mode); setRunning(null); done(running.mode) }} />
+  const on = running && shown
+  return <>{(start || on) && <Dark {...on ? spot : null} />}{on && <Tour {...{ lang, season, light }} steps={running.steps} end={() => { tour.end(running.mode); setRunning(null); light(null); done(running.mode) }} />}</>
 }

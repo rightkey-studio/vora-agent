@@ -173,7 +173,7 @@ function Rows({ lang, place, go, assets, showAssets }) {
     <nav className="nav-rows" aria-label={t.canvasMode}>
       <span ref={layer} className="vora-highlight" aria-hidden="true" />
       {row('assets', 'assets', { id: 'nav-assets', 'aria-expanded': Boolean(assets), 'aria-controls': 'canvas-assets', onClick: () => showAssets(assets ? null : 'side') })}
-      {row('featured', 'featured', { 'aria-current': place?.kind === 'featured' ? 'page' : undefined, onClick: () => go({ kind: 'featured' }) })}
+      {row('featured', 'featured', { id: 'nav-featured', 'aria-current': place?.kind === 'featured' ? 'page' : undefined, onClick: () => go({ kind: 'featured' }) })}
     </nav>
   </>
 }

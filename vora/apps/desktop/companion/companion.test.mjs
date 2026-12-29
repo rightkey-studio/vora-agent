@@ -106,7 +106,7 @@ function desk(t, platform = 'darwin') {
       this.webContents = Object.assign(new EventEmitter(), { mainFrame: {}, setWindowOpenHandler() {}, send: (_channel, value) => this.sent.push(value), setZoomMode: mode => { this.zoom = { mode } }, setZoomLevel: level => { this.zoom.level = level } })
       windows.push(this)
     }
-    setAlwaysOnTop() {}
+    setAlwaysOnTop(enabled, level) { this.topLevel = enabled ? level : null }
     setVisibleOnAllWorkspaces() { this.everywhere = true }
     setIgnoreMouseEvents(value) { this.through = value }
     setBounds(box) { this.box = { ...box } }
@@ -115,7 +115,7 @@ function desk(t, platform = 'darwin') {
     show() { this.shown = 'active' }
     showInactive() { this.shown = 'inactive' }
     hide() { this.shown = null }
-    moveTop() {}
+    moveTop() { this.raises = (this.raises ?? 0) + 1 }
     isDestroyed() { return this.gone }
     destroy() { this.gone = true }
   }
@@ -179,12 +179,15 @@ for (const platform of ['darwin', 'win32']) test(`her menu opens beside her, cha
   say({ type: 'ready' })
   say({ type: 'over', over: true })
   const [her, menu] = windows
+  assert.equal(her.topLevel, platform === 'win32' ? 'pop-up-menu' : 'floating')
+  assert.equal(menu.topLevel, 'pop-up-menu')
   assert.match(menu.url, /companion-menu\.html$/)
   assert.deepEqual([menu.options.focusable, menu.shown, menu.through], [true, null, true])
   // Asked for before its page is there, it opens as soon as it is.
   say({ type: 'menu' })
   assert.equal(menu.shown, null)
   say({ type: 'ready' }, menu)
+  assert.equal(menu.raises, 1)
   assert.deepEqual([menu.shown, menu.through, menu.box], ['active', false, area])
   const { figure, view, accessory } = menu.sent.at(-1)
   assert.equal(figure.x + area.x + figure.width / 2, her.box.x + her.box.width / 2)
@@ -211,6 +214,7 @@ for (const platform of ['darwin', 'win32']) test(`her menu opens beside her, cha
 
   say({ type: 'menu' })
   assert.equal(windows.length, 2)
+  assert.equal(menu.raises, 2)
   say({ type: 'chat' }, menu)
   assert.equal(did.at(-1), 'chat')
   say({ type: 'menu' })

@@ -236,61 +236,47 @@ export async function checkSettingsClient() {
     await until(() => $('.partner-name'), 'the settings')
     assert.deepEqual($$('.partner-settings nav button').map(element => element.textContent), PAGES)
 
-    // The local Codex is a row of Settings · Model engines (apps/client/account), mounted here in a stand-in for that list's row shell.
-    const { createElement } = require('react')
-    const shell = {
-      SourceRow: ({ name, sub, status, action, children }) => createElement('section', { className: 'src', 'aria-label': name, 'data-tone': status[1] },
-        createElement('span', { className: 'src-sub' }, sub), createElement('span', { className: 'src-status' }, status[0]),
-        action ? createElement('button', { type: 'button', className: 'src-action', onClick: action.run }, action.label) : null, children),
-      Meter: ({ label, usedPercent, note }) => createElement('p', { className: 'src-meter' }, `${label} ${usedPercent}% ${note ?? ''}`),
-      SwitchRow: ({ label, note, checked, onCheckedChange }) => createElement('button', { type: 'button', role: 'switch', 'aria-label': label, 'aria-checked': String(checked), title: note, onClick: () => onCheckedChange(!checked) }),
-    }
-    const sourceHost = document.createElement('div')
-    document.body.append(sourceHost)
-    const { createRoot: sourceMount } = require('react-dom/client')
-    const { CodexSource } = await import('../packages/partners/ui/codex-source.js')
-    const sourceRoot = sourceMount(sourceHost)
-    await act(async () => sourceRoot.render(createElement(CodexSource, { call, ...shell })))
-    const row = () => sourceHost.querySelector('.src')
-    const status = () => row()?.querySelector('.src-status').textContent
-    const action = () => row().querySelector('.src-action')
-    await until(() => status() === '已连接', 'the Codex row')
-    assert.equal(row().querySelector('.src-sub').textContent, 'ChatGPT Plus，hx@example.invalid')
+    // The local Codex as Settings · Model engines follows it (apps/client/setup/store.mjs), over the real partner RPC.
+    const [{ createSetup }, { rowOf }, { accountText }] = await Promise.all([import('../apps/client/setup/store.mjs'), import('../apps/client/setup/engines.mjs'), import('../packages/partners/ui/codex-source.js')])
+    const reported = []
+    const setup = createSetup({ accountText, account: { subscribe: () => () => {}, getSnapshot: () => ({ status: 'signed-out', catalog: { entries: [] }, attempt: null }), refresh() {}, modelsChanged() {} },
+      request: (operation, payload) => /^partners\/engines(?:\/codex\/|$)/u.test(operation) ? call(operation, payload) : Promise.reject(Error(operation)) })
+    setup.tell(kind => reported.push(kind))
+    const leave = setup.watch()
+    const codex = () => setup.getSnapshot().engines.chatgpt
+    const shown = () => codex() && rowOf('chatgpt', setup.getSnapshot(), 'zh')
+    const focus = () => act(async () => dom.window.dispatchEvent(new dom.window.Event('focus')))
+    await until(() => shown()?.status[0] === '已连接', 'the Codex row')
+    assert.equal(shown().sub, 'ChatGPT Plus，hx@example.invalid')
     // The user's own Codex setup: left out until switched on.
-    const ownConfig = () => row().querySelector('[role="switch"][aria-label="沿用我的 Codex 配置"]')
-    assert.equal(ownConfig().getAttribute('aria-checked'), 'false')
-    await click(ownConfig())
-    await until(() => ownConfig().getAttribute('aria-checked') === 'true', 'the user’s setup kept')
-    assert.equal(engines.codex.ownConfig, true)
-    await click(ownConfig())
-    await until(() => ownConfig().getAttribute('aria-checked') === 'false', 'left out again')
+    assert.equal(codex().ownConfig, false)
+    await act(() => setup.change('chatgpt', 'own-config', { enabled: true }))
+    assert.deepEqual([codex().ownConfig, engines.codex.ownConfig], [true, true])
+    await act(() => setup.change('chatgpt', 'own-config', { enabled: false }))
+    assert.equal(codex().ownConfig, false, 'left out again')
     // Disconnecting is undone by 恢复使用 and never touches Codex's own sign-in.
-    await click(action())
-    await until(() => status() === '已断开', 'Codex disconnected')
-    assert.equal(engines.codex.state, 'disconnected')
-    await click(action())
-    await until(() => status() === '已连接', 'Codex restored')
+    await act(() => setup.change('chatgpt', 'disconnect'))
+    assert.deepEqual([shown().status[0], shown().action.label, engines.codex.state], ['已断开', '恢复使用', 'disconnected'])
+    await act(() => setup.run('chatgpt', shown().action.task))
+    await until(() => shown().status[0] === '已连接', 'Codex restored')
     // Signed out: the desktop app opens; without one, the login command is copied.
     engines.codex = { ...engines.codex, state: 'signed-out', account: null }
-    await act(async () => dom.window.dispatchEvent(new dom.window.Event('focus')))
-    await until(() => status() === '要重新登录', 'the signed-out row')
-    assert.equal(action().textContent, '打开 ChatGPT')
-    await click(action())
+    await focus()
+    await until(() => shown().status[0] === '要登录', 'the signed-out row')
+    assert.equal(shown().action.label, '打开 ChatGPT')
+    await act(() => setup.run('chatgpt', shown().action.task))
     await until(() => engines.opened === 1, 'the desktop app opened')
     let copied = null
     Object.defineProperty(dom.window.navigator, 'clipboard', { configurable: true, value: { writeText: async text => { copied = text } } })
     engines.codex = { ...engines.codex, program: { ...engines.codex.program, app: null, loginCommand: '/usr/local/bin/codex login' } }
-    await act(async () => dom.window.dispatchEvent(new dom.window.Event('focus')))
-    await until(() => action().textContent === '复制登录命令', 'the CLI sign-in')
-    await click(action())
-    await until(() => action().textContent === '已复制', 'the command copied')
-    assert.equal(copied, '/usr/local/bin/codex login')
+    await focus()
+    await until(() => shown().action.label === '复制登录命令', 'the CLI sign-in')
+    await act(() => setup.run('chatgpt', shown().action.task))
+    assert.deepEqual([copied, reported], ['/usr/local/bin/codex login', ['copied']])
     engines.codex = { state: 'missing', program: null, account: null, partners: [] }
-    await act(async () => dom.window.dispatchEvent(new dom.window.Event('focus')))
-    await until(() => status() === '未安装', 'Codex missing')
-    assert.equal(action().textContent, '下载 ChatGPT')
-    await act(async () => sourceRoot.unmount())
-    sourceHost.remove()
+    await focus()
+    await until(() => shown().action.label === '下载 ChatGPT', 'Codex missing')
+    leave()
     engines.codex = { state: 'connected', program: { path: '/usr/local/bin/codex', app: null, loginCommand: '/usr/local/bin/codex login' }, account: { type: 'chatgpt', email: 'hx@example.invalid', plan: 'plus' }, partners: [] }
 
     // The portrait: every control without visible text names itself, arrow keys only look, and choosing saves.

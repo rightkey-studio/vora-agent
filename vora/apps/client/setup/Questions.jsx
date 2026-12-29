@@ -30,9 +30,9 @@ export function Question({ question, chosen, onChange, lang }) {
   </>
 }
 
-export function Modes({ mode, onChange, lang, t }) {
+export function Modes({ modes = MODES, mode, onChange, lang, t }) {
   return <RadioGroup.Root className="setup-modes" aria-label={t.modes} value={mode} onValueChange={onChange}>
-    {MODES.map(({ id, label, description }, at) => <RadioGroup.Item key={id} value={id} asChild>
+    {modes.map(({ id, label, description }, at) => <RadioGroup.Item key={id} value={id} asChild>
       <Button variant="secondary" className="setup-mode" style={{ '--at': at * 2 }}><Sketch mode={id} words={t.sketch} /><strong>{label[lang]}</strong><span>{description[lang]}</span></Button></RadioGroup.Item>)}
   </RadioGroup.Root>
 }

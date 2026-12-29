@@ -2,17 +2,18 @@
  * 模型引擎: the default model, then the engines, each with its account, quota and models in its own row, then the keys and
  * credits that DeepSeek Harness or Pi runs.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Meter, VoraRow } from 'vora-account:models'
-import { CodexSource } from 'vora-account:codex'
-import { AntigravitySource, OpencodeSource, PiSource } from 'vora-account:programs'
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { VoraRow } from 'vora-account:models'
 import { modelSession as account, session } from '../account/index.jsx'
 import { Button, Dialog, Input, Select } from '../../../packages/ui/index.jsx'
-import { SettingAlert, SettingGroup, SettingItem, SettingRow, Switch, TextField } from '../../../packages/ui/settings.jsx'
+import { SettingAlert, SettingGroup, SettingItem, SettingRow, TextField } from '../../../packages/ui/settings.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { ModelLogo } from '../../../packages/partners/ui/icons.js'
-import { HarnessRow } from './HarnessRow.jsx'
-import { ModelList, ModelSources, engineRow } from './ModelList.jsx'
+import { ENGINES, isReading, isStuck } from '../setup/engines.mjs'
+import { labels as setupLabels } from '../setup/labels.mjs'
+import { engineSetup as setup } from '../setup/session.mjs'
+import { EngineRows } from './EngineRows.jsx'
+import { ModelList, ModelSources } from './ModelList.jsx'
 import './models.css'
 
 const labels = {
@@ -30,7 +31,7 @@ const labels = {
     active: '它是当前的默认模型来源，请先选择其他默认模型',
     addTitle: '添加提供商', name: '名称', nameHint: '小写字母开头，可用数字和短横线', url: '服务地址', api: 'API 协议', models: '模型', modelsHint: '多个模型用逗号分隔',
     nameInvalid: '请用小写字母开头，只含小写字母、数字和短横线，最多 48 个字符', nameTaken: '已有同名的提供商', urlInvalid: '请输入 https 开头的完整地址，不带参数', required: '不能为空', duplicate: '模型不能重复',
-    error: '操作失败，请重试', invalid: '填写的内容未通过检查，请核对后重试', conflict: '配置已在别处更改，请重新读取', engine: '操作失败，请重试',
+    error: '操作失败，请重试', invalid: '填写的内容未通过检查，请核对后重试', conflict: '配置已在别处更改，请重新读取',
   },
   en: {
     model: 'Default model', modelHint: 'New chats keep the model you last chose, or use this one', modelFrom: name => `New chats keep the model you last chose, or use this one from ${name}`, choose: 'Choose a model', noModel: 'No models available',
@@ -46,12 +47,11 @@ const labels = {
     active: 'It provides the current default model. Choose another default first',
     addTitle: 'Add provider', name: 'Name', nameHint: 'Starts with a lowercase letter. Digits and hyphens are allowed', url: 'Service URL', api: 'API protocol', models: 'Models', modelsHint: 'Separate several models with commas',
     nameInvalid: 'Start with a lowercase letter and use only lowercase letters, digits and hyphens, up to 48 characters', nameTaken: 'A provider with this name exists', urlInvalid: 'Enter a full https address without parameters', required: 'Required', duplicate: 'Models must be different',
-    error: 'Something went wrong. Try again', invalid: 'Some values were rejected. Check them and try again', conflict: 'Settings changed elsewhere. Reload them', engine: 'Something went wrong. Try again',
+    error: 'Something went wrong. Try again', invalid: 'Some values were rejected. Check them and try again', conflict: 'Settings changed elsewhere. Reload them',
   },
 }
 const request = (operation, payload) => window.vora.request(operation, payload)
 const builtin = 'deepseek-official'
-const programOf = operation => /^partners\/engines\/(antigravity|opencode|pi)(?:\/|$)/u.exec(operation)?.[1]
 const protocols = [
   { value: 'openai-completions', label: 'OpenAI Chat Completions' },
   { value: 'openai-responses', label: 'OpenAI Responses' },
@@ -65,35 +65,6 @@ const isEndpoint = value => {
 }
 
 const modelKey = ({ engine, provider, model }) => JSON.stringify([engine, provider, model])
-
-/**
- * The default model as the Host resolves it: every listed model, the user's choice and the one new tasks take.
- * @param {string | null} version Changes whenever a source on this page may have gained or lost its models.
- */
-function useDefaultModel(version) {
-  const [state, setState] = useState({ view: null, failed: false })
-  const latest = useRef(0)
-  const load = useCallback(async () => {
-    const id = ++latest.current
-    try {
-      const view = await request('preferences/default-model', {})
-      if (id === latest.current) setState({ view, failed: false })
-    } catch {
-      // The Host may be restarting or a source not answering; the row says so and the next focus reads again.
-      if (id === latest.current) setState(({ view }) => ({ view, failed: true }))
-    }
-  }, [])
-  useEffect(() => { if (version !== null) void load() }, [version, load])
-  useEffect(() => {
-    window.addEventListener('focus', load)
-    return () => { latest.current++; window.removeEventListener('focus', load) }
-  }, [load])
-  const star = useCallback(async (route, favorite) => {
-    const { favorites } = await request('partners/model/favorite', { ...route, favorite })
-    setState(state => ({ ...state, view: state.view && { ...state.view, favorites } }))
-  }, [])
-  return { ...state, load, star }
-}
 
 /** @param {object} props `view` and `failed` come from `preferences/default-model`, `entries` are the user's keys. `words` replaces sentences that point to this page. */
 export function DefaultModel({ lang, view, failed, entries, busy, save, words }) {
@@ -119,6 +90,14 @@ export function DefaultModel({ lang, view, failed, entries, busy, save, words })
         if (!shown || choice !== modelKey(shown)) void save('model/select', { engine, provider, model })
       }} />
   </SettingRow>
+}
+
+/** The default model of the settings. It says that the models are being read instead of asking for an engine that is already there; a choice of the user's stays in view meanwhile. */
+function TopModel({ engines: view, ...props }) {
+  const { modelHint, modelFailed } = setupLabels[props.lang].model, { defaults, failed } = view
+  const looking = ENGINES.some(([id]) => !view.engines[id]) && !defaults?.current || isReading(view)
+  if (looking && !defaults?.chosen) return <DefaultModel {...props} view={null} words={{ modelHint }} />
+  return isStuck(view) ? <DefaultModel {...props} view={defaults} failed words={{ modelFailed }} /> : <DefaultModel {...props} view={defaults} failed={failed} />
 }
 
 const engineOf = entry => entry.engine ?? 'dsh'
@@ -193,14 +172,6 @@ function AddProvider({ t, catalog, busy, error, save, close }) {
   </Dialog>
 }
 
-const SwitchRow = ({ label, note, checked, busy, onCheckedChange }) => <SettingRow label={label} hint={note}>
-  <Switch label={label} checked={checked} busy={busy} onChange={onCheckedChange} />
-</SettingRow>
-const ActionRow = ({ label, note, action }) => <SettingRow label={label} hint={note}><Button busy={action.busy} onClick={action.run}>{action.label}</Button></SettingRow>
-const parts = { Meter, SwitchRow, ActionRow }
-// The page components of the other engines, each in the same row shell with its own quota and models.
-const [ChatGPTRow, AntigravityRow, OpencodeRow, PiRow] = ['codex', 'antigravity', 'opencode', 'pi'].map(engineRow)
-
 /** @param {object} props Shared locale and notifications; `onPluginsChange` lets the shell read its pages again. Credential writes are the Host's. */
 export function Models({ lang, notify, onPluginsChange }) {
   const t = labels[lang]
@@ -211,39 +182,18 @@ export function Models({ lang, notify, onPluginsChange }) {
   const busy = saving || !!attempt
   // Sign-in polling repeats the same catalog; only a change of what can run asks the engines again.
   const version = catalog && !catalog.waiting ? JSON.stringify([catalog.revision, catalog.configured, catalog.status, catalog.chosen, catalog.entries.map(entry => entry.engine)]) : null
-  const { view: defaults, failed, load: reloadDefaults, star } = useDefaultModel(version)
+  const engines = useSyncExternalStore(setup.subscribe, setup.getSnapshot), { defaults } = engines
+  // The engines, the account and the keys are read and followed as long as the page is open; it opens with what was known last.
+  useEffect(() => setup.watch(), [])
+  useEffect(() => { if (version !== null) void setup.readDefaults() }, [version])
   async function save(method, payload) {
     setSaving(true)
     account.clearError()
     try { return Boolean(await account.update(method, payload)) }
     finally { setSaving(false) }
   }
-  // Nothing else on the page refreshes the account's grant and the key catalog on opening.
-  useEffect(() => { void account.refresh() }, [])
-  const programs = useRef({})
-  const [pi, setPi] = useState()
-  const call = useCallback(async (operation, payload) => {
-    try {
-      const value = await request(operation, payload)
-      if (operation === 'partners/engines/codex/disconnect' || operation === 'partners/engines/codex/restore') void reloadDefaults()
-      // These programs are also signed in, installed and updated on this page, which their rows learn by asking again.
-      const program = programOf(operation)
-      if (program) {
-        const usable = value.state === 'connected' && JSON.stringify([value.account, value.names, value.ownConfig])
-        if (programs.current[program] !== undefined && programs.current[program] !== usable) void reloadDefaults()
-        programs.current[program] = usable
-        if (program === 'pi') setPi(value.state === 'connected')
-      }
-      return value
-    } catch (failure) {
-      const program = programOf(operation)
-      const reads = operation === 'partners/engines' || operation === 'partners/engines/' + program
-      if (!reads) notify(t.engine)
-      // These rows say it themselves, or keep what they showed.
-      if (reads || program) throw Error(t.engine)
-      return null
-    }
-  }, [notify, t, reloadDefaults])
+  // Unknown until Pi has answered.
+  const pi = engines.engines.pi && engines.engines.pi.state !== 'unread' ? engines.engines.pi.state === 'connected' : undefined
   function remove() {
     const { name } = removing
     setRemoving(null)
@@ -252,19 +202,15 @@ export function Models({ lang, notify, onPluginsChange }) {
   const keys = catalog?.entries ?? []
   const listed = useMemo(() => ({
     lang, busy, sources: defaults?.sources ?? [], favorites: defaults?.favorites ?? [], shown: defaults?.chosen ?? defaults?.current ?? null,
-    choose: route => { void save('model/select', route) }, star: (route, on) => star(route, on).catch(() => notify(t.starFailed)),
-  }), [lang, busy, defaults, star, notify])
+    choose: route => { void save('model/select', route) }, star: (route, on) => setup.star(route, on).catch(() => notify(t.starFailed)),
+  }), [lang, busy, defaults, notify])
   return <ModelSources.Provider value={listed}><div className="model-preferences">
     {error && !adding && <SettingAlert action={<Button size="sm" variant="ghost" disabled={busy} onClick={() => { account.clearError(); account.refresh() }}>{t.retry}</Button>}>
       {message(t, error)}
     </SettingAlert>}
-    {catalog && <DefaultModel {...{ lang, view: defaults, failed, busy, save }} entries={keys} />}
+    {catalog && <TopModel {...{ lang, engines, busy, save }} entries={keys} />}
     <SettingGroup title={t.engines} data-sources="engines">
-      <HarnessRow {...{ lang, notify, busy, onPluginsChange }} keys={keys.filter(entry => engineOf(entry) === 'dsh')} />
-      <OpencodeSource {...parts} SourceRow={OpencodeRow} call={call} />
-      <CodexSource {...parts} SourceRow={ChatGPTRow} call={call} />
-      <AntigravitySource {...parts} SourceRow={AntigravityRow} call={call} />
-      <PiSource {...parts} SourceRow={PiRow} call={call} keys={keys.filter(entry => entry.engine === 'pi').length} />
+      <EngineRows {...{ view: engines, lang, notify, busy, onPluginsChange, keys }} />
     </SettingGroup>
     <SettingGroup title={t.keys} hint={t.keysHint} data-sources="keys"
       action={<Button id="add-provider-open" disabled={!catalog || busy} onClick={() => { account.clearError(); setAdding(true) }}><Icon name="plus" size={16} />{t.add}</Button>}>

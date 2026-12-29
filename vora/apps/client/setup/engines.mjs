@@ -93,16 +93,17 @@ export function rowOf(id, view, lang) {
     return row(closed || t.loginByCommand, state, 'warn', 'copy', t.copyLogin)
   }
   if (state === 'signed-out') return row(failed ?? (closed || t.signedOut[id]), state, id === 'dsh' && !failed ? 'off' : 'warn', 'login')
-  // Pi runs on a Node.js that is the user's own to install or update.
-  if (id === 'pi' && state === 'missing' && !engine.node.ready) {
+  // Native Pi has no Node.js prerequisite.
+  if (id === 'pi' && state === 'missing' && engine.node?.ready === false) {
     const { version } = engine.node
     const { action, ...rest } = row(waiting ? t.afterNode : version ? t.nodeOutdated(version) : t.nodeMissing, waiting ? 'waitingNode' : state, version && !waiting ? 'warn' : 'off', 'node')
     return { ...rest, action: { ...action, url: NODE_DOWNLOAD[lang] } }
   }
-  // Where Vora cannot run the publisher's script (Windows, or a copy it did not install) the user runs the command.
+  // A copy installed outside Vora can require a manual update.
   const copies = engine.installable === false
-  if (state === 'outdated') return row(failed ?? t.outdated(engine.version, engine.minimum), state, 'warn', copies ? 'copy' : 'update', copies ? t.copyUpdate : undefined)
-  return row(failed ?? (closed || (copies ? t.installByCommand : engine.app ? t.missingWithApp : t.missing[id])), 'missing', failed ? 'warn' : 'off',
+  if (state === 'outdated') return row(failed ?? t.outdated(engine.version, engine.minimum), state, 'warn', copies ? 'copy' : 'update', copies ? t.copyUpdate : failed && engine.managed ? t.retry : undefined)
+  const hint = copies ? t.installByCommand : engine.managed ? t.managed[id] : engine.app ? t.missingWithApp : t.missing[id]
+  return row(failed ?? (closed || hint), 'missing', failed ? 'warn' : 'off',
     copies ? 'copy' : 'install', copies ? t.copyInstall : failed ? t.retry : undefined)
 }
 
@@ -132,11 +133,12 @@ export function lineOf({ looking, mode, ...view }, lang) {
 /**
  * The button that goes on into the app. Its words say whether one can begin there, its weight whether now is the moment.
  * @param {object} view The store's state; `looking` is whether the rows are still being gone through.
- * @returns {{ words: 'enter' | 'later', primary: boolean } | null} Null while what it would say is not known yet.
+ * @returns {{ words: 'enter' | 'enterEarly' | 'later', primary: boolean } | null} Null while what it would say is not known yet.
  */
 export function buttonOf({ looking, mode, ...view }) {
   if (looking) return null
   if (isReady(view)) return { words: 'enter', primary: true }
+  if (ENGINES.some(([id]) => view.engines[id]?.managed && isSettingUp(view.engines[id]))) return { words: 'enterEarly', primary: false }
   // A model comes without anything more from the user, or the canvas is where they go: its pictures are made with Vora's own.
   return { words: isSettingUp(view.engines.opencode) || isReading(view) || mode === 'canvas' ? 'enter' : 'later', primary: false }
 }
@@ -160,7 +162,7 @@ export function noticeOf(view, lang) {
     if (waiting === id) return say(id === 'pi' ? n.afterNode : state === 'missing' ? n.afterDownload : n.afterOpen, look, true)
     if (state === 'signed-out' && id !== 'dsh' && !isClosed(id, region)) return say(n.signedOut(name), { ...rowOf(id, view, lang).action, id })
     if (id === 'pi' && state === 'connected') return say(n.piNeedsKey, { label: n.addKey })
-    if (id === 'pi' && state === 'missing' && node.ready && installable) return say(n.nodeReady, { label: t.actions.install, id, task: 'install' })
+    if (id === 'pi' && state === 'missing' && node?.ready && installable) return say(n.nodeReady, { label: t.actions.install, id, task: 'install' })
     return null
   }
   // What brings a model by itself, what the user was at, whatever else goes on, and what only has to be signed in to.

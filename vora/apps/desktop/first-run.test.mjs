@@ -1,19 +1,10 @@
-/** The window of a new installation and the one delivery of its answers. */
+/** The one delivery of the first-run answers. */
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { FIRST_SIZES, createSurvey, grown } from './first-run.mjs'
-
-const area = { x: 0, y: 30, width: 1440, height: 870 }
-
-test('The window grows around its middle, stays on the screen and never shrinks', () => {
-  assert.deepEqual(grown({ x: 240, y: 200, width: 960, height: 456 }, FIRST_SIZES.roomy, area), { x: 200, y: 48, width: 1040, height: 760 })
-  assert.deepEqual(grown({ x: 0, y: 30, width: 960, height: 456 }, FIRST_SIZES.roomy, area), { x: 0, y: 30, width: 1040, height: 760 })
-  assert.deepEqual(grown({ x: 480, y: 444, width: 960, height: 456 }, { width: 1600, height: 900 }, area), { x: 0, y: 30, width: 1440, height: 870 })
-  assert.deepEqual(grown({ x: 100, y: 100, width: 1200, height: 780 }, FIRST_SIZES.roomy, area), { x: 100, y: 100, width: 1200, height: 780 })
-})
+import { createSurvey } from './first-run.mjs'
 
 const answers = { job: ['dev'], want: ['code', 'docs'] }
 function survey(t, options) {

@@ -131,6 +131,9 @@ export async function run({ window, tray, root, report, openLink, bridge, saveSt
     await waitFor("document.querySelector('.setup-stage')?.dataset.page === 'engines'")
     await press(next)
     await waitFor("!document.querySelector('.setup') && !document.querySelector('.vora-stage')")
+    // The tour of the window comes by itself and holds the shortcuts until it is over.
+    await press('.tour-skip')
+    await waitFor("!document.querySelector('.tour')")
   })
   await check('keyboard-reference', async () => {
     await waitFor("!!document.getElementById('draft')")

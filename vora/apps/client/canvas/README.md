@@ -47,7 +47,7 @@ Board.jsx（页面、画布名、询问） -> Flow.jsx（React Flow：拖动、�
 - 复制单张图片时，先写节点名称，再由主进程把图片补进剪贴板，别的应用可以直接粘贴图片。粘贴时先认画布自己的内容，再认文件，最后是文字。
 - 界面自己的状态（工具、菜单、正在改名的节点）放在 [store.mjs](board/store.mjs)，组件只订阅用到的部分。节点内容只在数据、选中和尺寸变化时重画。
 - [near.mjs](board/near.mjs) 只让视野附近的连线进入 React Flow。每一步拖动都会通知所有画出来的连线，1,428 条全画时拖动约 50 帧，这样之后约 80 帧。
-- 画布里不用 `:has()` 判断节点或端口的状态，改成在 `.board-frame` 或组件上打标记，否则拖动的每一步都会重算全部端口的样式（[KB-403](../../../docs/Knowledge/development/knowledge-base.md)）。
+- 画布里不用 `:has()` 判断节点或端口的状态，改成在 `.board-frame` 或组件上打标记，否则拖动的每一步都会重算全部端口的样式（[KB-405](../../../docs/Knowledge/development/knowledge-base.md)）。
 - 连线的端点由端口位置直接推算（`PORT_REACH`），改端口的命中范围时要一起改。
 
 ## 验证

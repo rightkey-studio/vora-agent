@@ -7,12 +7,14 @@ import { JSDOM } from 'jsdom'
 import { checkSource } from '../../../independent/client.mjs'
 
 /** Bundle `jsx` with the update components and run it in a window whose desktop answers with `initial`. */
-async function open(t, jsx, initial, storage = {}) {
+async function open(t, jsx, initial, storage = {}, entries = null) {
   const result = await build({
     stdin: { contents: `
       import React from 'react'
       import { createRoot } from 'react-dom/client'
       import { RequiredBanner, RequiredPage, UpdateCard, UpdateRow, WhatsNew } from './index.jsx'
+      import { tour } from '../tour/state.mjs'
+      window.tour = tour
       const root = createRoot(document.getElementById('root'))
       window.closePage = () => root.unmount()
       root.render(<>${jsx}</>)
@@ -32,7 +34,7 @@ async function open(t, jsx, initial, storage = {}) {
   const requests = []
   window.vora = {
     subscribe: listener => { listeners.push(listener); return () => {} },
-    async request(operation) { requests.push(operation); return operation === 'desktop/update/status' ? initial : null },
+    async request(operation) { requests.push(operation); return operation === 'desktop/update/status' ? initial : operation === 'preferences/changes' ? entries : null },
   }
   const emit = async update => { for (const listener of listeners) listener({ type: 'desktop.update', update }); await delay(20) }
   window.eval(script)
@@ -109,6 +111,15 @@ test('the changelog opens from the card, and the entry read there does not come 
   await page.click('更新日志')
   assert.deepEqual([...page.document.querySelectorAll('.update-whats-new .dshp-log-body li')].map(item => item.textContent), ['画布进了客户端第一点', '画布进了客户端第二点'])
   assert.equal(page.window.localStorage.getItem('vora-agent.whats-new.seen'), '0.1.9')
+})
+
+test('the 更新公告 waits until the tour is through', async t => {
+  const page = await open(t, '<WhatsNew lang="zh" />', base, { 'vora-agent.whats-new.seen': '0.1.8', 'vora.tour.v1': '{"seen":[]}' }, changes)
+  assert.equal(page.document.querySelector('.update-whats-new'), null)
+  page.window.tour.begin()
+  page.window.tour.end('work')
+  await delay(50)
+  assert.match(page.document.querySelector('.update-whats-new').textContent, /画布进了客户端/)
 })
 
 test('the required banner and page say why the update is required while downloading or offline', async t => {

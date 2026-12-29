@@ -11,6 +11,7 @@ import { version as running } from '../../../release.json'
 import { Button, Dialog, Select } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { useGateClear } from '../gate.mjs'
+import { tour } from '../tour/state.mjs'
 import './updates.css'
 
 // The Hub stylesheets define their colour variables on these classes, so every surface here carries one of them.
@@ -364,7 +365,8 @@ function Announcement({ title, entries, t, footer, onClose }) {
  */
 export function WhatsNew({ lang }) {
   const t = labels[lang]
-  const gateClear = useGateClear()
+  // A release may send everybody through the first-run pages and the tour again; they come first.
+  const gateClear = useGateClear(), touring = useSyncExternalStore(tour.subscribe, tour.isAhead)
   const [entries, setEntries] = useState(null)
   useEffect(() => {
     const seen = readStorage(SEEN_KEY)
@@ -379,7 +381,7 @@ export function WhatsNew({ lang }) {
     }, error => console.error('[updates] changelog:', error))
     return () => { live = false }
   }, [])
-  if (!entries || !gateClear) return null
+  if (!entries || !gateClear || touring) return null
   const close = () => {
     writeStorage(SEEN_KEY, running)
     setEntries(null)

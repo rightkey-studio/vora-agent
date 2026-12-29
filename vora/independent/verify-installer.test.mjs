@@ -174,6 +174,10 @@ function createSyntheticApp(t, { target = 'mac-arm64', useAsar = false, extraApp
     'packages/app-skill-map/scan-worker.js': 'export const ok = true\n',
     'packages/migration/index.mjs': 'export const ok = true\n',
     ...speech,
+    ...(mac ? {} : {
+      'node_modules/sherpa-onnx-win-x64/sherpa-onnx-c-api.dll': 'native',
+      'node_modules/sherpa-onnx-win-x64/onnxruntime.dll': 'native',
+    }),
     'apps/host/protocol.json': JSON.stringify({
       version: 1,
       engine: release.upstream.commit,
@@ -268,7 +272,7 @@ test('builder-config.mjs builds macOS & Windows configs and checksum manifests',
   assert.equal(verifyChecksumFiles(dir), 2)
 })
 
-test('verifyInstaller accepts valid unpacked macOS .app, packed ASAR .app, and Windows win-unpacked', t => {
+test('verifyInstaller accepts valid unpacked macOS .app and packed ASAR .app', t => {
   const macDir = createSyntheticApp(t, { target: 'mac-arm64', useAsar: false })
   const res1 = verifyInstaller(macDir.appRoot)
   assert.equal(res1.ok, true)
@@ -280,12 +284,19 @@ test('verifyInstaller accepts valid unpacked macOS .app, packed ASAR .app, and W
   const res2 = verifyInstaller(macAsar.appRoot)
   assert.equal(res2.ok, true)
   assert.equal(res2.appMode, 'asar')
+})
 
+test('verifyInstaller checks the Windows recognizer DLL outside the ASAR', t => {
   const winAsar = createSyntheticApp(t, { target: 'win-x64', useAsar: true })
-  const res3 = verifyInstaller(winAsar.appRoot)
-  assert.equal(res3.ok, true)
-  assert.equal(res3.kind, 'win-dir')
-  assert.equal(res3.target, 'win-x64')
+  const result = verifyInstaller(winAsar.appRoot)
+  assert.equal(result.ok, true)
+  assert.equal(result.kind, 'win-dir')
+  assert.equal(result.target, 'win-x64')
+  const dll = join(winAsar.resourcesDir, 'app.asar.unpacked', 'node_modules', 'sherpa-onnx-win-x64', 'sherpa-onnx-c-api.dll')
+  writeFile(dll, '')
+  assert.throws(() => verifyInstaller(winAsar.appRoot), /Empty speech binary: .*sherpa-onnx-c-api\.dll/)
+  writeFile(dll, 'espeak-ng')
+  assert.throws(() => verifyInstaller(winAsar.appRoot), /GPL-3\.0 code .*sherpa-onnx-c-api\.dll/)
 })
 
 test('verifyInstaller rejects official UI leaks in unpacked app/ and packed app.asar', t => {
@@ -455,7 +466,15 @@ test('verifyInstaller validates artifacts directory with the update manifest, ni
 
 test('the speech recognizer and the speech program are packed for their platform, outside the archive', () => {
   const files = (native, unpacked = true, program = 'speech.exe') => new Map(['packages/speech/worker.mjs', `packages/speech/bin/${program}`, 'node_modules/sherpa-onnx-node/package.json', ...native.flatMap(name => [`node_modules/${name}/package.json`, `node_modules/${name}/sherpa-onnx.node`])].map(name => [name, { unpacked, read: () => Buffer.from('native') }]))
-  verifySpeechEngine(files(['sherpa-onnx-win-x64']), 'asar', 'win-x64')
+  const windows = files(['sherpa-onnx-win-x64'])
+  const dll = 'node_modules/sherpa-onnx-win-x64/sherpa-onnx-c-api.dll'
+  assert.throws(() => verifySpeechEngine(windows, 'asar', 'win-x64'), /Missing speech file: .*sherpa-onnx-c-api\.dll/)
+  windows.set(dll, { unpacked: true, read: () => Buffer.from('native') })
+  assert.throws(() => verifySpeechEngine(windows, 'asar', 'win-x64'), /Missing speech file: .*onnxruntime\.dll/)
+  windows.set('node_modules/sherpa-onnx-win-x64/onnxruntime.dll', { unpacked: true, read: () => Buffer.from('native') })
+  verifySpeechEngine(windows, 'asar', 'win-x64')
+  windows.set('node_modules/sherpa-onnx-win-x64/onnxruntime.dll', { unpacked: true, read: () => Buffer.alloc(0) })
+  assert.throws(() => verifySpeechEngine(windows, 'asar', 'win-x64'), /Empty speech binary: .*onnxruntime\.dll/)
   assert.throws(() => verifySpeechEngine(files(['sherpa-onnx-win-x64'], false), 'asar', 'win-x64'), /cannot be loaded/)
   assert.throws(() => verifySpeechEngine(files(['sherpa-onnx-darwin-arm64']), 'dir', 'mac-x64'), /Missing speech file: node_modules\/sherpa-onnx-darwin-x64/)
   assert.throws(() => verifySpeechEngine(files(['sherpa-onnx-darwin-arm64', 'sherpa-onnx-darwin-x64'], true, 'speech'), 'dir', 'mac-arm64'), /foreign package/)

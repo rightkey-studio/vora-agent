@@ -80,6 +80,14 @@ node vora/independent/task-visual.mjs RUNTIME vora/output/m4
 
 最后一条命令需要仓库根目录的 Playwright 依赖和无头 Chromium。可以通过 VORA_CHROMIUM 指定可执行文件。它使用真实 Host、固定模型和浏览器内的桌面接口替身。窗口权限与原生浏览器隔离使用 desktop-test.mjs 验证。
 
+### Windows 打包与校验
+
+Windows x64 本地验收使用 Visual Studio 2022 的「使用 C++ 的桌面开发」工作负载、Windows SDK 和 PATH 中的 CMake（实测 3.31.10）。先准备本页的构建依赖和仓库 Electron。首次打包会从 GitHub 拉取固定提交的 sherpa-onnx、CMake 依赖、speech.cpp 和 NSIS 工具。缺少生成器时确认已安装 VS 2022 的 x64 编译器，下载失败时检查代理和网络后重试。
+
+在仓库根目录运行 `node vora/scripts/package.mjs win-x64 --electron-dist apps/desktop/node_modules/electron/dist`。已有与当前上游提交一致的运行时可追加 `--runtime vora/.build/independent/win-x64/runtime`。关闭正在使用构建目录的程序，使用 `--output` 指定全新的专用产物目录，打包会清空该目录。程序会重新复制 npm 包，替换旧识别库，加载原生插件并校验 `win-unpacked`。命中 `cached recognizer contains espeak-ng` 时移走 `vora/.build/speech/` 内对应版本的 `*-no-tts-win32-x64-sherpa-onnx-c-api.dll` 后重建。
+
+用 `node vora/independent/verify-installer.mjs 产物目录` 复核更新清单和校验和。另用 7-Zip 将 NSIS 安装程序中的应用解压到空目录，在含 `Vora Agent.exe` 的目录上运行同一校验命令。解包校验不覆盖安装向导、签名信任或卸载。
+
 ### Windows 本机交接
 
 在 Windows x64 上检出 `codex/vora-independent-client`。记录 `git rev-parse HEAD`。按本页的原生构建步骤准备空目录 ENGINE、RUNTIME 和 WINDOW。把构建目标改为 `win-x64`。依照[双平台工作流](../../.github/workflows/vora-independent-host.yml)运行离线测试和桌面自检。

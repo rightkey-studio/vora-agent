@@ -32,7 +32,7 @@ import { addUsage } from '../engine/program-translator.js'
 import { createStdioTransport } from '../engine/stdio-transport.js'
 import { clockText, partnerInstructions } from '../engine/turn-input.js'
 import { readOwnedText, writeTextAtomic } from '../partners/files.js'
-import { PI_MINIMUM_VERSION, piEnv, piVersion } from './cli.js'
+import { PI_MINIMUM_VERSION, piEnv, piExecutable, piVersion } from './cli.js'
 import { PiClient } from './client.js'
 import { piContext } from './context.js'
 import { PiTranslator, classifyPiError, describeCall, isPartnerTool } from './translator.js'
@@ -460,10 +460,10 @@ export class PiEngine extends ProgramEngine {
    */
   async launch({ args, cwd, setup, onEvent, onExit = () => {}, onClient = () => {} }) {
     const providers = (await this.keys()).map(providerOf)
-    const env = await piEnv({ env: this.env, dataDir: this.dataDir, binaryPath: this.binaryPath, setup: { providers, ...setup } })
+    const env = await piEnv({ env: this.env, dataDir: this.dataDir, binaryPath: this.binaryPath, args: this.args, setup: { providers, ...setup } })
     const client = new PiClient({
       createTransport: () => createStdioTransport({
-        binaryPath: this.binaryPath, cwd,
+        binaryPath: piExecutable(this.binaryPath, this.args, env), cwd,
         args: [...this.args, ...ISOLATED, ...(setup.mcp ? ['-e', 'builtin:mcp'] : []), '-e', this.bridgePath, ...args],
         env,
       }),

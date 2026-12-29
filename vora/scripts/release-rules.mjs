@@ -1,9 +1,11 @@
 /**
  * vora/release.json, the version a release ships, and its rules (vora/docs/release.md).
  *
- * release.json holds `version`, `minimumVersion` (the oldest version that may keep running) and `upstream`.
+ * release.json holds `version`, `minimumVersion` (the oldest version that may keep running), `onboardingVersion` (the
+ * last version that sent everybody through the first-run pages again) and `upstream`.
  * Every release builds every installer and whole-app update package. `minimumVersion` never moves backwards
  * from the previous release's, and raising it needs `minimumVersionReason` in this version's changelog entry.
+ * `onboardingVersion` keeps the previous release's value, or takes this version to send everybody through again.
  *
  * Usage: node vora/scripts/release-rules.mjs check
  */
@@ -17,24 +19,26 @@ import { parseEntry } from '../packages/changelog/index.mjs'
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const VERSION = /^\d+\.\d+\.\d+$/u
-const FIELDS = new Set(['version', 'minimumVersion', 'upstream'])
+const FIELDS = new Set(['version', 'minimumVersion', 'onboardingVersion', 'upstream'])
 
 /**
  * A release.json document, checked on its own.
  * @param {unknown} release Parsed release.json.
- * @returns {{ version: string, minimumVersion: string, upstream: { tag: string, commit: string } }}
+ * @returns {{ version: string, minimumVersion: string, onboardingVersion: string, upstream: { tag: string, commit: string } }}
  */
 export function parseRelease(release) {
   if (release === null || typeof release !== 'object' || Array.isArray(release)) throw Error('release.json: not a JSON object')
   const extra = Object.keys(release).filter(key => !FIELDS.has(key))
-  if (extra.length > 0) throw Error(`release.json: unknown fields ${extra.join(', ')}; it holds only version, minimumVersion and upstream`)
-  const { version, minimumVersion, upstream } = release
+  if (extra.length > 0) throw Error(`release.json: unknown fields ${extra.join(', ')}; it holds only version, minimumVersion, onboardingVersion and upstream`)
+  const { version, minimumVersion, onboardingVersion, upstream } = release
   if (!VERSION.test(version ?? '')) throw Error('release.json: version must be x.y.z')
   if (minimumVersion === undefined) throw Error('release.json: minimumVersion is missing; keep the previous release\'s value unless old versions must stop')
   if (!VERSION.test(minimumVersion)) throw Error('release.json: minimumVersion must be x.y.z')
   if (compareVersions(minimumVersion, version) > 0) throw Error(`release.json: minimumVersion ${minimumVersion} is newer than version ${version}`)
+  if (!VERSION.test(onboardingVersion ?? '')) throw Error('release.json: onboardingVersion must be x.y.z; keep the previous release\'s value unless everybody is to go through the first-run pages again')
+  if (compareVersions(onboardingVersion, version) > 0) throw Error(`release.json: onboardingVersion ${onboardingVersion} is newer than version ${version}`)
   if (typeof upstream?.tag !== 'string' || typeof upstream?.commit !== 'string') throw Error('release.json: upstream needs tag and commit')
-  return { version, minimumVersion, upstream }
+  return { version, minimumVersion, onboardingVersion, upstream }
 }
 
 /** vora/release.json, checked on its own (see parseRelease). */
@@ -58,14 +62,24 @@ export function checkMinimumVersion(release, { previous, reason }) {
   }
 }
 
+/**
+ * Check `onboardingVersion` against the previous release's: the same, or this version. Another one would send through again
+ * only whoever comes from a version before it.
+ * @param {{ version: string, onboardingVersion: string }} release This release.
+ * @param {string | undefined} previous The previous release's, undefined when it has none.
+ */
+export function checkOnboardingVersion(release, previous) {
+  if (previous === undefined || [previous, release.version].includes(release.onboardingVersion)) return
+  throw Error(`release.json: onboardingVersion ${release.onboardingVersion} must stay ${previous}, or be ${release.version} to send everybody through the first-run pages again`)
+}
+
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
 
-/** The `minimumVersion` of the latest `v*` tag below `version`, or undefined when there is none or it predates the field. */
-function previousMinimum(version) {
+/** release.json at the latest `v*` tag below `version`, or {} when there is none; it may predate a field. */
+function previousRelease(version) {
   const tags = git('tag', '--list', 'v*').split('\n').map(tag => tag.slice(1)).filter(tag => VERSION.test(tag) && compareVersions(tag, version) < 0)
   const previous = tags.sort(compareVersions).at(-1)
-  if (previous === undefined) return undefined
-  return JSON.parse(git('show', `v${previous}:vora/release.json`)).minimumVersion
+  return previous === undefined ? {} : JSON.parse(git('show', `v${previous}:vora/release.json`))
 }
 
 /** This release's minimumVersion reason, read from its changelog entry. */
@@ -82,12 +96,14 @@ export function checkedRelease() {
   const release = productRelease()
   if (!PRODUCT_UPDATE_PUBLIC_KEY) throw Error('brand.mjs: PRODUCT_UPDATE_PUBLIC_KEY is empty, so this version could never update itself; run node vora/scripts/update-signing-key.mjs')
   const reason = releaseReason(release.version)
-  checkMinimumVersion(release, { previous: previousMinimum(release.version), reason })
+  const previous = previousRelease(release.version)
+  checkMinimumVersion(release, { previous: previous.minimumVersion, reason })
+  checkOnboardingVersion(release, previous.onboardingVersion)
   return { ...release, minimumVersionReason: reason }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv[2] !== 'check') throw Error('usage: node vora/scripts/release-rules.mjs check')
-  const { version, minimumVersion } = checkedRelease()
-  console.log(`release.json: ${version}, minimumVersion ${minimumVersion}`)
+  const { version, minimumVersion, onboardingVersion } = checkedRelease()
+  console.log(`release.json: ${version}, minimumVersion ${minimumVersion}, ${onboardingVersion === version ? 'everybody goes through the first-run pages again' : 'first-run pages for new installations only'}`)
 }

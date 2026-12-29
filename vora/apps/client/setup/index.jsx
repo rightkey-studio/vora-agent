@@ -1,15 +1,16 @@
 /**
- * What a new installation opens on (docs/onboarding): Vora asks four questions, suggests a mode, and connects an engine.
+ * What a new installation opens on, and every other one when a release asks for it (docs/onboarding): Vora asks four questions, suggests a mode, and connects an engine.
  * Who starts on the canvas signs in in between, on the login stage.
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { Button, Menu, Tooltip, useToast } from '../../../packages/ui/index.jsx'
+import { still } from '../../../packages/ui/motion.mjs'
 import { session } from '../account/index.jsx'
 import { useSeason } from '../appearance/index.jsx'
 import { SETUP_ATTRIBUTE, useAdmitted } from '../gate.mjs'
-import { Bubble, Leaf, useWriting } from './Bubble.jsx'
+import { Bubble, Leaf } from './Bubble.jsx'
 import { useEngines } from './Engines.jsx'
 import { LANGUAGES } from '../languages.mjs'
 import { keepWant } from '../talk/first.jsx'
@@ -20,9 +21,12 @@ import { Modes, Question } from './Questions.jsx'
 import { engineSetup } from './session.mjs'
 import { MODES, QUESTIONS, START, VERSION, lineOf, moodsOf, recommend } from './survey.mjs'
 import { Vora } from './Vora.jsx'
+import { Warm, whenDrawn } from './Warm.jsx'
 import './setup.css'
 
 const LEAVE = 240
+/** The pages stay this long at most while the app is drawn under them. */
+const BEHIND = 1200
 const PAGES = ['welcome', ...QUESTIONS.keys(), 'choose', 'engines']
 
 /** `begin` tells which mode was chosen, `leave` that the user goes on into the app. */
@@ -31,7 +35,7 @@ function Pages({ lang, mode, season, engines: connecting, begin, leave }) {
   const [answers, setAnswers] = useState({}), [picked, setPicked] = useState(null), [nods, setNods] = useState(0)
   const question = QUESTIONS[page], place = PAGES.indexOf(page), chosen = picked ?? recommend(answers).mode
   const engines = useEngines({ active: connecting, lang, mode })
-  const words = useWriting(connecting ? engines.line : lineOf(page, answers, lang), lang)
+  const [talking, setTalking] = useState(false), [warming, setWarming] = useState(false), [there, setThere] = useState(false)
   // Pages turn forwards or back, by their order.
   const turned = useRef({ place, way: 1 })
   if (turned.current.place !== place) turned.current = { place, way: place > turned.current.place ? 1 : -1 }
@@ -46,7 +50,7 @@ function Pages({ lang, mode, season, engines: connecting, begin, leave }) {
       {question ? <>{t.next}<Icon name="chevronRight" size={16} /></> : chosen ? t.enterMode(MODES.find(({ id }) => id === chosen).label[lang]) : t.enterAny}</Button></Tooltip>
   return <div className="setup-stage" data-page={page} style={{ '--way': turned.current.way }}>
     <section className="setup-left">
-      <Bubble {...words} page={page}>{page === 'welcome' && <Button variant="primary" onClick={() => setPage(0)}>{START[lang]}</Button>}</Bubble>
+      <Bubble line={connecting ? engines.line : lineOf(page, answers, lang)} lang={lang} page={page} onWriting={setTalking}>{page === 'welcome' && <Button variant="primary" onClick={() => setPage(0)}>{START[lang]}</Button>}</Bubble>
       {page !== 'welcome' && <>
         <div className="setup-act"><Leaf key={page} className="setup-page">
           {question ? <Question question={question} chosen={answers[question.id] ?? []} onChange={answer} lang={lang} /> : page === 'choose' ? <Modes mode={chosen} onChange={setPicked} lang={lang} t={t} /> : engines.list}
@@ -58,7 +62,8 @@ function Pages({ lang, mode, season, engines: connecting, begin, leave }) {
         </footer>
       </>}
     </section>
-    <aside className="setup-right"><Vora label={t.vora} talking={words.writing} moods={connecting ? engines.moods : moodsOf(page)} nod={nods + engines.pleased} page={page} season={season} /></aside>
+    <aside className="setup-right"><Vora label={t.vora} talking={talking} paused={warming} moods={connecting ? engines.moods : moodsOf(page)} nod={nods + engines.pleased} page={page} season={season} onReady={() => setThere(true)} /></aside>
+    <Warm lang={lang} mode={mode} begins={there} rests={!talking && (!connecting || Boolean(engines.button))} onDraw={setWarming} />
   </div>
 }
 
@@ -71,8 +76,6 @@ function LanguageMenu({ lang, onLang }) {
     items={LANGUAGES.map(({ value, label }) => ({ id: 'setup-language-' + value, label, checked: value === lang, onSelect: () => onLang(value) }))} />
 }
 
-const SIZES = { open: 'small', login: 'roomy', engines: 'roomy', done: 'normal' }
-
 /**
  * @param {object} props
  * @param {ReturnType<typeof beginSetup>} props.start How far this installation has come.
@@ -81,7 +84,7 @@ const SIZES = { open: 'small', login: 'roomy', engines: 'roomy', done: 'normal' 
  * @param {(lang: 'zh' | 'en') => void} props.onLang Changes the language of the whole app.
  */
 export function Setup({ start, lang, desk, preferences, onLang }) {
-  const [step, setStep] = useState(start), [closing, setClosing] = useState(false)
+  const [step, setStep] = useState(start), [closing, setClosing] = useState(false), [behind, setBehind] = useState(false), left = useRef(false)
   const admitted = useAdmitted(), season = useSeason(preferences)?.id, open = step !== 'done'
   const go = next => { keepStep(next); setStep(next) }
   // The pages stay under the login stage while it comes up; what follows it begins only once it has gone.
@@ -90,7 +93,6 @@ export function Setup({ start, lang, desk, preferences, onLang }) {
   // Here because this stands as long as the app: the steps go on in the chats.
   const notify = useToast()
   useEffect(() => engineSetup.tell(kind => notify(labels[lang][kind])), [lang, notify])
-  useEffect(() => { window.vora.request('desktop/window/size', { size: SIZES[step] }).catch(error => console.error('[setup] window:', error)) }, [step])
   useLayoutEffect(() => {
     if (!open) return
     const root = document.documentElement, shell = document.querySelector('.app-shell')
@@ -129,14 +131,20 @@ export function Setup({ start, lang, desk, preferences, onLang }) {
     if (mode === 'canvas' && session.getSnapshot().session?.status !== 'signed-in') { session.requestFor('canvas'); go('login') }
     else { void session.skip(); go('engines') }
   }
-  function leave() {
+  async function leave() {
+    if (left.current) return
+    left.current = true
+    // The canvas was not there to be opened when the mode was chosen, and whoever used the app before may have left it in the other mode.
+    change(desk.mode)
+    // The app is drawn under the pages before they fade: the fade itself is not to stop.
+    setBehind(true)
+    if (!still()) await new Promise(resolve => whenDrawn(resolve, BEHIND))
     setClosing(true)
+    setBehind(false)
     tour.arm()
     go('done')
-    // Its page was not there to be opened when the mode was chosen.
-    if (desk.mode === 'canvas') change('canvas')
   }
-  return createPortal(<div className="setup" lang={lang} data-closing={closing || undefined} {...closing ? { inert: '' } : { role: 'dialog', 'aria-modal': 'true', 'aria-label': labels[lang].title }}>
+  return createPortal(<div className="setup" lang={lang} data-closing={closing || undefined} data-behind={behind || undefined} {...closing ? { inert: '' } : { role: 'dialog', 'aria-modal': 'true', 'aria-label': labels[lang].title }}>
     {shown && <Pages {...{ lang, season, begin, leave }} mode={desk.mode} engines={step === 'engines' || step === 'done'} />}
     <LanguageMenu {...{ lang, onLang }} />
   </div>, document.body)

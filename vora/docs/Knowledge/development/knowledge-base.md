@@ -3482,7 +3482,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 
 ## KB-360：设置里的一行只能给当前状态生成文案
 
-- 适用范围为“模型供应商”里的本机应用各行（`packages/partners/ui/program-source.js`）。
+- 适用范围为“模型供应商”里的本机应用各行（`apps/client/setup/engines.mjs` 的 `rowOf` 和 `apps/client/models/EngineRows.jsx`）。
 - 症状：有一个引擎还没安装时，打开“模型供应商”整页崩溃，报 `Cannot read properties of undefined`。
 - 根因：文案写成“状态 → 文字”的对象，每次渲染会把所有状态的文字都算一遍，而 Host 只返回当前状态才有的字段。只用“已连接”的数据测页面时发现不了。
 - 规则：对象里放函数，只调用当前状态那一个；新增状态或字段时，用只带该状态字段的数据测一遍每一行。
@@ -3758,9 +3758,9 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 没有人说话的片段，SenseVoice 会输出 `그.` 之类的字，要过滤。
 - 模型文件内容损坏时，sherpa-onnx 在加载时抛出 C++ 异常，整个进程以 SIGABRT 退出，JS 里接不到错误（2026-12-28 用全零文件实测）。所以识别放在单独的进程里，文件要大小和 SHA-256 都对才改成正式名字。
 - 不是流式的模型也能边说边出字：只重识别还没定下来的一段，段落太长时在安静处切开。
-- speech.cpp 0.20.3（2026-12-28，macOS arm64 实测）：`speech worker <模型>` 用一行一个 JSON 收发，协议版本 4，输出 24 kHz；mac 的 `speech` 不依赖同包的 dylib，单独一个文件就能跑；Windows 包要带上全部 dll（未在 Windows 上运行）；没有 Intel Mac 版。
-- 预编译的原生库可能带着包许可证没写的组件：`sherpa-onnx-node` 标的是 Apache-2.0，文件里却有 GPL-3.0 的 espeak-ng。登记第三方代码时要看编译选项和二进制内容，不能只看包的许可证。安装包里换成了 `independent/speech-library.mjs` 编译的版本：关掉 `SHERPA_ONNX_ENABLE_TTS` 后仍导出 Node 插件要的全部名字，所以只换 `libsherpa-onnx-c-api.dylib` 一个文件。搜二进制要用 `espeak-ng`，只搜 `espeak` 会误中 `OfflineSpeaker`。
-- 回归验证：`node --test packages/speech/speech.test.mjs`、`apps/host/voice/model.test.mjs`、`apps/client/conversation/dictation.test.mjs`。Intel Mac 和 Windows 未验证。
+- speech.cpp 0.20.3 的 `speech worker <模型>` 用一行一个 JSON 收发，协议版本 4，输出 24 kHz。macOS arm64 的 `speech` 可单独运行。Windows x64 要带上同包的 DLL。没有 Intel Mac 版。
+- `sherpa-onnx-node` 标的是 Apache-2.0，预编译库却带有 GPL-3.0 的 espeak-ng。检查二进制时搜 `espeak-ng`，只搜 `espeak` 会误中 `OfflineSpeaker`。关闭 `SHERPA_ONNX_ENABLE_TTS` 后仍导出 Node 插件需要的符号，只替换 macOS 的 `libsherpa-onnx-c-api.dylib` 或 Windows 的 `sherpa-onnx-c-api.dll` 即可。Visual Studio 多配置生成器要指定 `--config Release`，DLL 在 `bin/Release`，`lib/Release` 下是导入库。
+- Windows x64 实测中英文短句经 speech.cpp 合成、转为 16 kHz 单声道后，随包 SenseVoice 识别进程能还原文本。回归时用 `independent/verify-installer.test.mjs` 的 Windows 样例检查缺库和含 espeak-ng 的情形，再按[打包与校验](../../../independent/README.md#windows-打包与校验)核验实物。麦克风权限和扬声器播放需另测。
 
 ## KB-395：判断登录页是否离开，不能在首次渲染时读
 
@@ -3792,7 +3792,19 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 在 git worktree 里打包：从主目录克隆 `.build/independent/mac-arm64` 下的 `runtime` 和 `engine`，并设 `NODE_PATH=<主目录>/apps/desktop/node_modules`，否则找不到 electron-builder。打包输出接管道时要单独看退出码。
 - 配合 `--use-mock-keychain` 和单独的 `VORA_INDEPENDENT_HOME`，不弹钥匙串，也不碰日常数据。
 
-## KB-399：替身会盖住权限问题，花积分的接口要用「一定被拒绝」的请求核对
+## KB-399：Windows 上的桌面伙伴要检查原生置顶状态
+
+- Windows 11 x64、Electron 44.7.0 实测，同一个透明窗口设置 `setAlwaysOnTop(true, 'floating')` 时没有 `WS_EX_TOPMOST`，改为 `pop-up-menu` 后该位为 1，切回 `floating` 又变为 0。只验证调用参数不能确认窗口是否真的置顶。
+- [桌面伙伴窗口](../../../apps/desktop/companion/clear-window.mjs)与菜单在 Windows 上都用 `pop-up-menu`，每次展开菜单时调用 `moveTop()`。macOS 保留伙伴 `floating`、菜单 `pop-up-menu` 两级。
+- 回归时运行 `node --test apps/desktop/companion/companion.test.mjs`，再在 Windows 打包版检查伙伴窗口的扩展样式，切到普通窗口后复核遮挡顺序，反复打开菜单确认它仍在伙伴上方。
+
+## KB-400：Windows 上 Pi 的版本检查和实际启动必须选同一个 Node.js
+
+- Windows 的桌面程序继承启动进程的 PATH。在机器和用户 PATH 上只找到 Node.js 20.12.2，同一份旧安装包从开发工具启动时还找到 24.24.0，因此同一台电脑上可能分别出现「下载 Node.js」和「复制安装命令」。Electron 自带的运行时没有作为外部 `node.exe` 被探测。
+- 旧脚本版 Pi 的入口存在时，安装前检查会选符合 22.19 要求的版本，启动却曾选到 PATH 中第一个过旧的版本。[Pi 启动程序](../../../packages/partners/core/pi/cli.js) 将通过检查的目录放到 PATH 首位，再用该目录中的 `node.exe` 检查版本和启动 RPC。由 Vora 安装的原生 `pi.exe` 可直接运行。
+- 回归时分别使用不含 Node.js、只有旧版本和旧版本排在新版本之前的 PATH。既要检查引擎行的状态，也要在应用重启后核对实际执行文件和版本。Windows 安装流程见[引擎安装](../../features/assistant.md#windows-引擎安装)。
+
+## KB-401：替身会盖住权限问题，花积分的接口要用「一定被拒绝」的请求核对
 
 - 适用：客户端新接一个 Vora 接口，尤其是不能真的调用的接口（生成、重试）。
 - 现象：画布的积分余额在测试页里正常，在真实应用里读不到。后端按令牌分了两份名单：界面令牌（`vui_at_`）只能调画布接口，账户、积分、订阅只认 MCP 令牌（`vmcp_at_`），用错的那种一律返回 403 `agent token is not accepted here`。单元测试和测试页都用替身，看不出来。
@@ -3802,25 +3814,25 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 账号会话的余额一分钟内只读一次。刚花过或刚充值时用 `account/session/get` 的 `fresh`，否则会用旧余额误报「积分不足」。
 - 回归验证：`node vora/scripts/check-vora.mjs`、`node --test vora/apps/client/canvas/board/generator.test.mjs`。
 
-## KB-400：隔离测试数据要用 `VORA_INDEPENDENT_HOME`，`VORA_DATA_HOME` 不够
+## KB-402：隔离测试数据要用 `VORA_INDEPENDENT_HOME`，`VORA_DATA_HOME` 不够
 
 - `VORA_DATA_HOME` 只换数据目录，不换 Electron 的 `userData`。打包应用这样启动会和本机正式版抢同一把单实例锁，自己以退出码 0 退出，并把正式版的窗口唤到前面。
 - `VORA_INDEPENDENT_HOME` 同时换掉数据、引擎目录和 `userData`。启动后看该目录下有没有 `desktop/SingletonLock`，就知道隔离是否生效。
 
-## KB-401：Electron 44 的主进程剪贴板是异步的，旧写法不报错也不生效
+## KB-403：Electron 44 的主进程剪贴板是异步的，旧写法不报错也不生效
 
 - 现象：主进程里 `clipboard.readText() === words` 永远不成立，`clipboard.write({ text, image })` 不再可用，单元测试看不出来。
 - 事实：Electron 44.7 的 `clipboard` 只有 `clear / has / read / readText / write / writeText`，照 W3C 的写法返回 Promise；`readHTML`、`readImage`、`availableFormats` 都没有了。写入图片要用 `electron` 导出的 `ClipboardItem`，`image/png` 的值是 `Blob`，文字和图片放在同一个 `ClipboardItem` 里一次写入。
 - 在真实应用里测剪贴板会覆盖用户正在复制的内容：先用 `read()` 看类型，只有纯文本时才动，测完写回去。
 
-## KB-402：文件传完不等于上传完成，退出确认和更新锁要等到云端确认
+## KB-404：文件传完不等于上传完成，退出确认和更新锁要等到云端确认
 
 - 现象：上传进度到 100% 后立刻退出，应用不询问就关了，文件没有留在画布上。
 - 根因：「正在上传的数量」在字节发完时就减掉了，之后 Vora 还要核对文件，本机后端实测 2 秒以上。
 - 做法：`uploads.mjs` 到 `complete` 成功才算结束；`complete` 暂时失败、等用户重试的不算，免得一直拦着退出和更新。
 - 回归验证：`node --test vora/apps/desktop/canvas/files.test.mjs`。
 
-## KB-403：画布里的 `:has()` 会让拖动变慢，性能要用客户端的全部样式量
+## KB-405：画布里的 `:has()` 会让拖动变慢，性能要用客户端的全部样式量
 
 - 现象：500 个节点的画布，拖动时 p95 从 17 毫秒升到 40 毫秒以上，看全图拖动从约 55 帧降到约 43 帧。JavaScript 的耗时没有变化。
 - 根因：`.react-flow:has(.board-shared) .react-flow__handle.board-port` 用来在多选时隐藏端口。拖动的每一步都改动 `.react-flow` 里的元素，浏览器要重新判断这条规则，并重算所有端口的样式。

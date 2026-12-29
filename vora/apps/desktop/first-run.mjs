@@ -1,21 +1,6 @@
-/** What a new installation needs from the desktop: a window that grows with its first pages, and its answers sent once. */
+/** What the first-run pages need from the desktop: their answers sent once. */
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-
-/** The questions, then the login stage and the engines (apps/client/setup). */
-export const FIRST_SIZES = { small: { width: 960, height: 456 }, roomy: { width: 1040, height: 760 } }
-
-/**
- * Grows a window around its middle, inside the screen. It never gets smaller: whoever made it larger wants it so.
- * @param {{ x: number, y: number, width: number, height: number }} now
- * @param {{ width: number, height: number }} size
- * @param {{ x: number, y: number, width: number, height: number }} area The screen it is on, without the system's bars.
- */
-export function grown(now, size, area) {
-  const width = Math.min(area.width, Math.max(now.width, size.width)), height = Math.min(area.height, Math.max(now.height, size.height))
-  const place = (at, was, is, from, room) => Math.round(Math.min(from + room - is, Math.max(from, at - (is - was) / 2)))
-  return { x: place(now.x, now.width, width, area.x, area.width), y: place(now.y, now.height, height, area.y, area.height), width, height }
-}
 
 /**
  * Whether the answers leave the computer. Off until Vora's privacy policy names this collection; the questions are asked
