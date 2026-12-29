@@ -11,12 +11,13 @@
 ## Python Dependencies (`core/pyproject.toml` / `core/uv.lock`)
 
 - **httpx** — BSD-3-Clause (https://github.com/encode/httpx)
+- **websockets** — BSD-3-Clause (https://github.com/python-websockets/websockets)
 - **Pillow** — MIT-CMU / Historical Permission Notice and Disclaimer (https://github.com/python-pillow/Pillow)
 - **pytest** (development/testing only) — MIT (https://github.com/pytest-dev/pytest)
 
 ## External Local Engines & Models (Not Bundled)
 
-The plugin integrates with the following user-installed software and models over local HTTP or CLI boundaries:
+The plugin integrates with the following user-installed software and models over local HTTP, WebSocket, or CLI connections:
 
 - **ComfyUI** (`comfyanonymous/ComfyUI`)
   - License: GNU General Public License v3.0 (GPL-3.0)
@@ -27,5 +28,8 @@ The plugin integrates with the following user-installed software and models over
 - **MiniMax-H3** (`MiniMaxAI/MiniMax-H3`)
   - License: MiniMax H3 Community License Agreement. Subject to the model's Acceptable Use Policy and territorial restrictions (open-weight license excludes the European Union, United Kingdom, Republic of Korea, and United States).
   - Upstream: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- **Real-ESRGAN** (`xinntao/Real-ESRGAN`, [official model catalog](https://github.com/xinntao/Real-ESRGAN/blob/master/docs/model_zoo.md))
+  - The upscale workflow refers to the user's local [RealESRGAN_x4plus.pth](https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth) through ComfyUI. Vora neither downloads nor distributes the weights.
+  - The [project license](https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE) is BSD-3-Clause. We could not verify a separate license for the weight file. Verify the applicable terms before redistributing weights.
 - **Image workflow checkpoints / diffusion models / LoRAs**
   - Referenced strictly by filename in workflow templates (`core/win_aigc/workflows/*.spec.json`); users obtain weights directly from official upstream sources under each model's own license.

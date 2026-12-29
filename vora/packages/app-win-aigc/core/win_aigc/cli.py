@@ -250,8 +250,7 @@ def run_cli(argv: Sequence[str] | None = None) -> int:
                 return 0
 
             if args.command == "generate":
-                template = get_workflow(args.workflow, user_dir=config.data_dir / "workflows",
-                                        mock=config.engine_mode == "mock")
+                template = get_workflow(args.workflow, user_dir=config.data_dir / "workflows")
                 try:
                     params, inputs = json.loads(args.params), json.loads(args.inputs)
                 except ValueError as exc:

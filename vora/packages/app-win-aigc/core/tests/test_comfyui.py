@@ -7,12 +7,14 @@ import json
 import pathlib
 import re
 from typing import Any
+from unittest.mock import Mock
 
 import httpx
 import pytest
 from PIL import Image
 
-from win_aigc.workflows import get_workflow, parse_template
+from win_aigc.workflows import compile_comfyui_graph, get_workflow, parse_template
+from win_aigc.engines.mock import MockEngine
 from win_aigc.engines.base import GenerateRequest
 from win_aigc.engines.comfyui import ComfyUIEngine
 from win_aigc.errors import CoreError
@@ -217,6 +219,7 @@ def test_comfyui_poll_handles_delayed_history_commit_after_queue_pop(tmp_path: p
 def test_upload_image_uses_owned_tag_without_reusing_embedded_filename(tmp_path):
     backend = FakeComfyBackend()
     uploaded = []
+    metadata = {}
 
     def handler(request):
         if request.url.path == "/upload/image":
@@ -224,7 +227,7 @@ def test_upload_image_uses_owned_tag_without_reusing_embedded_filename(tmp_path)
             uploaded.append(name)
             assert b"false" in request.content
             assert _sample_png_bytes() in request.content
-            return httpx.Response(200, json={"name": name})
+            return httpx.Response(200, json={"name": name, **metadata})
         if request.url.path == "/object_info/LoadImage":
             return httpx.Response(200, json={"LoadImage": {}})
         if request.url.path == "/object_info/LoraLoaderModelOnly":
@@ -248,6 +251,72 @@ def test_upload_image_uses_owned_tag_without_reusing_embedded_filename(tmp_path)
     assert sent["1"]["inputs"]["image"] == uploaded[0]
     assert uploaded[0].startswith("win_aigc_job_abc_")
     assert sent["2"]["inputs"]["filename_prefix"] == "win_aigc_job_abc"
+    engine.submit(req)
+    assert uploaded[1] != uploaded[0]
+    metadata["subfolder"] = "other"
+    with pytest.raises(CoreError, match="ComfyUI"):
+        engine.submit(req)
+    assert len(backend.submitted_prompts) == 2
     denied = engine.validate(GenerateRequest(get_workflow("krea2_turbo"), "test", tmp_path,
                                              params={"loras": [{"name": "missing.safetensors"}]}))
     assert not denied.ok and denied.error.code == "model_missing"
+
+
+@pytest.mark.parametrize(("workflow_id", "params", "factor"), [
+    ("krea2_i2i", {"denoise": 0.25}, 1),
+    ("upscale", {"scale": 2}, 2),
+    ("upscale", {"scale": 4}, 4),
+])
+def test_image_workflows_use_same_inputs_and_choices_in_mock_and_comfyui(tmp_path, workflow_id, params, factor):
+    path = tmp_path / "original.png"
+    path.write_bytes(_sample_png_bytes())
+    template = get_workflow(workflow_id, engine="comfyui")
+    prompt = "城市" if template.spec["prompt"] else ""
+    request = GenerateRequest(template, prompt, tmp_path, params=params, inputs={"source": path})
+    graph = compile_comfyui_graph(template, request.resolved(), prompt=prompt,
+                                  inputs={"source": "uploaded.png"}, filename_prefix="owned")
+    assert graph["10"]["inputs"]["image"] == "uploaded.png"
+    assert set(template.required_nodes) == {node["class_type"] for node in graph.values()}
+    if workflow_id == "upscale":
+        assert graph["13"]["inputs"]["value"] == factor
+        with pytest.raises(CoreError):
+            GenerateRequest(template, "", tmp_path, params={"scale": 3}, inputs=request.inputs).resolved()
+    else:
+        assert graph["23"]["inputs"]["denoise"] == 0.25
+        assert graph["22"]["class_type"] == "VAEEncode"
+    mock = MockEngine()
+    result = mock.poll(mock.submit(request))
+    with Image.open(result.output_path) as image:
+        assert image.size == (64 * factor, 64 * factor)
+
+
+def test_progress_is_per_prompt_and_disconnect_keeps_http_completion(monkeypatch, tmp_path):
+    backend = FakeComfyBackend()
+    engine = ComfyUIEngine(transport=httpx.MockTransport(backend.handler))
+    ref = engine.submit(GenerateRequest(get_workflow("krea2_turbo"), "雨夜", tmp_path))
+    monkeypatch.setattr(engine, "_get_queue_summary", lambda: ([[1, ref.ref_id]], []))
+    socket = Mock()
+    connect = Mock(return_value=socket)
+    monkeypatch.setattr("win_aigc.engines.progress.connect", connect)
+    engine._progress.open(engine.base_url, engine._client_id)
+    assert connect.call_args.args[0] == "ws://127.0.0.1:8000/ws?clientId=" + backend.submitted_prompts[0]["client_id"]
+    assert connect.call_args.kwargs["proxy"] is None
+
+    def event(kind="progress", prompt=ref.ref_id, value=3, total=8):
+        return json.dumps({"type": kind, "data": {"node": "23", "prompt_id": prompt, "value": value, "max": total}})
+
+    socket.recv.side_effect = [b"preview", "{", "null", event(prompt="other"), TimeoutError(),
+                               event(), TimeoutError(), event(prompt="other", value=7), TimeoutError(),
+                               event("executing"), TimeoutError(), event(total=0), TimeoutError(),
+                               event(value=True), TimeoutError(), event(value=8), TimeoutError(),
+                               event(value=4), TimeoutError(), ConnectionResetError()]
+    assert [engine.poll(ref).progress for _ in range(10)] == [
+        None, 37, 37, None, None, None, None, 50, None, None,
+    ]
+    socket.close.assert_called_once()
+    connect.side_effect = TimeoutError()
+    engine._progress.open(engine.base_url, engine._client_id)
+    assert engine.poll(ref).progress is None
+    monkeypatch.setattr(engine, "_get_queue_summary", lambda: ([], []))
+    result = engine.poll(ref)
+    assert result.status == "succeeded" and result.progress == 100

@@ -1,7 +1,7 @@
 /** Exercise the actual renderer and its operations with a deterministic desktop bridge. */
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { compileFunction } from 'node:vm'
 import { build } from 'esbuild'
@@ -143,7 +143,7 @@ async function typeInto(input, value) {
 
 const workflows = ['krea2_turbo', 'z_image_turbo', 'tela_h3_i2v', 'krea2_i2i', 'upscale'].map(name => {
   const file = new URL('../packages/app-win-aigc/core/win_aigc/workflows/' + name + '.spec.json', import.meta.url)
-  return JSON.parse(readFileSync(existsSync(file) ? file : new URL('mock/' + name + '.spec.json', file)))
+  return JSON.parse(readFileSync(file))
 })
 const flow = id => workflows.find(row => row.id === id)
 const loras = ['anime_line.safetensors']

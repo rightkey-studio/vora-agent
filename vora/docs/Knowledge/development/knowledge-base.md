@@ -3123,6 +3123,10 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
   - **轮询副作用的 `AbortController` 竞态**：根据 `activeJobsCount` 动态切换高频/低频轮询的 `useEffect` 若把轮询自身的 `controller.signal` 传给任务完成时触发的 `assets/list` 刷新，会在 `setJobs()` 使 `activeJobsCount` 从 1 降为 0 的瞬间触发清理函数并 `abort()` 刚发出的列表请求，表现为占位卡消失但画廊不刷新。完成态触发的列表刷新必须使用独立 `AbortController`（仅在卸载或被更新请求覆盖时中止），并已补入 `check-win-aigc-client.mjs` 回归用例。
   - **Windows 路径检查脚本兼容**：`vora/scripts/check-style-contract.mjs` 与 `vora/scripts/check.mjs` 原用 `new URL('..', import.meta.url).pathname` 在 Windows 产生 `/E:/...` 拼接错误，已改为 `fileURLToPath` 并统一正斜杠归一化。
   - 第 4 步回归：离线通过 `check-win-aigc.mjs`、`check-win-aigc-client.mjs`（覆盖生命周期、macOS 提示态、首启检查清单→自动进入、部分就绪、图片+LoRA 提交/取消/重试、视频首帧导入、筛选/搜索/翻页、自定义 VideoPlayer 查看器/再来一次/删除撤回/回收站恢复、环境胶囊暂停与释放显存、分级 Esc 及完成态独立信号回归）、`check-hub.mjs`、`check-style-contract.mjs`、`check.mjs`、`check-upstream-changes.mjs`；Windows 开发版实机验过真实 ComfyUI 生图自动入库、查看器参数与打开文件位置、一键转 Tela MiniMax-H3 图生视频（ComfyUI 自动释放显存→Tela 完成即归零回 13.8 GB）及自定义无原生条播放器播放（`readyState=4`）、删除撤回与回收站恢复、环境胶囊暂停/继续/释放显存、明暗双主题顶栏 Windows 窗口按钮避让与零原生 `<select>`，以及停用再启用样式清零无重复注册。
+- 图生图和高清放大（`packages/app-win-aigc/core`，ComfyUI 0.48.0）：
+  - `/object_info` 中 `CLIPLoader.clip_name` 用旧式数组，`UpscaleModelLoader.model_name` 用 `["COMBO", {"options": [...]}]`。只读数组会把已安装的放大模型误报为缺失。
+  - `/ws?clientId=…` 的编号对应提交体的 `client_id`。按事件 `data.prompt_id` 区分任务。`progress` 里的 `value/max` 表示节点完成比例，768×1344 原图实测 KSampler 为 8 步，Real-ESRGAN 为 6 块。单块放大可能始终没有中间百分比。断线测试中，采样第 1 步后切断连接，HTTP 轮询仍在第 31.39 秒确认入库，下一项放大重新收到分块进度。
+  - 293×512 的 WebP 连续上传 8 次，交替选 2 倍和 4 倍，结果为 586×1024 和 1172×2048。通过 `/history` 核对每次上传的文件名都含对应任务编号且不重复。冷启动耗时和显存见[实测表](../../../packages/app-win-aigc/README.md#用原图生成)。
 
 ## KB-318：桌面中文输入、授权返回与 Codex 启动验证
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pathlib
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable
 
 from win_aigc.config import CoreConfig
@@ -257,7 +257,7 @@ class CoreRunner:
             self.store.set_meta(META_LAST_GPU_WORKFLOW, validation.workflow_id)
 
         try:
-            ref = engine.submit(request)
+            ref = engine.submit(replace(request, client_tag=job_id))
         except CoreError as exc:
             self.store.update_job(
                 job_id,

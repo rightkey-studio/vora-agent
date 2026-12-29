@@ -1,0 +1,30 @@
+{
+  "id": "krea2_i2i",
+  "name": "图生图",
+  "about": "照着一张图重画，约 30 秒",
+  "model": {"id": "krea2_turbo", "name": "Krea-2 Turbo"},
+  "engine": "comfyui",
+  "kind": "image",
+  "icon": "image",
+  "graph_file": "krea2_i2i.json",
+  "inputs": [{"key": "source", "label": "原图", "type": "image", "required": true, "bind": ["10", "image"]}],
+  "prompt": {"hint": "想把它改成什么样", "required": true, "bind": ["20", "text"]},
+  "params": [
+    {"key": "denoise", "label": "重绘幅度", "type": "number", "min": 0, "max": 1, "step": 0.05, "default": 0.6, "short": "重绘 {}", "bind": ["23", "denoise"]},
+    {"key": "count", "label": "数量", "type": "count", "min": 1, "max": 8, "default": 1, "short": "{}张"},
+    {"key": "loras", "label": "LoRA", "type": "loras", "max": 4},
+    {"key": "steps", "label": "步数", "type": "number", "min": 4, "max": 30, "step": 1, "default": 8, "group": "more", "bind": ["23", "steps"]},
+    {"key": "cfg", "label": "提示词强度", "type": "number", "min": 1, "max": 10, "step": 0.1, "default": 1, "group": "more", "bind": ["23", "cfg"]},
+    {"key": "sampler", "label": "采样器", "type": "choice", "options": [["euler", "Euler"], ["res_multistep", "RES 多步"], ["dpmpp_2m", "DPM++ 2M"]], "default": "euler", "group": "more", "bind": ["23", "sampler_name"]},
+    {"key": "scheduler", "label": "调度器", "type": "choice", "options": [["simple", "Simple"], ["normal", "Normal"], ["karras", "Karras"]], "default": "simple", "group": "more", "bind": ["23", "scheduler"]},
+    {"key": "seed", "label": "随机种子", "type": "seed", "group": "more", "bind": ["23", "seed"]}
+  ],
+  "lora_chain": {"loader_class": "LoraLoaderModelOnly", "model_source": ["1", 0], "target_node": "23", "target_field": "model", "start_node_id": 100},
+  "required_nodes": ["UNETLoader", "CLIPLoader", "VAELoader", "CLIPTextEncode", "ConditioningZeroOut", "LoadImage", "ImageScaleToTotalPixels", "VAEEncode", "KSampler", "VAEDecode", "SaveImage"],
+  "required_models": [
+    {"role": "unet", "node_type": "UNETLoader", "input_field": "unet_name", "filename": "krea2_turbo_fp8_scaled.safetensors", "target_dir": "models/diffusion_models"},
+    {"role": "clip", "node_type": "CLIPLoader", "input_field": "clip_name", "filename": "qwen3vl_4b_fp8_scaled.safetensors", "target_dir": "models/text_encoders"},
+    {"role": "vae", "node_type": "VAELoader", "input_field": "vae_name", "filename": "qwen_image_vae.safetensors", "target_dir": "models/vae"}
+  ],
+  "vram": {"min_free_mib": 13351, "measured": {"gpu": "NVIDIA GeForce RTX 4060 Ti 16GB", "resolution": "768x1344", "steps": 8, "before_used_mib": 2289, "peak_used_mib": 15640, "elapsed_s": 29.52}}
+}

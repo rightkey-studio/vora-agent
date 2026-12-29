@@ -151,7 +151,7 @@ class Engine(ABC):
 
     def workflows(self) -> list[WorkflowTemplate]:
         return load_workflows(engine=None if self.simulates_all else self.engine_id,
-                              user_dir=self.user_dir, mock=self.simulates_all)
+                              user_dir=self.user_dir)
 
     @abstractmethod
     def probe(self) -> EngineProbe:

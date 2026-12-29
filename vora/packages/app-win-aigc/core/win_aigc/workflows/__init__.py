@@ -230,13 +230,11 @@ def _read_json(directory: pathlib.Path, name: str, *, own: bool) -> dict[str, An
 
 def load_workflows(
     directory: pathlib.Path = WORKFLOWS_DIR, *, engine: str | None = None,
-    kind: str | None = None, user_dir: pathlib.Path | None = None, mock: bool = False,
+    kind: str | None = None, user_dir: pathlib.Path | None = None,
 ) -> list[WorkflowTemplate]:
     """Isolate invalid files without allowing duplicates to shadow bundled workflows."""
     templates: dict[str, WorkflowTemplate] = {}
     roots = [(directory, False)]
-    if mock:
-        roots.append((directory / "mock", False))
     if user_dir is not None and not user_dir.is_symlink() and not user_dir.is_junction():
         roots.append((user_dir, True))
     for root, own in roots:
@@ -246,8 +244,6 @@ def load_workflows(
                 spec = _read_json(root, path.name, own=own)
                 graph = _read_json(root, spec["graph_file"], own=own) if "graph_file" in spec else None
                 tpl = parse_template(spec, graph, own=own)
-                if tpl.id in templates and root == directory / "mock":
-                    continue
                 check(tpl.id not in templates, "工作流编号重复")
             except (CoreError, ValueError, OSError, RecursionError, RuntimeError) as exc:
                 reason = exc.message if isinstance(exc, CoreError) else "工作流文件无法读取"
@@ -271,10 +267,10 @@ def load_workflows(
 
 def get_workflow(
     workflow_id: str, *, engine: str | None = None, kind: str | None = None,
-    directory: pathlib.Path = WORKFLOWS_DIR, user_dir: pathlib.Path | None = None, mock: bool = False,
+    directory: pathlib.Path = WORKFLOWS_DIR, user_dir: pathlib.Path | None = None,
 ) -> WorkflowTemplate:
     """Resolve one enabled declaration."""
-    for tpl in load_workflows(directory, engine=engine, kind=kind, user_dir=user_dir, mock=mock):
+    for tpl in load_workflows(directory, engine=engine, kind=kind, user_dir=user_dir):
         if tpl.id == workflow_id:
             if tpl.reason:
                 raise CoreError("invalid_workflow", tpl.reason)

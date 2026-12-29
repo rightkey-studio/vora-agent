@@ -1,6 +1,6 @@
 # @vora/app-win-aigc（本地 AI 创作）
 
-Vora Agent 内置 App。在装有 NVIDIA 显卡的 Windows x64 电脑上，用本机已安装的 ComfyUI（文字生图）和 Tela（MiniMax-H3 INT4 图生视频）在本地生成。macOS 显示介绍页，不启动生成核心，也不向 Agent 提供工具。
+Vora Agent 内置 App。在装有 NVIDIA 显卡的 Windows x64 电脑上，用本机已安装的 ComfyUI（文生图、图生图和高清放大）和 Tela（MiniMax-H3 INT4 图生视频）在本地生成。macOS 显示介绍页，不启动生成核心，也不向 Agent 提供工具。
 
 ## 结构
 
@@ -25,10 +25,26 @@ Vora Agent 内置 App。在装有 NVIDIA 显卡的 Windows x64 电脑上，用�
 uv run --project vora/packages/app-win-aigc/core win-aigc doctor
 uv run --project vora/packages/app-win-aigc/core win-aigc options --json
 uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow krea2_turbo --prompt "雨夜街头的女孩" --params '{"count":2,"ratio":"9:16"}' --json
+uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow krea2_i2i --inputs '{"source":"ast_1234"}' --prompt "换成雪天" --params '{"denoise":0.6}' --json
+uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow upscale --inputs '{"source":"ast_1234"}' --params '{"scale":2}' --json
 uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow minimax_h3_i2v --inputs '{"frame":"ast_1234"}' --prompt "镜头缓慢推进" --json
 ```
 
-没有显卡时设置 `WIN_AIGC_ENGINE=mock`。模拟引擎使用相同的声明、校验和数据库，生成占位 PNG 和供测试的 MP4 容器。`workflows/mock/` 只在模拟模式补齐缺少的工作流。安装包把 `core/` 解包到 `app.asar.unpacked`，uv 直接读取其中的文件。
+没有显卡时设置 `WIN_AIGC_ENGINE=mock`。模拟引擎使用相同的声明、校验和数据库，生成占位 PNG 和供测试的 MP4 容器。安装包把 `core/` 解包到 `app.asar.unpacked`，uv 直接读取其中的文件。
+
+## 用原图生成
+
+`inputs.source` 填已有作品或导入图片的编号。核心把图片以任务编号、图片位序号和随机后缀命名，通过 `POST /upload/image` 上传到 ComfyUI 的输入目录，不允许覆盖。图生图会按原比例缩放到约 100 万像素，宽高对齐 32 像素，再进行 VAE 编码和采样。高清放大需要本机 `models/upscale_models/RealESRGAN_x4plus.pth`，见[来源和许可](THIRD_PARTY_NOTICES.md)。先用模型生成 4 倍图，选择 2 倍时再用 Lanczos 缩到原图宽高的 2 倍。
+
+ComfyUI 通过 `/ws?clientId=…` 发送节点进度，核心按 `prompt_id` 匹配当前任务。百分比表示当前节点完成的步数或分块比例。切换节点、没有步数或断线时，`progress` 为 `null`。任务状态和结果始终按 `/queue` 和 `/history/{id}` 确认。下一次提交重新连接。
+
+声明里的实测值来自 RTX 4060 Ti 16 GB 和 ComfyUI 0.48.0，原图为 768×1344。每次先卸载模型，从提交图到历史记录出现结果计时。显存用 `nvidia-smi` 采样，`min_free_mib` 取运行峰值相对基线的增量，有多档时取其中最大值。更大的原图可能需要更多显存。
+
+| 工作流 | 输出尺寸 | 用时 | 基线 / 峰值（MiB） |
+| --- | --- | --- | --- |
+| 图生图，8 步 | 768×1344 | 29.52 秒 | 2289 / 15640 |
+| 高清放大，2 倍 | 1536×2688 | 9.14 秒 | 2288 / 6385 |
+| 高清放大，4 倍 | 3072×5376 | 9.95 秒 | 2284 / 6385 |
 
 ## 添加工作流
 

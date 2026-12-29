@@ -20,6 +20,7 @@ from win_aigc.engines.base import (
     ReleaseResult,
     ValidationResult,
 )
+from win_aigc.engines.progress import ComfyProgress
 from win_aigc.errors import CoreError
 from win_aigc.gpu import GpuInfo, query_gpu, wait_for_vram_release
 from win_aigc.workflows import MODEL_FIELDS, WorkflowTemplate, compile_comfyui_graph
@@ -100,6 +101,7 @@ class ComfyUIEngine(Engine):
         self._release_timeout_s = release_timeout_s
         self._client_id = f"win-aigc-{uuid.uuid4().hex[:12]}"
         self._owned_prompts: set[str] = set()
+        self._progress = ComfyProgress()
 
     def _client(self, timeout_s: float = 15.0) -> httpx.Client:
         # trust_env=False guarantees loopback requests never traverse a system proxy.
@@ -439,10 +441,11 @@ class ComfyUIEngine(Engine):
                 with self._client(timeout_s=60) as client, path.open("rb") as image:
                     response = client.post("/upload/image", files={"image": (name, image)}, data={"overwrite": "false"})
                     response.raise_for_status()
-                    uploaded_name = response.json().get("name")
-                    if uploaded_name != name:
+                    body = response.json()
+                    if (body.get("name") != name or body.get("subfolder", "") != ""
+                            or body.get("type", "input") != "input"):
                         raise CoreError("invalid_params", "ComfyUI 未确认接收输入图片")
-                    uploaded[key] = uploaded_name
+                    uploaded[key] = name
             except (OSError, httpx.HTTPError, ValueError, AttributeError) as exc:
                 raise CoreError("comfyui_submit_failed", "上传输入图片到 ComfyUI 失败") from exc
         graph = compile_comfyui_graph(template, resolved, prompt=request.prompt,
@@ -456,18 +459,22 @@ class ComfyUIEngine(Engine):
             "client_id": self._client_id,
             "extra_data": extra_data,
         }
+        if self._transport is None:
+            self._progress.open(self.base_url, self._client_id)
         try:
             with self._client(timeout_s=30.0) as client:
                 resp = client.post("/prompt", json=payload)
-        except httpx.HTTPError as exc:
+            body = resp.json() if resp.content else {}
+        except (httpx.HTTPError, ValueError) as exc:
+            self._progress.close()
             raise CoreError(
                 "comfyui_unreachable",
-                f"提交任务到 ComfyUI 失败（{self.base_url}）：连接中断",
+                f"提交任务到 ComfyUI 失败（{self.base_url}）：连接或响应异常",
                 {"url": self.base_url, "error": str(exc)},
             ) from exc
 
-        body = resp.json() if resp.content else {}
-        if resp.status_code != 200 or "prompt_id" not in body:
+        if resp.status_code != 200 or not isinstance(body, dict) or not body.get("prompt_id"):
+            self._progress.close()
             raise _format_comfyui_prompt_error(body if isinstance(body, dict) else {}, resp.status_code)
 
         prompt_id = str(body["prompt_id"])
@@ -585,12 +592,17 @@ class ComfyUIEngine(Engine):
         # Check /queue before /history so a completion transitioning from queue_running -> history
         # between the two HTTP requests can never be misclassified as missing/interrupted.
         prompt_id = ref.ref_id
-        running, pending = self._get_queue_summary()
+        try:
+            running, pending = self._get_queue_summary()
+        except CoreError:
+            self._progress.close()
+            raise
         if any(isinstance(item, list) and len(item) > 1 and str(item[1]) == prompt_id for item in running):
-            return PollResult(status="running", progress=None, stage="rendering")
+            return PollResult(status="running", progress=self._progress.read(prompt_id), stage="rendering")
         if any(isinstance(item, list) and len(item) > 1 and str(item[1]) == prompt_id for item in pending):
             return PollResult(status="running", progress=None, stage="queued")
 
+        self._progress.close()
         history = self._get_json(f"/history/{prompt_id}", timeout_s=10.0)
         if prompt_id in history:
             return self._parse_history_record(prompt_id, history[prompt_id], ref)
@@ -626,7 +638,11 @@ class ComfyUIEngine(Engine):
                 {"prompt_id": prompt_id, "error": str(exc)},
             ) from exc
         finally:
+            self._progress.close()
             self._owned_prompts.discard(prompt_id)
+
+    def shutdown(self) -> None:
+        self._progress.close()
 
     def release(self) -> ReleaseResult:
         try:

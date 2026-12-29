@@ -1,0 +1,20 @@
+{
+  "id": "upscale",
+  "name": "高清放大",
+  "about": "只补清晰度，不改内容，约 10 秒",
+  "model": null,
+  "engine": "comfyui",
+  "kind": "image",
+  "icon": "hd",
+  "graph_file": "upscale.json",
+  "inputs": [{"key": "source", "label": "原图", "type": "image", "required": true, "bind": ["10", "image"]}],
+  "prompt": null,
+  "params": [
+    {"key": "scale", "label": "放大倍数", "type": "choice", "options": [[2, "2 倍"], [4, "4 倍"]], "default": 2, "bind": ["13", "value"]}
+  ],
+  "required_nodes": ["LoadImage", "UpscaleModelLoader", "ImageUpscaleWithModel", "PrimitiveInt", "ComfyMathExpression", "ImageScaleBy", "SaveImage"],
+  "required_models": [
+    {"role": "upscale", "node_type": "UpscaleModelLoader", "input_field": "model_name", "filename": "RealESRGAN_x4plus.pth", "target_dir": "models/upscale_models"}
+  ],
+  "vram": {"min_free_mib": 4101, "measured": {"gpu": "NVIDIA GeForce RTX 4060 Ti 16GB", "resolution": "768x1344", "before_used_mib": 2284, "peak_used_mib": 6385, "elapsed_s": 9.95, "scale": 4, "scale_2_elapsed_s": 9.14, "scale_2_before_used_mib": 2288, "scale_2_peak_used_mib": 6385}}
+}

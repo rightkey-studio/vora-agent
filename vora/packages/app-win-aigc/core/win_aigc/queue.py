@@ -282,8 +282,7 @@ class JobQueue:
         if existing:
             return {"batch_id": existing[0], "jobs": existing[1], "deduplicated": True}
         check(safe_key(workflow_id), "工作流编号无效")
-        template = get_workflow(workflow_id, user_dir=self.store.db_path.parent / "workflows",
-                                mock=any(e.simulates_all for e in self.engines.values()))
+        template = get_workflow(workflow_id, user_dir=self.store.db_path.parent / "workflows")
         return self._enqueue(req_id, template, prompt, {} if params is None else params,
                              {} if inputs is None else inputs, source)
 
