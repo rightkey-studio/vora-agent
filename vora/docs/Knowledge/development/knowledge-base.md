@@ -3844,3 +3844,9 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 
 - Windows 11 x64 上用 Node.js 20 和 24 以 `detached: true` 启动隐藏的 Windows PowerShell，实测进程返回 0，命令却没有写出约定文件。关闭分离后能收到就绪信号，但父进程退出后没有完成写入。单看 `spawn` 成功或退出码会漏掉这两种失败。
 - [更新助手](../../../independent/windows-update.cs) 是独立的 Windows 图形子系统程序。用不同应用标识的两版 electron-builder NSIS 测试包在 Windows 上验证过，旧进程退出后静默覆盖安装，新程序写出的版本号与目标版本一致，启动恢复能删除暂存目录。回归还要覆盖接手后安装包被替换、安装程序返回非零和旧程序重新启动，见[Windows 打包与校验](../../../independent/README.md#windows-打包与校验)。
+
+## KB-407：回答里的图片在桌面、气泡和手机上由同一份规则判断
+
+- 现象：模型写「标题、换行、图片、换行、文件链接」时，桌面和手机都把图显示成文字链接。原来的三处判断都要求图片独占一段，而且各写一份：桌面读 react-markdown 的树，气泡拆分用正则读文字，手机读 marked 的 token。
+- 做法：[pictures.mjs](../../../apps/client/conversation/pictures.mjs) 的 `showMedia` 只认「文字、换行、链接、图片、包着别的内容」这几种节点，由调用方说明怎么读自己的树。手机原样复制这个文件。测试同时核对网页的树和纯文字两种读法，结论必须一致。
+- 远程连接一条消息要么完整到达要么没有，中途没有进度。需要进度的大内容要在应用层分段：每段长度是 3 的倍数，各段的 base64 可以直接相连；每段带文件的版本标记，前后不同就作废重读。断网时进行中的一段会等连上后继续，已读到的不用重来。见 [pictures.mjs](../../../apps/desktop/remote/pictures.mjs)。

@@ -1,64 +1,46 @@
 /** A partner's own chat as the bubbles of a talk: what was said, and behind each reply the work it took. */
 import { everyStep, opensTurn, toolName, toolState } from '../../../packages/partners/ui/timeline.js'
-import { picturesIn, presented, producedImages, sameFile } from '../conversation/pictures.mjs'
+import { isCode, partsOf, presented, producedImages, sameFile, shownIn } from '../conversation/pictures.mjs'
 import { describeTool, toolKind } from '../conversation/work-text.mjs'
 import { failedAt } from '../schedules/words.mjs'
 
 const MOST_BUBBLES = 5
 const PAUSE_MS = 30 * 60_000
 
-const FENCE = /^ {0,3}(`{3,}|~{3,})/u
 // What belongs to the paragraph before it: lists, tables, quotes, code, rules and indented lines.
 const BELONGS = /^(?:\s*(?:[-*+]|\d+[.)])\s|\s*\||>| {2,}|\t| {0,3}(?:`{3}|~{3})|\s*(?:-{3,}|\*{3,}|_{3,})\s*$)/u
 const TABLE = /\n\s*\|?[ \t]*:?-{3,}[ \t|:-]*(?:\n|$)/u
-const PICTURE = /^\s*!\[[^\]]*\]\([^\n]*\)\s*$/u
-/** Whether a bubble is a picture and nothing else. */
-export const isPicture = text => PICTURE.test(text)
 // A line that only leads to what follows it.
 const LEADS = /[:：]\s*(?:\*\*)?\s*$|^\*\*[^*\n]+\*\*\s*$/u
 
-/** Paragraphs, with code kept whole. */
-function paragraphs(text) {
-  const blocks = []
-  let block = [], fence = null
-  for (const line of text.split('\n')) {
-    const mark = FENCE.exec(line)?.[1]
-    if (fence) { if (mark && mark[0] === fence[0] && mark.length >= fence.length && !line.trim().slice(mark.length).trim()) fence = null }
-    else if (mark) fence = mark
-    if (fence || line.trim()) block.push(line)
-    else if (block.length) { blocks.push(block.join('\n')); block = [] }
-  }
-  if (block.length) blocks.push(block.join('\n'))
-  return blocks
-}
-
 /**
- * A reply the way a person would send it: a few bubbles, a picture by itself. What is a document, with headings or links defined apart
- * from where they stand, stays whole.
+ * A reply the way a person would send it: a few bubbles, pictures and videos by themselves. What is a document, with headings or links defined
+ * apart from where they stand, stays whole. A line that only links to a picture the reply shows is left out.
  * @param {string} text Markdown.
  * @returns {string[]} The bubbles; joined by blank lines they are the reply.
  */
 export function bubblesOf(text) {
-  const blocks = paragraphs(text)
-  if (blocks.length < 2 || blocks.some(block => /^ {0,3}(?:#{1,6}\s|\[[^\]\n]+\]:\s)/mu.test(block) && !FENCE.test(block))) return [text]
+  const parts = partsOf(text)
+  if (parts.length < 2 && !parts[0]?.media || parts.some(({ text }) => /^ {0,3}(?:#{1,6}\s|\[[^\]\n]+\]:\s)/mu.test(text) && !isCode(text))) return [text]
   const bubbles = []
-  for (const block of blocks) {
+  for (const part of parts) {
     const last = bubbles.at(-1)
-    if (last !== undefined && !PICTURE.test(last) && !PICTURE.test(block) && (BELONGS.test(block) || TABLE.test(block) || LEADS.test(last))) bubbles[bubbles.length - 1] = last + '\n\n' + block
-    else bubbles.push(block)
+    if (last && !last.media && !part.media && (BELONGS.test(part.text) || TABLE.test(part.text) || LEADS.test(last.text))) last.text += '\n\n' + part.text
+    else bubbles.push({ ...part })
   }
-  // The shortest neighbours join until there are few enough; pictures stay by themselves.
+  // The shortest neighbours join until there are few enough; pictures and videos stay by themselves.
   while (bubbles.length > MOST_BUBBLES) {
     let at = -1, least = Infinity
     for (let index = 1; index < bubbles.length; index++) {
-      if (PICTURE.test(bubbles[index - 1]) || PICTURE.test(bubbles[index])) continue
-      const length = bubbles[index - 1].length + bubbles[index].length
+      if (bubbles[index - 1].media || bubbles[index].media) continue
+      const length = bubbles[index - 1].text.length + bubbles[index].text.length
       if (length < least) [at, least] = [index, length]
     }
     if (at < 0) break
-    bubbles.splice(at - 1, 2, bubbles[at - 1] + '\n\n' + bubbles[at])
+    const [{ text }] = bubbles.splice(at, 1)
+    bubbles[at - 1].text += '\n\n' + text
   }
-  return bubbles
+  return bubbles.map(({ text }) => text)
 }
 
 const ICONS = { read: 'folder', search: 'search', web: 'globe', open: 'globe', write: 'edit', edit: 'edit', image: 'paint' }
@@ -102,7 +84,7 @@ export function talkRows({ items, inputs, paused, sending, live, interactions, s
   let turn = []
   for (const item of items) {
     if (opensTurn(item)) turn = []
-    if (item.kind === 'assistant') turn.push(...picturesIn(item.message.content.text ?? ''))
+    if (item.kind === 'assistant') turn.push(...shownIn(item.message.content.text ?? ''))
     pictures.set(item.key, turn)
   }
   let last

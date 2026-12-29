@@ -25,6 +25,7 @@ import { ApiError, validate } from '../../packages/client-api/index.mjs'
 import { isExtension } from '../../packages/client-api/plugins.mjs'
 import { displayChat, displayGroup } from '../../packages/client-api/tool-details.mjs'
 import { createReplyFiles } from './reply-files.mjs'
+import { createSmallPictures } from './small-pictures.mjs'
 import { createTools } from './tools.mjs'
 import { createPartnerRpc, isPartnerEndpoint } from '../../packages/partners/index.mjs'
 import { createPartnersHost } from '../../packages/runtime-adapter/partners-host.mjs'
@@ -113,6 +114,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
     },
     report: error => console.warn('A picture of an answer was not kept', error.code ?? error.name),
   })
+  const shrink = createSmallPictures(runtime)
   const stopKeeping = conductor.observe((chatId, event) => {
     if (event.type === 'message') {
       replyFiles.keep(chatId, event.message)
@@ -220,6 +222,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
       return workspaceChanges.request(operation, payload, { signal })
     }
     if (operation === 'reply-files/locate') return replyFiles.locate(payload)
+    if (operation === 'reply-files/shrink') return shrink(payload)
     if (operation.startsWith('workspace/')) return projects.request(operation, payload, signal)
     if (operation.startsWith('terminal/')) return terminal.request(operation, payload, { signal })
     if (operation === 'account/avatar') return avatars.read(payload.ticket, signal)

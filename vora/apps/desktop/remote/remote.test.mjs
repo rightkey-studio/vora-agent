@@ -1,7 +1,7 @@
 /** The partner interface is the real one with a scripted engine; Vora, the relay, the key store and the computer's power are made up. */
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { RemoteClient, createIdentity } from '../../../packages/remote-link/src/index.js'
@@ -220,6 +220,48 @@ test('A picture an answer shows is read by the words of the answer, and nothing 
   await assert.rejects(read('dressed.png'), { code: 'access-denied' })
   await assert.rejects(read('folder.png'), { code: 'not-found' })
   await assert.rejects(read('beach.png', 'someone-else'), { code: 'access-denied' })
+})
+
+test('A phone gets a small copy of a picture and the whole one in parts, by the same rules as before', async () => {
+  const folder = join(isolation.root, 'pictures-' + ++homes)
+  mkdirSync(folder, { recursive: true })
+  const at = name => join(realpathSync(folder), name)
+  const whole = Buffer.from(Array.from({ length: 1_000_001 }, (_, index) => index * 7 % 251))
+  writeFileSync(at('large.png'), whole)
+  writeFileSync(at('little.webp'), 'little')
+  writeFileSync(at('enormous.jpg'), Buffer.alloc(20 * 1024 * 1024 + 1))
+  writeFileSync(at('clip.mp4'), 'film')
+  const asked = []
+  let fails = false
+  const { methods } = createOffer({ request: async (operation, payload = {}) => {
+    validate(operation, payload)
+    if (operation === 'partners/list') return { partners: [{ id: 'p' }], hidden: [] }
+    asked.push([operation, payload])
+    if (operation !== 'reply-files/shrink') return { path: at(payload.href ?? 'large.png') }
+    if (fails) throw new ApiError('request-failed')
+    return { data: new Uint8Array([1, 2, 3]), mediaType: 'image/webp' }
+  } })
+  const read = (href, want) => methods['partners/picture']({ chatId: 'p', messageId: 'm', href, ...want })
+  assert.deepEqual(await read('large.png', { small: true }), { mediaType: 'image/webp', data: 'AQID', bytes: whole.length, small: true })
+  assert.deepEqual(asked.at(-1), ['reply-files/shrink', { path: at('large.png'), edge: 960 }])
+  assert.deepEqual(await read('little.webp', { small: true }), { mediaType: 'image/webp', data: Buffer.from('little').toString('base64') })
+  const parts = []
+  for (let from = 0; from !== undefined; from = parts.at(-1).next) parts.push(await read('large.png', { from }))
+  assert.equal(parts.length, 3)
+  assert.equal(new Set(parts.map(part => part.stamp)).size, 1)
+  assert(Buffer.from(parts.map(part => part.data).join(''), 'base64').equals(whole))
+  // Too large to be kept by a phone: a copy, still large.
+  assert.equal((await read('enormous.jpg', { from: 0 })).small, true)
+  assert.equal(asked.at(-1)[1].edge, 3072)
+  for (const from of [-3, 1, 1.5, '0', whole.length + 1]) await assert.rejects(read('large.png', { from }), { code: 'invalid-argument' }, String(from))
+  for (const want of [{ small: true }, { from: 0 }, {}]) await assert.rejects(read('clip.mp4', want), { code: 'access-denied' })
+  // One kept with the conversation is found by the Host too.
+  const image = { id: 'a'.repeat(64), mediaType: 'image/png' }
+  assert.equal((await methods['partners/picture']({ chatId: 'p', image, small: true })).small, true)
+  assert.deepEqual(asked.at(-2), ['reply-files/locate', { chatId: 'p', image }])
+  // What cannot be made smaller travels as it is.
+  fails = true
+  assert.equal((await read('large.png', { small: true })).data, whole.toString('base64'))
 })
 
 test('A picture of a group is told by its name where the file lies without one, and nothing but a picture is read', async () => {

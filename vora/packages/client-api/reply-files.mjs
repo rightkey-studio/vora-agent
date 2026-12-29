@@ -29,5 +29,11 @@ export const replyFile = value => named(value) || stored(value) || planned(value
 export const slashed = text => text.replace(/(\]\(\s*<|\]:[ \t]*<)([a-z]:\\[^<>\n]*)(?=>)|(\]\(\s*|\]:[ \t]*)([a-z]:\\[^\s<>)]*)/giu,
   (_match, open, wrapped, start, bare) => (open ?? start) + (wrapped ?? bare).replaceAll('\\', '/'))
 
-/** The desktop process alone asks this of the Host; the page has `reply-files/look` and the actions after it. */
-export const operations = { 'reply-files/locate': replyFile }
+/**
+ * The desktop process alone asks these of the Host; the page has `reply-files/look` and the actions after it. `shrink` makes a copy of a picture
+ * for a phone, no longer than `edge` pixels on either side, once the desktop process checked the file.
+ */
+export const operations = {
+  'reply-files/locate': replyFile,
+  'reply-files/shrink': shape({ path: address, edge: value => Number.isSafeInteger(value) && value > 0 && value <= 8192 }),
+}

@@ -20,6 +20,11 @@ test('a reply is a few bubbles; what belongs together and documents stay whole',
   assert.deepEqual(bubblesOf('有三个：\n\n- 甲\n- 乙\n\n选哪个？'), ['有三个：\n\n- 甲\n- 乙', '选哪个？'])
   assert.deepEqual(bubblesOf('看这里：\n\n```js\na\n\nb\n```\n\n完'), ['看这里：\n\n```js\na\n\nb\n```', '完'])
   assert.deepEqual(bubblesOf('给你\n\n![图](/a.png)\n\n怎么样'), ['给你', '![图](/a.png)', '怎么样'])
+  // Files on lines of their own, whatever stands in the next line; what only repeats them goes.
+  const five = [1, 2, 3, 4, 5]
+  assert.deepEqual(bubblesOf(five.map(n => `**第 ${n} 张**\n![图](/w/${n}.webp)\n[文件](file:///w/${n}.webp)`).join('\n\n')), five.flatMap(n => [`**第 ${n} 张**`, `![图](/w/${n}.webp)`]))
+  assert.deepEqual(bubblesOf('视频：\n[片子](/w/a.mp4)\n好了'), ['视频：', '[片子](/w/a.mp4)', '好了'])
+  assert.deepEqual(bubblesOf('先看 ![图](/a.png) 再说'), ['先看 ![图](/a.png) 再说'])
   const report = '# 报告\n\n第一段\n\n第二段'
   assert.deepEqual(bubblesOf(report), [report])
   const cited = '见 [文][1]\n\n第二段\n\n[1]: https://example.com'

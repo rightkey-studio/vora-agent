@@ -8,7 +8,7 @@ import { external, limit, readText, secret, valid } from './project-files.mjs'
 
 const pages = new Set(['.html', '.htm'])
 const documents = new Set(['.pdf', '.rtf', '.docx', '.xlsx', '.pptx'])
-// `reply-files/locate` is the desktop process's own question to Host; the window has no use for the path in its answer.
+// `reply-files/locate` and `reply-files/shrink` are the desktop process's own questions to Host; the window has no use for a path.
 const actions = new Set(['look', 'read', 'open', 'reveal', 'save'].map(name => 'reply-files/' + name))
 const deny = () => { throw new ApiError('access-denied') }
 const parts = path => path.slice(parse(path).root.length).split(sep).filter(Boolean)

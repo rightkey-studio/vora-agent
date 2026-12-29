@@ -4,10 +4,11 @@
  */
 import { displayRow } from '../../../../packages/client-api/tool-details.mjs'
 import { buildTimeline } from '../../../../packages/partners/ui/timeline.js'
+import { fileName, mediaAlone, mediaKind } from '../../conversation/pictures.mjs'
 import { foldLists } from '../../conversation/step-list.mjs'
 import { foldWork, withoutModelNotes, workItem } from '../../conversation/work-rows.mjs'
 import { plain } from '../../groups/state.mjs'
-import { isPicture, talkRows, toolAtWork } from '../../talk/rows.mjs'
+import { talkRows, toolAtWork } from '../../talk/rows.mjs'
 import { explain } from '../../voice/reasons.mjs'
 import { labels } from './labels.mjs'
 
@@ -27,9 +28,14 @@ function askedOf({ interactions, requests = [] }, t) {
 }
 
 function wordsOf(row, t) {
-  if (row.kind === 'said') return isPicture(row.text) ? t.pictures(1) : plain(row.text)
+  const files = names => t.files(names.join(t === labels.zh ? '、' : ', '))
+  if (row.kind === 'said') {
+    const media = mediaAlone(row.text)
+    if (!media) return plain(row.text)
+    return media.some(address => ['video', 'audio'].includes(mediaKind(address))) ? files(media.map(fileName)) : t.pictures(media.length)
+  }
   if (row.kind === 'pictures') return t.pictures(row.images.length)
-  return t.files(row.files.map(file => file.name).join(t === labels.zh ? '、' : ', '))
+  return files(row.files.map(file => file.name))
 }
 
 /** One thing she said. A voice message is told as one, never by its words, unless its sound could not be made. */

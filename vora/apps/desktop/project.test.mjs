@@ -45,6 +45,7 @@ test('only a native selection registers a project and file grants expire on its 
     assert.equal((await call('desktop/openExternal', { url: 'file:///private/' })).code, 'access-denied')
     assert.equal((await call('desktop/openExternal', { url: 'https://user:password@example.org' })).code, 'access-denied')
     assert.equal((await call('reply-files/locate', { chatId: 'c', messageId: 'm', href: 'note.txt' })).code, 'unsupported-operation')
+    assert.equal((await call('reply-files/shrink', { path: '/etc/hosts', edge: 960 })).code, 'unsupported-operation')
     assert.equal((await call('desktop/previewWeb', { id: 'x', page: { root: '/', path: '/etc/hosts' }, bounds: null })).code, 'access-denied')
     assert.equal((await call('workspace/register', { path })).code, 'access-denied')
     assert.equal((await call('desktop/addProject', { path })).code, 'invalid-argument')

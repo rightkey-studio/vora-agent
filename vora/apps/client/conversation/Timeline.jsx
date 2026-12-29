@@ -14,7 +14,7 @@ import { Failed, Fired, useRetry, useTasksOf } from '../schedules/Told.jsx'
 import { failedAt } from '../schedules/words.mjs'
 import { DecisionLine, Doing, HostNote, Images, MessageActions, PartnerSide, QuoteBlock, WorkItem, WorkspaceChangesCard } from './Cards.mjs'
 import { Answered, Handed, Opened } from '../groups/Handed.jsx'
-import { picturesIn, presented, sameFile } from './files.mjs'
+import { presented, sameFile, shownIn } from './files.mjs'
 import { Gallery, ReplyContext, ReplyFile } from './ReplyFile.jsx'
 import { MarkdownText, SentText } from './Text.jsx'
 import { Reference } from './references.jsx'
@@ -130,8 +130,8 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
   const startOf = message => previous.get(message.id) ?? message.createdAt ?? NaN
   const copyText = text => { void navigator.clipboard.writeText(text).then(() => notify(t.copied), () => notify(t.failed)) }
   const reply = useMemo(() => ({ chatId, t, notify, onGrow, revision: chat.messages.length }), [chatId, t, notify, onGrow, chat.messages.length])
-  // The pictures each turn's answers show, for the work that made them.
-  const drawn = useMemo(() => new Map(items.filter(item => item.kind === 'assistant').map(({ key, message }) => [key, picturesIn(message.content.text ?? '')])), [items])
+  // The files each turn's answers show, for the work that made them.
+  const drawn = useMemo(() => new Map(items.filter(item => item.kind === 'assistant').map(({ key, message }) => [key, shownIn(message.content.text ?? '')])), [items])
   const pictures = new Map()
   let turn = []
   for (const { kind, key } of items) {

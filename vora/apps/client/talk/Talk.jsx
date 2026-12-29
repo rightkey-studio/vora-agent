@@ -12,6 +12,7 @@ import { DecisionLine, Doing, Elapsed, HostNote, Images, QuestionCard, QuoteBloc
 import { Gallery, ReplyContext, ReplyFile } from '../conversation/ReplyFile.jsx'
 import { SentContent } from '../conversation/Timeline.jsx'
 import { StepList } from '../conversation/Steps.mjs'
+import { mediaAlone } from '../conversation/pictures.mjs'
 import { MarkdownText } from '../conversation/Text.jsx'
 import { foldLists } from '../conversation/step-list.mjs'
 import { turnFailure } from '../conversation/turn-failure.mjs'
@@ -25,7 +26,7 @@ import { Noted } from './first.jsx'
 import { useTalkMotion } from './motion.mjs'
 import { Voice } from './Voice.jsx'
 import { hush } from '../voice/player.mjs'
-import { isPicture, momentText, talkKeys, talkRows, toolAtWork } from './rows.mjs'
+import { momentText, talkKeys, talkRows, toolAtWork } from './rows.mjs'
 
 const copy = {
   zh: { typing: '正在输入', thinking: '正在思考', speaking: '正在讲话', recalling: '正在回顾之前的聊天', stop: '停下', look: '查看过程', added: '收到补充', next: '接下来', sent: '已送达', read: '已读', failed: '没发出去', again: '重发', drop: '删除', copy: '复制', copyWords: '复制文字', toWords: '转文字', hideWords: '收起文字', quote: '引用', thanks: '已记下', nothing: '这次没有可看的过程' },
@@ -157,7 +158,7 @@ function Said({ row, latest, last, name, parts, act, lang }) {
       making={<article className="gc-bubble"><p className="gc-typing" role="status" aria-label={name + ' ' + t.speaking}><span>{t.speaking}</span><i /><i /><i /></p></article>} />
     : row.kind === 'pictures' ? <Images store={parts.store} chatId={parts.chatId} images={row.images} produced />
     : row.kind === 'files' ? <div className="pt-files">{row.files.map(file => <ReplyFile key={file.href} {...file} label={file.href.split(/[\\/]/).at(-1)} alone />)}</div>
-    : <article className="gc-bubble" data-picture={isPicture(row.text) || undefined}>
+    : <article className="gc-bubble" data-picture={mediaAlone(row.text) ? '' : undefined}>
       {row.quote && <QuoteBlock quote={{ role: 'user', text: row.quote.text }} partnerName={name} onJump={() => parts.onJump(row.quote.messageId)} />}
       <div className="pc-assistant"><MarkdownText messageId={row.message.id} text={row.text} /></div></article>
   return <>
@@ -281,7 +282,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
   const mine = rows.findLastIndex(row => row.kind === 'mine')
   const drawn = useMemo(() => rows.map((row, index) => {
     const before = rows[index - 1]
-    return <div key={row.name} id={row.id && 'pc-message-' + row.id} className={'pt-row pc-row' + (['time', 'fired'].includes(row.kind) ? ' pt-time' : '')} data-key={row.name} data-kind={row.kind} data-seq={row.message?.seq}
+    return <div key={row.name} id={row.id && 'pc-message-' + row.id} className={'pt-row pc-row' + (['time', 'fired'].includes(row.kind) ? ' pt-time' : '')} data-key={row.name} data-kind={row.kind} data-seq={row.message?.seq} data-answer={row.kind === 'said' ? row.message.id : undefined}
       data-role={{ me: 'user', partner: 'assistant' }[row.side]} data-typing={row.kind === 'typing' ? '' : undefined}
       data-joined={row.side && before?.side === row.side && before.state !== 'failed' ? '' : undefined}>{body(row, index)}</div>
   }), [rows, parts, act, ready, busy, partners, given.noted])
