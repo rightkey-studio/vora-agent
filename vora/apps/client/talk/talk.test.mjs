@@ -110,6 +110,24 @@ test('a message shows with the press, the composer is free, and one bubble goes 
   assert.deepEqual(mine(), ['在吗'])
 })
 
+test('what is said during an answer waits its turn, and there is one way to send it', async t => {
+  const { window, document, host, field, change, say } = await page(t, { running: true, send: () => ({}), messages: [{ id: 'm', seq: 1, role: 'user', content: { text: '查天气' }, createdAt: 1 }] })
+  change({ queue: { inputs: [], paused: false, steerable: true } })
+  await until(() => document.querySelector('.gc-typing'))
+  assert.ok(![...document.querySelectorAll('button')].some(button => /插话|立即发送/u.test(button.textContent + button.ariaLabel)))
+  say('顺便看看明天')
+  await until(() => asked(host, 'partners/send').length === 1)
+  const [{ clientId }] = asked(host, 'partners/send')
+  change({ queue: { inputs: [{ id: 'q', clientId, content: { text: '顺便看看明天' } }], paused: false, steerable: true } })
+  await until(() => document.querySelector('.pc-queue-item'))
+  assert.deepEqual([...document.querySelectorAll('.pc-queue-item button')].map(button => button.getAttribute('aria-label')), ['编辑这条消息', '删除这条消息'])
+  // The primary modifier has no other way to send.
+  Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(field(), '还有后天')
+  field().dispatchEvent(new window.InputEvent('input', { bubbles: true, inputType: 'insertText' }))
+  field().dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter', metaKey: true }))
+  await until(() => asked(host, 'partners/send').length === 2)
+})
+
 test('a message that did not go out stays, with the way to send the same one again', async t => {
   let lost = true
   const { document, host, field, mine, say } = await page(t, { send: () => { if (lost) throw Object.assign(new Error('timeout'), { code: 'timeout' }); return {} } })

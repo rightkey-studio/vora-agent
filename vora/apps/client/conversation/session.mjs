@@ -156,8 +156,8 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
   function follow(id, chat) {
     unwatch()
     outbox = chat.partner ? outboxOf(id, {
-      async deliver({ clientId, text, files, images, quote, steer, begins }) {
-        const result = await request(steer ? 'partners/steer' : 'partners/send', { chatId: id, clientId, text, ...(begins ? { taskId: begins.taskId } : {}),
+      async deliver({ clientId, text, files, images, quote, begins }) {
+        const result = await request('partners/send', { chatId: id, clientId, text, ...(begins ? { taskId: begins.taskId } : {}),
           ...(files.length ? { files: files.map(withoutMeta) } : {}),
           ...(images.length ? { images: images.map(withoutMeta) } : {}),
           ...(quote ? { quote: { messageId: quote.messageId } } : {}) })
@@ -358,7 +358,7 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
   function clearExtras() {
     store.updateDraft(chatId, value => ({ ...value, images: [], files: [], quote: null }))
   }
-  async function send(steer = false) {
+  async function send() {
     const { files, images, quote, edit } = store.draft(chatId)
     if (!view.ready || view.sending || view.unknown) return
     if (edit) return store.submit(chatId)
@@ -373,7 +373,7 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
       if (!current(turn)) return
       localStorage.setItem('lastSend:' + id, clientId)
       localStorage.setItem('pending:' + id, clientId)
-      await request(steer ? 'partners/steer' : 'partners/send', { chatId: id, clientId, text: view.text, ...(begins ? { taskId: begins.taskId } : {}),
+      await request('partners/send', { chatId: id, clientId, text: view.text, ...(begins ? { taskId: begins.taskId } : {}),
         ...(files.length ? { files: files.map(withoutMeta) } : {}),
         ...(images.length ? { images: images.map(withoutMeta) } : {}),
         ...(quote ? { quote: { messageId: quote.messageId } } : {}) })
@@ -402,18 +402,18 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
    * Says something to a partner. It shows at once and the composer is free for the next; what becomes of it shows on the message itself.
    * @returns {string | null} The key under which it stands in the talk.
    */
-  function say(steer = false) {
+  function say() {
     const { files, images, quote, edit } = store.draft(chatId)
     const { text, chat: { queue, quick, replying, partner } } = view
     if (!view.ready || view.unknown || edit || !text.trim() && !images.length && !files.length) return null
     // One that has to wait its turn shows among those that wait.
-    const queues = !steer && !quick && Boolean(queue.paused || (replying ?? partner.running))
+    const queues = !quick && Boolean(queue.paused || (replying ?? partner.running))
     const begins = beginsOf(chatId)
     setBegins(chatId, null)
     clearExtras()
     update({ status: '' })
     void save('').catch(() => { /* `save` reports it. */ })
-    return outbox.add({ text, files, images, quote, steer, queues, begins })
+    return outbox.add({ text, files, images, quote, queues, begins })
   }
   /** Sends one again that did not go out. Its files may be gone since, and then its words are written again. */
   async function again(clientId) {

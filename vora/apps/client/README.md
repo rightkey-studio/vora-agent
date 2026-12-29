@@ -28,7 +28,7 @@ macOS 窗口使用顶部 50 像素放置系统窗口按钮和侧栏开关。用�
 
 登录页、侧栏和通用设置共用 [Vora 会话](account/index.jsx)。前台激活和 Host 恢复时重新读取状态。访客可使用本机功能。首页示例来自 dsh-vora 的 hero-start，点击后填入草稿。
 
-[通用偏好](general/README.md)负责工作步骤、快捷键和网页链接。繁忙时可选排队或插话。默认发送键为回车时，Ctrl 或 ⌘ 加回车执行另一种操作。带附件或引用的消息只能排队。
+[通用偏好](general/README.md)负责工作步骤、快捷键和网页链接。繁忙时发出的消息先排队，要不要立即发送由用户在排队面板里决定。
 
 [个性化](preferences/index.jsx)放关于我、Vora 了解到的，以及伙伴每次回答前都会读的规则。[模型引擎](models/index.jsx)依次是默认模型、五个引擎、密钥与积分，规则见 [DESIGN §6.7](../../DESIGN.md#67-设置页)。引擎和密钥展开后列出[可用模型](models/ModelList.jsx)，可以收藏或设为默认；收藏和对话里的模型菜单共用一份。默认模型可以选任一引擎列出的模型，规则见[默认模型](../../docs/dsh-plugin/assistant.md#默认模型)。[DeepSeek Harness](models/HarnessRow.jsx)的展开内容还有 DeepSeek 账号、工作方式、本地插件和配置文件。模型凭据交给 Host 的凭据服务保存。界面读取配置状态和来源。登录授权地址仅由桌面进程打开。
 

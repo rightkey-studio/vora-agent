@@ -21,7 +21,6 @@ const labels = {
   input: ['消息输入', 'Message input'], menus: ['菜单与弹层', 'Menus and dialogs'],
   move: ['移动菜单选择', 'Move menu selection'], select: ['选择菜单项', 'Select menu item'],
   dismiss: ['关闭菜单或顶层弹窗', 'Close menu or dialog'], newline: ['换行', 'Insert line break'],
-  queue: ['繁忙时排队发送', 'Queue while busy'], steer: ['繁忙时插话', 'Steer while busy'],
   command: ['打开命令菜单', 'Open command menu'], mention: ['提及文件', 'Mention a file'],
   zoomIn: ['放大界面', 'Zoom in'], zoomOut: ['缩小界面', 'Zoom out'], zoomReset: ['恢复默认缩放', 'Reset zoom'],
   unbound: ['暂无快捷键', 'Unassigned'], listen: ['按下快捷键', 'Press a shortcut'],
@@ -42,7 +41,7 @@ const normalize = text => text.toLowerCase().replaceAll('⌘', 'cmd').replaceAll
 
 /** @param {object} props Live bindings, composition guard and preference writer. */
 export function Shortcuts({ open, onOpenChange, preferences, update, composing }) {
-  const { lang, shortcuts: bindings, sendKey, busyAction } = preferences
+  const { lang, shortcuts: bindings, sendKey } = preferences
   const t = key => labels[key][lang === 'en' ? 1 : 0]
   const [query, setQuery] = useState('')
   const [recording, setRecording] = useState('')
@@ -58,12 +57,11 @@ export function Shortcuts({ open, onOpenChange, preferences, update, composing }
   const fixed = {
     zoomIn: mod + '+', zoomOut: mod + '−', zoomReset: mod + '0',
     sendKey: sends[sendKey], newline: mac ? '⇧ Enter' : 'Shift+Enter',
-    ...(sendKey === 'enter' && { [busyAction === 'steer' ? 'queue' : 'steer']: sends.modEnter }),
     command: '/', mention: '@', move: '↑ ↓', select: 'Enter', dismiss: 'Esc',
   }
   const groups = {
     app: [...actions, 'zoomIn', 'zoomOut', 'zoomReset'],
-    input: ['sendKey', 'newline', 'queue', 'steer', 'command', 'mention'].filter(key => key in fixed),
+    input: ['sendKey', 'newline', 'command', 'mention'],
     menus: ['move', 'select', 'dismiss'],
   }
   function record(key) {

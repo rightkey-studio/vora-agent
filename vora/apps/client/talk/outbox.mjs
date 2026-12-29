@@ -36,7 +36,7 @@ function open(id, { deliver, ask }) {
   const watchers = new Set()
   function set(next, result) {
     rows = next
-    const kept = rows.filter(row => row.state !== 'sent').map(({ clientId, text, quote, at, steer, begins, images, files, lost }) => ({ clientId, text, quote, at, steer, ...(begins && { begins }), lost: lost || images.length + files.length > 0 }))
+    const kept = rows.filter(row => row.state !== 'sent').map(({ clientId, text, quote, at, begins, images, files, lost }) => ({ clientId, text, quote, at, ...(begins && { begins }), lost: lost || images.length + files.length > 0 }))
     if (kept.length) localStorage.setItem(keyOf(id), JSON.stringify(kept))
     else localStorage.removeItem(keyOf(id))
     for (const watcher of [...watchers]) watcher(result)

@@ -302,13 +302,17 @@ test('a queue held by a conversation in use elsewhere offers to try again, and t
   assert.ok(!words({}).includes('新开对话'))
 })
 
-test('a waiting message can be steered only into a turn that takes it, and its click never fails for having been sent', async () => {
+test('a waiting message can be sent at once only into a turn that takes it, and its click never fails for having been sent', async () => {
   const input = { id: 'i', content: { text: 'now' } }
-  const buttons = (queue, props) => [...renderToStaticMarkup(React.createElement(TooltipProvider, null, React.createElement(QueuePanel, {
-    chat: { queue: { paused: false, steerable: true, inputs: [input], ...queue } }, store: {}, chatId: 'p', edit: null, live: true, ...props,
+  const labels = (chat, props) => [...renderToStaticMarkup(React.createElement(TooltipProvider, null, React.createElement(QueuePanel, {
+    chat, store: {}, chatId: 'p', edit: null, live: true, ...props,
   }))).matchAll(/aria-label="([^"]+)"/g)].map(match => match[1]).slice(1)
-  assert.deepEqual(buttons({}), ['插话', '编辑这条消息', '删除这条消息'])
+  const waiting = queue => ({ queue: { paused: false, steerable: true, inputs: [input], ...queue } })
+  const buttons = (queue, props) => labels(waiting(queue), props)
+  const partners = queue => labels({ ...waiting(queue), partner: { id: 'p' } })
+  assert.deepEqual(buttons({}), ['立即发送', '编辑这条消息', '删除这条消息'])
   const waits = ['编辑这条消息', '删除这条消息']
+  assert.deepEqual(partners({}), waits, 'in a partner\'s own chat it waits its turn')
   assert.deepEqual(buttons({}, { live: false }), waits)
   assert.deepEqual(buttons({ steerable: false }), waits)
   assert.deepEqual(buttons({ paused: true }), waits)
@@ -331,7 +335,7 @@ test('a waiting message can be steered only into a turn that takes it, and its c
     assert.equal(store.get('p').notice, '')
     refusal = 'steer-refused'
     await store.steerQueued('p', 'i')
-    assert.equal(store.get('p').notice, '插话没有送达，消息还在队列里')
+    assert.equal(store.get('p').notice, '没能立即发送，消息还在队列里')
     store.waiting('p', [{ id: 'i' }])
     assert.ok(store.get('p').notice)
     store.waiting('p', [])
@@ -486,9 +490,6 @@ test('switching from a project preserves only its own state; an unknown outcome 
   const attempts = actions.filter(([op, value]) => op === 'partners/send' && value.text === 'not taken')
   assert.equal(new Set(attempts.map(([, value]) => value.clientId)).size, 2)
   session.modify({ quote: null })
-  await session.save('steer')
-  await session.send(true)
-  assert.equal(actions.find(([op]) => op === 'partners/steer')[1].text, 'steer')
   await session.save('/compact')
   const compacting = session.compact()
   assert.equal(view.text, '', 'the command leaves the composer at once')

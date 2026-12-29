@@ -20,7 +20,7 @@
 - 子 Agent 做的事由 buildTimeline 归到派出它的那一步（`step.children`），[Cards.mjs](Cards.mjs) 展开这一步时列出。Codex、OpenCode 和 Antigravity 会写这些行，其中 Antigravity 只有工具步骤；DSH 的子 Agent 只显示交代和结果。
 - agent 自己列的步骤由 [step-list.mjs](step-list.mjs) 读取，[Steps.mjs](Steps.mjs) 显示在这一轮第一次列出的位置。Codex、OpenCode 和 Antigravity 的翻译层都写成 `update_plan`，DSH 用自己的 `todo_write`，Pi 没有清单。Codex 和 OpenCode 默认不给模型清单工具，分别由 [engine.js](../../../packages/partners/core/codex/engine.js) 的 `tools.update_plan` 和 [cli.js](../../../packages/partners/core/opencode/cli.js) 的 `experimental.todo` 打开。打开对话时只读最近 200 条记录，清单在更早的位置时，要等 agent 下一次更新才显示。界面规则见 [DESIGN.md §7.7](../../../DESIGN.md)。
 - 计划模式的计划卡和输入框里的标记在 [Plan.jsx](Plan.jsx)。标记由 `Composer` 的 `token` 放在第一行开头，文字用首行缩进让出位置。[plan-state.mjs](plan-state.mjs) 从时间线算出哪份计划在等批准、哪份已批准或已修改。输入或粘贴 `/plan ` 时，后面的内容留作草稿；换引擎前留下的 `/plan 内容` 由 [session.mjs](session.mjs) 的 `planFor` 打开计划模式后发送。机制见 [Assistant](../../../docs/dsh-plugin/assistant.md)，界面规则见 [DESIGN.md §7.7](../../../DESIGN.md)。
-- 右上角增加工作区入口和任务操作菜单。伴随面板保留原有返回操作。运行期间输入新消息可排队，也可选择插话。排队中的消息可点「插话」单独送进正在运行的一轮，图片、文件和引用一起送达，其余消息顺序不变。模型读到之前，这条消息在对话末尾标「等待读取」，不能再编辑或删除；一轮结束时仍未读到，它回到队列原来的位置。队列暂停、正在编辑或当前引擎不支持时不显示「插话」。缺少 Codex 时可复制安装地址，安装后重新检查。语音按钮沿用原版接入提示。
+- 右上角增加工作区入口和任务操作菜单。伴随面板保留原有返回操作。运行期间输入的新消息一律先排队。工作会话里，排队中的消息可点「立即发送」单独送进正在运行的一轮；伙伴聊天里没有这个按钮，消息按顺序回答。图片、文件和引用一起送达，其余消息顺序不变。模型读到之前，这条消息在对话末尾标「等待读取」，不能再编辑或删除；一轮结束时仍未读到，它回到队列原来的位置。队列暂停、正在编辑或当前引擎不支持时不显示「立即发送」。缺少 Codex 时可复制安装地址，安装后重新检查。语音按钮沿用原版接入提示。
 
 ## 验证
 

@@ -1129,8 +1129,8 @@ export class PartnerConductor {
     if (!input) throw this.leftQueue(sessionId, inputId)
     const state = this.live.get(sessionId)
     if (this.isSteering(sessionId, inputId)) return { steering: true }
-    if (this.isHeld(sessionId, inputId)) throw new PartnerError('input-held', '这条消息正在编辑，保存后才能插话')
-    if (input.content.voice || input.content.group || input.content.answered || input.content.opened || input.content.scheduled || !this.canSteer(state)) throw new PartnerError('steer-unavailable', '现在不能插话，这条消息会按顺序发送')
+    if (this.isHeld(sessionId, inputId)) throw new PartnerError('input-held', '这条消息正在编辑，保存后才能立即发送')
+    if (input.content.voice || input.content.group || input.content.answered || input.content.opened || input.content.scheduled || !this.canSteer(state)) throw new PartnerError('steer-unavailable', '现在不能立即发送，这条消息会按顺序发送')
     const mark = {}
     state.steering.set(inputId, mark)
     this.emit(chatId, { type: 'queue', queue: this.queue(chatId) })
@@ -1157,7 +1157,7 @@ export class PartnerConductor {
       if (!waits()) return { steering: false }
       state.steering.delete(input.id)
       this.emit(state.chatId, { type: 'queue', queue: this.queue(state.chatId) })
-      throw new PartnerError('steer-refused', `插话没有送达，消息还在队列里：${error?.message ?? error}`)
+      throw new PartnerError('steer-refused', `没能立即发送，消息还在队列里：${error?.message ?? error}`)
     }
   }
 

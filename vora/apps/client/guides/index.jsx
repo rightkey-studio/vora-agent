@@ -20,16 +20,6 @@ function Steps({ state }) {
   </svg>
 }
 
-/** A message sent while the agent works: it waits under the answer, or slips in between two steps. */
-function Busy({ state }) {
-  return <svg viewBox="0 0 320 200" className="guide" data-guide="busy" data-state={state}>
-    <Reply y={46} />
-    <g className="guide-rest"><Reply y={82} /><g className="guide-end"><circle cx="33" cy="121" r="5" className="guide-done" /><Bar x={46} y={118} w={52} tone="strong" /></g></g>
-    <rect x="20" y="152" width="280" height="34" rx="12" className="guide-field" />
-    <g className="guide-message"><rect x="172" y="157" width="120" height="24" rx="12" className="guide-user" /><Bar x={186} y={166} w={92} tone="on" /></g>
-  </svg>
-}
-
 /** The guess appears faint in the input box, and Tab turns it into the user's own words. */
 function Suggestion({ state }) {
   return <svg viewBox="0 0 320 200" className="guide" data-guide="suggestion" data-state={state}>
@@ -57,9 +47,6 @@ const guides = {
   steps: { Picture: Steps,
     zh: ['工作步骤', '简洁和详细平时只占一行，点开才列出步骤。完全展开会直接列出来，并打开每个工具的参数和结果。', [['folded', '平时'], ['compact', '简洁'], ['detailed', '详细'], ['verbose', '完全展开']]],
     en: ['Work steps', 'Compact and Detailed take one line until you open them. Verbose lists every step at once, with what each tool was given and returned.', [['folded', 'At rest'], ['compact', 'Compact'], ['detailed', 'Detailed'], ['verbose', 'Verbose']]] },
-  busy: { Picture: Busy,
-    zh: ['回答途中发消息', '排队会等这一轮答完再发出去。插话会马上递过去，正在做的事接着做，做下一步时就能看到。', [['typed', '正在回答'], ['queue', '排队'], ['typed', '正在回答'], ['steer', '插话']]],
-    en: ['Sending during a reply', 'Queue sends your message once this reply is done. Steer hands it over right away: the work goes on and takes it into account from the next step.', [['typed', 'Replying'], ['queue', 'Queue'], ['typed', 'Replying'], ['steer', 'Steer']]] },
   suggestion: { Picture: Suggestion,
     zh: ['提示词建议', '按 Tab 只是填进输入框，不会直接发送。不合适就接着打自己的字。', [['done', '回答结束'], ['guess', '猜你的下一句'], ['taken', '按 Tab 填入']]],
     en: ['Prompt suggestions', 'Tab only fills in the text and sends nothing. Keep typing to ignore it.', [['done', 'Reply done'], ['guess', 'Your next message'], ['taken', 'Tab fills it in']]] },

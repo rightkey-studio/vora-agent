@@ -355,7 +355,8 @@ function QuestionCard({ interaction, onAnswer }) {
 
 // One edit at a time: while a draft edits (or is about to edit) an input,
 // the other inputs cannot be edited; the edited one cannot be deleted while its edit is on its way.
-// While the agent works, an input can be handed to it ahead of the others; from then on it shows in the timeline.
+// While the agent works, the user may send an input to it at once, ahead of the others; from then on it shows in the timeline. In a
+// partner's own chat every message waits its turn (2026-12-29).
 // `onContinue` goes on in a new conversation while another program holds this one's engine session; absent where there is
 // no other conversation to go on in (a partner's own chat).
 function QueuePanel({ chat, store, chatId, edit, live, onContinue }) {
@@ -382,8 +383,8 @@ function QueuePanel({ chat, store, chatId, edit, live, onContinue }) {
       return h('li', { key: input.id, className: 'pc-queue-item', 'data-editing': input.id === editingId ? 'true' : undefined },
         h(Images, { store, chatId, images: input.content.images }),
         h('span', { className: 'pc-queue-text' }, input.content.text || [input.content.images?.length ? `${input.content.images.length} 张图片` : '', input.content.files?.length ? `${input.content.files.length} 个文件` : ''].filter(Boolean).join('，')),
-        live && steerable && !paused && !input.content.voice && input.id !== editingId
-          ? h(IconButton, { label: '插话', onClick: () => store.steerQueued(chatId, input.id) }, h(SteerIcon)) : null,
+        !chat.partner && live && steerable && !paused && !input.content.voice && input.id !== editingId
+          ? h(IconButton, { label: '立即发送', onClick: () => store.steerQueued(chatId, input.id) }, h(SteerIcon)) : null,
         input.content.approved ? null : h(IconButton, { label: '编辑这条消息', 'aria-disabled': locked ? 'true' : undefined, onClick: () => { if (!locked) store.startEdit(chatId, input) } }, h(EditIcon)),
         h(IconButton, { label: '删除这条消息', 'aria-disabled': fixed ? 'true' : undefined, onClick: () => { if (!fixed) store.removeQueued(chatId, input.id) } }, h(DeleteIcon)))
     })))

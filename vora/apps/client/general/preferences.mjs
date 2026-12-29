@@ -4,7 +4,6 @@ export const options = {
   collapseSteps: ['completion', 'nextInput'],
   foldedReplies: ['all', 'final'],
   links: ['sidebar', 'browser'],
-  busyAction: ['queue', 'steer'],
   sendKey: ['enter', 'modEnter'],
 }
 

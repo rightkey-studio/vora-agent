@@ -22,8 +22,6 @@ const dictionary = {
   shortcutHint: ['包括用哪个键发送消息', 'Includes the key that sends a message'],
   links: ['打开网页链接', 'Open web links in'], linksHint: ['本机地址始终在右侧工作区打开', 'Pages served on this computer always open in the workspace'],
   sidebar: ['右侧工作区', 'Workspace'], browser: ['默认浏览器', 'Default browser'],
-  busyAction: ['回答途中发消息', 'Sending during a reply'], busyActionHint: ['按 ⌘ 或 Ctrl 加回车，这一条换用另一种', 'Press ⌘ or Ctrl with Enter to use the other way once'],
-  queue: ['排队', 'Queue'], steer: ['插话', 'Steer'],
   suggestions: ['提示词建议', 'Prompt suggestions'], suggestionsHint: ['回答结束后，用快速模型猜你的下一句', 'After a reply, the quick model guesses your next message'],
   notifications: ['通知', 'Notifications'], soon: ['暂未开放', 'Coming soon'],
   alerts: ['对话完成或伙伴找你时提醒', 'When a chat finishes or a partner writes to you'],
@@ -114,7 +112,6 @@ export function Conversation({ lang, preferences, update }) {
   </Row>
   return <>
     <SettingGroup title={t('input')}>
-      <Menu {...menu} name="busyAction" hint="busyActionHint" help={<SettingGuide name="busy" lang={lang} />} />
       {toggle('suggestions', 'suggestionsHint', <SettingGuide name="suggestion" lang={lang} />)}
     </SettingGroup>
     <SettingGroup title={t('display')}>

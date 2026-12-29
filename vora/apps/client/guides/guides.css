@@ -23,12 +23,6 @@
 .guide:is([data-state="compact"], [data-state="detailed"]) .guide-answer { transform: translateY(64px); }
 .guide[data-state="verbose"] .guide-answer { transform: translateY(104px); }
 
-.guide-end { opacity: 0; }
-.guide[data-state="queue"] .guide-end { opacity: 1; }
-.guide[data-state="queue"] .guide-message { transform: translate(4px, -34px); }
-.guide[data-state="steer"] .guide-rest { transform: translateY(32px); }
-.guide[data-state="steer"] .guide-message { transform: translate(4px, -81px); }
-
 .guide-guess, .guide-key { opacity: 0; }
 .guide:is([data-state="guess"], [data-state="taken"]) :is(.guide-guess, .guide-key) { opacity: 1; }
 .guide-cursor { fill: var(--vora-ink); }

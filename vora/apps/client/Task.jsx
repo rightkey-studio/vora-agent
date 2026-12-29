@@ -57,7 +57,7 @@ const labels = {
     copied: '已复制', preview: '预览', close: '关闭', previous: '上一个', next: '下一个', play: '播放', pause: '暂停', seek: '播放进度', turnFailed: '这一轮没有完成', missing: '找不到文件或消息，请检查项目和访问权限', unavailable: '暂时无法连接',
     clearChat: '清空聊天记录', clear: '清空', clearWarning: name => `聊天记录和上下文会删除，${name} 记住的事会保留。`, clearBusy: name => name + ' 正在做群里交办的工作，做完再清空',
     compacting: '正在压缩上下文', unchanged: '当前上下文无需压缩', paused: '伙伴已暂停', resume: '恢复',
-    older: '更早的消息', steer: '插话', unread: '等待读取', opening: '正在打开会话', sending: '正在发送', queue: '排队发送', edit: '正在编辑队列中的消息', detached: '原消息已离开队列，可作为新消息发送',
+    older: '更早的消息', unread: '等待读取', opening: '正在打开会话', sending: '正在发送', queue: '排队发送', edit: '正在编辑队列中的消息', detached: '原消息已离开队列，可作为新消息发送',
     save: '保存更改', retry: '重新发送', replying: '正在回复', reveal: reveal.zh, download: '另存为…', openWith: '用默认应用打开',
     openOutside: '在默认浏览器打开', copyLink: '复制链接', fileGone: '文件已不存在', fileBlocked: '此文件受保护，不能在这里打开', fileFailed: '文件没有打开，请重试',
     image: '图片', binary: '此文件不支持文字预览。', registered: '下一条消息将使用',
@@ -79,7 +79,7 @@ const labels = {
     copied: 'Copied', preview: 'Preview', close: 'Close', previous: 'Previous', next: 'Next', play: 'Play', pause: 'Pause', seek: 'Playback position', turnFailed: 'This turn did not finish', missing: 'File or message unavailable. Check project access.', unavailable: 'Unavailable',
     clearChat: 'Clear chat history', clear: 'Clear', clearWarning: name => `This deletes the chat history and its context. ${name} keeps what is in memory.`, clearBusy: name => name + ' is working for a group. Clear the chat once that is done.',
     compacting: 'Compacting context', unchanged: 'No compaction needed', paused: 'Partner paused', resume: 'Resume',
-    older: 'Earlier messages', steer: 'Steer', unread: 'Waiting to be read', opening: 'Opening the session', sending: 'Sending', queue: 'Queue message', edit: 'Editing a queued message', detached: 'No longer queued. Send as a new message.',
+    older: 'Earlier messages', unread: 'Waiting to be read', opening: 'Opening the session', sending: 'Sending', queue: 'Queue message', edit: 'Editing a queued message', detached: 'No longer queued. Send as a new message.',
     configure: 'Set up model', reload: 'Retry models', noModel: { error: 'Could not read the models', empty: 'No model is available yet', choose: 'This partner has no model yet' }, save: 'Save changes', retry: 'Retry', replying: 'Replying', reveal: reveal.en, download: 'Save as…', openWith: 'Open in default app',
     openOutside: 'Open in default browser', copyLink: 'Copy link', fileGone: 'File no longer exists', fileBlocked: 'This file is protected and cannot be opened here', fileFailed: 'Could not open the file. Try again.',
     image: 'Image', binary: 'Text preview unavailable.', registered: 'The next message will use',
@@ -338,15 +338,13 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
     run('plan', false)
     input.current?.focus()
   }
-  const canSteer = live && !quick && !stop && !edit && !view.begins && chat.queue.steerable
-  const steerFirst = canSteer && preferences.busyAction === 'steer'
   /** A command of a partner's chat (TALK_COMMANDS). There is nothing to clear in an empty one. */
   function obey(command) {
     if (command === 'clear') run('wipe')
     else if (chat.messages.length || chat.queue.inputs.length) setDialog({ action: 'clear' })
     input.current?.focus()
   }
-  function send(alternate = false) {
+  function send() {
     if (stop) return act('partners/interrupt')
     wrote.current = true
     pinned.current = true
@@ -361,9 +359,8 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
       if (!chat.plan.supported) return notify(t.noPlan(engineName(chat.plan.engine)))
       return toPlan ? run('planFor', toPlan) : run('plan', true, '')
     }
-    const steer = canSteer && steerFirst !== alternate
-    if (talk && !edit) sent.current = commands.current.say(steer)
-    else run('send', steer)
+    if (talk && !edit) sent.current = commands.current.say()
+    else run('send')
   }
   const crew = chat?.task?.project && { lang, partners: roster.partners, current: worker, onChoose: partnerId => run('assign', partnerId),
     linked: roster.projects.find(item => item.id === chat.task.project.id)?.partners ?? [],
@@ -516,14 +513,6 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
             chatId={id} lang={lang} InputComponent={SuggestingInput} commands={commandList} onCommand={obey} onMention={target => setMention({ id: Date.now(), target })} onNotice={notify}
             onKeyDownCapture={event => {
               if (event.altKey && event.key === 'Enter') { event.stopPropagation(); return }
-              if (canSteer && preferences.sendKey === 'enter' && event.key === 'Enter' && !event.shiftKey &&
-                (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing && event.keyCode !== 229 &&
-                event.currentTarget.getAttribute('aria-expanded') !== 'true') {
-                event.stopPropagation()
-                event.preventDefault()
-                if (!locked && !paused && !engineOff && !modelMissing) send(true)
-                return
-              }
               if (preferences.sendKey !== 'modEnter' || event.key !== 'Enter' || event.shiftKey ||
                 event.nativeEvent.isComposing || event.keyCode === 229 || event.currentTarget.getAttribute('aria-expanded') === 'true') return
               if (!event.ctrlKey && !event.metaKey) event.stopPropagation()
@@ -534,7 +523,7 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
               const { selectionStart: start, selectionEnd: end } = event.currentTarget
               pasteReference(event, { chatId: id, refer: commands.current.refer, insert: words => insert(words, { start, end }), notify, t: strings[lang].references })
             }}
-            sendId={own(stop ? 'stop' : 'send')} sendLabel={stop ? t.stop : edit?.phase === 'editing' ? t.save : steerFirst ? t.steer : live && !quick ? t.queue : t.send}
+            sendId={own(stop ? 'stop' : 'send')} sendLabel={stop ? t.stop : edit?.phase === 'editing' ? t.save : live && !quick ? t.queue : t.send}
             sendDisabled={!stop && (unknown || empty || (!edit && (paused || engineOff || modelMissing)))}
             onSend={send} expandLabel={t.expand} shrinkLabel={t.shrink}
             attachments={<>{quote && talk && <Quoted text={quote.text || t.image} label={t.remove} disabled={locked} onRemove={() => modify({ quote: null })} />}<Attachments {...{ t, files, images }} busy={locked} onChange={modify} draw={image => <StoredImage store={store} chatId={id} image={image} />} /></>}
@@ -544,7 +533,6 @@ export function Task({ preview, canvas, onContext, edits, lang, openProviders, s
               onAttach={() => fileInput.current.click()} plan={chat?.plan} onPlan={on => { run('plan', on); input.current?.focus() }}
               onLinkProject={chat?.partner && (() => setDialog({ action: 'manage', partnerId: id, page: 'environment' }))} />}>
             {!talk && modelControls}
-            {canSteer && <Button id={own('steer')} size="sm" disabled={locked || paused || engineOff || modelMissing} onClick={() => send(true)}>{steerFirst ? t.queue : t.steer}</Button>}
             <VoiceButton key={id} {...{ lang, notify, input }} />
           </Composer>
           </div>
