@@ -7,6 +7,7 @@
  * remain directly executable on disk. macOS signing skips that tree: the Host checks
  * the runtime digest at every start, so `sign-runtime.mjs` signs it before the digest is recorded.
  */
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cpSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -307,6 +308,11 @@ export function createBuilderConfig(options) {
       : {}),
     afterPack: async context => {
       const resourcesDir = context.packager.getResourcesDir(context.appOutDir)
+      if (parsed.os === 'win32') {
+        const compiler = join(process.env.SystemRoot, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe')
+        execFileSync(compiler, ['/nologo', '/target:winexe', '/optimize+', '/out:' + join(resourcesDir, 'windows-update.exe'),
+          join(import.meta.dirname, 'windows-update.cs')], { windowsHide: true, stdio: 'inherit' })
+      }
       cpSync(resolve(runtimeDir), join(resourcesDir, 'runtime'), { recursive: true, verbatimSymlinks: true })
       if (contentNativeDir) {
         cpSync(resolve(contentNativeDir), join(resourcesDir, 'apps', 'content', 'native'), { recursive: true, verbatimSymlinks: true })

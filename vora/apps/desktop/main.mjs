@@ -36,6 +36,7 @@ import { installPermissions } from './permissions.mjs'
 import { createUpdateService, UPDATE_MEDIA_PATH } from './update-service.mjs'
 import { createDesktopUpdater, createUpdateLock } from './updater.mjs'
 import { isVoiceRequest, relayVoice } from './voice-relay.mjs'
+import { windowsInstallOptions } from './windows-install.mjs'
 
 const testDirectory = process.env.VORA_DESKTOP_TEST
 const testMode = testDirectory !== undefined
@@ -329,9 +330,9 @@ async function prepareUpdates() {
     currentVersion: shellVersion,
     stagingDir: updateDir,
     lock: updateLock,
-    installBlocker: () => macApp ? macInstallBlocker(macApp) : 'unsupported',
     onChange: state => updates?.changed(state),
-    ...(macApp && {
+    ...(macApp ? {
+      installBlocker: () => macInstallBlocker(macApp),
       applyInstall: async ({ filePath, version }) => {
         const blocker = macInstallBlocker(macApp)
         if (blocker) throw new Error(`desktop: cannot replace ${macApp} in place (${blocker})`)
@@ -340,7 +341,9 @@ async function prepareUpdates() {
       },
       rollbackInstall: () => { cleanStagedBundles(macApp) },
       installOutcome: () => readSwapResult(swapFiles.resultPath),
-    }),
+    } : process.platform === 'win32' && app.isPackaged
+      ? windowsInstallOptions(process.execPath, updateDir)
+      : { installBlocker: () => 'unsupported' }),
   })
   updates = createUpdateService({
     updater, busy,

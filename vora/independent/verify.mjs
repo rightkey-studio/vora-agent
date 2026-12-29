@@ -195,7 +195,7 @@ export function verify(directory, options = {}) {
     ]) {
       const stat = statSync(join(root, file))
       assert(stat.isFile() && stat.size > 0, file)
-      if (mac && /\/(?:spawn-helper|dsoffice|rg)$/.test(file)) assert(stat.mode & 0o111, file)
+      if (mac && process.platform !== 'win32' && /\/(?:spawn-helper|dsoffice|rg)$/.test(file)) assert(stat.mode & 0o111, file)
     }
     assert(statSync(join(root, office, 'licenses')).isDirectory())
   }

@@ -444,9 +444,10 @@ export function verifyAppBundle(appRoot, options = {}) {
     }
   } else {
     assert.equal(runtimeIdentity.target, 'win-x64', `Windows directory has incompatible runtime target: ${runtimeIdentity.target}`)
-    const exePath = join(root, `${PRODUCT_NAME}.exe`)
-    const exeStat = statSync(exePath)
-    assert.ok(exeStat.isFile() && exeStat.size > 0, `Missing Windows executable: ${exePath}`)
+    for (const exePath of [join(root, `${PRODUCT_NAME}.exe`), join(resourcesDir, 'windows-update.exe')]) {
+      const exeStat = statSync(exePath, { throwIfNoEntry: false })
+      assert.ok(exeStat?.isFile() && exeStat.size > 0, `Missing Windows executable: ${exePath}`)
+    }
   }
 
   const runtimeAudit = verifyRuntime(runtimeDir)

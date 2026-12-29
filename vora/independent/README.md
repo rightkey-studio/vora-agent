@@ -82,6 +82,8 @@ node vora/independent/task-visual.mjs RUNTIME vora/output/m4
 
 ### Windows 打包与校验
 
+Windows 打包机需要 .NET Framework 4.x 的 `Framework64\v4.0.30319\csc.exe`。`afterPack` 将 [windows-update.cs](windows-update.cs) 编译到 `resources/windows-update.exe`。产物检查要求该文件存在且非空。`node --test vora/independent/verify-installer.test.mjs` 在 Windows 上实际运行助手，检查退出顺序、安装参数、校验失败和重新启动。
+
 Windows x64 本地验收使用 Visual Studio 2022 的「使用 C++ 的桌面开发」工作负载、Windows SDK 和 PATH 中的 CMake（实测 3.31.10）。先准备本页的构建依赖和仓库 Electron。首次打包会从 GitHub 拉取固定提交的 sherpa-onnx、CMake 依赖、speech.cpp 和 NSIS 工具。缺少生成器时确认已安装 VS 2022 的 x64 编译器，下载失败时检查代理和网络后重试。
 
 在仓库根目录运行 `node vora/scripts/package.mjs win-x64 --electron-dist apps/desktop/node_modules/electron/dist`。已有与当前上游提交一致的运行时可追加 `--runtime vora/.build/independent/win-x64/runtime`。关闭正在使用构建目录的程序，使用 `--output` 指定全新的专用产物目录，打包会清空该目录。程序会重新复制 npm 包，替换旧识别库，加载原生插件并校验 `win-unpacked`。命中 `cached recognizer contains espeak-ng` 时移走 `vora/.build/speech/` 内对应版本的 `*-no-tts-win32-x64-sherpa-onnx-c-api.dll` 后重建。

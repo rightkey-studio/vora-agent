@@ -59,7 +59,8 @@ export function updateView(state, { deferred, startupRequired }) {
     progress: phase === 'downloading' && state.total > 0 ? Math.min(99, Math.floor(state.received / state.total * 100)) : 0,
     manualReason: phase === 'manual' ? state.manualReason : null,
     deferred: phase === 'ready' && deferred,
-    failed: state.phase === 'rolled-back',
+    failed: state.phase === 'rolled-back' || (phase === 'ready' && state.journal?.state === 'install-failed'
+      && state.journal.version === state.availableVersion),
     error: phase === 'error' ? state.errorCode : null,
     changes: state.changes,
     media: state.media?.type ?? null,
@@ -191,8 +192,12 @@ export function createUpdateService({ updater, busy, quit, openExternal, emit, n
    * @returns {Promise<ReturnType<typeof updateView>>}
    */
   async function install() {
-    if (installing || !INSTALLABLE.has(updater.snapshot().phase)) return view()
-    if (await busy()) {
+    const offered = updater.snapshot()
+    if (installing || !INSTALLABLE.has(offered.phase)) return view()
+    const running = await busy()
+    const current = updater.snapshot()
+    if (installing || !INSTALLABLE.has(current.phase) || current.availableVersion !== offered.availableVersion) return view()
+    if (running) {
       deferred = true
       watchDeferred()
       publish()

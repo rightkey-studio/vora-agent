@@ -3839,3 +3839,8 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 为什么 2A、2B 没发现：测试页只打包了画布自己的样式。客户端实际只有一份 `app.css`，要拿打包后的这一份来量。
 - 做法：由出现的组件在 `.board-frame` 上加 `data-sharing`，消失时去掉。只去掉其他文件里带 `:hover` 的 `:has()` 没有效果，不必为此改它们。
 - 找法：从 `app.css` 里分组删掉 `:has()` 规则，各量一次拖动，几次就能定位到具体一条。
+
+## KB-406：Windows 更新要验证父进程退出后安装程序确实运行
+
+- Windows 11 x64 上用 Node.js 20 和 24 以 `detached: true` 启动隐藏的 Windows PowerShell，实测进程返回 0，命令却没有写出约定文件。关闭分离后能收到就绪信号，但父进程退出后没有完成写入。单看 `spawn` 成功或退出码会漏掉这两种失败。
+- [更新助手](../../../independent/windows-update.cs) 是独立的 Windows 图形子系统程序。用不同应用标识的两版 electron-builder NSIS 测试包在 Windows 上验证过，旧进程退出后静默覆盖安装，新程序写出的版本号与目标版本一致，启动恢复能删除暂存目录。回归还要覆盖接手后安装包被替换、安装程序返回非零和旧程序重新启动，见[Windows 打包与校验](../../../independent/README.md#windows-打包与校验)。

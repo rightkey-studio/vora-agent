@@ -131,6 +131,7 @@ test('a download is installed at the next launch once, and repeated or rolled-ba
   assert.equal((await failed.recover()).installFailed.failures, 1)
   assert.equal(failed.pendingInstall(), null, 'a version that did not take waits for the user instead of looping at launch')
   assert.equal((await failed.checkForUpdates()).phase, 'verified')
+  assert.equal(updateView(failed.snapshot(), { deferred: false, startupRequired: false }).failed, true)
 
   for (let attempt = 2; attempt <= MAX_INSTALL_FAILURES; attempt++) {
     await make().installUpdate()
@@ -296,7 +297,7 @@ test('restart waits while work is running, and quits once the swap is handed off
   assert.deepEqual(applied, [])
 
   running = false
-  const done = await service.install()
+  const [done] = await Promise.all([service.install(), service.install()])
   assert.equal(done.phase, 'installing')
   assert.deepEqual(applied, ['0.2.0'])
   assert.equal(quits, 1)

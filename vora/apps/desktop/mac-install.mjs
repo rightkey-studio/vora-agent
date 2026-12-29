@@ -10,7 +10,7 @@ import { execFile, spawn as spawnProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { accessSync, constants, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, posix } from 'node:path'
 import { promisify } from 'node:util'
 import { renameWithRetry } from './rename.mjs'
 
@@ -43,7 +43,7 @@ export function macInstallBlocker(appPath, { home = homedir(), access = accessSy
   if (!appPath) return 'not-bundled'
   if (appPath.includes('/AppTranslocation/')) return 'translocated'
   const parent = dirname(appPath)
-  if (parent !== '/Applications' && parent !== join(home, 'Applications')) return 'not-in-applications'
+  if (parent !== '/Applications' && parent !== posix.join(home, 'Applications')) return 'not-in-applications'
   try {
     access(parent, constants.W_OK)
     access(appPath, constants.W_OK)

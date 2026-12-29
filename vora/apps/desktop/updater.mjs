@@ -313,7 +313,21 @@ export function createDesktopUpdater(options) {
 
   function readStaged() {
     const meta = readJsonSafe(stagedManifestPath)
-    return meta?.file !== undefined && isSafeFilename(meta.file) && typeof meta.version === 'string' ? meta : null
+    if (!isSafeFilename(meta?.file) || typeof meta.version !== 'string') return null
+    if (platform !== 'win32') return meta
+    // Startup can run an executable offline. Its digest must still come from a signed release.
+    try {
+      verifyUpdateManifest(meta.signedManifest, publicKey)
+      const signed = parseUpdateManifest(meta.signedManifest)
+      if (signed.version !== meta.version || compareVersions(signed.version, currentVersion) <= 0
+        || signed.package.size !== meta.size || signed.package.sha256 !== meta.sha256
+        || basename(new URL(signed.package.url, resolvedFeed).pathname) !== meta.file
+        || !meta.file.endsWith('.exe')) return null
+      return meta
+    } catch (error) {
+      console.warn('updater: invalid staged Windows manifest', error)
+      return null
+    }
   }
 
   /** The staged version's highlight clip, or null when it has none. */
@@ -366,9 +380,9 @@ export function createDesktopUpdater(options) {
       rolledBack = true
     }
 
-    const stagedMeta = readJsonSafe(stagedManifestPath)
-    if (stagedMeta?.file !== undefined) {
-      if (!isSafeFilename(stagedMeta.file)) {
+    if (existsSync(stagedManifestPath)) {
+      const stagedMeta = readStaged()
+      if (!stagedMeta) {
         rmSync(stagedDir, REMOVE_OPTIONS)
         purgedCorrupt = true
       } else {
@@ -386,13 +400,13 @@ export function createDesktopUpdater(options) {
 
   /**
    * Read this platform and architecture's update manifest, check its signature and fields, without changing state.
-   * @returns {Promise<ReturnType<typeof parseUpdateManifest>>}
+   * @returns {Promise<ReturnType<typeof parseUpdateManifest> & { signedManifest: string }>} Parsed fields and the signed text for offline verification.
    */
   async function readFeed() {
     const stream = await fetchStream(new URL(updateManifestName(platform, arch), resolvedFeed).href)
     const text = await readStreamText(stream)
     verifyUpdateManifest(text, publicKey)
-    return parseUpdateManifest(text)
+    return { ...parseUpdateManifest(text), signedManifest: text }
   }
 
   /**
@@ -430,7 +444,7 @@ export function createDesktopUpdater(options) {
       updateState({ ...feedState, phase: 'manual-required', manualUrl: releasePage(meta.version), manualReason: reason })
       return snapshot()
     }
-    if (staged?.version === meta.version) {
+    if (staged?.version === meta.version && staged.sha256 === meta.package.sha256) {
       const stagedPath = join(stagedDir, staged.file)
       if (verifyFileDigests(stagedPath, staged).ok) {
         updateState({ ...feedState, phase: 'verified', manualUrl: null, manualReason: null, stagedFile: stagedPath, media: stagedMedia(), received: staged.size, total: staged.size })
@@ -500,13 +514,13 @@ export function createDesktopUpdater(options) {
     }
 
     const filename = basename(downloadTarget.pathname)
-    if (!isSafeFilename(filename)) {
+    if (!isSafeFilename(filename) || (platform === 'win32' && !filename.endsWith('.exe'))) {
       updateState({ phase: 'error', error: `updater: unsafe artifact filename "${filename}"`, errorCode: 'INVALID_ARTIFACT_NAME' })
       return snapshot()
     }
 
-    const existingMeta = readJsonSafe(stagedManifestPath)
-    if (existingMeta?.version === meta.version && existingMeta?.file === filename) {
+    const existingMeta = readStaged()
+    if (existingMeta?.version === meta.version && existingMeta.file === filename && existingMeta.sha256 === meta.sha256) {
       const existingPath = join(stagedDir, filename)
       const check = verifyFileDigests(existingPath, meta)
       if (check.ok && await verifySignature(existingPath, meta)) {
@@ -603,6 +617,7 @@ export function createDesktopUpdater(options) {
       file: filename,
       size: received,
       sha256: actual256,
+      ...(platform === 'win32' && { signedManifest: availableMeta.signedManifest }),
       ...(media && { media }),
     })
     rmSync(stagedDir, REMOVE_OPTIONS)
@@ -632,9 +647,9 @@ export function createDesktopUpdater(options) {
       return { ok: false, status: 'deferred', reason: 'active-operations', active }
     }
 
-    const stagedMeta = readJsonSafe(stagedManifestPath)
-    if (!stagedMeta?.file || !isSafeFilename(stagedMeta.file)) {
-      if (stagedMeta?.file) rmSync(stagedDir, REMOVE_OPTIONS)
+    const stagedMeta = readStaged()
+    if (!stagedMeta) {
+      if (existsSync(stagedManifestPath)) rmSync(stagedDir, REMOVE_OPTIONS)
       updateState({ phase: 'error', stagedFile: null, error: 'No verified staged update is ready', errorCode: 'NO_STAGED_UPDATE' })
       return { ok: false, status: 'error', reason: 'no-staged-update' }
     }

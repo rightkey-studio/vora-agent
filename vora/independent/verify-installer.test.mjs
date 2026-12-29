@@ -1,14 +1,15 @@
 /** Unit and negative-fixture tests for brand, builder-config, and verify-installer. */
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { gzipSync } from 'node:zlib'
 import yaml from 'js-yaml'
 import release from '../release.json' with { type: 'json' }
+import { startWindowsInstall } from '../apps/desktop/windows-install.mjs'
 import {
   PRODUCT_APP_ID,
   PRODUCT_ARTIFACT_PREFIX,
@@ -151,6 +152,7 @@ function createSyntheticApp(t, { target = 'mac-arm64', useAsar = false, extraApp
     chmodSync(execPath, 0o755)
   } else {
     writeFile(join(appRoot, `${PRODUCT_NAME}.exe`), 'MZ-stub')
+    writeFile(join(resourcesDir, 'windows-update.exe'), 'MZ-stub')
   }
 
   const runtimeDir = join(resourcesDir, 'runtime')
@@ -284,6 +286,65 @@ test('verifyInstaller accepts valid unpacked macOS .app and packed ASAR .app', t
   const res2 = verifyInstaller(macAsar.appRoot)
   assert.equal(res2.ok, true)
   assert.equal(res2.appMode, 'asar')
+})
+
+test('the packaged Windows helper waits for exit, checks the file again and relaunches after NSIS', {
+  skip: process.platform !== 'win32',
+}, async t => {
+  const root = mkdtempSync(join(tmpdir(), "vora 更新 & install's "))
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }))
+  const appDir = join(root, 'app')
+  const resources = join(appDir, 'resources')
+  const runtimeDir = join(root, 'runtime')
+  mkdirSync(resources, { recursive: true })
+  mkdirSync(runtimeDir)
+  const builder = createBuilderConfig({ target: 'win-x64', version: '1.0.0', runtimeDir, appDir, outputDir: root })
+  await builder.afterPack({ appOutDir: appDir, packager: { getResourcesDir: () => resources, appInfo: {} } })
+
+  const appPath = join(appDir, 'Test App.exe')
+  const source = join(root, 'probe.cs')
+  writeFile(source, `using System.IO;
+    class Probe {
+      static int Main(string[] args) {
+        if (args.Length == 0) File.WriteAllText("opened", "yes");
+        else File.WriteAllText("setup", string.Join(" ", args));
+        return File.Exists("fail") ? 17 : 0;
+      }
+    }`)
+  execFileSync(join(process.env.SystemRoot, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe'),
+    ['/nologo', '/target:winexe', '/out:' + appPath, source], { windowsHide: true })
+  const sha256 = createHash('sha256').update(readFileSync(appPath)).digest('hex')
+  const opened = join(appDir, 'opened')
+  for (const scenario of ['success', 'replaced', 'failed']) {
+    const dir = join(root, scenario)
+    mkdirSync(dir)
+    const filePath = join(dir, 'New Version.exe')
+    const errorPath = join(dir, 'error')
+    const setup = join(dir, 'setup')
+    copyFileSync(appPath, filePath)
+    if (scenario === 'failed') writeFile(join(dir, 'fail'), '')
+    const parent = spawn(process.execPath, ['-e', 'process.stdin.resume()'], { windowsHide: true })
+    try {
+      await startWindowsInstall({ pid: parent.pid, appPath, filePath, errorPath, sha256 })
+      assert.equal(existsSync(setup), false)
+      assert.equal(existsSync(opened), false)
+      if (scenario === 'replaced') writeFile(filePath, 'changed after handoff')
+    } finally {
+      parent.stdin.end()
+    }
+    await t.waitFor(() => assert.ok(existsSync(opened)), { timeout: 10_000 })
+    rmSync(opened)
+    if (scenario === 'replaced') assert.equal(existsSync(setup), false)
+    else assert.equal(readFileSync(setup, 'utf8'), '/S /currentuser --updated')
+    if (scenario === 'success') assert.equal(existsSync(errorPath), false)
+    else assert.equal(readFileSync(errorPath, 'utf8'), scenario === 'failed' ? 'nsis-exit-17' : 'checksum-mismatch')
+  }
+})
+
+test('verifyInstaller requires the Windows updater outside the ASAR', t => {
+  const win = createSyntheticApp(t, { target: 'win-x64', useAsar: true })
+  rmSync(join(win.resourcesDir, 'windows-update.exe'))
+  assert.throws(() => verifyInstaller(win.appRoot), /Missing Windows executable: .*windows-update\.exe/)
 })
 
 test('verifyInstaller checks the Windows recognizer DLL outside the ASAR', t => {
@@ -512,6 +573,7 @@ test('stageAppDirectory and builder-config include migration modules and brand.m
     'packages/data-home/index.mjs',
     'apps/desktop/main.mjs',
     'apps/desktop/updater.mjs',
+    'apps/desktop/windows-install.mjs',
     'apps/desktop/update-manifest.mjs',
     'apps/desktop/rename.mjs',
   ]) {

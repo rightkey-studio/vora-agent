@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { Readable } from 'node:stream'
 import test from 'node:test'
+import { windowsInstallBlocker } from './windows-install.mjs'
 import { MAX_CHANGES, MAX_MEDIA_BYTES, parseUpdateManifest, signUpdateManifest, updateManifestName, verifyUpdateManifest } from './update-manifest.mjs'
 import {
   createDesktopUpdater,
@@ -188,6 +189,68 @@ test('defaultFetchStream asks for a range and refuses one that starts elsewhere'
   assert.equal(await read({ offset: 4 }), '456789')
   shift = 1
   await assert.rejects(read({ offset: 4 }), /HTTP 206/)
+})
+
+test('Windows offers automatic installation only to the installed per-user copy', t => {
+  const root = makeTempDir(t, 'vora-install-location-')
+  const installed = join(root, 'Programs', 'Vora Agent', 'Vora Agent.exe')
+  writeFile(installed, 'app')
+  assert.equal(windowsInstallBlocker(installed, root), 'unsupported')
+  writeFile(join(dirname(installed), 'Uninstall Vora Agent.exe'), 'uninstaller')
+  assert.equal(windowsInstallBlocker(installed, root), undefined)
+  const unpacked = join(root, 'win-unpacked', 'Vora Agent.exe')
+  writeFile(unpacked, 'app')
+  assert.equal(windowsInstallBlocker(unpacked, root), 'unsupported')
+})
+
+test('Windows verifies the signed release offline before running a staged executable', async t => {
+  const stagingDir = makeTempDir(t, 'vora-installer-')
+  const payload = Buffer.from('installer')
+  const artifact = 'vora-agent-0.2.0-win-x64-unsigned.exe'
+  const feed = makeManifest('0.2.0', artifact, payload)
+  const applied = []
+  const options = { currentVersion: '0.1.14', platform: 'win32', arch: 'x64', stagingDir, publicKey,
+    applyInstall: ({ version }) => applied.push(version) }
+  const updater = createDesktopUpdater({ ...options,
+    fetchStream: async url => Readable.from([url.endsWith('.json') ? feed : payload]) })
+  await updater.checkForUpdates()
+  const { stagedFile } = await updater.downloadUpdate()
+  const offline = createDesktopUpdater(options)
+  assert.equal((await offline.recover()).purgedCorrupt, false)
+  assert.equal(offline.pendingInstall(), '0.2.0')
+  const path = join(stagingDir, 'staged', 'manifest.json')
+  const manifest = JSON.parse(readFileSync(path, 'utf8'))
+  const replaced = Buffer.from('malicious')
+  writeFile(stagedFile, replaced)
+  const sha256 = createHash('sha256').update(replaced).digest('hex')
+  writeFile(path, { ...manifest, sha256 })
+  assert.equal(offline.pendingInstall(), null)
+  const forged = JSON.parse(feed)
+  forged.package.sha256 = sha256
+  writeFile(path, { ...manifest, sha256, signedManifest: JSON.stringify(forged) })
+  assert.equal((await offline.installUpdate()).ok, false)
+  assert.deepEqual(applied, [])
+  assert.equal(existsSync(stagedFile), false)
+
+  await updater.downloadUpdate()
+  const retry = createDesktopUpdater(options)
+  assert.equal((await retry.installUpdate()).ok, true)
+  assert.deepEqual(applied, ['0.2.0'])
+  assert.equal((await createDesktopUpdater({ ...options, currentVersion: '0.2.0' }).recover()).installed, '0.2.0')
+})
+
+test('Windows rejects a signed feed offering a non-executable package before downloading it', async t => {
+  const feed = makeManifest('0.2.0', 'other-platform.zip', Buffer.from('zip'))
+  const updater = createDesktopUpdater({
+    currentVersion: '0.1.14', platform: 'win32', arch: 'x64', publicKey,
+    stagingDir: makeTempDir(t, 'vora-wrong-installer-'),
+    fetchStream: async url => {
+      assert.ok(url.endsWith('/manifest-win32-x64.json'))
+      return Readable.from([feed])
+    },
+  })
+  await updater.checkForUpdates()
+  assert.equal((await updater.downloadUpdate()).errorCode, 'INVALID_ARTIFACT_NAME')
 })
 
 test('updater verifies size, SHA-256 and signature, enforces active-task lock, and applies cleanly', async t => {
