@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import pathlib
+import shutil
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -27,7 +29,7 @@ from win_aigc.engines.base import (
 from win_aigc.engines.mock import MockEngine, build_minimal_mp4_bytes
 from win_aigc.errors import CoreError
 from win_aigc.gpu import GpuInfo
-from win_aigc.runner import CoreRunner
+from win_aigc.runner import CoreRunner, prepare_gpu_for
 from win_aigc.store import CoreStore
 
 
@@ -179,6 +181,51 @@ def test_runner_switches_engines_and_enforces_vram_threshold(tmp_path: pathlib.P
         assert "显存不足" in exc_info.value.message
     finally:
         store.close()
+
+
+def test_twelve_gb_card_releases_cache_and_attempts_image_to_image(tmp_path):
+    workflow = get_workflow("krea2_i2i")
+    engine = StubGpuEngine("comfyui", "image", workflow.min_free_vram_mib, {})
+    store = CoreStore(tmp_path / "db.sqlite", tmp_path / "assets")
+    try:
+        gpu, _ = prepare_gpu_for(
+            store, {"comfyui": engine}, engine, workflow.id, workflow.min_free_vram_mib,
+            gpu_query_fn=lambda: GpuInfo("RTX", "1", 12288, 2048, 10240),
+        )
+        assert engine.release_calls == 1
+        assert gpu.total_mib < workflow.min_free_vram_mib
+    finally:
+        store.close()
+
+
+def test_runner_saves_image_and_reports_unknown_readings_without_nvidia_smi(tmp_path):
+    def no_gpu():
+        raise CoreError("gpu_probe_failed", "无法读取显存")
+
+    store = CoreStore(tmp_path / "db.sqlite", tmp_path / "assets")
+    try:
+        engine = StubGpuEngine("comfyui", "image", min_free_mib=10240, gpu_state={})
+        runner = CoreRunner(store, {"comfyui": engine}, gpu_query_fn=no_gpu)
+        result = runner.run_one(GenerateRequest(get_workflow("krea2_turbo"), "树", store.temp_dir))
+        assert result.asset_path.is_file()
+        for key in ("before_free_mib", "peak_used_mib", "min_free_mib", "after_free_mib"):
+            assert result.metrics[key] is None
+    finally:
+        store.close()
+
+
+def test_doctor_warns_on_low_space_but_requires_writable_output(tmp_path, monkeypatch):
+    cfg = CoreConfig.resolve(data_dir=tmp_path, engine_mode="mock")
+    monkeypatch.setattr(shutil, "disk_usage", lambda _: SimpleNamespace(free=512 * 1024**2))
+    report = run_doctor(cfg)
+    assert report["ok"]
+    assert report["checks"][-1]["status"] == "warning"
+    assert report["checks"][-1]["details"]["free_gb"] == 0.5
+    cfg.assets_dir.rmdir()
+    cfg.assets_dir.write_text("occupied")
+    report = run_doctor(cfg)
+    assert not report["ok"]
+    assert report["checks"][-1]["reason_code"] == "assets_dir_unwritable"
 
 
 def test_doctor_short_circuits_on_non_windows(tmp_path: pathlib.Path) -> None:

@@ -108,7 +108,7 @@ export class CoreProcess {
 
   assertSupportedPlatform() {
     if (!this.isSupportedPlatform()) {
-      throw new WinAigcError('unsupported_platform', '本地生成需要 Windows 系统与 NVIDIA 显卡')
+      throw new WinAigcError('unsupported_platform', '本地生成需要 Windows x64 系统')
     }
   }
 
@@ -127,7 +127,7 @@ export class CoreProcess {
   ensure() {
     if (this.disposed) return Promise.reject(new WinAigcError('unavailable', '本地生成已关闭'))
     if (!this.isSupportedPlatform()) {
-      return Promise.reject(new WinAigcError('unsupported_platform', '本地生成需要 Windows 系统与 NVIDIA 显卡'))
+      return Promise.reject(new WinAigcError('unsupported_platform', '本地生成需要 Windows x64 系统'))
     }
     if (this.child?.ready) return Promise.resolve(this.child)
     this.starting ??= this.start().finally(() => { this.starting = null })

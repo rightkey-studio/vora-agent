@@ -11,12 +11,13 @@ from typing import Any, Callable
 
 from win_aigc.engines.base import Engine, EngineJobRef, GenerateRequest
 from win_aigc.errors import CoreError
-from win_aigc.gpu import GpuInfo, query_gpu
+from win_aigc.gpu import GpuInfo, gpu_snapshot, query_gpu
 from win_aigc.runner import (
     META_LAST_GPU_AFTER_FREE_MIB,
     META_LAST_GPU_ENGINE,
     META_LAST_GPU_WORKFLOW,
     prepare_gpu_for,
+    record_gpu_start,
 )
 from win_aigc.store import CoreStore
 from win_aigc.workflows import WorkflowTemplate, get_workflow
@@ -509,9 +510,7 @@ class JobQueue:
             self._active_job_id = job_id
             self._cancel_requested.discard(job_id)
 
-        if engine.uses_gpu:
-            self.store.set_meta(META_LAST_GPU_ENGINE, engine.engine_id)
-            self.store.set_meta(META_LAST_GPU_WORKFLOW, str(job["workflow_id"]))
+        record_gpu_start(self.store, engine, str(job["workflow_id"]))
 
         def interrupted() -> bool:
             with self._state_lock:
@@ -612,11 +611,9 @@ class JobQueue:
 
         # Publish the cache reading before the completed job makes manual release available.
         if engine.uses_gpu:
-            try:
-                after_gpu = self._gpu_query_fn()
+            after_gpu = gpu_snapshot(self._gpu_query_fn)
+            if after_gpu is not None:
                 self.store.set_meta(META_LAST_GPU_AFTER_FREE_MIB, str(after_gpu.free_mib))
-            except CoreError:
-                pass
         try:
             width, height = self.store.job_template(job).dimensions(job["params"]) if job.get("workflow_hash") else (0, 0)
             self.store.ingest_asset(

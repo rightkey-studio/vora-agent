@@ -11,9 +11,11 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import httpx
+import pytest
 from PIL import Image
 
 from win_aigc.config import CoreConfig
+from win_aigc.doctor import run_doctor
 from win_aigc.engines.base import (
     Engine,
     EngineJobRef,
@@ -26,6 +28,8 @@ from win_aigc.engines.base import (
     ValidationResult,
 )
 from win_aigc.engines.comfyui import ComfyUIEngine
+from win_aigc.engines.tela import TelaEngine
+from win_aigc.errors import CoreError
 from win_aigc.gpu import GpuInfo
 from win_aigc.queue import JobQueue
 from win_aigc.server import CoreServer
@@ -515,6 +519,75 @@ def test_external_comfyui_queue_waits_without_interrupt_or_free(tmp_path: pathli
         store.close()
 
 
+@pytest.mark.parametrize("total_gb", [6, 8, 12, 16, None])
+def test_doctor_and_queue_accept_ready_workflows_regardless_of_card(tmp_path, total_gb):
+    def query():
+        if total_gb is None:
+            raise CoreError("gpu_unavailable", "未检测到可用的 NVIDIA 显卡")
+        return _gpu((total_gb - 1) * 1024, total_gb * 1024)
+
+    backend = StatefulFakeComfy()
+    backend.complete_on_submit = True
+    engine = ComfyUIEngine(
+        transport=httpx.MockTransport(backend.handler), gpu_query_fn=query, release_timeout_s=0,
+    )
+    report = run_doctor(
+        CoreConfig.resolve(data_dir=tmp_path, engine_mode="real"),
+        platform_name="win32", machine_arch="amd64", gpu_query_fn=query,
+        comfy_engine=engine, tela_engine=TelaEngine(tela_bin=str(tmp_path / "absent.exe")),
+    )
+    assert report["ok"] and report["capabilities"]["image"]["available"]
+    assert not report["capabilities"]["video"]["available"]
+    assert (report["gpu"] is None) == (total_gb is None)
+    check = report["checks"][0]
+    if total_gb is None or total_gb < 12:
+        assert check["status"] == "warning" and check["hint"]
+    else:
+        assert check["status"] == "ok"
+
+    store = CoreStore(tmp_path / "db.sqlite", tmp_path / "assets")
+    queue = JobQueue(store, {"comfyui": engine}, gpu_query_fn=query, poll_interval_s=0.03)
+    queue.start()
+    try:
+        job = queue.submit_jobs(request_id="advice", workflow_id="krea2_turbo", prompt="天空")["jobs"][0]
+        _wait_until(lambda: store.get_job(job["id"])["status"] == "succeeded")
+        assert backend.submit_count == 1
+        assert backend.free_calls == int(total_gb in (6, 8))
+    finally:
+        queue.stop()
+        store.close()
+
+
+def test_actual_oom_ends_job_instead_of_returning_to_wait_queue(tmp_path):
+    backend = StatefulFakeComfy()
+    def query():
+        return _gpu(7000, 8192)
+
+    engine = ComfyUIEngine(
+        transport=httpx.MockTransport(backend.handler), gpu_query_fn=query, release_timeout_s=0,
+    )
+    store = CoreStore(tmp_path / "db.sqlite", tmp_path / "assets")
+    queue = JobQueue(store, {"comfyui": engine}, gpu_query_fn=query, poll_interval_s=0.03)
+    queue.start()
+    try:
+        job = queue.submit_jobs(request_id="oom", workflow_id="krea2_turbo", prompt="天空")["jobs"][0]
+        _wait_until(lambda: bool(backend.running))
+        with backend.lock:
+            pid, _ = backend.running.popitem()
+            backend.history[pid] = {"status": {
+                "status_str": "error",
+                "messages": [["execution_error", {"exception_type": "torch.cuda.OutOfMemoryError"}]],
+            }}
+        _wait_until(lambda: store.get_job(job["id"])["status"] == "failed")
+        failed = store.get_job(job["id"])
+        assert failed["error_code"] == "insufficient_vram"
+        assert "尺寸" in failed["error_detail"] and "画布" in failed["error_detail"]
+        assert backend.submit_count == 1
+    finally:
+        queue.stop()
+        store.close()
+
+
 def test_insufficient_vram_keeps_job_queued_with_reason_and_resumes_when_freed(tmp_path: pathlib.Path) -> None:
     backend = StatefulFakeComfy()
     backend.complete_on_submit = True
@@ -557,8 +630,6 @@ def test_insufficient_vram_keeps_job_queued_with_reason_and_resumes_when_freed(t
 
 
 def test_crash_recovery_null_engine_ref_and_tela_interrupted(tmp_path: pathlib.Path) -> None:
-    from win_aigc.engines.tela import TelaEngine
-
     backend = StatefulFakeComfy()
     db_path = tmp_path / "db.sqlite"
     assets_dir = tmp_path / "assets"

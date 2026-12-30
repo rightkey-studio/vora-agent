@@ -18,8 +18,7 @@ from win_aigc.gpu import GpuInfo, query_gpu, retry_win_fs
 from win_aigc.workflows import load_workflows
 
 MIN_DISK_WARN_GB = 10.0
-MIN_DISK_BLOCK_GB = 1.0
-MIN_VRAM_GB = 12.0
+RECOMMENDED_VRAM_GB = 12
 
 
 @dataclass(frozen=True)
@@ -68,16 +67,6 @@ def _check_assets_dir(assets_dir: os.PathLike[str] | str) -> DoctorCheck:
             details={"path": str(target), "error": str(exc)},
         )
 
-    if free_gb < MIN_DISK_BLOCK_GB:
-        return DoctorCheck(
-            id="assets_dir",
-            name="成品目录与磁盘空间",
-            status="blocked",
-            reason_code="disk_space_low",
-            message=f"成品目录所在磁盘剩余空间不足（仅剩 {free_gb:.2f} GB）",
-            hint="请清理磁盘空间或将成品目录改到其他硬盘",
-            details={"path": str(target), "free_gb": free_gb},
-        )
     if free_gb < MIN_DISK_WARN_GB:
         return DoctorCheck(
             id="assets_dir",
@@ -143,8 +132,8 @@ def run_doctor(
                 name="系统与显卡",
                 status="blocked",
                 reason_code="unsupported_platform",
-                message="本地生成需要 Windows x64 系统与 NVIDIA 显卡",
-                hint="请在装有 NVIDIA 显卡的 Windows x64 电脑上运行",
+                message="本地生成需要 Windows x64 系统",
+                hint="请在 Windows x64 电脑上运行",
                 details={"platform": plat, "arch": arch},
             )
         )
@@ -162,62 +151,28 @@ def run_doctor(
     try:
         gpu = gpu_query_fn()
     except CoreError as exc:
-        checks.append(
-            DoctorCheck(
-                id="platform_gpu",
-                name="系统与显卡",
-                status="blocked",
-                reason_code=exc.code,
-                message=exc.message,
-                hint="请确认电脑装有 NVIDIA 显卡并已安装官方驱动",
-                details=exc.details,
-            )
-        )
-        return {
-            "ok": False,
-            "engine_mode": "real",
-            "gpu": None,
-            "capabilities": {
-                "image": {"available": False, "engine": "comfyui", "reason_code": exc.code},
-                "video": {"available": False, "engine": "tela", "reason_code": exc.code},
-            },
-            "checks": [c.to_dict() for c in checks],
-        }
-
-    if gpu.total_gb < MIN_VRAM_GB:
-        checks.append(
-            DoctorCheck(
-                id="platform_gpu",
-                name="系统与显卡",
-                status="blocked",
-                reason_code="vram_too_small",
-                message=f"显卡 {gpu.name} 总显存 {gpu.total_gb:.1f} GB，低于最低要求 {MIN_VRAM_GB:.0f} GB",
-                hint="需要 12 GB 及以上显存的 NVIDIA 显卡（推荐 16 GB）",
-                details=gpu.to_dict(),
-            )
-        )
-        return {
-            "ok": False,
-            "engine_mode": "real",
-            "gpu": gpu.to_dict(),
-            "capabilities": {
-                "image": {"available": False, "engine": "comfyui", "reason_code": "vram_too_small"},
-                "video": {"available": False, "engine": "tela", "reason_code": "vram_too_small"},
-            },
-            "checks": [c.to_dict() for c in checks],
-        }
-
-    checks.append(
-        DoctorCheck(
+        gpu = None
+        gpu_check = DoctorCheck(
             id="platform_gpu",
             name="系统与显卡",
-            status="ok",
-            reason_code="ok",
+            status="warning",
+            reason_code=exc.code,
+            message=exc.message,
+            hint="建议使用 NVIDIA 显卡和官方驱动，否则可能无法生成",
+            details=exc.details,
+        )
+    else:
+        low = gpu.total_gb < RECOMMENDED_VRAM_GB
+        gpu_check = DoctorCheck(
+            id="platform_gpu",
+            name="系统与显卡",
+            status="warning" if low else "ok",
+            reason_code="vram_too_small" if low else "ok",
             message=f"{gpu.name}（驱动 {gpu.driver_version}，显存剩余 {gpu.free_gb:.2f} / {gpu.total_gb:.2f} GB）",
+            hint=f"建议至少 {RECOMMENDED_VRAM_GB} GB 显存，生成时可能很慢或显存不够" if low else "",
             details=gpu.to_dict(),
         )
-    )
-
+    checks.append(gpu_check)
     assets_check = _check_assets_dir(config.assets_dir)
     checks.append(assets_check)
 
@@ -353,13 +308,15 @@ def run_doctor(
                 missing_tela.extend(missing)
 
         if ready_tela_ids and not missing_tela:
+            gpu_warning = tela_probe.reason_code == "gpu_unsupported"
             checks.append(
                 DoctorCheck(
                     id="tela",
                     name="Tela 与 MiniMax-H3 视频环境",
-                    status="ok",
-                    reason_code="ok",
+                    status="warning" if gpu_warning else "ok",
+                    reason_code=tela_probe.reason_code,
                     message=f"Tela {tela_probe.version}、FFmpeg 与 MiniMax-H3 INT4 模型齐全",
+                    hint=tela_probe.message if gpu_warning else "",
                     details={
                         "version": tela_probe.version,
                         "models_dir": tela_probe.details.get("models_dir", ""),
@@ -392,7 +349,7 @@ def run_doctor(
     return {
         "ok": image_available or video_available,
         "engine_mode": "real",
-        "gpu": gpu.to_dict(),
+        "gpu": gpu.to_dict() if gpu else None,
         "capabilities": {
             "image": {"available": image_available, "engine": "comfyui", "reason_code": image_reason},
             "video": {"available": video_available, "engine": "tela", "reason_code": video_reason},

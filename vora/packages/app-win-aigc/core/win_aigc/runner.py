@@ -14,7 +14,7 @@ from win_aigc.engines.comfyui import ComfyUIEngine
 from win_aigc.engines.mock import MockEngine
 from win_aigc.engines.tela import TelaEngine
 from win_aigc.errors import CoreError
-from win_aigc.gpu import GpuInfo, query_gpu
+from win_aigc.gpu import GpuInfo, gpu_snapshot, query_gpu
 from win_aigc.store import CoreStore
 
 META_LAST_GPU_ENGINE = "last_gpu_engine"
@@ -60,6 +60,14 @@ def build_engines(
     return {comfy.engine_id: comfy, tela.engine_id: tela}
 
 
+def record_gpu_start(store: CoreStore, engine: Engine, workflow_id: str) -> None:
+    """Invalidate the previous free-memory sample until the new workflow finishes."""
+    if engine.uses_gpu:
+        store.delete_meta(META_LAST_GPU_AFTER_FREE_MIB)
+        store.set_meta(META_LAST_GPU_ENGINE, engine.engine_id)
+        store.set_meta(META_LAST_GPU_WORKFLOW, workflow_id)
+
+
 def prepare_gpu_for(
     store: CoreStore,
     engines: dict[str, Engine],
@@ -69,7 +77,7 @@ def prepare_gpu_for(
     *,
     gpu_query_fn: Callable[[], GpuInfo] = query_gpu,
 ) -> tuple[GpuInfo | None, dict[str, Any]]:
-    """Switch away from another GPU engine if needed and verify sufficient free VRAM.
+    """Release stale models and defer only for recoverable VRAM pressure.
 
     Consecutive runs on the same engine and workflow keep cached weights warm
     without forcing a reload, provided free VRAM has not dropped sharply due
@@ -93,7 +101,7 @@ def prepare_gpu_for(
                 {"engine_id": other_id},
             )
 
-    gpu = gpu_query_fn()
+    gpu = gpu_snapshot(gpu_query_fn)
     last_engine_id = store.get_meta(META_LAST_GPU_ENGINE)
     last_workflow_id = store.get_meta(META_LAST_GPU_WORKFLOW)
     raw_last_free = store.get_meta(META_LAST_GPU_AFTER_FREE_MIB)
@@ -103,16 +111,15 @@ def prepare_gpu_for(
     same_engine_warm = (
         last_engine_id == target_engine.engine_id
         and last_workflow_id == workflow_id
-        and (
-            last_after_free_mib is None
-            or gpu.free_mib >= max(0, last_after_free_mib - _WARM_FREE_DRIFT_TOLERANCE_MIB)
-        )
+        and gpu is not None
+        and last_after_free_mib is not None
+        and gpu.free_mib >= max(0, last_after_free_mib - _WARM_FREE_DRIFT_TOLERANCE_MIB)
     )
     if same_engine_warm:
         return gpu, {"released_other": released_other, "warm_cache_reuse": True}
 
     need_switch_release = bool(last_engine_id and last_engine_id != target_engine.engine_id)
-    need_vram_release = gpu.free_mib < required_free_mib
+    need_vram_release = gpu is not None and gpu.free_mib < required_free_mib
 
     if need_switch_release or need_vram_release:
         for other_id, other in engines.items():
@@ -127,11 +134,11 @@ def prepare_gpu_for(
                         {"engine_id": other_id},
                     )
                 released_other.append({"engine_id": other_id, **res.to_dict()})
-        gpu = gpu_query_fn()
+        gpu = gpu_snapshot(gpu_query_fn)
 
     # If VRAM is still below threshold, ask target_engine to evict any stale cached weights
     # (e.g. from a different workflow or a prior manual run outside this core).
-    if gpu.free_mib < required_free_mib:
+    if gpu is not None and gpu.free_mib < required_free_mib:
         self_res = target_engine.release()
         if not self_res.released and self_res.reason_code == "comfyui_busy_external":
             raise CoreError(
@@ -140,14 +147,15 @@ def prepare_gpu_for(
                 {"engine_id": target_engine.engine_id},
             )
         released_other.append({"engine_id": target_engine.engine_id, **self_res.to_dict()})
-        gpu = gpu_query_fn()
+        gpu = gpu_snapshot(gpu_query_fn)
 
-    if gpu.free_mib < required_free_mib:
+    # A smaller card cannot reach this estimate even if every other application exits.
+    if gpu is not None and gpu.free_mib < required_free_mib <= gpu.total_mib:
         need_gb = required_free_mib / 1024.0
         free_gb = gpu.free_mib / 1024.0
         raise CoreError(
             "insufficient_vram",
-            f"显存不足，需要约 {need_gb:.1f} GB，当前剩余 {free_gb:.1f} GB",
+            f"可用显存不足，需要约 {need_gb:.1f} GB，当前剩余 {free_gb:.1f} GB，显存释放后自动继续",
             {
                 "required_free_mib": required_free_mib,
                 "current_free_mib": gpu.free_mib,
@@ -252,9 +260,7 @@ class CoreRunner:
         started_ts = time.time()
         t0 = self._clock_fn()
 
-        if engine.uses_gpu:
-            self.store.set_meta(META_LAST_GPU_ENGINE, engine.engine_id)
-            self.store.set_meta(META_LAST_GPU_WORKFLOW, validation.workflow_id)
+        record_gpu_start(self.store, engine, validation.workflow_id)
 
         try:
             ref = engine.submit(replace(request, params=validation.resolved_params, client_tag=job_id))
@@ -276,23 +282,20 @@ class CoreRunner:
             started_at=started_ts,
         )
 
-        peak_used_mib = before_gpu.used_mib if before_gpu else 0
-        min_free_mib = before_gpu.free_mib if before_gpu else 0
+        peak_used_mib = before_gpu.used_mib if before_gpu else None
+        min_free_mib = before_gpu.free_mib if before_gpu else None
         last_progress = -1
         last_stage = ""
 
         try:
             while True:
                 poll_res: PollResult = engine.poll(ref)
-                if engine.uses_gpu:
-                    try:
-                        snap = self._gpu_query_fn()
-                        if snap.used_mib > peak_used_mib:
-                            peak_used_mib = snap.used_mib
-                        if min_free_mib == 0 or snap.free_mib < min_free_mib:
-                            min_free_mib = snap.free_mib
-                    except CoreError:
-                        pass
+                snap = gpu_snapshot(self._gpu_query_fn) if engine.uses_gpu else None
+                if snap is not None:
+                    if peak_used_mib is None or snap.used_mib > peak_used_mib:
+                        peak_used_mib = snap.used_mib
+                    if min_free_mib is None or snap.free_mib < min_free_mib:
+                        min_free_mib = snap.free_mib
 
                 if poll_res.status == "running":
                     if poll_res.progress != last_progress or poll_res.stage != last_stage:
@@ -351,14 +354,14 @@ class CoreRunner:
                     complete_job=True,
                 )
                 elapsed_s = round(self._clock_fn() - t0, 2)
-                after_gpu = self._gpu_query_fn() if engine.uses_gpu else None
+                after_gpu = gpu_snapshot(self._gpu_query_fn) if engine.uses_gpu else None
                 if after_gpu is not None:
                     self.store.set_meta(META_LAST_GPU_AFTER_FREE_MIB, str(after_gpu.free_mib))
                 metrics: dict[str, Any] = {
                     "elapsed_s": elapsed_s,
                     "before_free_mib": before_gpu.free_mib if before_gpu else None,
-                    "peak_used_mib": peak_used_mib if engine.uses_gpu else None,
-                    "min_free_mib": min_free_mib if engine.uses_gpu else None,
+                    "peak_used_mib": peak_used_mib,
+                    "min_free_mib": min_free_mib,
                     "after_used_mib": after_gpu.used_mib if after_gpu else None,
                     "after_free_mib": after_gpu.free_mib if after_gpu else None,
                     **switch_info,

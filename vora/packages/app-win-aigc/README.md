@@ -1,6 +1,6 @@
 # @vora/app-win-aigc（本地 AI 创作）
 
-Vora Agent 内置 App。在装有 NVIDIA 显卡的 Windows x64 电脑上，用本机已安装的 ComfyUI（文生图、图生图和高清放大）和 Tela（MiniMax-H3 INT4 图生视频）在本地生成。macOS 显示介绍页，不启动生成核心，也不向 Agent 提供工具。
+Vora Agent 内置 App。在 Windows x64 电脑上，用本机已安装的 ComfyUI（文生图、图生图和高清放大）和 Tela（MiniMax-H3 INT4 图生视频）在本地生成。macOS 显示介绍页，不启动生成核心，也不向 Agent 提供工具。
 
 ## 结构
 
@@ -17,6 +17,10 @@ Vora Agent 内置 App。在装有 NVIDIA 显卡的 Windows x64 电脑上，用�
 
 `settings/get` 返回 `supported`。不支持的平台只读设置并显示说明。支持的平台先做环境检查，再取工作流清单和记录，第一次可以生成时显示一次四步引导。页面切到后台即停止轮询。
 
+建议使用至少有 12 GB 显存的 NVIDIA 显卡。显存偏小、读不到显卡或 Tela 报告显卡不兼容时，环境检查以 `warning` 和 `hint` 提示，仍会核对引擎、模型和成品目录。读不到显存时 `gpu` 为 `null`。成品目录空间偏紧只提醒，无法写入时不能生成。
+
+工作流的 `vram.min_free_mib` 是估计值。复用同一工作流的热缓存时不重复卸载。需要释放缓存时先让行外部任务，再复查显存。总显存达到估计值但暂时不够用时，队列在 `queue_reason` 显示等待原因，显存释放后继续。总量低于估计值或没有读数时直接尝试，实际生成遇到显存不足时以 `insufficient_vram` 失败。
+
 首次启动时，核心在数据目录下用 uv 建 Python 环境，所以只在页面或 Agent 工具第一次用到时启动。启动过一次之后，Vora Agent 每次打开都在后台启动核心，接着处理上次排队的任务。关闭 Vora Agent 会结束核心进程。
 
 单独运行：
@@ -30,7 +34,7 @@ uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow up
 uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow minimax_h3_i2v --inputs '{"frame":"ast_1234"}' --prompt "镜头缓慢推进" --json
 ```
 
-没有显卡时设置 `WIN_AIGC_ENGINE=mock`。模拟引擎使用相同的声明、校验和数据库，生成占位 PNG 和供测试的 MP4 容器。安装包把 `core/` 解包到 `app.asar.unpacked`，uv 直接读取其中的文件。
+离线测试可设置 `WIN_AIGC_ENGINE=mock`。模拟引擎使用相同的声明、校验和数据库，生成占位 PNG 和供测试的 MP4 容器。安装包把 `core/` 解包到 `app.asar.unpacked`，uv 直接读取其中的文件。
 
 ## 用原图生成
 

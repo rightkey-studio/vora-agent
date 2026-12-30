@@ -25,7 +25,7 @@ from win_aigc.engines.base import (
 )
 from win_aigc.engines.progress import ComfyProgress
 from win_aigc.errors import CoreError
-from win_aigc.gpu import GpuInfo, query_gpu, retry_win_fs, wait_for_vram_release
+from win_aigc.gpu import GpuInfo, gpu_snapshot, query_gpu, retry_win_fs, wait_for_vram_release
 from win_aigc.workflows import MODEL_FIELDS, WorkflowTemplate, compile_comfyui_graph
 from win_aigc.workflows.inspect import choices
 from win_aigc.workflows.parameters import relative_name
@@ -604,18 +604,20 @@ class ComfyUIEngine(Engine):
 
         if status_obj.get("status_str") == "error":
             detail_msg = ""
+            exception_type = ""
             for entry in messages:
                 if isinstance(entry, list) and len(entry) >= 2 and entry[0] == "execution_error":
                     err_data = entry[1] if isinstance(entry[1], dict) else {}
+                    exception_type = str(err_data.get("exception_type") or "")
                     exc_msg = str(err_data.get("exception_message") or "").strip()
                     node_type = str(err_data.get("node_type") or "").strip()
                     detail_msg = f"{node_type}: {exc_msg}".strip(": ")
                     break
             lowered = detail_msg.lower()
-            if "out of memory" in lowered or "oom" in lowered:
+            if "out of memory" in lowered or "oom" in lowered or exception_type.endswith("OutOfMemoryError"):
                 err = CoreError(
                     "insufficient_vram",
-                    "ComfyUI 生成时显存不足，请先释放显存或关闭占用显存的程序后重试",
+                    "ComfyUI 生成时显存不足，请减小尺寸或改用画布",
                     {"prompt_id": prompt_id, "detail": detail_msg},
                 )
             else:
@@ -742,12 +744,7 @@ class ComfyUIEngine(Engine):
                 message=exc.message,
             )
 
-        before_gpu: GpuInfo | None = None
-        try:
-            before_gpu = self._gpu_query_fn()
-        except CoreError:
-            before_gpu = None
-
+        before_gpu = gpu_snapshot(self._gpu_query_fn)
         try:
             with self._client(timeout_s=15.0) as client:
                 resp = client.post("/free", json={"unload_models": True, "free_memory": True})
@@ -765,17 +762,18 @@ class ComfyUIEngine(Engine):
                 message=f"ComfyUI 释放显存返回 HTTP {resp.status_code}",
             )
 
-        if before_gpu is None:
+        after_gpu = None
+        if before_gpu is not None:
+            after_gpu = wait_for_vram_release(
+                self._gpu_query_fn,
+                before_free_mib=before_gpu.free_mib,
+                timeout_s=self._release_timeout_s,
+                sleep_fn=self._sleep_fn,
+                clock_fn=self._clock_fn,
+            )
+        if after_gpu is None:
             self._sleep_fn(1.0)
             return ReleaseResult(released=True, reason_code="ok", message="已请求 ComfyUI 释放显存")
-
-        after_gpu = wait_for_vram_release(
-            self._gpu_query_fn,
-            before_free_mib=before_gpu.free_mib,
-            timeout_s=self._release_timeout_s,
-            sleep_fn=self._sleep_fn,
-            clock_fn=self._clock_fn,
-        )
         return ReleaseResult(
             released=True,
             reason_code="ok",
