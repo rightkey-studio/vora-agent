@@ -2,6 +2,7 @@
 import React, { useRef, useState } from 'react'
 import { Icon } from '../icons/index.jsx'
 import { Button, Tooltip } from './index.jsx'
+import { sole } from './sole.mjs'
 import './player.css'
 
 /** On a button that holds a video: it plays without sound while the pointer rests on it, and goes back to its first picture. */
@@ -14,7 +15,7 @@ export const hoverPlay = {
 export const clock = seconds => Number.isFinite(seconds) ? Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0') : '0:00'
 
 /**
- * Video or sound with the app's own controls: click or Space toggles, the bar seeks.
+ * Video or sound with the app's own controls: click or Space toggles, the bar seeks. Another one that begins pauses it.
  * @param {object} props `t` has `play`, `pause` and `seek`.
  * @param {string} props.name What a screen reader calls it.
  * @param {boolean} [props.sound] Nothing to look at: the bar alone.
@@ -35,7 +36,7 @@ export function Player({ src, onError, name, t, autoPlay, sound }) {
   }
   return <div className="vora-player" data-sound={sound || undefined}>
     <video ref={video} src={src} onError={onError} aria-label={name} autoPlay={autoPlay} playsInline preload="metadata" onClick={toggle}
-      onPlay={sync} onPause={sync} onTimeUpdate={sync} onLoadedMetadata={sync} />
+      onPlay={() => { sole(video.current); sync() }} onPause={sync} onTimeUpdate={sync} onLoadedMetadata={sync} />
     <div className="vora-player-bar">
       <Tooltip label={state.playing ? t.pause : t.play}><Button size="icon" variant="ghost" aria-label={state.playing ? t.pause : t.play} onClick={toggle}>
         <Icon name={state.playing ? 'pause' : 'play'} size={16} /></Button></Tooltip>

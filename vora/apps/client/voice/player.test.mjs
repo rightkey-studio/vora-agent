@@ -8,7 +8,8 @@ globalThis.Audio = class {
   async play() { this.played++; this.onplay() }
   pause() { this.paused = true; this.onpause?.() }
 }
-const { hush, toggle } = await import('./player.mjs')
+const { hush, player, toggle } = await import('./player.mjs')
+const { sole } = await import('../../../packages/ui/sole.mjs')
 const { calls } = await import('../call/store.mjs')
 
 test('another sound ends the one before, and one that comes too late is not played', async () => {
@@ -24,6 +25,27 @@ test('another sound ends the one before, and one that comes too late is not play
   assert.equal(sounds[1].paused, undefined, 'only its own sound is stopped')
   hush()
   assert.equal(sounds[1].paused, true)
+})
+
+test('back to one that is still being read, it is played once', async () => {
+  const before = sounds.length, reads = [Promise.withResolvers(), Promise.withResolvers(), Promise.withResolvers()]
+  const presses = ['g', 'h', 'g'].map((owner, press) => toggle(owner, () => reads[press].promise))
+  reads.forEach((read, press) => read.resolve(press + '.mp3'))
+  await Promise.all(presses)
+  assert.deepEqual(sounds.slice(before).map(sound => sound.address), ['2.mp3'])
+  hush()
+})
+
+test('a file of the conversation and a voice message are not heard at once', async () => {
+  const file = new Audio('file.mp3')
+  file.onplay = () => sole(file)
+  await toggle('i', async () => 'i.mp3')
+  const voice = sounds.at(-1)
+  await file.play()
+  assert.deepEqual([voice.paused, player.getSnapshot()], [true, { owner: 'i', playing: false, at: 0 }])
+  await toggle('i')
+  assert.deepEqual([file.paused, player.getSnapshot().playing, voice.played], [true, true, 2])
+  hush()
 })
 
 test('what cannot be played says why, and the next press tries again', async () => {

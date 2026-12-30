@@ -1,15 +1,18 @@
 /** The one sound that plays at a time: a voice message or the sample of a voice, wherever it was started. */
 import { useSyncExternalStore } from 'react'
+import { sole } from '../../../packages/ui/sole.mjs'
 import { calls, onLine } from '../call/store.mjs'
 
 const IDLE = Object.freeze({ playing: false, at: 0 })
 const listeners = new Set()
-let state = { owner: null, ...IDLE }, sound = null, blob = null
+// `turn` tells apart two presses on the same one: the first may still be reading its sound.
+let state = { owner: null, ...IDLE }, sound = null, blob = null, turn = 0
 const set = next => { state = next; listeners.forEach(notify => notify()) }
 
 /** Stops what plays, or `owner` alone; it starts from its beginning the next time. */
 export function hush(owner = state.owner) {
   if (owner !== state.owner) return
+  turn++
   sound?.pause()
   if (blob) URL.revokeObjectURL(blob)
   sound = blob = null
@@ -31,20 +34,21 @@ export async function toggle(owner, load) {
   }
   if (onLine(calls.getSnapshot())) throw Object.assign(new Error('player: a call is on the line'), { code: 'voice-on-call' })
   hush()
+  const mine = turn
   set({ owner, playing: true, at: 0 })
   try {
     const source = await load()
-    if (state.owner !== owner) return
+    if (turn !== mine) return
     const address = typeof source === 'string' ? source : blob = URL.createObjectURL(new Blob([source.audio], { type: source.mediaType }))
-    const own = sound = new Audio(address), mine = act => () => { if (sound === own) act() }
-    own.ontimeupdate = mine(() => set({ ...state, at: own.duration ? own.currentTime / own.duration : 0 }))
-    own.onplay = mine(() => set({ ...state, playing: true }))
-    own.onpause = mine(() => set({ ...state, playing: false }))
-    own.onended = mine(() => hush())
+    const own = sound = new Audio(address), live = act => () => { if (sound === own) act() }
+    own.ontimeupdate = live(() => set({ ...state, at: own.duration ? own.currentTime / own.duration : 0 }))
+    own.onplay = live(() => { sole(own); set({ ...state, playing: true }) })
+    own.onpause = live(() => set({ ...state, playing: false }))
+    own.onended = live(() => hush())
     await own.play()
   } catch (error) {
     // Another sound began meanwhile, or this one was stopped.
-    if (state.owner !== owner || error.name === 'AbortError') return
+    if (turn !== mine || error.name === 'AbortError') return
     hush()
     throw error.code && typeof error.code === 'string' ? error : Object.assign(new Error('player: ' + error.message), { code: 'voice-sound' })
   }
