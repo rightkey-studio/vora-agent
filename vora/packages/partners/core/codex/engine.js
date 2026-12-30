@@ -1214,7 +1214,7 @@ export class CodexEngine {
   // them is loaded by its `/name`. A name listed twice shows once.
   async sharedSkills({ workingDir }) {
     const byName = new Map()
-    for (const skill of paletteVisibleSkills(await this.listSkills(workingDir))) if (!byName.has(skill.name)) byName.set(skill.name, { name: skill.name, description: skillDescription(skill), userInvocable: true })
+    for (const skill of paletteVisibleSkills(await this.listSkills(workingDir))) if (!byName.has(skill.name)) byName.set(skill.name, { name: skill.name, description: skillDescription(skill), userInvocable: true, path: skill.path })
     return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name))
   }
 

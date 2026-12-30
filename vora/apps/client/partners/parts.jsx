@@ -215,7 +215,7 @@ export function capabilityLine(apps, skills, connectors) {
   return [[count(apps), '个应用'], [count(skills), '项技能'], [count(connectors), '个连接器']].filter(([number]) => number).map(([number, unit]) => number + ' ' + unit).join('、') || '未开启'
 }
 
-const APP_ICONS = { 'skill-map': 'maps', 'win-aigc': 'sparkles', content: 'play' }
+const APP_ICONS = { 'skill-map': 'puzzle', 'win-aigc': 'sparkles', content: 'play' }
 const KINDS = [{ value: 'app', label: '应用' }, { value: 'skill', label: '技能' }, { value: 'connector', label: '连接器' }, { value: 'system', label: '系统' }]
 /** What Vora itself lets a partner do (core/partners/abilities.js). What is chosen of each is how far it may go: not at all, after asking, or always. */
 export const SYSTEM = [{ id: 'groups', name: '拉群', sub: '拉上别的伙伴，一起做完一件事', icon: 'group' }, { id: 'conversations', name: '新建对话', sub: '在关联的项目里另开一个对话，单独做一件事', icon: 'message' },

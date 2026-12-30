@@ -10,7 +10,7 @@
 | `connectors/` | 连接器 | `apps/host/connectors` |
 | `content/` | 内容运营的下载记录 | `packages/app-content` |
 | `win-aigc/` | 本地生成的队列、成品和运行环境 | `packages/app-win-aigc` |
-| `skill-map/` | 技能地图的标记和扫描缓存 | `packages/app-skill-map` |
+| `skill-map/` | 旧版技能地图的标记、扫描缓存和回收站，不再读写，也不删除 | 无 |
 | `config.json` | 伙伴规则等设置 | `packages/partners`、`apps/host/hub.mjs` |
 
 `VORA_DATA_HOME` 可以指定另一个绝对路径，测试和开发版用它把数据隔开；写成空值或相对路径会直接报错。

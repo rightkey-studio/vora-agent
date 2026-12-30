@@ -920,7 +920,7 @@ export class DshEngine {
     const presets = this.ctx.agentPresets
     const preset = route.preset ?? PARTNER_BASE_PRESET
     const read = async scope => (await skills.list({ cwd: workingDir, scope })).filter(skill => skill.invocation?.modelInvocable !== false)
-      .map(skill => ({ name: skill.name, description: skill.description, userInvocable: skill.invocation?.userInvocable !== false }))
+      .map(skill => ({ name: skill.name, description: skill.description, userInvocable: skill.invocation?.userInvocable !== false, path: skill.path }))
     if (typeof presets.acquireScope !== 'function') return read(await presets.standingKeyFor(preset))
     const lease = await presets.acquireScope(preset)
     try { return await read(lease.key) } finally { await lease[Symbol.asyncDispose]() }

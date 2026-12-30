@@ -157,11 +157,7 @@ export function copyAppSources(appDir, target) {
     recursive: true,
     filter: file => file === winAigcSrc || (!excludedWinAigcDirs.has(basename(file)) && !isExcludedAppFile(basename(file))),
   })
-  const skillMapSrc = join(VORA_ROOT, 'packages', 'app-skill-map')
-  cpSync(skillMapSrc, join(appDir, 'packages', 'app-skill-map'), {
-    recursive: true,
-    filter: file => file === skillMapSrc || (basename(file) !== 'ui' && !isExcludedAppFile(basename(file))),
-  })
+  cpSync(join(VORA_ROOT, 'packages', 'app-skills'), join(appDir, 'packages', 'app-skills'), { recursive: true, filter: file => !isExcludedAppFile(basename(file)) })
   // The highlight clips belong to the update feed, not to the application.
   cpSync(join(VORA_ROOT, 'packages', 'changelog'), join(appDir, 'packages', 'changelog'), { recursive: true, filter: file => !['media', 'README.md'].includes(basename(file)) })
   const contentSrc = join(VORA_ROOT, 'packages', 'app-content')

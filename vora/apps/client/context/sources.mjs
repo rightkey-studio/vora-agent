@@ -39,7 +39,7 @@ export function sourcesOf({ partner, user, assistant, prompts, guide }, save, t,
   if (assistant) {
     const rule = ({ key, label, contextSlot, default: shipped }) => {
       const text = assistant.config[key] || shipped
-      return { id: key, name: label, text, change: 'rule', edited: text !== shipped, shipped, scope: contextSlot === 'main.rules' ? t.scopes.vora : t.scopes.everyone, place: { to: 'settings', tab: 'personal', label: t.places.rules }, save: value => save('rule', value === shipped ? '' : value, { key }) }
+      return { id: key, name: label, text, ...(contextSlot === 'main.rules' ? { only: 'default' } : {}), change: 'rule', edited: text !== shipped, shipped, scope: contextSlot === 'main.rules' ? t.scopes.vora : t.scopes.everyone, place: { to: 'settings', tab: 'personal', label: t.places.rules }, save: value => save('rule', value === shipped ? '' : value, { key }) }
     }
     const of = slot => assistant.schema.fields.filter(field => field.contextSlot === slot).map(rule)
     kinds.identity = [of('partner.persona')]
@@ -51,13 +51,16 @@ export function sourcesOf({ partner, user, assistant, prompts, guide }, save, t,
     kinds['quick-rules'] = [of('quick')]
     kinds['group-rules'] = [of('group')]
   }
-  if (guide) kinds['project-rules'] = [[{ id: 'guide', name: GUIDE, text: guide.text, change: 'file', scope: t.scopes.folder, path: guide.path, open: guide.page, save: value => save('guide', value) }]]
+  if (guide) kinds['project-rules'] = [[guidePart(guide, value => save('guide', value), t)]]
   return kinds
 }
 
+/** The AGENTS.md of a folder. */
+export const guidePart = (guide, save, t) => ({ id: 'guide', name: GUIDE, text: guide.text, change: 'file', scope: t.scopes.folder, path: guide.path, open: guide.page, save })
+
 /** One of the prompts the app brought. */
 export const promptPart = (prompt, save, lang) => ({
-  id: 'prompt-' + prompt.id, name: prompt.label[lang], text: prompt.text, change: 'vora', edited: prompt.text !== prompt.shipped, shipped: prompt.shipped, scope: prompt.description[lang],
+  id: 'prompt-' + prompt.id, name: prompt.label[lang], text: prompt.text, change: 'vora', about: prompt.description[lang], edited: prompt.text !== prompt.shipped, shipped: prompt.shipped, scope: prompt.description[lang],
   slots: Object.entries(prompt.slots).map(([name, words]) => ({ name: `{{${name}}}`, note: words[lang] })), save: value => save('prompt', value === prompt.shipped ? null : value, { key: prompt.id }),
 })
 
@@ -83,7 +86,7 @@ export function useSources({ partnerId = null, folder = null, visible, t, lang }
       assistant: request('preferences/plugins', {}).then(({ plugins }) => plugins.find(plugin => plugin.id === 'assistant') ?? null),
       prompts: request('partners/prompts', {}).then(answer => answer.prompts),
       // A folder without one has nothing to change.
-      guide: folder ? request('project-files/preview', { workspaceId: folder.id, path: GUIDE }).then(guideOf(folder), () => null) : null,
+      guide: folder ? readGuide(folder) : null,
     }
     if (latest.current.owner !== partnerId || latest.current.place !== place) put({ owner: partnerId, place, partner: null, guide: null })
     for (const [key, read] of Object.entries(reads)) Promise.resolve(read).then(value => { if (live) put({ [key]: value }) }, () => { if (live) put({ [key]: null }) })
@@ -114,7 +117,7 @@ export function useSources({ partnerId = null, folder = null, visible, t, lang }
         const { plugins } = await request('preferences/configure', { plugin: 'assistant', revision: assistant.revision, config: { [key]: text } })
         put({ assistant: plugins.find(plugin => plugin.id === 'assistant') })
       } else if (what === 'prompt') put({ prompts: (await request('partners/prompts/set', { id: key, text })).prompts })
-      else put({ guide: guideOf(guide.folder)(await request('project-files/save', { workspaceId: guide.folder.id, path: GUIDE, text, revision: guide.revision })) })
+      else put({ guide: await saveGuide(guide, text) })
     })
     // Another place changed it meanwhile: what is there now is read, and the next try builds on it.
     queue.current = next.catch(() => setRound(value => value + 1))
@@ -125,3 +128,6 @@ export function useSources({ partnerId = null, folder = null, visible, t, lang }
 }
 
 const guideOf = folder => doc => ({ folder, text: doc.text ?? '', revision: doc.revision, path: folder.path.replace(/[\\/]$/, '') + '/' + GUIDE, page: { type: 'file', name: GUIDE, key: folder.id + ':' + GUIDE, workspaceId: folder.id, path: GUIDE } })
+/** A folder's AGENTS.md; null where there is none. */
+export const readGuide = folder => request('project-files/preview', { workspaceId: folder.id, path: GUIDE }).then(guideOf(folder), () => null)
+export const saveGuide = async (guide, text) => guideOf(guide.folder)(await request('project-files/save', { workspaceId: guide.folder.id, path: GUIDE, text, revision: guide.revision }))

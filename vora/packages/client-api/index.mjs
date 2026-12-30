@@ -5,7 +5,6 @@ import { executionOperations } from './execution.mjs'
 import { contentOperations } from './content.mjs'
 import { connectorOperations } from './connectors.mjs'
 import { winAigcOperations } from './win-aigc.mjs'
-import { skillMapOperations } from './skill-map.mjs'
 import { canvasOperations } from './canvas.mjs'
 import { voiceOperations } from './voice.mjs'
 import { operations as workspace } from './workspace.mjs'
@@ -93,6 +92,7 @@ const shape = (required = {}, optional = {}) => {
 const list = (check, limit = 64) => value => Array.isArray(value) && value.length <= limit && value.every(check)
 const FOLDERS = list(value => text(value) && value.length > 0 && !value.includes('\0'), 16)
 const text = value => typeof value === 'string' && value.length <= 1024 * 1024
+const skillDir = value => typeof value === 'string' && value.length > 0 && value.length <= 4096 && !value.includes('\0')
 const id = value => typeof value === 'string' && value.trim().length > 0 && value.length <= 512 && !value.includes('\0')
 const count = value => Number.isSafeInteger(value) && value >= 0
 const positive = value => count(value) && value > 0
@@ -159,7 +159,7 @@ function providerURL(value) {
 // How far a partner may go with each system ability; the Host knows which there are.
 const leaves = value => record(value) && Object.values(value).every(leave => ['off', 'ask', 'always'].includes(leave))
 const validators = {
-  ...workspace, ...replyFiles, ...automation, ...contentOperations, ...winAigcOperations, ...skillMapOperations, ...canvasOperations, ...voiceOperations, ...pluginOperations, ...appearanceOperations, ...executionOperations, ...connectorOperations,
+  ...workspace, ...replyFiles, ...automation, ...contentOperations, ...winAigcOperations, ...canvasOperations, ...voiceOperations, ...pluginOperations, ...appearanceOperations, ...executionOperations, ...connectorOperations,
   'preferences/plugins': empty,
   'preferences/changes': empty,
   'preferences/presets': empty,
@@ -232,7 +232,9 @@ const validators = {
   'partners/suggestion': shape(chat),
   'partners/context': shape({ ...chat, messageId: id }),
   'partners/context/lanes': shape(chat),
+  'partners/context/latest': shape(),
   'partners/skills': chosenOrNew({}),
+  'skills/list': shape(), 'skills/read': shape({ dir: skillDir }), 'skills/save': shape({ dir: skillDir, text, revision: id }),
   'partners/folders/files': shape(chat),
   'partners/projects/set': shape({ ...partner, projectId: id, linked: booleanFlag }),
   'partners/skills/set': shape({ ...partner, names: list(id, 512), enabled: booleanFlag }),

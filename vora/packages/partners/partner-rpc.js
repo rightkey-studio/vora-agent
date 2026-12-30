@@ -2,6 +2,7 @@ import { PartnerError } from './core/partners/errors.js'
 import { assertLeaves } from './core/partners/abilities.js'
 import { DEFAULT_SOUL } from './core/partners/home.js'
 import { TASK_WRITTEN } from './core/partners/registry.js'
+import { speakerKey } from './core/engine/message-context.js'
 import { firstWords } from './core/engine/title.js'
 import { BOARD_ENDPOINTS, boardHandlers } from './board-rpc.js'
 import { GROUP_ENDPOINTS, groupHandlers } from './group-rpc.js'
@@ -17,7 +18,7 @@ import { fields, flag, page, text, texts } from './rpc-fields.js'
 // rename and delete tasks; `conversations/*` find and hand on conversations of any
 // kind; `groups/*` are in group-rpc.js, `board/*` in board-rpc.js.
 const PAGE_SIZE = 200
-const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/clear', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/request/answer', 'partners/first-talk/begin', 'partners/first-talk/set', 'partners/attachment', 'partners/suggestion', 'partners/context', 'partners/context/lanes', 'partners/compact', 'partners/continue', 'partners/plan/set', 'partners/plan/start']
+const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/clear', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/request/answer', 'partners/first-talk/begin', 'partners/first-talk/set', 'partners/attachment', 'partners/suggestion', 'partners/context', 'partners/context/lanes', 'partners/context/latest', 'partners/compact', 'partners/continue', 'partners/plan/set', 'partners/plan/start']
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/assign', 'tasks/rename', 'tasks/archive', 'tasks/delete']
 const CONVERSATION_ENDPOINTS = ['conversations/search', 'conversations/get', 'conversations/markdown']
 const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update', 'projects/delete']
@@ -280,6 +281,16 @@ export function createPartnerRpc({ registry, conductor, feed, settings, prompts 
     },
     // The models of the chat, each with the messages it read and what they took.
     'partners/context/lanes': async payload => ({ lanes: await conductor.contexts.lanes(chatOf('partners/context/lanes', payload).chatId) }),
+    // How full every chat is, and every partner that spoke in a group.
+    'partners/context/latest': payload => {
+      fields('partners/context/latest', payload, [])
+      const { contexts } = conductor
+      const chats = [...registry.list({ includeHidden: true }).filter(partner => partner.canonicalSessionId).map(partner => partner.id), ...registry.tasks({}).map(task => task.id)]
+      return {
+        chats: Object.fromEntries(chats.map(chatId => [chatId, contexts.latest(chatId)])),
+        groups: (groups?.store.list() ?? []).flatMap(group => group.members.map(({ id }) => ({ groupId: group.id, partnerId: id, usage: contexts.latest(speakerKey(group.id, id)) }))).filter(row => row.usage),
+      }
+    },
     'projects/list': payload => {
       const { archived = false } = fields('projects/list', payload, [], ['archived'])
       if (typeof archived !== 'boolean') throw new PartnerError('bad-request', 'archived 必须是布尔值')

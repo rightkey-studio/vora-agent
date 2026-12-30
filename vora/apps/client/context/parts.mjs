@@ -26,7 +26,7 @@ export const OWNER = {
   built: {}, auto: {},
 }
 /** Whether the words can be changed right here. */
-export const writable = row => Boolean(row.save && OWNER[row.change]?.write)
+export const writable = row => Boolean((row.save || row.write) && OWNER[row.change]?.write)
 
 // A rough count: the engines' tokenizers differ, and only their total is exact.
 const CJK = /[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/gu
@@ -66,6 +66,9 @@ export function carries(sent, text) {
  * @property {string} [off] - said instead of a count, for what takes no room.
  * @property {boolean} [next] - what is set now differs from what was sent.
  * @property {(text: string) => Promise<void>} [save]
+ * @property {() => Promise<{ text: string, revision: string }>} [read] - for a text that is read only once it is looked at.
+ * @property {(text: string, revision: string) => Promise<{ text: string, revision: string }>} [write] - keeps such a text.
+ * @property {string} [about] - its explanation, where the dictionary has none.
  * @property {Part[]} [children]
  */
 

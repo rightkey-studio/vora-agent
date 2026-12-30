@@ -139,3 +139,9 @@ li[data-kind] > .ci-row { border-radius:0 var(--vora-radius-sm) var(--vora-radiu
 @container (max-width:640px) { .ci-over :is(th,td):is(:nth-child(2),:nth-child(5)) { display:none } .ci-over { padding:16px 12px 32px } .ci-carried button { grid-template-columns:28px 60px minmax(0,1fr) 56px } .ci-carried small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap } }
 @media (prefers-reduced-motion:reduce) { .ci-window > i, .ci-lens path, .ci-turn svg, .ci-kind svg { transition:none } .ci-words[data-inline] { animation:none } }
 .ci-slot { display:flex; align-items:baseline; gap:8px } .ci-cut { margin:0; color:var(--vora-muted); font-size:var(--vora-caption) } .ci-note { margin:0 12px 8px }
+.ci-console .ci-detail .ci-words { padding-bottom:84px }
+.ci-console { min-width:0; min-height:0; height:100%; overflow:hidden }
+.ci-band-top.content-band { gap:10px; min-width:0 } .ci-band-top h1 { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .ci-band-top > i { color:var(--vora-faint); font-style:normal }
+.ci-band-top > .vora-segmented { flex:none; margin-left:8px } .ci-band-top.content-band > .ci-help { margin-left:-6px; padding:0; background:none } .ci-crumb.vora-button { gap:4px; margin-left:-6px; color:var(--vora-muted) }
+.ci-band-top.content-band > .dshp-assistant-avatar { flex:none; display:grid; place-items:center; width:28px; height:28px; padding:0; border-radius:50%; overflow:hidden; background:var(--vora-control) }
+.ci-over footer { display:flex; align-items:center; gap:12px; margin-top:4px; color:var(--vora-muted); font-size:var(--vora-caption) } .ci-over footer .vora-button { margin-left:-2px } .ci-over td > span > svg { flex:none; width:28px; color:var(--vora-muted) }

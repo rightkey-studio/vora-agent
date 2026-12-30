@@ -4,7 +4,6 @@ import { executionExamples } from './execution.mjs'
 /** Every public operation crosses the same validation, deadline and cancellation boundaries. */
 import { contentExamples } from './content.mjs'
 import { winAigcExamples } from './win-aigc.mjs'
-import { skillMapExamples } from './skill-map.mjs'
 import { canvasExamples } from './canvas.mjs'
 import { voiceExamples } from './voice.mjs'
 import { examples as workspace } from './workspace.mjs'
@@ -23,7 +22,7 @@ const partner = { partnerId: 'p' }
 const group = { groupId: 'g' }
 const memoryEntry = { ...partner, filename: 'entry.md', expectedUpdatedAt: '2026-12-17T00:00:00Z' }
 const examples = {
-  ...workspace, ...automation, ...contentExamples, ...winAigcExamples, ...skillMapExamples, ...canvasExamples, ...voiceExamples, ...pluginExamples, ...appearanceExamples, ...executionExamples,
+  ...workspace, ...automation, ...contentExamples, ...winAigcExamples, ...canvasExamples, ...voiceExamples, ...pluginExamples, ...appearanceExamples, ...executionExamples,
   'preferences/plugins': {},
   'preferences/changes': {},
   'preferences/presets': {},
@@ -70,7 +69,7 @@ const examples = {
   'partners/permission/set': { ...chat, mode: 'ask' }, 'partners/folders': chat,
   'partners/steer': { ...chat, clientId: 'a', text: '提醒' },
   'partners/suggestion': chat,
-  'partners/context': { ...chat, messageId: 'message' }, 'partners/context/lanes': chat,
+  'partners/context': { ...chat, messageId: 'message' }, 'partners/context/lanes': chat, 'partners/context/latest': {}, 'skills/list': {}, 'skills/read': { dir: '/skills/one' }, 'skills/save': { dir: '/skills/one', text: '# One', revision: 'r1' },
   'partners/skills': chat,
   'partners/folders/files': chat,
   'partners/projects/set': { ...partner, projectId: 'project', linked: true },

@@ -104,7 +104,7 @@ export function Tree({ rows, total, past, go, lit, onLit, label, start = [], tai
               onClick={() => press(line)} onPointerEnter={() => onLit?.(kind)}>
               <span className="ci-turn">{folds && <Icon name="chevronRight" size={12} />}</span>
               {row.face ?? (row.icon && <Icon name={row.icon} size={16} />)}
-              <ClippedText text={row.name} /><Help name={row.name} text={t.help[row.help]} />
+              <ClippedText text={row.name} /><Help name={row.name} text={row.about ?? t.help[row.help]} />
               {!row.children && system && <Shipped />}{!past && row.next ? <em>{t.next}</em> : row.edited && !past && <em>{t.edited}</em>}{row.warn && <em data-warn="">{row.warn}</em>}
               {!past && writable(row) && !system && <Icon className="ci-mark" name="edit" size={12} aria-hidden={undefined} role="img" aria-label={t.canEdit} />}
               <small>{row.off ?? row.value ?? (row.tokens !== undefined ? count(row.tokens) : '')}</small>{total && <i>{depth ? '' : share(row.tokens, total)}</i>}

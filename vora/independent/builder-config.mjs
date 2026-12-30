@@ -196,12 +196,11 @@ export function createBuilderConfig(options) {
     asar: true,
     // uv runs the 本地生成 Python core from real files: core-process.js resolves `app.asar.unpacked`.
     // The recognizer process with its native libraries and the speech program load from real files as well.
-    // worker_threads loads the 技能地图 scan worker from real files too.
+    // worker_threads loads the skill scan from real files too.
     asarUnpack: [
       'packages/app-win-aigc/core/**/*',
-      'packages/app-skill-map/scan-worker.js',
-      'packages/app-skill-map/scan.js',
-      'packages/app-skill-map/paths.js',
+      'packages/app-skills/scan-worker.js',
+      'packages/app-skills/scan.js',
       'packages/speech/**/*',
       'node_modules/sherpa-onnx-*/**/*',
     ],
@@ -240,7 +239,7 @@ export function createBuilderConfig(options) {
       'packages/speech/**/*',
       'packages/app-content/**/*',
       'packages/app-win-aigc/**/*',
-      'packages/app-skill-map/**/*',
+      'packages/app-skills/**/*',
       'packages/changelog/**/*',
       '!**/*.test.mjs',
       '!**/*-smoke.mjs',

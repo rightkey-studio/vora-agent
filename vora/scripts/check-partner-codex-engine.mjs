@@ -438,10 +438,10 @@ try {
     assert.deepEqual(skillWords(), [text(literal)], `${literal} goes as written`)
   }
   assert.deepEqual(await engine.sharedSkills({ workingDir: skilledHome.workspace, route }), [
-    { name: 'hx-brew', description: '与伙伴自己的技能同名', userInvocable: true },
-    { name: 'hx-off', description: '要关掉的', userInvocable: true },
-    { name: 'hx-shared', description: '共享的短说明', userInvocable: true },
-    { name: 'skill-creator', description: 'Codex 自带', userInvocable: true },
+    { name: 'hx-brew', description: '与伙伴自己的技能同名', userInvocable: true, path: '/stub/home/.codex/skills/hx-brew/SKILL.md' },
+    { name: 'hx-off', description: '要关掉的', userInvocable: true, path: '/stub/home/.codex/skills/hx-off/SKILL.md' },
+    { name: 'hx-shared', description: '共享的短说明', userInvocable: true, path: '/stub/home/.agents/skills/hx-shared/SKILL.md' },
+    { name: 'skill-creator', description: 'Codex 自带', userInvocable: true, path: '/stub/codex-home/skills/.system/skill-creator/SKILL.md' },
   ], 'the slash palette: installed skills and skill-creator, once each, without plugin internals, admin, other system or switched-off ones')
   const sinceReload = { unsubscribes: requests('thread/unsubscribe').length, resumes: requests('thread/resume').length, injects: requests('thread/inject_items').length }
   const pour = skilledHome.ownSkills.save({ name: 'hx-pour', description: '倒茶', content: '慢慢倒。' })

@@ -77,7 +77,7 @@ flowchart LR
 | 伙伴、任务看板、群聊、定时任务 | 伙伴基础层 | `packages/partners`，见 §3 |
 | 语音输入、语音消息、桌面伙伴 | 交互层 | `packages/speech`、`packages/moss-live`、`packages/companion`，见 §4 |
 | 手机接入 | 交互层 | `apps/desktop/remote`、`packages/remote-link`，见 §4.1 |
-| 内容运营、技能地图、本地生成 | 产品层 | `packages/app-content`、`packages/app-skill-map`、`packages/app-win-aigc` |
+| 内容运营、本地生成、开发者工具 | 产品层 | `packages/app-content`、`packages/app-win-aigc`、`apps/client/developer` 与 `packages/app-skills` |
 | AIGC 创作 | 产品层 | 尚未建包 |
 | 采集、灵感库整理等管理员能力 | 产品层 | 尚未建包，见 §2.4 |
 
@@ -218,7 +218,7 @@ macOS 系统悬浮由 dsh-call Host 管理独立 Swift 窗口进程，官方应�
 | AIGC 创作（目标） | 自动剪辑、切片、修图等创作工作流 | 产出入 Vora 素材库或用户指定的本地目录 | 尚未建包 |
 | 任务看板 | 让用户看到有哪些事、谁在做、哪件在等自己；状态从真实会话推导 | 任务存在伙伴库的 `board_tasks`，项目用侧栏里的项目 | `packages/partners/core/board/`；见[方案](../../task-board/README.md)与[接口约定](../../features/task-board.md) |
 | 内容运营 | 获取、浏览第三方收藏，管理来源登录与预览媒体；解析分享链接并管理解析记录 | 连接器登录目录、浏览缓存及媒体访问凭据由内容运营持有，收藏列表的权威仍是第三方来源；解析记录与解析得到的媒体由内容运营保存在本机 | 内置 App `packages/app-content`；素材只开放抖音（小红书登录读取因风控不开放）；下载见 §2.5 |
-| 技能地图 | 看清本机各 Agent 的技能、关系与问题，在这里安装、卸载和更新 | 备注、标签、归类、设置、扫描缓存、更新结果与回收站由技能地图持有；技能文件属于各 Agent 的目录，只在用户点击时改动 | 内置 App `app-skill-map`；伙伴工具只读；见[技能地图](../../features/skill-map.md) |
+| 开发者工具 | 看清每段对话发给模型的内容和用量，看清伙伴、项目、群聊、技能和提示词由什么组成，并直接修改 | 自己不存业务数据，改动写回各自的归属方；用量和发送记录归伙伴运行时，存在对话自己的目录；应用自带提示词的改写和应用版本绑定；技能文件属于各自的文件夹，只在用户保存时改动 | `apps/client/context`、`apps/client/developer`、`packages/app-skills`；伙伴工具只读；见[上下文与开发者工具](../../features/developer-tools.md) |
 
 侧栏导航由 Assistant 组织：「新对话」、官方面板和产品入口排成一组（各产品声明初始位置，用户可在「自定义导航」里调整，其余收进「更多」），再往下是伙伴分组，产品各有 Host、Client、数据资源与生命周期。内容运营把文字和链接作为数据投递到任务看板，保留来源链接与幂等键，不调用模型、不做归类。
 

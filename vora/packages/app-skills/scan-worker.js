@@ -2,4 +2,4 @@
 import { parentPort, workerData } from 'node:worker_threads'
 import { scan } from './scan.js'
 
-parentPort.postMessage(scan(workerData.prev, workerData.options))
+parentPort.postMessage(scan(workerData))
