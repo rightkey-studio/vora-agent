@@ -803,7 +803,8 @@ async function esc(node) {
   state.doctorOk = true
   Object.assign(state.env.items.comfy, { installed: true, owned: true })
   Object.assign(state.env.items.krea2_turbo, { installed: true })
-  await settle(1, 750)
+  // The page reads the plan again within 2.5 seconds, and the computer after that.
+  for (let i = 0; i < 40 && !all('button').some(node => textOf(node) === '开始生成'); i++) await settle(1, 100)
   await press('开始生成')
   assert.equal(all('.wn-examples button').length, 4)
 }

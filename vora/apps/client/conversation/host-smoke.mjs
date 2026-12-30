@@ -10,7 +10,12 @@ import { createService } from '../../host/service.mjs'
 import { buildTimeline } from '../../../packages/partners/ui/timeline.js'
 
 async function prepare(request, root) {
-  const create = name => request('partners/create', { name })
+  // A new partner answers from its quick model first, which has no tools; the offline model never passes a message on.
+  const create = async name => {
+    const partner = await request('partners/create', { name })
+    await request('partners/quick-model/set', { partnerId: partner.id, enabled: false })
+    return partner
+  }
   const first = await create('Alpha')
   const second = await create('Beta')
   const ordinary = await request('tasks/draft', {})

@@ -105,6 +105,8 @@ try {
 
   // A partner on the DSH engine, which mounts and unmounts the tools itself.
   const { id: partnerId } = await host.request('partners/create', { name: '小满', disabledConnectors: [remote.id] })
+  // A new partner answers from its quick model first, which has no tools; the offline model never passes a message on.
+  await host.request('partners/quick-model/set', { partnerId, enabled: false })
   const chatId = partnerId
   const chat = () => host.request('partners/chat', { chatId })
   const say = async text => {
