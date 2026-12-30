@@ -5,8 +5,8 @@
 .board-title:hover { background:var(--vora-hover) }
 .vora-input.board-title-field { width:min(320px,40vw); height:28px; min-height:28px; margin-left:-8px; padding:0 8px; border-radius:var(--vora-radius-sm) }
 .content-band > .board-unsaved { display:flex; align-items:center; gap:8px; flex:none; padding:0; background:none; color:var(--vora-error); font-size:var(--vora-caption); white-space:nowrap }
-.board-page { position:relative; min-height:0; overflow:hidden; border:1px solid var(--vora-edge-rail); border-radius:16px; background:var(--vora-canvas) }
-.board-page > .share-stage { height:100%; border:0; border-radius:0 }
+.board-page { position:relative; min-height:0; overflow:hidden; border:1px solid var(--vora-edge-rail); border-radius:16px; background:var(--vora-glass-stage) }
+.board-page > .share-stage { height:100%; border:0; border-radius:0; background:none }
 .board-wait { height:100% }
 .board-frame { position:relative; height:100%; animation:vora-fade .2s }
 .board-frame .react-flow { --xy-background-color:transparent; --xy-edge-stroke:var(--vora-line-strong); font-family:inherit }

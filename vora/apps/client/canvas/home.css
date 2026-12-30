@@ -1,5 +1,5 @@
 /* 新建画布. Sizes and places follow the website's home; only the composer is this application's. */
-.share-stage.canvas-home { position:relative; background:var(--vora-stage); --dot:color-mix(in srgb,var(--vora-ink) 18%,transparent) }
+.share-stage.canvas-home { position:relative; --dot:color-mix(in srgb,var(--vora-ink) 18%,transparent) }
 .canvas-home-scroll { position:relative; display:flex; height:100%; padding:0 24px; overflow:hidden auto; scrollbar-width:none }
 .canvas-home-column { display:flex; flex-direction:column; align-items:center; width:100%; max-width:860px; height:max-content; margin:auto; padding:14px 0 48px }
 

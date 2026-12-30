@@ -5,7 +5,7 @@
 .app-stage[data-lead] > .task-holder { grid-area:1/3; z-index:1; margin-top:var(--vora-band) }
 /* Over the least width a conversation has while it leads. */
 .app-stage[data-split=true][data-lead] > .task-holder > .task-page { min-width:0 }
-.app-stage[data-lead] > .content-page > .share-stage { border-color:transparent; background:transparent }
+.app-stage[data-lead] > .content-page > :is(.share-stage,.board-page) { border-color:transparent; background:transparent }
 .app-stage[data-lead] > .content-page { --vora-win-caption:0px }
 /* The heading is the one every conversation has beside a page: a tab already wears the face and the title. */
 :root .app-shell .task-holder[data-spot] .task-heading { gap:6px; height:44px; margin-left:0; padding:0 72px 0 14px }
