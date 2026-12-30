@@ -829,7 +829,7 @@ test('App 打开、保存设置、关闭再打开：工具登记与撤回、设�
   const first = open()
   assert.equal(first.app.core.child, null, 'a first launch leaves the core stopped')
   assert.equal(first.provided.owner, '本地 AI 创作')
-  assert.equal(first.provided.tools.length, 6)
+  assert.equal(first.provided.tools.length, process.platform === 'win32' && process.arch === 'x64' ? 9 : 6)
   assert.equal(first.app.dataDir, path.join(dataHome, 'win-aigc'))
   const status1 = await first.app.dispatch('status/get', {})
   assert.equal(status1.ok, true)

@@ -3870,3 +3870,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 ## KB-409：窄窗口顶栏浮层的左右位置要看真实窗口边缘
 
 在 Windows 上用 Chrome 以 410 像素宽度加载「本地 AI 创作」页面和窗口按钮预留区，发现[环境浮层](../../../apps/client/win-aigc/environment.css)的左半边被裁掉。浮层按触发按钮右对齐，按钮右边还留着窗口控件的宽度。即使浮层宽度小于视口，且所有元素的 `scrollWidth` 与 `clientWidth` 一致，也会越界。窄屏时改为相对于整条顶栏定位。回归时打开浮层，检查两侧实际位置和第一列的可见性。
+
+## KB-410：会话中的安装进度要跟随批准时的批次
+
+伙伴的[时间线](../../../packages/partners/ui/timeline.js)会折叠工作过程里已批准的普通操作。只在待审批组件挂进度，页面先安装或用户重新打开会话时就会丢失进度。安装服务确认后由[宿主](../../../packages/partners/core/engine/conductor.js)在原会话留下批次回执。只有待处理的卡片能提交确认，回执只读，查看旧记录不会启动引擎。用[离线伙伴测试](../../../scripts/check-win-aigc-environment.mjs)核对普通批准被拒绝、页面先装时解除等待以及时间线里的批次，用[客户端检查](../../../scripts/check-win-aigc-client.mjs)核对旧批次不显示新任务。

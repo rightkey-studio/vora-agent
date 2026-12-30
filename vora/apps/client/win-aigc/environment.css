@@ -43,6 +43,9 @@
 .we-terms b { font-weight:500; color:var(--vora-ink) }
 .we-terms p { margin:8px 0 0 }
 .we-terms .vora-button { height:auto; padding:0 4px; font:inherit }
+.we-card > fieldset { min-width:0; margin:0; padding:0; border:0 }
+.we-card.pc-card { min-width:0; overflow-wrap:anywhere }
+.we-card .pc-card-actions { flex-wrap:wrap }
 .we-prepare .we-box { background:none }
 .we-line > span, .we-prepare ul > li > .vora-button { position:relative }
 .we-box:disabled { cursor:default }

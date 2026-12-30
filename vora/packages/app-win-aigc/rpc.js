@@ -113,7 +113,7 @@ export function createRpcHandler(core, settings, environment) {
   async function dispatch(endpoint, raw, signal) {
     if (endpoint.startsWith('environment/')) {
       const action = endpoint.slice('environment/'.length)
-      const fields = { start: ['revision'], plan: ['ids', 'directory', 'autoStart'], use: ['id', 'path'], remove: ['id'], update: ['id'], folder: ['id'] }
+      const fields = { confirm: ['id', 'revision'], start: ['revision'], plan: ['ids', 'directory', 'autoStart'], use: ['id', 'path'], remove: ['id'], update: ['id'], folder: ['id'] }
       const allowed = Object.hasOwn(fields, action) ? fields[action] : []
       return environment.request(action, checkFields(raw, endpoint, allowed))
     }

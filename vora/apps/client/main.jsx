@@ -3,8 +3,9 @@ import { GeneralProvider, generalSettings } from './general/index.jsx'
 /** Independent desktop shell. Product registrations own their page lifetime, never the global navigation. */
 import { Board } from './board/Board.jsx'
 import { WinAigc } from './win-aigc/index.jsx'
+import { useInstallGuide } from './win-aigc/install-guide.mjs'
 import { SkillMap } from './skill-map/index.jsx'
-import { Login, session } from './account/index.jsx'
+import { Login, modelSession, session } from './account/index.jsx'
 import { AccountButton } from './account/AccountButton.jsx'
 import { CallCard } from './call/CallCard.jsx'
 import { CallDetails } from './call/CallDetails.jsx'
@@ -627,8 +628,9 @@ function Shell() {
     summoned.current = true
     desk.go({ kind: 'canvas', projectId, canvasId: id })
   }
-  async function openStudioChat() {
-    const id = await voraChat()
+  const guide = useInstallGuide({ visible: studio && !settings, open: showStudioChat, notify, models: modelSession })
+  async function openStudioChat() { showStudioChat(await voraChat()) }
+  function showStudioChat(id) {
     if (stage.current.active !== winAigc.id || !id) return
     bring(id)
     setPanel(true)
@@ -882,7 +884,7 @@ function Shell() {
       </section>}
       {pages.filter(page => page.companion && mounted.includes(page.id)).map(product =>
         <section key={product.id} className={product.id === winAigc.id ? 'content-page board-frame wn-page' : 'content-page'} hidden={active !== product.id}>
-          <Recover t={t}><product.Page lang={preferences.lang} visible={active === product.id} notify={notify} onOpenChat={targetChat} {...product.id === winAigc.id ? { talk: compact ? null : openStudioChat, canvas: () => desk.change('canvas') } : product.id === BOARD ? boardProps : product.id === 'schedules' ? scheduleProps : product.id === 'remote' && { openSettings: () => { setSettingsTab('remote'); setSettings(true) } }} /></Recover>
+          <Recover t={t}><product.Page lang={preferences.lang} visible={active === product.id} notify={notify} onOpenChat={targetChat} {...product.id === winAigc.id ? { talk: compact ? null : openStudioChat, guide, canvas: () => desk.change('canvas') } : product.id === BOARD ? boardProps : product.id === 'schedules' ? scheduleProps : product.id === 'remote' && { openSettings: () => { setSettingsTab('remote'); setSettings(true) } }} /></Recover>
           {active === product.id && !compact && !product.alone && !studio && <Button id="panel-toggle" className="chat-pill" onClick={() => boardLeads ? openVora() : small ? expand() : setPanel(true)}>
             <Icon name="message" size={16} />{t.chat}
           </Button>}

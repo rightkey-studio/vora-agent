@@ -14,6 +14,11 @@ import { createEnvironment } from '../packages/app-win-aigc/environment.js'
 import { directory, download, finishPublish, removeFiles, unpack } from '../packages/app-win-aigc/install-files.js'
 import { stopIdle } from '../packages/app-win-aigc/engine-runtime.js'
 import { createRpcHandler } from '../packages/app-win-aigc/rpc.js'
+import { createAssistantTools } from '../packages/app-win-aigc/tools.js'
+import { PartnerConductor } from '../packages/partners/core/engine/conductor.js'
+import { PartnerRegistry } from '../packages/partners/core/partners/registry.js'
+import { buildTimeline } from '../packages/partners/ui/timeline.js'
+import { scriptedEngine } from './partner-scripted-engine.mjs'
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const scratch = fs.realpathSync.native(fs.mkdtempSync(join(tmpdir(), 'vora-install-')))
@@ -163,6 +168,95 @@ test('断网、暂停、重开、空间不足和换盘从已写入位置继续�
   assert.equal(fs.existsSync(join(to, 'H3', file.target)), false)
   assert.equal(fs.existsSync(existing), true)
   assert.equal(values.assetsDir, 'preserved')
+})
+
+test('伙伴只能在原会话发卡，拒绝、过期和普通批准都不能安装，页面先装时同卡跟进', async t => {
+  const bytes = Buffer.alloc(2048, 42)
+  const base = await listen(t, (req, res) => res.write(bytes.subarray(0, 512)))
+  const file = { url: base, target: 'test.safetensors', bytes: bytes.length, sha256: hash(bytes) }
+  const products = { ...catalog, minimax_h3: { ...catalog.minimax_h3, files: [file] } }
+  const directory = join(scratch, 'drive-e')
+  let attached = false
+  const { service, values, dataDir } = fixture(t, 'guide', { products, listDrives: () => attached ? [{ letter: 'E', directory, free: 1e9 }] : [] })
+  fs.mkdirSync(dataDir, { recursive: true })
+  values.telaBin = join(dataDir, 'existing.exe')
+  fs.writeFileSync(values.telaBin, 'existing')
+  const registry = new PartnerRegistry(join(scratch, 'chats'))
+  const engine = scriptedEngine()
+  const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: engine.id }, rules: () => ({ mainRules: 'R' }) })
+  t.after(async () => { await conductor.close(); registry.close() })
+  conductor.products.provide('本地 AI 创作', { id: 'win-aigc', tools: createAssistantTools({}, service) })
+  const { id } = registry.create({ name: 'Vora' }), other = registry.create({ name: '伙伴' })
+  const messages = []
+  conductor.subscribe(id, event => { if (event.type === 'message') messages.push(event.message) })
+  await conductor.send(id, { clientId: 'guide', text: '带我安装' })
+  const handle = engine.handles.at(-1)
+  const use = (name, args, signal) => handle.spec.tools().find(row => row.name === 'win_aigc_' + name)
+    .execute(args, { signal, callId: 'call', turn: () => ({ id: 'turn', inputs: [] }) })
+  const getCard = async () => {
+    const env = await wait(service, snapshot => snapshot.approval)
+    const [ask] = conductor.pendingInteractions(id)
+    assert.equal(ask.confirm.id, env.approval)
+    assert.equal(ask.confirm.app, 'win-aigc')
+    assert.deepEqual(conductor.pendingInteractions(other.id), [])
+    return { ask, payload: { id: ask.confirm.id, revision: env.revision } }
+  }
+  for (const args of [{ ids: ['upscale'] }, { ids: ['other'] }, { ids: [] }, { directory: dataDir }, { url: base }, { command: 'run' }]) {
+    await assert.rejects(use('install', args), { code: 'bad_request' })
+  }
+  await assert.rejects(use('install_control', { action: 'move', drive: 'E:/tmp' }), { code: 'bad_request' })
+  await assert.rejects(use('install_control', { action: 'move', drive: 'E' }), { code: 'invalid_drive' })
+  attached = true
+  await service.request('refresh')
+  const move = use('install_control', { action: 'move', drive: 'E' })
+  const driveCard = await getCard()
+  assert.notEqual((await service.request('get')).directory, directory)
+  await service.request('confirm', driveCard.payload)
+  await move
+  assert.equal((await service.request('get')).directory, directory)
+  const first = use('install', {})
+  const { ask, payload } = await getCard()
+  assert.throws(() => conductor.respond(other.id, ask.id, { decision: 'allow' }), { code: 'not-found' })
+  assert.throws(() => conductor.respond(id, ask.id, { decision: 'allow' }), { code: 'invalid-answer' })
+  assert.deepEqual((await use('environment', {})).selected, ['minimax_h3'])
+  await assert.rejects(use('install', { ids: ['comfy'] }), { code: 'busy' })
+  conductor.respond(id, ask.id, { decision: 'reject' })
+  await assert.rejects(first, { code: 'rejected' })
+  await assert.rejects(service.request('confirm', payload), { code: 'stale_plan' })
+  const controller = new AbortController()
+  const stopped = use('install', {}, controller.signal)
+  const expired = await getCard()
+  controller.abort()
+  await assert.rejects(stopped, { code: 'interaction-cancelled' })
+  await assert.rejects(service.request('confirm', expired.payload), { code: 'stale_plan' })
+  const second = use('install', { ids: ['minimax_h3'] })
+  const current = await getCard()
+  const plan = await service.request('plan', { ids: ['minimax_h3'] })
+  await assert.rejects(service.request('confirm', current.payload), { code: 'stale_plan' })
+  assert.equal(plan.status, 'idle')
+  const approved = { ...current.payload, revision: plan.revision }
+  await service.request('confirm', approved)
+  await assert.rejects(service.request('confirm', approved), { code: 'stale_plan' })
+  assert.equal((await second).status, 'running')
+  await wait(service, snapshot => snapshot.tasks[0].done === 512)
+  assert.equal((await use('install_control', { action: 'pause' })).status, 'paused')
+  const summary = await use('environment', {})
+  assert.equal(summary.tasks[0].done, 512)
+  assert.ok(!JSON.stringify(summary).includes(dataDir) && !JSON.stringify(summary).includes(base))
+  const resume = use('install_control', { action: 'resume' })
+  await getCard()
+  await service.request('resume')
+  assert.equal((await resume).status, 'running')
+  await service.request('cancel')
+  handle.emit({ type: 'message', role: 'tool_use', clientId: 'use', toolUseId: 'call', content: { name: 'win_aigc_install' } })
+  const third = use('install', {})
+  const old = await getCard()
+  const batch = await start(service)
+  assert.equal((await third).status, 'running')
+  assert.deepEqual(conductor.pendingInteractions(id), [])
+  await assert.rejects(service.request('confirm', old.payload), { code: 'stale_plan' })
+  assert.equal(buildTimeline(messages).at(-1).decisions[0].message.content.receipt.batch, batch.batch)
+  await service.request('cancel')
 })
 
 test('应用退出保留下载，重新打开自动续传，取消只清理本次临时文件', async t => {

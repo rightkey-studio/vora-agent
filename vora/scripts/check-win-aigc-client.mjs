@@ -69,7 +69,12 @@ console.error = (...args) => {
 const bundled = await build({
   absWorkingDir: resolve(import.meta.dirname, '..'),
   stdin: {
-    contents: "export { WinAigc } from '../apps/client/win-aigc/index.jsx'\nexport { UIProvider } from '../packages/ui/index.jsx'",
+    contents: `
+      export { WinAigc } from '../apps/client/win-aigc/index.jsx'
+      export { guideChat } from '../apps/client/win-aigc/install-guide.mjs'
+      export { Approval } from '../apps/client/conversation/Approval.jsx'
+      export { DecisionLine } from '../apps/client/conversation/Cards.mjs'
+      export { UIProvider } from '../packages/ui/index.jsx'`,
     resolveDir: import.meta.dirname,
   },
   bundle: true, format: 'cjs', platform: 'browser', write: false, outdir: 'out',
@@ -93,7 +98,7 @@ assert.doesNotMatch(pageCss, /--(?:dsw|dsh|sdsh)-/, 'the page reads only Vora to
 assert.doesNotMatch(pageCode, /__ModuleLoader__|assistantApps\b|dsh-win-aigc/)
 const pageModule = { exports: {} }
 compileFunction(pageCode, ['module', 'exports', 'require'])(pageModule, pageModule.exports, require)
-const { WinAigc, UIProvider } = pageModule.exports
+const { WinAigc, UIProvider, Approval, DecisionLine, guideChat } = pageModule.exports
 
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms))
 async function settle(rounds = 5, ms = 0) {
@@ -329,6 +334,7 @@ function makeFakeBackend() {
           if (payload.directory) Object.assign(state.env, { destination: payload.directory, remaining: 176e9, free: 200e9 })
           return { ok: true, value: state.env }
         case 'environment/start':
+        case 'environment/confirm':
         case 'environment/resume':
         case 'environment/pause':
           state.env.status = endpoint === 'environment/pause' ? 'paused' : 'running'
@@ -626,6 +632,50 @@ async function esc(node) {
   return event.defaultPrevented
 }
 
+{
+  const response = {
+    'partners/list': { partners: [{ id: 'vora', kind: 'default' }] },
+    'partners/apps': { apps: [{ id: 'win-aigc', enabled: true }] },
+    'partners/model': { route: {}, catalog: {} },
+  }
+  const read = operation => response[operation]
+  assert.equal(await guideChat(read), null)
+  response['partners/model'].catalog.fallback = { model: 'offline' }
+  assert.equal(await guideChat(read), 'vora')
+  response['partners/apps'].apps[0].enabled = false
+  assert.equal(await guideChat(read), null)
+  const state = await mount({ prepare(env) { env.approval = 'live' } })
+  const render = async child => {
+    await act(async () => root.render(h(UIProvider, { key: ++key }, child)))
+    await settle()
+  }
+  const ask = id => render(h(Approval, { own: name => name,
+    interaction: { kind: 'approval', id: 'host:one', confirm: { app: 'win-aigc', id, action: 'install' } } }))
+  await ask('obsolete')
+  assert.equal(document.getElementById('allow'), null)
+  await ask('live')
+  assert.match(textOf(find('#approval')), /Krea 2 社区许可/)
+  await click(byLabel('ComfyUI'))
+  assert.equal(find('#allow').disabled, true)
+  await click(byLabel('Tela'))
+  assert.deepEqual(state.env.ids, ['tela', 'minimax_h3'])
+  assert.match(textOf(find('#approval')), /GitHub.*Hugging Face/)
+  await press(/^同意并安装/)
+  assert.deepEqual(last(state, 'environment/confirm'), { revision: 'v2', id: 'live' })
+  assert.equal(last(state, 'environment/start'), undefined)
+  state.env.batch = 'batch'
+  const receipt = batch => render(h(DecisionLine, { item: { kind: 'approval', message: {
+    content: { outcome: 'allowed', receipt: { app: 'win-aigc', batch } },
+  } } }))
+  await receipt('batch')
+  assert.match(textOf(find('.we-steps')), /正在下载/)
+  assert.equal(all('button').length, 0)
+  state.env.tasks[0].state = 'done'
+  await receipt('batch')
+  assert.match(textOf(find('.we-card')), /还差视频模型/)
+  await receipt('older')
+  assert.equal(all('.we-steps,button').length, 0)
+}
 {
   const state = await mount({ unsupportedPlatform: true })
   assert.match(textOf(document.body), /只能在 Windows 上用/)

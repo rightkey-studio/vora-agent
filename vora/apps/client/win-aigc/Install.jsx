@@ -26,13 +26,13 @@ async function move({ change, env }, directory) {
   return true
 }
 
-export function Where({ setup }) {
+export function Where({ setup, drivesOnly }) {
   const { env, busy } = setup
   const [path, edit] = useState(null)
   return <><Menu align="end" trigger={<Button size="sm" disabled={busy || env.status === 'running'}>更改</Button>} items={[
     ...env.drives.map(({ directory, free }) => ({ label: directory[0] + ' 盘，剩 ' + gb(free),
       icon: directory === env.directory ? 'check' : 'folder', onSelect: () => move(setup, directory) })),
-    { label: '填写文件夹路径', icon: 'folderOpen', onSelect: () => edit(env.directory) }]} />
+    ...drivesOnly ? [] : [{ label: '填写文件夹路径', icon: 'folderOpen', onSelect: () => edit(env.directory) }]]} />
     <Dialog open={path !== null} title="安装位置" onOpenChange={open => { if (!open) edit(null) }}
       footer={<><Button onClick={() => edit(null)}>取消</Button><Button variant="primary" busy={busy} disabled={!path?.trim()} onClick={async () => {
         if (await move(setup, path.trim())) edit(null)
@@ -41,12 +41,12 @@ export function Where({ setup }) {
     </Dialog></>
 }
 
-export function Space({ setup }) {
+export function Space({ setup, drivesOnly }) {
   const { env, busy } = setup, { words, tight, other } = space(env)
   return <div className="we-where"><span>装到 {env.destination}</span><small data-tone={tight ? 'warn' : undefined}>{words}</small>
     {env.fixedDestination ? <small>沿用已有程序的模型目录</small> : <>
       {other && env.status !== 'running' && <Button size="sm" disabled={busy} onClick={() => move(setup, other.directory)}>换到 {other.directory[0]} 盘</Button>}
-      <Where setup={setup} /></>}</div>
+      {(!drivesOnly || env.drives.length > 0) && <Where setup={setup} drivesOnly={drivesOnly} />}</>}</div>
 }
 
 /** Installation controls apply to the remaining batch, never to completed files. */
@@ -63,14 +63,14 @@ export function Handle({ setup }) {
   </span>
 }
 
-export function InstallProgress({ setup }) {
+export function InstallProgress({ setup, readOnly = false }) {
   const { env } = setup
   return <><ol className="we-steps">{env.tasks.map(task => {
     const { words, part } = progress(task)
     return <li key={task.id} data-state={task.state}><p><b>{env.items[task.id].name}</b>
       <small data-tone={task.error ? 'warn' : undefined}>{words}</small></p>
       {!['waiting', 'failed', 'done'].includes(task.state) && <Bar part={part} />}</li>
-  })}</ol>{installing(env) && <><Space setup={setup} /><Handle setup={setup} /></>}</>
+  })}</ol>{!readOnly && installing(env) && <><Space setup={setup} /><Handle setup={setup} /></>}</>
 }
 
 export function Terms({ item }) {
@@ -80,12 +80,12 @@ export function Terms({ item }) {
 }
 
 /** @param {object} props The enclosing consent action must pass the revision displayed here. */
-export function InstallChoices({ setup }) {
+export function InstallChoices({ setup, drivesOnly }) {
   const { env } = setup
   return <><ul className="we-choices">{Object.entries(env.items).map(([id, item]) => !item.installed && !item.manual &&
     <li key={id} data-model={item.engine}><Box setup={setup} ids={[id]} name={item.name} /><b>{item.name}</b>
       <small>{notes[id]}</small><small>{gb(item.bytes)}</small></li>)}</ul>
-    <Space setup={setup} />
+    <Space setup={setup} drivesOnly={drivesOnly} />
     {env.needsComfyDir && <p role="alert">请先在环境页填写已有 ComfyUI 的安装目录。</p>}
     <div className="we-terms">{selected(env).map(id => <Terms key={id} item={env.items[id]} />)}</div>
   </>

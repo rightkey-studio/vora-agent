@@ -38,7 +38,7 @@ function drives() {
   for (const letter of 'CDEFGHIJKLMNOPQRSTUVWXYZ') {
     const drive = letter + ':\\'
     try {
-      if (existsSync(drive)) result.push({ directory: join(drive, 'VoraAI'), free: freeBytes(drive) })
+      if (existsSync(drive)) result.push({ letter, directory: join(drive, 'VoraAI'), free: freeBytes(drive) })
     } catch {
       // Disconnected network drives and empty removable devices are unusable destinations.
     }
@@ -57,7 +57,7 @@ function message(error, state) {
 
 /** The catalog and platform adapters are injectable only by local offline tests. */
 export function createEnvironment({ dataDir, settings, core, env, platform, arch = process.arch, products = catalog, space = freeBytes,
-  launch = startComfy, verifyTela = testTela, scan = discover }) {
+  launch = startComfy, verifyTela = testTela, scan = discover, listDrives = drives }) {
   const record = join(dataDir, 'environment.json')
   const log = join(dataDir, 'engines.log')
   const ids = Object.keys(products)
@@ -67,7 +67,7 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
     revision: 0, error: '', configured: false,
   })
   let state = fresh(), lock, worker, controller, startup, current, scanWork, candidates = [], volumes = []
-  let failure, opening = false, launchError = '', closed = false, chain = Promise.resolve()
+  let failure, approval, opening = false, launchError = '', closed = false, chain = Promise.resolve()
   const supported = platform === 'win32' && arch === 'x64'
   const active = () => ['running', 'paused', 'failed'].includes(state.status)
   const known = id => typeof id === 'string' && Object.hasOwn(products, id)
@@ -202,7 +202,7 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
     return {
       items, ids: [...picked], directory: state.directory, destination: firstRoot, free, peak, remaining: free - installed, bytes,
       status: state.status, autoStart: state.autoStart, revision, error: state.error || launchError, fixedDestination, needsComfyDir,
-      candidates, drives: volumes, comfy, log, runtime: core.runtime,
+      candidates, drives: volumes, comfy, log, runtime: core.runtime, batch: state.batch ?? null, approval: approval?.id ?? null,
       tasks: state.tasks.map(({ id, state, bytes, done, error }) => ({ id, state, bytes, done, error })),
     }
   }
@@ -210,7 +210,7 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
   function refresh() {
     scanWork ??= scan(values(), env, lifetime.signal).then(found => {
       candidates = found
-      volumes = drives()
+      volumes = listDrives()
     }).finally(() => { scanWork = null })
     return scanWork
   }
@@ -456,6 +456,7 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
   function begin(selected, update = false) {
     if (active()) throw busy()
     if (!selected.length) throw invalid()
+    state.batch = randomUUID()
     state.tasks = selected.map(id => {
       const item = products[id]
       return { id, state: 'waiting', done: 0, bytes: sum(item.files, 'bytes'), version: item.version,
@@ -464,6 +465,40 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
     })
     state.revision++
     resume()
+  }
+
+  function destination(drive) {
+    const chosen = volumes.find(row => row.letter === drive)
+    if (!chosen || get().fixedDestination) throw new WinAigcError('invalid_drive', '请从可用的安装盘中选择')
+    return chosen.directory
+  }
+
+  // Registration is serialized with edits, but the queue remains free while the user chooses.
+  function ask({ action, ids, drive }, call) {
+    call?.signal?.throwIfAborted()
+    if (failure || closed || !supported || !call?.approve) throw failure || invalid()
+    if (approval) throw new WinAigcError('busy', '请先处理已有的安装确认卡')
+    const card = { id: randomUUID(), action }
+    let reason
+    if (action === 'install') {
+      if (active()) return {}
+      if (ids !== undefined) {
+        acquire()
+        plan({ ids })
+      }
+      reason = '安装本地 AI 创作环境'
+    } else if (action === 'move') {
+      if (worker) throw busy()
+      destination(drive)
+      card.drive = drive
+      reason = '换到 ' + drive + ' 盘' + (active() ? '并继续安装' : '')
+    } else if (action === 'resume' && ['paused', 'failed'].includes(state.status)) {
+      reason = '继续安装本地 AI 创作环境'
+    } else throw invalid()
+    return { waiting: call.approve({ reason, card, bind(callbacks) {
+      approval = { ...card, ...callbacks }
+      return () => { approval = null }
+    } }) }
   }
 
   async function remove(id) {
@@ -542,6 +577,20 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
     }
     acquire()
     const { id } = payload
+    if (action === 'confirm') {
+      if (!approval || approval.id !== id || payload.revision !== get().revision) {
+        throw new WinAigcError('stale_plan', '确认已结束或安装内容已改变，请核对后重试')
+      }
+      if (approval.action === 'install') return dispatch('start', { revision: payload.revision })
+      if (approval.action === 'move') {
+        plan({ directory: destination(approval.drive) })
+        if (!active()) {
+          approval.allow({})
+          return get()
+        }
+      }
+      return dispatch('resume', {})
+    }
     switch (action) {
       case 'plan':
         plan(payload)
@@ -551,11 +600,14 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
         if (revision !== payload.revision) throw new WinAigcError('stale_plan', '安装内容或位置已改变，请重新确认')
         if (needsComfyDir) throw new WinAigcError('missing_directory', '请先在环境中填写现有 ComfyUI 的安装目录')
         begin(ids.filter(id => !items[id].installed && !items[id].manual))
+        if (approval?.action === 'install') approval.allow({ batch: state.batch })
+        else approval?.cancel()
         break
       }
       case 'update':
         if (!program(id) || !get().items[id].owned) throw invalid()
         begin([id], true)
+        approval?.cancel()
         break
       case 'pause':
         if (!worker) throw invalid()
@@ -564,12 +616,15 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
       case 'resume':
         if (!['paused', 'failed'].includes(state.status)) throw invalid()
         resume()
+        if (approval?.action === 'resume' || approval?.action === 'move' && volumes.some(row => row.letter === approval.drive && row.directory === state.directory)) approval.allow({})
+        else approval?.cancel()
         break
       case 'cancel':
         if (!active()) throw invalid()
         if (worker) await pause()
         for (const task of state.tasks) await clean(task)
         state.tasks = []
+        approval?.cancel()
         state.status = 'idle'
         state.error = ''
         save()
@@ -608,18 +663,28 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
     failure = error instanceof WinAigcError ? error : new WinAigcError('install_record', '安装记录损坏，请检查数据目录')
   }
 
+  function enqueue(run) {
+    const next = chain.then(run)
+    chain = next.catch(() => {})
+    return next
+  }
+
   return {
+    async guide(request, call) {
+      const { waiting } = await enqueue(() => ask(request, call))
+      await waiting
+      return get()
+    },
     request(action, payload = {}) {
       const run = () => dispatch(action, payload)
       if (action === 'get') return run()
-      const next = chain.then(run)
-      chain = next.catch(() => {})
-      return next
+      return enqueue(run)
     },
     ensureComfy,
     async close() {
       if (closed) return
       closed = true
+      approval?.cancel()
       lifetime.abort()
       controller?.abort()
       await Promise.allSettled([chain, worker, startup, scanWork])

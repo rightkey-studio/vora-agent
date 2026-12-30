@@ -52,8 +52,11 @@ export function space(env) {
   return { words, tight, other }
 }
 
-/** @param {boolean} visible Read shared progress while a page or a confirmation is visible. */
-export function useEnvironment(visible) {
+/**
+ * @param {boolean} visible Read the shared installation record.
+ * @param {string} [batch] A conversation receipt watches only its own batch and never launches an engine.
+ */
+export function useEnvironment(visible, batch) {
   const [env, set] = useState(null), [error, fail] = useState(''), [busy, mark] = useState(false)
   const [unavailable, report] = useState('')
   const writing = useRef(false), sequence = useRef(0)
@@ -67,20 +70,21 @@ export function useEnvironment(visible) {
       try {
         const value = await call('environment/get', {}, abort.signal)
         if (value.status === 'running' || value.comfy === 'starting' || value.runtime?.state !== 'ready') wait = 650
+        if (batch && (value.batch !== batch || !installing(value))) wait = 0
         if (version === sequence.current) { set(value); report('') }
       } catch (e) {
         if (!isAbort(e)) report(e.message)
       } finally {
-        if (!abort.signal.aborted) timer = setTimeout(poll, wait)
+        if (wait && !abort.signal.aborted) timer = setTimeout(poll, wait)
       }
     }
     void poll()
     const version = sequence.current
-    void call('environment/refresh', {}, abort.signal).then(value => {
+    if (!batch) void call('environment/refresh', {}, abort.signal).then(value => {
       if (version === sequence.current) { sequence.current++; set(value) }
     }).catch(e => { if (!isAbort(e)) report(e.message) })
     return () => { abort.abort(); clearTimeout(timer) }
-  }, [visible])
+  }, [visible, batch])
   async function change(action, payload) {
     if (writing.current) return
     writing.current = true
