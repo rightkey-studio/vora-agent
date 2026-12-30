@@ -21,6 +21,9 @@ export type MessageUsage = { clientId: string; engine: string; model: string | n
 export type ContextLane = { id: 'work' | 'quick' | 'speak'; engine: string | null; model: string | null; tidying: { afterMs: number; share: number } | null; messages: { id: string; number: number; title: string; at: number; usage: MessageUsage | null }[] }
 /** One text the model read. `stale` marks an older copy left in the history, `deferred` a tool the model is not told of yet. */
 export type ContextRow = { section: 'before' | 'now' | 'after'; kind: string; name?: string; text: string; length?: number; source: 'vora' | 'engine'; stale?: boolean; deferred?: boolean }
+/** A prompt the app brought. `text` is the one in use, `shipped` the app's own, `slots` what the code puts in at each `{{slot}}`. */
+export type ShippedPrompt = { id: string; group: 'chat' | 'group' | 'background'; label: Words; description: Words; slots: Record<string, Words>; text: string; shipped: string }
+type Words = { zh: string; en: string }
 export type MessageContext = { engine: string | null; model: string | null; recorded: boolean; readable: boolean; complete: boolean; usage: MessageUsage | null; rows: ContextRow[] }
 type Partner = { partnerId: string }
 type MemoryEntry = Partner & { filename: string; expectedUpdatedAt: string }
@@ -208,6 +211,8 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/permission/set': [Chat & { mode: string }, Detail]
   'partners/folders': [Chat, { folders: Detail[] }]
   'partners/steer': [Chat & { clientId: string; text: string }, Detail],
+  'partners/prompts': [Empty, { prompts: ShippedPrompt[] }]
+  'partners/prompts/set': [{ id: string; text: string | null }, { prompts: ShippedPrompt[] }]
   'partners/context': [Chat & { messageId: string }, MessageContext]
   'partners/context/lanes': [Chat, { lanes: ContextLane[] }]
   'partners/suggestion': [Chat, { revision: number | null; text: string | null; more?: string[] }],

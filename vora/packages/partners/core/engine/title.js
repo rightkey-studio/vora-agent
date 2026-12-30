@@ -1,5 +1,6 @@
 // The name of a conversation. Its first words stand in until a round has been answered; then the quick model names what
 // it is about. A title is the user's own as soon as it is anything but those first words, and is never replaced.
+import { shippedPrompt } from '../prompts/shipped.js'
 import { oneLine, quoteReference, shortened } from './suggestion.js'
 
 const FIRST_WORDS_MAX = 40
@@ -10,13 +11,13 @@ const QUOTED_MAX = 600
 export const TITLE_MAX_TOKENS = 64
 export const TITLE_TIMEOUT_MS = 12_000
 
-const SYSTEM_PROMPT = [
+const namingPrompt = shippedPrompt({ id: 'title', group: 'chat', label: { zh: '生成标题', en: 'Naming a conversation' }, description: { zh: '一段对话聊完第一轮后，快速模型用它起标题。', en: 'The quick model names a conversation with it after the first round.' }, text: [
   'You name conversations for a sidebar.',
   'Return only the title: no quotes, markdown, label, ending punctuation or commentary.',
   'Name the subject or the goal, not the act of asking. Keep product names, file names and code as they are written.',
   'Use the language the user writes in: 4 to 12 characters for Chinese, 2 to 6 words otherwise.',
   'When the conversation has no subject yet, such as a mere greeting, return a single hyphen.',
-].join('\n')
+].join('\n') })
 
 /**
  * @param {string} words - what the user wrote.
@@ -75,7 +76,7 @@ export class ConversationTitles {
     try {
       const [answer] = this.registry.messagePage(chatId, { limit: 1, roles: ['assistant'] }).messages
       const title = normalizeTitle(await this.conductor.completeText(chatId, {
-        system: SYSTEM_PROMPT, prompt: titlePrompt([...users, ...(answer ? [answer] : [])]), maxTokens: TITLE_MAX_TOKENS,
+        system: namingPrompt(), prompt: titlePrompt([...users, ...(answer ? [answer] : [])]), maxTokens: TITLE_MAX_TOKENS,
         signal: AbortSignal.any([this.closing.signal, AbortSignal.timeout(TITLE_TIMEOUT_MS)]),
       }))
       // The user may have named, or deleted, it meanwhile.

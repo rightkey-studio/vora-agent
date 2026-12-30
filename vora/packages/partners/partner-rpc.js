@@ -25,7 +25,7 @@ const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update'
 const PROGRAMS = ['antigravity', 'opencode']
 // Pi runs on the user's API keys: there is no account to disconnect and no setup of the user's to take along.
 const PI_ENDPOINTS = ['', '/start', '/cancel'].map(path => `partners/engines/pi${path}`)
-const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/profile/update', 'partners/avatar', 'partners/avatar/upload', 'partners/memory', 'partners/memory/update', 'partners/memory/remove', 'partners/memory/enabled', 'partners/user', 'partners/user/set', 'partners/user/learned/enabled', 'partners/user/learned/set', 'partners/user/learned/remove',
+const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/profile/update', 'partners/avatar', 'partners/avatar/upload', 'partners/memory', 'partners/memory/update', 'partners/memory/remove', 'partners/memory/enabled', 'partners/user', 'partners/user/set', 'partners/user/learned/enabled', 'partners/user/learned/set', 'partners/user/learned/remove', 'partners/prompts', 'partners/prompts/set',
   'partners/model', 'partners/model/describe', 'partners/model/set', 'partners/model/favorite', 'partners/permission/set', 'partners/work-mode/set', 'partners/quick-model', 'partners/quick-model/set', 'partners/apps', 'partners/apps/set', 'partners/connectors', 'partners/connectors/set', 'partners/skills', 'partners/skills/set', 'partners/skills/remove', 'partners/projects/set', 'partners/folders', 'partners/folders/files',
   'partners/history/search', 'partners/folder', 'partners/folder/open',
   'partners/engines', 'partners/engines/codex/disconnect', 'partners/engines/codex/restore', 'partners/engines/codex/open-app', 'partners/engines/codex/own-config', ...PROGRAMS.flatMap(id => ['', '/start', '/cancel', '/disconnect', '/restore', '/own-config'].map(path => `partners/engines/${id}${path}`)), ...PI_ENDPOINTS,
@@ -52,7 +52,7 @@ function preview(message) {
   return { role: message.role, text: message.content.text ?? '', ...(message.content.spoken ? { spoken: true } : {}), images: message.content.images?.length ?? 0, files: message.content.files?.length ?? 0, createdAt: message.createdAt }
 }
 
-export function createPartnerRpc({ registry, conductor, feed, settings, suggestions, engines, groups = null }) {
+export function createPartnerRpc({ registry, conductor, feed, settings, prompts = null, suggestions, engines, groups = null }) {
   const { conversations } = conductor
   // What a chat waits for from the user, what it asks for with a system ability included.
   const waitingFor = chatId => conductor.waitingFor(chatId) ?? (groups?.requests.requestsOf(chatId).length ? 'approval' : null)
@@ -435,6 +435,17 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     'partners/user/set': payload => {
       registry.user.update(fields('partners/user/set', payload, [], ['name', 'about']))
       return aboutUser()
+    },
+    // The prompts the app brought (prompts/shipped.js). A null text goes back to the app's own.
+    'partners/prompts': payload => {
+      fields('partners/prompts', payload, [])
+      return { prompts: prompts.list() }
+    },
+    'partners/prompts/set': payload => {
+      const { id, text: value } = fields('partners/prompts/set', payload, ['id', 'text'])
+      prompts.set(text(id, 'id '), value)
+      conductor.refreshPartners()
+      return { prompts: prompts.list() }
     },
     // What Vora understood of the user from their conversations (profile-study.js).
     'partners/user/learned/enabled': payload => {

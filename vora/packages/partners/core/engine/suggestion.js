@@ -8,6 +8,8 @@
 //
 // Lengths are UTF-16 code units, as Cindy counts them.
 
+import { shippedPrompt } from '../prompts/shipped.js'
+
 export const SUGGESTION_MAX_CHARS = 140
 const RECENT_PAIRS = 3
 const USER_MESSAGE_MAX = 400
@@ -19,12 +21,14 @@ export const SUGGESTION_MAX_TOKENS = 96
 export const SUGGESTION_TIMEOUT_MS = 12_000
 export const SUGGESTION_RETRY_DELAY_MS = 1_500
 
-const SYSTEM_PROMPT = [
+const suggestingPrompt = shippedPrompt({ id: 'suggestion', group: 'chat', label: { zh: '输入建议', en: 'Input suggestion' }, description: { zh: '每次回答写完后，快速模型用它猜你下一句，显示在输入框里。', en: 'After each reply the quick model guesses your next message with it, shown in the composer.' }, slots: { wanted: { zh: '要猜一句还是几句', en: 'one guess or several' } }, text: [
   'You are a terse predictive text engine for the input box of a chat between a user and their assistant.',
-  'Return only the predicted next user message — no quotes, markdown, commentary, or multiple options.',
+  'Return only the {{wanted}}.',
   `Keep it under ${SUGGESTION_MAX_CHARS} characters. Write it in the user's own voice, as something they would say to the assistant.`,
   "Write in the language of the user's recent messages.",
-].join('\n')
+].join('\n') })
+const ONE_GUESS = 'predicted next user message — no quotes, markdown, commentary, or multiple options'
+const SEVERAL_GUESSES = 'predicted next user messages, one per line — no quotes, markdown, or commentary'
 
 /** @returns {string} `value` as quoted data, unable to close the tag it stands in. */
 export const quoteReference = value => value.replace(/[&<>]/gu, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char])
@@ -71,7 +75,7 @@ export function suggestionPrompt(context, workingDir, several = false) {
     several ? 'No quotes, numbers, markdown, commentary, or explanations.' : 'No quotes, markdown, commentary, explanations, or multiple options.',
   ].filter(line => line !== null).join('\n')
   // The newest lines carry the reply just given and the instructions; a cut takes the oldest.
-  return { system: several ? SYSTEM_PROMPT.replace('predicted next user message — no quotes, markdown, commentary, or multiple options', 'predicted next user messages, one per line — no quotes, markdown, or commentary') : SYSTEM_PROMPT, prompt: prompt.slice(-PROMPT_MAX) }
+  return { system: suggestingPrompt({ wanted: several ? SEVERAL_GUESSES : ONE_GUESS }), prompt: prompt.slice(-PROMPT_MAX) }
 }
 
 const QUOTES = [['"', '"'], ["'", "'"], ['“', '”'], ['‘', '’'], ['「', '」'], ['『', '』'], ['`', '`']]

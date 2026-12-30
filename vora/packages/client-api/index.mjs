@@ -242,6 +242,8 @@ const validators = {
   'partners/memory/remove': shape(memoryEntry),
   'partners/user': empty,
   'partners/user/set': shape({}, { name: text, about: text }),
+  'partners/prompts': empty,
+  'partners/prompts/set': shape({ id, text: value => value === null || text(value) }),
   'partners/user/learned/enabled': shape({ enabled: booleanFlag }),
   'partners/user/learned/set': shape({ id, text }),
   'partners/user/learned/remove': shape({ id }),

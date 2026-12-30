@@ -97,7 +97,7 @@ const examples = {
   'board/drop': { taskId: 't' }, 'board/reopen': { taskId: 't' }, 'board/delete': { taskId: 't' },
   'board/plan/start': { planId: 'n', rows: [{ id: 'r', on: true, owner: { kind: 'user' } }, { id: 's', on: false, owner: null }] }, 'board/plan/dismiss': { planId: 'n' },
   'partners/user': {},
-  'partners/user/set': { name: '昵称' },
+  'partners/user/set': { name: '昵称' }, 'partners/prompts': {}, 'partners/prompts/set': { id: 'quick', text: null },
   'partners/user/learned/enabled': { enabled: false },
   'partners/user/learned/set': { id: 'line', text: '用户先看结论。' },
   'partners/user/learned/remove': { id: 'line' },

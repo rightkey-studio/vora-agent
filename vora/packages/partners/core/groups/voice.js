@@ -18,7 +18,8 @@ import { IMAGES_PER_INPUT } from '../partners/attachments.js'
 import { OPTIONS_MAX, OPTIONS_MIN, OPTION_MAX, QUESTION_MAX, RETURNS_MAX } from '../board/limits.js'
 import { PartnerError } from '../partners/errors.js'
 import { OPEN_WORK } from '../partners/schema.js'
-import { SOURCE_RULES, markedMessages, memberLine, progressText, purposeText, roleOf } from './context.js'
+import { shippedPrompt } from '../prompts/shipped.js'
+import { sourceRules, markedMessages, memberLine, progressText, purposeText, roleOf } from './context.js'
 import { systemClock } from './limiter.js'
 
 const DIRECTORY = 'group'
@@ -60,12 +61,12 @@ ${purpose.leadId === partnerId ? `- 你是负责人：盯着每件都有人做�
 - 要用户定的事（完成标准要改、几种做法选哪个、标准以外的要不要做），用 ask_user 问。只在群里写「请用户确认」，用户不会收到提醒。等回答的时候，不靠这个答案的活接着推进；能自己定的不要问。` : lead ? `- 你的部分做完、也没有别人接着做时，@${lead.name} 说一声，由 TA 给用户结论。` : '- 你的部分做完、也没有别人接着做时，直接告诉用户。'}`
 }
 
-/** What a partner is told of talking in a group. `members` are all of its members, `projects` those its work is done in, `purpose` what it was opened for, if anything. */
-export function groupRules({ name, members, partnerId, projects = [], purpose = null }) {
-  const others = members.filter(member => member.id !== partnerId)
-  return `<group-chat>
-你在群聊「${quoted(name, ROLE_MAX)}」里。群里有用户、你，还有这几位伙伴：
-${others.map(memberLine).join('\n')}${projectText(projects)}
+const speakingRules = shippedPrompt({
+  id: 'group', group: 'group', label: { zh: '群聊发言规则', en: 'Speaking in a group' }, description: { zh: '所有群聊都用这一份，伙伴在群里说话时带上。', en: 'One text for every group, read whenever a partner speaks in it.' },
+  slots: { group: { zh: '群名', en: 'the group’s name' }, members: { zh: '别的成员和分工', en: 'the other members and their roles' }, projects: { zh: '群关联的项目', en: 'the group’s projects' }, goal: { zh: '群目标的规则，没有目标时为空', en: 'rules of the group’s goal, empty without one' } },
+  text: `<group-chat>
+你在群聊「{{group}}」里。群里有用户、你，还有这几位伙伴：
+{{members}}{{projects}}
 
 每次轮到你说话时，你会看到还没看过的群消息。你写的话会原样发到群里，所有人都看得到。from="you" 的是你真的发出去的话；你写过但没有出现在里面的，群里没有人看到。
 
@@ -81,9 +82,14 @@ ${others.map(memberLine).join('\n')}${projectText(projects)}
 - 只接归你的那部分。用户说的一串事里属于别的伙伴分工的，不要写进你的工作，等你做完再 @ TA 接着做。
 - 别人只是把结果告诉你、没有事要你做时，不要开始新的工作。
 - 你停下来在等人的工作，等到了要的东西就用 continue_work 接着做，不要另外开始一件。
-- 你的记忆是你自己的。用户在和你单独聊天时说过的私事，不要在群里提起。${purpose ? goalRules(purpose, { members, partnerId }) : ''}
-</group-chat>
-${SOURCE_RULES}`
+- 你的记忆是你自己的。用户在和你单独聊天时说过的私事，不要在群里提起。{{goal}}
+</group-chat>`,
+})
+
+/** What a partner is told of talking in a group. `members` are all of its members, `projects` those its work is done in, `purpose` what it was opened for, if anything. */
+export function groupRules({ name, members, partnerId, projects = [], purpose = null }) {
+  const others = members.filter(member => member.id !== partnerId)
+  return `${speakingRules({ group: quoted(name, ROLE_MAX), members: others.map(memberLine).join('\n'), projects: projectText(projects), goal: purpose ? goalRules(purpose, { members, partnerId }) : '' })}\n${sourceRules()}`
 }
 
 const STATES = Object.freeze({ pending: '马上开始', running: '正在做', waiting: '停下来在等' })
