@@ -3,11 +3,9 @@
  * file. Installing engines, plugins, connectors, keys, terminals, project files, the account and settings are not.
  */
 import { createHash } from 'node:crypto'
-import { lstat, readFile, realpath } from 'node:fs/promises'
-import { extname } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { ApiError } from '../../../packages/client-api/index.mjs'
-import { mediaTypes } from '../../../packages/runtime-adapter/media-types.mjs'
+import { readPicture } from './pictures.mjs'
 import { chatState, slimChat, slimEvents, slimGroup, slimGroupEvents, slimGroupPage, slimPartner, slimRow, waitOf, workSteps } from './slim.mjs'
 
 /** Host operations passed on as they are; each names the partner's conversation as `chatId`. */
@@ -35,8 +33,6 @@ const HOST_WAIT_MS = 10_000
 const RETRY_MS = 1000
 // As base64 it has to fit into one message of the connection (remote-link, MAX_MESSAGE_BYTES).
 const FILE_MAX_BYTES = 5.5 * 1024 * 1024
-/** What phones can draw. */
-const PICTURES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
 
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('base64url').slice(0, 22)
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {}
@@ -98,24 +94,13 @@ export function createOffer(host) {
     if (message?.seq !== seq) throw new ApiError('not-found')
     return { message }
   }
-  /** A picture the Host found on disk. Nothing but a picture leaves it. */
-  async function readPicture(found) {
-    const path = found.path && await realpath(found.kept ?? found.path).catch(() => null)
-    if (!path) throw new ApiError('not-found')
-    // What a group keeps lies there without its name.
-    const mediaType = mediaTypes.get(extname(found.stored && !extname(path) ? found.name ?? '' : path).toLowerCase())
-    const info = await lstat(path)
-    if (!PICTURES.has(mediaType) || !info.isFile() || info.nlink !== 1) throw new ApiError('access-denied')
-    if (info.size > FILE_MAX_BYTES) throw new ApiError('unsupported-operation')
-    return { mediaType, data: (await readFile(path)).toString('base64') }
-  }
   /**
-   * `sounds` tells the phone that voice messages can be heard, `cards` that everything the conversation waits for can be answered:
-   * an older computer sends how they stand, and takes neither.
+   * `sounds` tells the phone that voice messages can be heard, `cards` that everything the conversation waits for can be answered, `pictures` that
+   * those kept with the conversation come small and in parts too: an older computer sends how they stand, and does none of it.
    */
   const snapshot = async (chatId, voices, signal) => {
     const chat = slimChat(await host.request('partners/chat', { chatId, limit: PAGE }, signal))
-    return { ...chat, messages: chat.messages.map(voices.on), sounds: true, cards: true }
+    return { ...chat, messages: chat.messages.map(voices.on), sounds: true, cards: true, pictures: true }
   }
 
   /** How the sound of each voice message of a conversation stands. The Host tells it beside the conversation's own events, so an answer under way may be older. */
@@ -208,11 +193,11 @@ export function createOffer(host) {
       await assertPartner(chatId)
       return readMessage(chatId, seq)
     },
-    /** A picture an answer shows by its address. Only the Host turns the message's own words into a place on disk. */
+    /** A picture an answer shows by its address, or `image`, one kept with the conversation. Only the Host turns either into a place on disk. */
     'partners/picture': async params => {
-      const { chatId, messageId, href } = record(params)
+      const { chatId, messageId, href, image, small, from } = record(params)
       await assertPartner(chatId)
-      return readPicture(await host.request('reply-files/locate', { chatId, messageId, href }))
+      return readPicture(host, await host.request('reply-files/locate', image ? { chatId, image } : { chatId, messageId, href }), { small, from })
     },
     /** The sound of a voice message. */
     'partners/voice': async params => {
@@ -271,8 +256,8 @@ export function createOffer(host) {
     },
     /** A picture a message brings. */
     'groups/picture': async params => {
-      const { groupId, messageId, attachment } = record(params)
-      return readPicture(await host.request('reply-files/locate', { groupId, messageId, attachment }))
+      const { groupId, messageId, attachment, small, from } = record(params)
+      return readPicture(host, await host.request('reply-files/locate', { groupId, messageId, attachment }), { small, from })
     },
     /** What work asks is answered in the conversation it is done in, which only the computer names. */
     'groups/respond': async (params, { phone }) => {

@@ -10,7 +10,8 @@ import { buildTimeline } from '../../../packages/partners/ui/timeline.js'
 import { ApiError, validate } from '../../../packages/client-api/index.mjs'
 import { QueuePanel } from './Cards.mjs'
 import Markdown from 'react-markdown'
-import { isFile, markAlone, picturesIn, presented, producedImages, replyAddress, sameFile } from './files.mjs'
+import remarkGfm from 'remark-gfm'
+import { isFile, markAlone, mediaAlone, presented, producedImages, replyAddress, sameFile, shownIn } from './files.mjs'
 import { taskSession, mergePage, readGrant } from './session.mjs'
 import { setBegins } from '../board/begin.mjs'
 
@@ -343,20 +344,64 @@ test('a waiting message can be sent at once only into a turn that takes it, and 
   } finally { store.dispose() }
 })
 
-test('an answer shows the files that stand alone, keeps those in a sentence as words, and shows each once', () => {
-  const drawn = text => {
-    const seen = []
-    const draw = field => ({ node, [field]: address }) => { seen.push([address, 'dataAlone' in node.properties]); return null }
-    renderToStaticMarkup(React.createElement(Markdown, { urlTransform: replyAddress, rehypePlugins: [markAlone], components: { a: draw('href'), img: draw('src') } }, text))
-    return seen
+/** What a page has of an answer, first to last: words, `[address]` for a file shown in place, `(address)` for one that is a link. */
+function laid(text) {
+  const draw = field => ({ node, [field]: address }) => 'dataAlone' in node.properties ? `\n[${decodeURIComponent(address)}]\n` : `(${decodeURIComponent(address)})`
+  const html = renderToStaticMarkup(React.createElement(Markdown, { urlTransform: replyAddress, remarkPlugins: [remarkGfm], rehypePlugins: [markAlone], components: { a: draw('href'), img: draw('src') } }, text))
+  return html.replace(/<\/?(?:p|div|li|h\d|td|th)\b[^>]*>/gu, '\n').replace(/<[^>]*>/gu, '').split('\n').map(line => line.trim()).filter(Boolean)
+}
+const numbers = [1, 2, 3, 4, 5]
+
+test('pictures with a heading above and a link to the same file below are shown, each once and in order', () => {
+  for (const type of ['webp', 'jpg']) for (const between of ['\n', '\n\n']) {
+    const text = numbers.map(n => `**第 ${n} 张**\n![图](/work/.shots/${n}.${type})\n[文件](file:///work/.shots/${n}.${type})`).join(between)
+    assert.deepEqual(laid(text), numbers.flatMap(n => [`第 ${n} 张`, `[/work/.shots/${n}.${type}]`]))
+    assert.deepEqual(shownIn(text), numbers.map(n => `/work/.shots/${n}.${type}`))
   }
-  assert.deepEqual(drawn('![a](<.media/a b.png>)\n\n[a](.media/a%20b.png)\n\nSee [clip](clip.mp4) here.\n\n[clip](/tmp/clip.mp4)'),
-    [['.media/a%20b.png', true], ['.media/a%20b.png', false], ['clip.mp4', false], ['/tmp/clip.mp4', true]])
+  // One file written in both ways, in one paragraph and in two.
+  for (const between of ['\n', '\n\n']) assert.deepEqual(laid(`两种写法：\n![图](/work/a.png)${between}![图](file:///work/a.png)`), ['两种写法：', '[/work/a.png]'])
+  assert.deepEqual(laid('![图](/work/a.png)\n[打开文件](file:///work/a.png)'), ['[/work/a.png]'])
+  assert.deepEqual(laid('![图](/work/a.png) [打开文件](file:///work/a.png)'), ['[/work/a.png]'])
+  assert.deepEqual(laid('好了\n\n![图](/work/a.png)\n\n怎么样'), ['好了', '[/work/a.png]', '怎么样'])
+})
+
+test('a picture is shown wherever it stands, and links to other files stay', () => {
+  assert.deepEqual(laid('先看 ![图](a.png) 再说。'), ['先看', '[a.png]', '再说。'])
+  assert.deepEqual(laid('如图：![图](a.png)。'), ['如图：', '[a.png]'])
+  assert.deepEqual(laid('**看 ![图](a.png) 吧**'), ['看', '[a.png]', '吧'])
+  assert.deepEqual(laid('# 结果 ![图](a.png)'), ['结果', '[a.png]'])
+  assert.deepEqual(laid('![图](a.png)\n[源文件](a.psd)'), ['[a.png]', '(a.psd)'])
+  assert.deepEqual(laid('1. 一\n   ![图](a.png)\n   [文件](a.png)\n2. 二 ![图](b.png)'), ['一', '[a.png]', '二', '[b.png]'])
+  assert.deepEqual(laid('| 前 | 后 |\n| --- | --- |\n| ![](a.png) | ![](b.png) |'), ['前', '后', '[a.png]', '[b.png]'])
+  assert.deepEqual(laid('> ![图](a.png)\n> [文件](a.png)'), ['[a.png]'])
+  // In a sentence a second mention stays a link; so does a row of a list of files.
+  assert.deepEqual(laid('![图](a.png)\n\n原图在 [这里](a.png)，和 ![它](a.png) 一样。'), ['[a.png]', '原图在 (a.png)，和 (a.png) 一样。'])
+  assert.deepEqual(laid('![图](a.png)\n\n- [a.png](a.png)\n- [b.png](b.png)'), ['[a.png]', '(a.png)', '(b.png)'])
   // The link comes first and the picture is still what is shown.
-  assert.deepEqual(drawn('[one](file:///tmp/one.png)\n\n- ![one](/tmp/one.png)\n- [two](two.png)'),
-    [['file:///tmp/one.png', false], ['/tmp/one.png', true], ['two.png', false]])
-  assert.deepEqual(drawn('[![a](a.png)](b.html)'), [['b.html', true]])
-  assert.deepEqual(drawn('![web](https://example.org/a.png)'), [['https://example.org/a.png', false]])
+  assert.deepEqual(laid('[one](file:///tmp/one.png)\n\n- ![one](/tmp/one.png)\n- [two](two.png)'), ['[/tmp/one.png]', '(two.png)'])
+  // A picture that is a link is both, unless it leads to itself.
+  assert.deepEqual(laid('[![a](a.png)](b.html)'), ['[a.png]', '(b.html)'])
+  assert.deepEqual(laid('[![a](a.png)](a.png)'), ['[a.png]'])
+  assert.deepEqual(laid('![web](https://example.org/a.png)'), ['(https://example.org/a.png)'])
+  assert.deepEqual(laid('写成 `![图](a.png)` 就行'), ['写成 ![图](a.png) 就行'])
+})
+
+test('a video is shown under a heading, beside a link to it and by itself, but not from within a sentence', () => {
+  assert.deepEqual(laid('**第 1 段**\n[视频](/work/a.mp4)\n**第 2 段**\n![视频](/work/b.mov)'), ['第 1 段', '[/work/a.mp4]', '第 2 段', '[/work/b.mov]'])
+  assert.deepEqual(laid('![视频](/work/a.mp4)\n[文件](file:///work/a.mp4)'), ['[/work/a.mp4]'])
+  assert.deepEqual(laid('**[视频](/work/a.mp4)**'), ['[/work/a.mp4]'])
+  assert.deepEqual(laid('[视频](/work/a.mp4)'), ['[/work/a.mp4]'])
+  assert.deepEqual(laid('[视频](/work/a.mp4) · [脚本](/work/a.md)'), ['[/work/a.mp4]', '(/work/a.md)'])
+  assert.deepEqual(laid('片子在 [这里](/work/a.mp4)。\n\n- [b](b.mp4)'), ['片子在 (/work/a.mp4)。', '(b.mp4)'])
+  assert.deepEqual(laid('**[说明](/work/a.md)**'), ['(/work/a.md)'])
+})
+
+test('what an answer shows is the same whether its tree or its text is read', () => {
+  const answers = ['**一**\n![图](/w/1.webp)\n[文件](file:///w/1.webp)', '先看 ![图](a.png) 再说。\n\n[v](v.mp4)', '- [a](a.png)\n- ![b](b.png)', '文字\n[v](v.mp4)\n- [w](w.mp4)', '```\n![图](a.png)\n```\n`![b](b.png)`',
+    '1. 一\n\n   ![图](a.png)\n\n    ![c](c.png)', '| ![](a.png) | [b](b.mp4) |\n| --- | --- |\n| [c](c.png) | ![](<d e.png> "题") |', '[![a](a.png)](b.html)', '**[v](v.mp4)**', '    ![图](a.png)']
+  for (const text of answers) assert.deepEqual(shownIn(text).toSorted(), laid(text).filter(line => line[0] === '[').map(line => line.slice(1, -1)).toSorted(), text)
+  assert.deepEqual(mediaAlone('![图](a.png)\n[文件](a.png)\n\n[v](v.mp4)'), ['a.png', 'v.mp4'])
+  for (const text of ['图 ![图](a.png)', '[说明](a.md)', '- ![图](a.png)', '']) assert.equal(mediaAlone(text), null, text)
 })
 
 test('addresses of files pass where scripts do not, and one file is known by its full, relative and URL address', () => {
@@ -372,7 +417,7 @@ test('addresses of files pass where scripts do not, and one file is known by its
 test('a picture a tool made is not drawn twice when the answer shows it, and handed over files name their row', () => {
   const images = [{ id: 'one' }, { id: 'two' }]
   const steps = [{ result: { content: { images, text: '图片已保存到 /work/one.png\n图片已保存到 /work/two.png' } } }]
-  assert.deepEqual(picturesIn('![1](one.png) and ![2](<a b.png>) [3](c.png) ![4](d(1).png)'), ['one.png', 'a b.png', 'd(1).png'])
+  assert.deepEqual(shownIn('![1](one.png) and ![2](<a b.png>) [3](c.png) ![4](d(1).png)'), ['one.png', 'a b.png', 'd(1).png'])
   assert.deepEqual(producedImages(steps, ['one.png']), [images[1]])
   assert.deepEqual(producedImages(steps), images)
   assert.deepEqual(producedImages([{ result: { content: { images } } }], ['one.png']), images)

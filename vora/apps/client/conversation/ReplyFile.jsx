@@ -1,4 +1,4 @@
-/** A file an answer names: shown in place when it stands alone, otherwise words that open it (DESIGN.md §7.7). */
+/** A file an answer names: shown in place when `markAlone` gives it a row, otherwise words that open it (DESIGN.md §7.7). */
 import React, { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button, ContextMenu, Menu, Tooltip } from '../../../packages/ui/index.jsx'
 import { Player, clock, hoverPlay } from '../../../packages/ui/player.jsx'
@@ -58,7 +58,10 @@ export function Gallery({ children }) {
     },
     open(id, element) {
       const seen = new Set()
-      const around = [...element.closest('.pc-row, .pc-side')?.querySelectorAll('[data-view]') ?? []].map(node => node.dataset.view)
+      // A partner's answer may lie in several bubbles.
+      const answer = element.closest('[data-answer]')?.dataset.answer
+      const places = answer ? document.querySelectorAll(`[data-answer="${CSS.escape(answer)}"] [data-view]`) : element.closest('.pc-row, .pc-side')?.querySelectorAll('[data-view]')
+      const around = [...places ?? []].map(node => node.dataset.view)
       const all = (around.includes(id) ? around : [id]).filter(key => items.current.has(key))
       // Shown and linked to in one answer, it is one stop; the place that was clicked stands for it.
       const { same } = items.current.get(id)
@@ -145,7 +148,7 @@ export function useLook(file, tries = 0) {
  * @param {string} props.href The address as the answer has it.
  * @param {object} [props.file] What finds it instead, for a file kept with a group.
  * @param {React.ReactNode} props.label
- * @param {boolean} [props.alone] It has a paragraph to itself.
+ * @param {boolean} [props.alone] It is shown in a row of its own.
  * @param {boolean} [props.picture] The answer means to show it, so its place is kept from the start.
  */
 export function ReplyFile({ messageId, href, file: given, label, alone = false, picture = false }) {

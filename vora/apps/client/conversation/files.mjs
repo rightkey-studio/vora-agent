@@ -2,9 +2,9 @@
 import { createContext } from 'react'
 import { defaultUrlTransform } from 'react-markdown'
 import { conversationsIn, linkedConversation } from '../../../packages/partners/core/conversations/link.js'
-import { isFile, sameFile } from './pictures.mjs'
+import { showMedia } from './pictures.mjs'
 
-export { isFile, picturesIn, presented, producedImages, sameFile } from './pictures.mjs'
+export { isFile, mediaAlone, presented, producedImages, sameFile, shownIn } from './pictures.mjs'
 
 /**
  * Opens a picture or video of the conversation over the whole window; null outside a conversation.
@@ -36,41 +36,70 @@ export function linkConversations() {
   }
 }
 
-const blank = node => (node.type === 'text' && !node.value.trim()) || node.tagName === 'br'
+const HOLDS = /^(?:p|h[1-6]|li|t[dh]|dd)$/u
+const BLOCKS = new Set(['p', 'ul', 'ol', 'div', 'pre', 'blockquote', 'table', 'hr'])
+const isBlank = nodes => nodes.every(node => node.type === 'text' && !node.value.trim())
 const wordsOf = node => node.type === 'text' ? node.value : node.tagName === 'img' ? node.properties.alt ?? '' : (node.children ?? []).map(wordsOf).join('')
+/** The HTML tree of an answer as `showMedia` reads it. */
+const TREE = {
+  read(node) {
+    if (node.type === 'text') return { text: node.value }
+    switch (node.tagName) {
+      case 'br': return { line: true }
+      case 'img': return { image: true, href: node.properties.src ?? '', label: node.properties.alt ?? '' }
+      case 'a': return { href: node.properties.href ?? '', label: wordsOf(node), children: node.children }
+      case 'strong': case 'em': case 'del': return { children: node.children }
+      default: return {}
+    }
+  },
+  text: value => ({ type: 'text', value }),
+  wrap: (node, children) => ({ ...node, children }),
+}
+const rowOf = media => ({ type: 'element', tagName: 'div', properties: { className: ['pc-media-row'] },
+  children: media.map(({ node }) => ({ ...node, properties: { ...node.properties, dataAlone: '' } })) })
 
 /**
- * Markdown plugin. Marks the files that have a paragraph to themselves with `data-alone`, and pictures that have a list
- * item: those are shown, one within a sentence stays words. An answer that shows a picture and links to it as well shows it once.
+ * Markdown plugin. Gives the files an answer shows a row of their own among its words, marked with `data-alone`; which those are says
+ * `showMedia` (pictures.mjs), for the phone as well.
  * @returns {(tree: object) => void}
  */
 export function markAlone() {
   return tree => {
     const blocks = []
-    ;(function walk(node) {
-      for (const child of node.children ?? []) {
-        // A picture inside a link would be a button inside a button.
-        if (child.tagName === 'a' && child.children.some(item => item.tagName === 'img')) child.children = [{ type: 'text', value: wordsOf(child) }]
-        if ((child.tagName === 'p' || child.tagName === 'li') && child.children.every(item => blank(item) || item.tagName === 'img' || item.tagName === 'a')) blocks.push(child)
-        walk(child)
+    ;(function walk(node, list) {
+      if (!HOLDS.test(node.tagName)) {
+        for (const child of node.children ?? []) walk(child, list)
+        return
       }
-    })(tree)
-    const shown = []
-    function mark(tagName, address, holders) {
-      for (const block of blocks) {
-        if (!holders.includes(block.tagName)) continue
-        for (const node of block.children) {
-          const href = node.tagName === tagName && node.properties[address]
-          if (!href || !isFile(href) || shown.some(item => sameFile(item, href))) continue
-          shown.push(href)
-          node.properties.dataAlone = ''
-          block.properties.className = ['pc-media-row']
+      list ||= node.tagName === 'li' || node.tagName[0] === 't' || node.tagName === 'dd'
+      let nodes = null
+      for (const child of node.children) {
+        if (BLOCKS.has(child.tagName)) {
+          nodes = null
+          walk(child, list)
+        } else if (nodes) nodes.push(child)
+        else blocks.push({ list, nodes: nodes = [child] })
+      }
+    })(tree, false)
+    const taken = new Map()
+    showMedia(blocks, TREE).forEach((runs, index) => { if (runs) taken.set(blocks[index].nodes[0], { runs, nodes: new Set(blocks[index].nodes) }) })
+    if (!taken.size) return
+    ;(function put(node) {
+      if (!node.children) return [node]
+      const whole = /^(?:p|h[1-6])$/u.test(node.tagName) && taken.get(node.children[0])
+      if (whole) return whole.runs.map(({ media, words }) => media ? rowOf(media) : { ...node, children: words })
+      const had = !isBlank(node.children)
+      let gone = null
+      node.children = node.children.flatMap(child => {
+        const block = taken.get(child)
+        if (block) {
+          gone = block.nodes
+          return block.runs.flatMap(({ media, words }) => media ? [rowOf(media)] : words)
         }
-      }
-    }
-    mark('img', 'src', ['p', 'li'])
-    mark('a', 'href', ['p'])
-    // What is shown in place is more than a paragraph may hold.
-    for (const block of blocks) if (block.tagName === 'p' && block.properties.className) block.tagName = 'div'
+        return gone?.has(child) ? [] : put(child)
+      })
+      // A list whose rows only repeated what is shown.
+      return had && isBlank(node.children) && ['li', 'ul', 'ol', 'blockquote'].includes(node.tagName) ? [] : [node]
+    })(tree)
   }
 }

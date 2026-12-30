@@ -28,7 +28,7 @@ files/* 服务处理授权目录根层的普通文件。上传使用流式复制
 
 ## 回答里的文件
 
-[回答文件服务](reply-files.mjs) 打开回答提到的文件，包括项目以外的。页面提交对话、消息和回答里的原文地址，每次操作都由 Host 的 [reply-files.mjs](../../apps/host/reply-files.mjs) 重新核对这条消息确实写了这个地址，再给出路径。路径只到桌面进程，页面不能请求 `reply-files/locate`。常见密钥文件和凭据目录仍被拒绝。
+[回答文件服务](reply-files.mjs) 打开回答提到的文件，包括项目以外的。页面提交对话、消息和回答里的原文地址，每次操作都由 Host 的 [reply-files.mjs](../../apps/host/reply-files.mjs) 重新核对这条消息确实写了这个地址，再给出路径。路径只到桌面进程，页面不能请求 `reply-files/locate`，也不能请求给手机缩小图片的 `reply-files/shrink`。常见密钥文件和凭据目录仍被拒绝。
 
 | 操作 | 行为 |
 | --- | --- |
