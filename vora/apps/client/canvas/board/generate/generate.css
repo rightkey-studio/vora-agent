@@ -1,5 +1,7 @@
 /* The panel under a picture node. It keeps its size while the canvas zooms. */
 .board-editor { display:flex; flex-direction:column; gap:10px; box-sizing:border-box; width:max-content; min-width:500px; max-width:min(860px,100vw - 32px); padding:12px; color:var(--vora-ink); font-size:var(--vora-text); cursor:default; animation:vora-fade .16s }
+/* On the canvas any picture may lie behind it, so with a wallpaper it takes the glass meant for text. */
+:root[data-wallpaper=true] .board-editor { --vora-composer:var(--vora-glass-panel); --vora-glass-thin-filter:var(--vora-glass-panel-filter) }
 /* Only the foot sizes the panel: the rest wraps in the width that gives. */
 .board-editor > :not(footer) { contain:inline-size }
 .board-editor button, .board-sheet button:where(:not(.vora-button)) { font:inherit }

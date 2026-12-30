@@ -82,7 +82,8 @@
   --vora-glass-thin: rgb(255 255 255 / 42%);
   --vora-glass-bar: rgb(255 255 255 / 50%);
   --vora-glass-panel: color-mix(in srgb, var(--vora-elevate) 55%, transparent);
-  --vora-glass-panel-filter: blur(32px) saturate(180%) brightness(1.08);
+  /* Lifts black to 75% and leaves white alone, so that muted text keeps 4.5:1 over any picture. */
+  --vora-glass-panel-filter: blur(32px) saturate(180%) contrast(.14) brightness(1.754);
   --vora-glass-thin-filter: blur(28px) saturate(1.6);
   --vora-glass-bar-filter: blur(28px) saturate(1.6) brightness(1.05);
   --vora-blur-panel: var(--vora-glass-panel-filter);
@@ -157,7 +158,8 @@
   --vora-edge-card: rgb(255 255 255 / 9%);
   --vora-edge-inner: rgb(255 255 255 / 6%);
   --vora-glass-panel: color-mix(in srgb, var(--vora-elevate) 45%, transparent);
-  --vora-glass-panel-filter: blur(32px) saturate(180%) brightness(.55);
+  /* Dark enough for muted text to keep 4.5:1 over a white picture. */
+  --vora-glass-panel-filter: blur(32px) saturate(180%) brightness(.34);
   --vora-glass-bar-filter: blur(28px) saturate(1.6) brightness(.8);
   --vora-glass-shadow: 0 8px 28px rgb(0 0 0 / 40%);
   --vora-glow: #c9d5f4;
