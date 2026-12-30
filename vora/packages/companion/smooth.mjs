@@ -4,19 +4,19 @@
  * has the place of the hat, and so of the head, in every frame: with it two frames are laid on top of each other before they are mixed, so what lies between them stays sharp. A change of clip or clothes goes
  * the same way, and the head turns there instead of showing twice. The hat is drawn once, on top.
  *
- * A sheet is 27 MB once decoded, so only the clip that is due is read at once; the others follow one by one while she
- * plays, and the first clip of her next clothes can be had ready.
+ * A full sheet is 26 MiB. Keep speech and the smile for the current outfit, other expressions only while needed,
+ * and one sheet for the next outfit.
  */
 import catalog from './catalog.json' with { type: 'json' }
 
 const { width: CELL_WIDTH, height: CELL_HEIGHT } = catalog.frame
 const FRAMES = 16, FRAME_MS = 120, LOOP = FRAMES * FRAME_MS, CHANGE_MS = 280
-/** Screens faster than this get every second frame: the pictures between two of hers do not differ enough to be worth it. */
+/** Use whole refresh intervals: one at 60 Hz, two at 120 or 144 Hz. */
 const SOONEST_MS = 10
-/** A sheet goes to the graphics card in this many parts, one a frame. */
-const PARTS = 4
-/** How long after a change the other clips are fetched: what moved the page has come to rest by then. */
+/** At most one strip per animation frame once the figure is visible. */
+const STRIP_BYTES = 4 << 20
 const REST_MS = 600
+const COMMON = ['talk', 'smile']
 const VERTEX = `attribute vec2 at; varying vec2 p; void main() { p = vec2(at.x + 1., 1. - at.y) * vec2(256., 416.); gl_Position = vec4(at, 0., 1.); }`
 // `pose` is the hat (x, y, angle) and, last, how high the chest is. Below the neck only the chest rises; the legs stand still.
 const FRAGMENT = `precision highp float; varying vec2 p; uniform sampler2D from, to, hat; uniform vec4 pose, poses[4]; uniform vec2 cells[4]; uniform float between, change;
@@ -72,7 +72,7 @@ export function createSmoothFigure({ canvas, load, hats, clips, width: widest = 
   const unit = Math.ceil(widest * devicePixelRatio / 8)
   const smaller = unit * 8 < CELL_WIDTH ? { resizeWidth: unit * 8 * 4, resizeHeight: unit * 13 * 4, resizeQuality: 'high' } : {}
 
-  let outfit = null, wanted = null, worn = null, clip = 'smile', from = null, to = null, changed = 0, request = 0, start = 0, drawn = 0, held = null, still = false, disposed = false, filling = 0
+  let outfit = null, pending = null, worn = null, clip = 'smile', from = null, to = null, changed = 0, request = 0, start = 0, drawn = 0, uploaded = -1, held = null, still = false, disposed = false, filling = 0
   /** Clothes she may wear next, with their first clip. */
   let ready = null
 
@@ -97,25 +97,53 @@ export function createSmoothFigure({ canvas, load, hats, clips, width: widest = 
     worn = hat
   }
   const clothes = id => ({ id, textures: {}, coming: {}, gone: false, poses: Object.fromEntries(clips.map(clip => [clip, posesOf(hats[id], clip)])) })
-  /** Has a clip of some clothes on the graphics card. */
-  function fetchClip(own, name) {
-    return own.coming[name] ??= (async () => {
-      const image = await createImageBitmap(await load(own.id + '/' + name + '.webp'), { premultiplyAlpha: 'premultiply', ...smaller })
-      let sheet = null
-      for (let part = 0; part < PARTS; part++) {
-        // She goes on breathing meanwhile.
-        if (to) await frame()
-        if (own.gone || disposed) { image.close(); if (sheet && !disposed) gl.deleteTexture(sheet); return }
+  function needed(own, name) {
+    if (own.gone || disposed) return false
+    if (own === ready || own === pending) return true
+    if (own === outfit && (COMMON.includes(name) || name === clip)) return true
+    return from?.outfit === own && from.clip === name || to?.outfit === own && to.clip === name
+  }
+  // A crossfade needs both sheets until its last frame, even if another outfit is already requested.
+  function trim(own) {
+    for (const name of Object.keys(own.textures)) {
+      if (needed(own, name)) continue
+      gl.deleteTexture(own.textures[name])
+      delete own.textures[name]
+      delete own.coming[name]
+    }
+  }
+  async function fetchClip(own, name) {
+    if (own.textures[name]) return
+    return own.coming[name] ??= upload(own, name).finally(() => { delete own.coming[name] })
+  }
+  async function upload(own, name) {
+    const blob = await load(own.id + '/' + name + '.webp')
+    if (!needed(own, name)) return
+    const image = await createImageBitmap(blob, { premultiplyAlpha: 'premultiply', ...smaller })
+    let sheet = null
+    try {
+      const rows = outfit ? Math.max(1, Math.floor(STRIP_BYTES / (image.width * 4))) : image.height
+      for (let top = 0; top < image.height; top += rows) {
+        // Concurrent loads share the frame budget. The first picture has nothing to interrupt.
+        if (outfit) {
+          let now
+          do {
+            now = await frame()
+            if (!needed(own, name)) return
+          } while (now === uploaded)
+          uploaded = now
+        } else if (!needed(own, name)) return
         if (sheet) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, sheet) }
         else { sheet = texture(2, gl.LINEAR); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, image.width, image.height) }
-        const top = part * image.height / PARTS
         gl.pixelStorei(gl.UNPACK_SKIP_ROWS, top)
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, top, image.width, image.height / PARTS, gl.RGBA, gl.UNSIGNED_BYTE, image)
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, top, image.width, Math.min(rows, image.height - top), gl.RGBA, gl.UNSIGNED_BYTE, image)
         gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0)
       }
-      image.close()
       own.textures[name] = sheet
-    })().catch(error => { delete own.coming[name]; throw error })
+    } finally {
+      image.close()
+      if (sheet && !own.textures[name] && !disposed) gl.deleteTexture(sheet)
+    }
   }
   /** Sees to it that what she is to do in the clothes she wears can be drawn. */
   const show = name => { if (outfit) fetchClip(outfit, name).catch(error => console.error('companion: a sheet did not load', outfit.id, name, error)) }
@@ -123,13 +151,14 @@ export function createSmoothFigure({ canvas, load, hats, clips, width: widest = 
     own.gone = true
     for (const texture of Object.values(own.textures)) gl.deleteTexture(texture)
   }
-  /** The other clips of what she wears, one after the other. */
+  /** Only the two recurring clips are worth reading in advance. */
   function fill(own) {
     clearTimeout(filling)
     filling = setTimeout(async () => {
       try {
-        for (const name of clips) {
-          if (own.gone || disposed) return
+        for (const name of COMMON) {
+          if (own !== outfit || disposed) return
+          if (!clips.includes(name)) continue
           await fetchClip(own, name)
         }
       } catch (error) { console.error('companion: a sheet did not load', own.id, error) }
@@ -160,7 +189,11 @@ export function createSmoothFigure({ canvas, load, hats, clips, width: widest = 
   function draw(now) {
     request = requestAnimationFrame(draw)
     if (now - drawn < SOONEST_MS || held !== null) return
-    if (from !== to && (still || now - changed >= CHANGE_MS)) { if (from.outfit !== to.outfit) drop(from.outfit); from = to }
+    if (from !== to && (still || now - changed >= CHANGE_MS)) {
+      if (from.outfit !== to.outfit) drop(from.outfit)
+      from = to
+      trim(outfit)
+    }
     change(now)
     if (!to) return
     if (ratio !== devicePixelRatio) fit()
@@ -184,20 +217,30 @@ export function createSmoothFigure({ canvas, load, hats, clips, width: widest = 
   return {
     /** Changes her clothes as soon as the clip she is in is there. The last choice counts. `hat` names an accessory; it stays on once it is. */
     async dress(id, hat = null) {
-      wanted = id
+      if (pending) { drop(pending); pending = null }
       if (outfit?.id === id) return
       const next = ready?.id === id ? ready : clothes(id)
+      pending = next
       if (next === ready) ready = null
       try {
         // Which clip she comes in is often said right after.
         await null
+        if (disposed || pending !== next) return
         // She is not seen without a hat: her first clothes wait for it.
         await Promise.all([putOn(hat), fetchClip(next, clip)])
-      } catch (error) { drop(next); throw error }
-      if (disposed) return
-      if (wanted !== id) return drop(next)
-      if (outfit && outfit !== from?.outfit && outfit !== to?.outfit) drop(outfit)
+      } catch (error) {
+        if (pending === next) { pending = null; drop(next); show(clip) }
+        throw error
+      }
+      if (disposed || pending !== next) return
+      pending = null
+      const previous = outfit
       outfit = next
+      if (previous) {
+        if (previous === from?.outfit || previous === to?.outfit) trim(previous)
+        else drop(previous)
+      }
+      trim(outfit)
       show(clip)
       fill(next)
     },
@@ -207,7 +250,11 @@ export function createSmoothFigure({ canvas, load, hats, clips, width: widest = 
       if (ready) drop(ready)
       await fetchClip(ready = clothes(id), name)
     },
-    play(name) { clip = name; show(name) },
+    play(name) {
+      clip = name
+      if (outfit) trim(outfit)
+      if (!pending) show(name)
+    },
     /** With reduced motion she keeps the first frame. */
     rest(on) { still = on },
     /** Holds her where she is, and lets her go on from there. */

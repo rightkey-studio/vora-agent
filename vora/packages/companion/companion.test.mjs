@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import catalog from './catalog.json' with { type: 'json' }
 import { createFigure } from './figure.mjs'
+import { createSmoothFigure } from './smooth.mjs'
 
 const art = join(import.meta.dirname, 'art')
 const CLIPS = ['idle', 'talk', 'smile', 'sad', 'acknowledge', 'question', 'happy']
@@ -58,4 +59,77 @@ test('nothing is decoded before the canvas has its size, and a soft picture of h
   late.resolve()
   await settle()
   assert.deepEqual(stages, ['poster', 'ready'])
+})
+
+test('the large figure keeps drawing through shared uploads and releases expressions only after their fade', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const frames = [], loaded = [], live = new Set(), closed = [], strips = []
+  let now = 0, bound, draws = 0
+  const gl = new Proxy({
+    createTexture: () => ({}),
+    bindTexture(target, texture) { bound = texture },
+    texStorage2D() { live.add(bound) },
+    texSubImage2D(target, level, x, y, width, height, format, type, image) {
+      bound.name = image.name
+      if (now) strips.push({ now, y, width, height, name: image.name })
+    },
+    deleteTexture(texture) { live.delete(texture) },
+    drawArrays() { draws++ },
+  }, { get: (target, key) => target[key] ?? (() => {}) })
+  const canvas = { clientWidth: 350, clientHeight: 569, getContext: () => gl }
+  const fake = {
+    devicePixelRatio: 2, ResizeObserver: class { observe() {} disconnect() {} },
+    requestAnimationFrame: run => frames.push(run), cancelAnimationFrame() {},
+    createImageBitmap: async name => ({ name, width: 2048, height: 3328, close() { closed.push(name) } }),
+  }
+  const before = Object.getOwnPropertyDescriptors(globalThis)
+  Object.assign(globalThis, fake)
+  const hats = JSON.parse(readFileSync(join(art, 'hats.json'), 'utf8'))
+  const figure = createSmoothFigure({ canvas, hats, clips: CLIPS, load: async file => { loaded.push(file); return file } })
+  t.after(() => {
+    figure.dispose()
+    for (const key of Object.keys(fake)) {
+      if (before[key]) Object.defineProperty(globalThis, key, before[key])
+      else delete globalThis[key]
+    }
+  })
+  async function advance(count) {
+    for (let i = 0; i < count; i++) {
+      await new Promise(resolve => setImmediate(resolve))
+      now += 16
+      for (const run of frames.splice(0)) run(now)
+    }
+  }
+  const sheets = () => [...live].map(texture => texture.name).sort()
+  figure.play('talk')
+  await figure.dress('tee')
+  await advance(1)
+  t.mock.timers.tick(1000)
+  const next = figure.prepare('sweater', 'talk')
+  await advance(16)
+  await next
+  assert.equal(draws, 17)
+  assert.deepEqual(sheets(), ['sweater/talk.webp', 'tee/smile.webp', 'tee/talk.webp'])
+  assert.equal(loaded.length, 3)
+  assert.equal(new Set(strips.map(row => row.now)).size, strips.length)
+  assert.ok(strips.every(row => row.width * row.height * 4 <= 4 << 20))
+  assert.equal(strips.filter(row => row.name === 'tee/smile.webp').reduce((height, row) => height + row.height, 0), 3328)
+
+  figure.play('question')
+  await advance(2)
+  figure.play('happy')
+  await advance(28)
+  assert.ok(!sheets().includes('tee/question.webp'))
+  assert.ok(sheets().includes('tee/happy.webp'))
+  figure.play('smile')
+  await advance(2)
+  assert.ok(sheets().includes('tee/happy.webp'))
+  await advance(20)
+  assert.ok(!sheets().includes('tee/happy.webp'))
+  figure.play('talk')
+  await figure.dress('sweater')
+  await advance(40)
+  assert.deepEqual(sheets(), ['sweater/talk.webp'])
+  assert.equal(loaded.length, 5)
+  assert.deepEqual(closed.sort(), loaded.sort())
 })

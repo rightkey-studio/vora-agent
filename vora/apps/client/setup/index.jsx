@@ -35,7 +35,7 @@ function Pages({ lang, mode, season, engines: connecting, begin, leave }) {
   const [answers, setAnswers] = useState({}), [picked, setPicked] = useState(null), [nods, setNods] = useState(0)
   const question = QUESTIONS[page], place = PAGES.indexOf(page), chosen = picked ?? recommend(answers).mode
   const engines = useEngines({ active: connecting, lang, mode })
-  const [talking, setTalking] = useState(false), [warming, setWarming] = useState(false), [there, setThere] = useState(false)
+  const [talking, setTalking] = useState(false), [there, setThere] = useState(false)
   // Pages turn forwards or back, by their order.
   const turned = useRef({ place, way: 1 })
   if (turned.current.place !== place) turned.current = { place, way: place > turned.current.place ? 1 : -1 }
@@ -62,8 +62,8 @@ function Pages({ lang, mode, season, engines: connecting, begin, leave }) {
         </footer>
       </>}
     </section>
-    <aside className="setup-right"><Vora label={t.vora} talking={talking} paused={warming} moods={connecting ? engines.moods : moodsOf(page)} nod={nods + engines.pleased} page={page} season={season} onReady={() => setThere(true)} /></aside>
-    <Warm lang={lang} mode={mode} begins={there} rests={!talking && (!connecting || Boolean(engines.button))} onDraw={setWarming} />
+    <aside className="setup-right"><Vora label={t.vora} talking={talking} moods={connecting ? engines.moods : moodsOf(page)} nod={nods + engines.pleased} page={page} season={season} onReady={() => setThere(true)} /></aside>
+    <Warm lang={lang} mode={mode} page={page} ready={there} />
   </div>
 }
 

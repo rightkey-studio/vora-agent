@@ -9,6 +9,8 @@
 .setup-warm { position:absolute; z-index:1; inset:0; overflow:hidden; pointer-events:none }
 .setup-warm > * { position:absolute; inset:0 auto auto 0; width:632px; height:300px; overflow:hidden; opacity:.004; will-change:transform,opacity; animation:setup-drift 500ms linear infinite alternate !important }
 .setup-warm > * + * { left:auto; right:0; width:300px }
+.setup-warm:is([data-part=glow],[data-part=sweep]) .setup-around { width:240px; height:240px; left:60px; top:30px; animation:none; box-shadow:none }
+.setup-warm[data-part=glow] .setup-around::after,.setup-warm[data-part=sweep] .setup-around::before { display:none }
 .setup-warm * { animation-delay:0s !important }
 .setup-warm > [data-loose] { opacity:1; will-change:auto; animation:none !important }
 .setup-warm > [data-loose] :is(.setup-option,.setup-note,.setup-foot,.setup-bubble) { opacity:.004; animation:setup-drift 500ms linear infinite alternate; will-change:transform,opacity }

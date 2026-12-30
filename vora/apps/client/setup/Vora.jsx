@@ -46,8 +46,8 @@ function giveBack(her, host) {
   }, KEEP)
 }
 
-/** @param {object} props `talking` while her words are written, then `moods` in turn. Every answer and every engine that starts to work (`nod`) pleases her once. On each new `page` she wears something else; without pages she keeps on what she has; `season` decides what is on her head. While she is `paused` she holds what she does. */
-export function Vora({ talking, paused = false, moods, nod, page, season, label, onReady }) {
+/** @param {object} props `talking` while her words are written, then `moods` in turn. Every answer and every engine that starts to work (`nod`) pleases her once. On each new `page` she wears something else; without pages she keeps on what she has; `season` decides what is on her head. */
+export function Vora({ talking, moods, nod, page, season, label, onReady }) {
   const host = useRef(null), her = useRef(null), pleased = useRef(nod), stood = useRef(page)
   const [figure, setFigure] = useState(null), [dressed, setDressed] = useState(false), [plain, setPlain] = useState(null)
   useLayoutEffect(() => {
@@ -62,12 +62,15 @@ export function Vora({ talking, paused = false, moods, nod, page, season, label,
     const hat = catalog.accessories.find(row => row.season === season)?.id ?? null, turned = stood.current !== page
     stood.current = page
     const own = her.current
-    if (turned) own.outfit = own.next ?? another(own.outfit)
+    if (turned) {
+      own.outfit = own.next ?? another(own.outfit)
+      own.next = null
+    }
     const { outfit } = own
     figure.dress(outfit, hat).then(() => {
       if (!live) return
       setDressed(true)
-      if (page === undefined) return
+      if (page === undefined || page === 'engines') return
       // What she wears on the next page is there when it turns: she begins every page talking.
       own.next = another(outfit)
       return figure.prepare(own.next, 'talk')
@@ -92,7 +95,6 @@ export function Vora({ talking, paused = false, moods, nod, page, season, label,
     const beat = setInterval(() => { at = (at + 1) % list.length; figure.play(list[at]) }, LOOP)
     return () => clearInterval(beat)
   }, [figure, talking, moods, nod])
-  useEffect(() => { figure?.pause(paused) }, [figure, paused])
   const ready = Boolean(dressed || plain)
   useEffect(() => { if (ready) onReady?.() }, [ready])
   // Without WebGL, or with a file missing, she stands still.

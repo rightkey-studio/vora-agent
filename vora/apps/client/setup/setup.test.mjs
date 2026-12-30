@@ -424,27 +424,43 @@ test('From the questions to an engine without an account', async t => {
   assert.deepEqual(window.failures, [])
 })
 
-test('What comes later is drawn ahead part by part, out of reach and only while nobody acts', async t => {
-  const { window, document, text } = await open(t, { motion: 'full' })
+test('Upcoming controls are drawn during quiet frames, once per part and out of reach', async t => {
+  const { window, document, press } = await open(t, { motion: 'full' })
+  // jsdom schedules frames with system timers, whose resolution can be coarser than a frame.
+  const frame = window.requestAnimationFrame
+  let busy = true, stamp = window.performance.now()
+  window.requestAnimationFrame = run => frame.call(window, () => run(stamp += busy ? 50 : 16))
+  const warm = () => document.querySelector('.setup-warm')
+  const see = async part => {
+    await until(() => warm()?.dataset.part === part, part)
+    assert.ok(warm().hasAttribute('inert') && warm().getAttribute('aria-hidden') === 'true')
+    await until(() => !warm())
+  }
   window.show({ first: true })
-  const warm = () => document.querySelector('.setup-warm'), parts = []
-  await until(() => warm(), 'the app, while Vora begins to speak')
-  assert.equal(warm().dataset.part, 'app')
-  await until(() => text().includes('开始'))
-  document.querySelector('.setup-bubble').click()
+  await until(() => document.querySelector('.setup-vora[data-ready]'))
+  await new Promise(resolve => setTimeout(resolve, 600))
+  assert.equal(warm(), null, 'busy frames defer background work')
+  busy = false
   const act = setInterval(() => window.dispatchEvent(new window.Event('pointermove')), 50)
+  try {
+    await until(() => !warm())
+    await new Promise(resolve => setTimeout(resolve, 600))
+    assert.equal(warm(), null, 'the mouse is moving')
+  } finally { clearInterval(act) }
+  await until(() => warm()?.dataset.part === 'question')
+  window.dispatchEvent(new window.Event('keydown'))
   await until(() => !warm())
-  await new Promise(resolve => setTimeout(resolve, 500))
-  assert.equal(warm(), null, 'the mouse is moving')
-  clearInterval(act)
-  await until(() => {
-    const part = warm()?.dataset.part
-    if (part && !parts.includes(part)) { parts.push(part); assert.ok(warm().hasAttribute('inert') && warm().getAttribute('aria-hidden') === 'true') }
-    return parts.includes('tour') && !part
-  })
-  assert.deepEqual(parts, ['question', 'canvas', 'work', 'engines', 'tour'])
-  await new Promise(resolve => setTimeout(resolve, 500))
-  assert.equal(warm(), null, 'once is enough')
+  await new Promise(resolve => setTimeout(resolve, 600))
+  assert.equal(warm(), null, 'the welcome page has no other work')
+  await press('开始')
+  for (const [answer, parts] of [['技术开发', ['app', 'glow']], ['编程与软件', ['canvas']], ['熟悉编程工具', ['work']], ['朋友推荐', ['sweep']]]) {
+    for (const part of parts) await see(part)
+    await press(answer)
+    await press('继续')
+  }
+  await see('engines')
+  await press('进入全能模式')
+  await see('tour')
   assert.deepEqual(window.failures, [])
 })
 
