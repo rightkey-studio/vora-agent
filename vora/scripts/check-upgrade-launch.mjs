@@ -1,9 +1,17 @@
 import assert from 'node:assert/strict'
+import { delimiter, dirname, join } from 'node:path'
 import { launchEnvironment } from './upgrade/launch.mjs'
-const env = { no_proxy: 'localhost,127.0.0.1,::1', HTTP_PROXY: 'http://proxy.invalid', PATH: '/usr/bin' }
+const search = [join(process.cwd(), 'tool bin'), join(process.cwd(), 'other')]
+const env = { no_proxy: 'localhost,127.0.0.1,::1', HTTP_PROXY: 'http://proxy.invalid', PATH: search.join(delimiter) }
 const local = launchEnvironment(env, { home: { baseUrl: 'http://homeassistant.local' } })
 assert.equal(local.no_proxy, 'localhost,127.0.0.1,::1,homeassistant.local')
 assert.equal(local.NO_PROXY, local.no_proxy)
+assert.deepEqual(local.PATH.split(delimiter), [dirname(process.execPath), ...search])
+if (process.platform === 'win32') {
+  const mixed = launchEnvironment({ Path: [...search, dirname(process.execPath).toUpperCase()].join(delimiter) })
+  assert.equal(mixed.PATH, local.PATH)
+  assert.equal(Object.hasOwn(mixed, 'Path'), false)
+}
 assert.equal(local.HTTP_PROXY, env.HTTP_PROXY)
 assert.deepEqual(launchEnvironment(local, { home: { baseUrl: 'http://homeassistant.local' } }), local)
 assert.equal(launchEnvironment(env, { home: { baseUrl: 'https://ha.example.com' } }).no_proxy, env.no_proxy, 'public services keep the configured proxy policy')

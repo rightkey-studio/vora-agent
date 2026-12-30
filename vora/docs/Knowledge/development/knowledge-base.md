@@ -3935,3 +3935,11 @@ Windows 上让两个[安装服务](../../../packages/app-win-aigc/environment.js
 ## KB-420：分屏时环境状态文字与浮层需要的宽度不同
 
 Windows Chrome 加载[独立客户端](../../../independent/client.mjs)，窗口宽 1024 像素，左侧导航和右侧伙伴对话都展开时，创作页宽 396 像素。此时[环境浮层](../../../apps/client/win-aigc/environment.css)需要按整条顶栏定位，状态按钮仍放得下「正在下载」和百分比。共用一个宽度条件会过早隐藏进度，且顶栏的滚动宽度没有异常。回归时打开伙伴对话，分别核对顶栏状态文字的可见宽度、浮层左右缘和准备页的安装入口。
+
+## KB-421：Windows 下测试清理顺序、文件链接与引擎启动
+
+在 Windows 上用 Node 26.9 运行伙伴测试，先登记删除临时目录的 `t.after`，再登记关闭 SQLite 的回调，清理时会因 `partners.db` 仍被占用而报 `EPERM`。回调按登记顺序执行，重试删除仍会挡住后面的关闭操作。[测试工具](../../../packages/partners/core/groups/test-kit.mjs)在文件级 `after` 里删除目录，单个用例先释放句柄。跨群任务另有独立的时序问题，连续让出事件循环二十次仍可能早于下一项任务启动。[接续测试](../../../packages/partners/core/groups/work.test.mjs)以 `t.waitFor` 等待目标状态，并保留超时和状态断言。
+
+Windows 的 Node 没有 `O_NOFOLLOW`，直接与其他打开标志按位或会丢失这个限制。[伙伴文件读取](../../../packages/partners/core/partners/files.js)打开前用 `lstat` 拒绝末级链接，读取前比对打开句柄和原文件的设备号、文件编号。目录联接保存绝对目标，[升级复制](../../../scripts/upgrade/prepare-fresh-data.mjs)先验证暂存区内的目标，再按发布目录创建联接。[回归检查](../../../scripts/check-fresh-data.mjs)验证发布后能读到副本中的文件，并拒绝外部目录和排除项。
+
+在 Windows 上把 Unix 脚本当成本地引擎启动，可能只看到首轮请求超时。[引擎测试工具](../../../scripts/program-stub.mjs)用固定版本 Node 在临时目录生成可执行程序，覆盖程序发现、标准输入输出和退出。Pi 的 npm 安装用真实的 `node.exe` 加模拟入口，保留版本选择和参数检查。

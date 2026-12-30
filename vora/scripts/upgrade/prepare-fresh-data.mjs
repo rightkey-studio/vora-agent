@@ -8,7 +8,10 @@ import { DSH_VERSION } from '../dsh-runtime.mjs'
 
 const fingerprint = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const exists = path => lstat(path).then(() => true, error => { if (error.code === 'ENOENT') return false; throw error })
-const inside = (root, path) => path === root || path.startsWith(root + sep)
+function inside(root, path) {
+  const part = relative(root, path)
+  return !isAbsolute(part) && part !== '..' && !part.startsWith('..' + sep)
+}
 const transient = new Set(['SingletonLock', 'SingletonSocket', 'SingletonCookie', 'DevToolsActivePort', '.DS_Store'])
 const dshEntries = ['settings.yaml', '.credentials.yaml', '.agent-presets', 'attachments', 'pet.json']
 const pluginEntries = ['config.json', 'assistant/home', 'home', 'vision', 'dsh-remote', 'content', 'dsh-call/runtime', 'dsh-call/usage']
@@ -76,7 +79,6 @@ export async function prepareFreshData({ sourceDsh, sourcePlugins, output, origi
         const mapped = inside(sourcePlugins, target) ? join(stage, 'plugins', relative(sourcePlugins, target))
           : inside(resolve(originalPlugins), target) ? join(stage, 'plugins', relative(resolve(originalPlugins), target)) : null
         if (!mapped) throw Error('External symlink cannot enter candidate: ' + relative(sourcePlugins, source))
-        await symlink(relative(dirname(destination), mapped), destination)
         links.push({ destination, mapped })
       } else if (info.isDirectory()) {
         await mkdir(destination, { recursive: true, mode: 0o700 })
@@ -90,7 +92,23 @@ export async function prepareFreshData({ sourceDsh, sourcePlugins, output, origi
     }
     for (const entry of dshEntries) if (await exists(join(sourceDsh, entry))) await copy(join(sourceDsh, entry), join(stage, 'dsh', entry))
     for (const entry of pluginEntries) if (await exists(join(sourcePlugins, entry))) await copy(join(sourcePlugins, entry), join(stage, 'plugins', entry))
-    for (const { destination, mapped } of links) if (!await exists(mapped) || !inside(stage, await realpath(destination))) throw Error('Symlink escapes or points to excluded data')
+    const relativeLinks = []
+    for (const { destination, mapped } of links) {
+      // A junction stores an absolute path. It must point into the published copy after the stage is renamed.
+      if (process.platform === 'win32' && !await exists(mapped)) throw Error('Symlink escapes or points to excluded data')
+      if (process.platform === 'win32' && (await lstat(mapped)).isDirectory()) {
+        const target = join(output, relative(stage, mapped))
+        if (!inside(stage, await realpath(mapped))) throw Error('Symlink escapes or points to excluded data')
+        await symlink(target, destination, 'junction')
+        if (await readlink(destination) !== target) throw Error('Junction target changed')
+      } else {
+        await symlink(relative(dirname(destination), mapped), destination)
+        relativeLinks.push(destination)
+      }
+    }
+    for (const destination of relativeLinks) {
+      if (!inside(stage, await realpath(destination))) throw Error('Symlink escapes or points to excluded data')
+    }
     if (workspacePlan) {
       await json(join(stage, 'dsh/storages/workspace.json'), workspacePlan.registry)
       if (workspacePlan.pins) await json(join(stage, 'plugins/assistant/pins.json'), workspacePlan.pins)

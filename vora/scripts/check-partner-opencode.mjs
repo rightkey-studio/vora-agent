@@ -16,7 +16,7 @@ const root = realpathSync(mkdtempSync(join(tmpdir(), 'vora-opencode-')))
 const services = []
 try {
   // ── found ──
-  assert.deepEqual(opencodeInstallLocations({ platform: 'darwin', home: '/h' }), ['/h/.opencode/bin/opencode', '/opt/homebrew/bin/opencode', '/usr/local/bin/opencode'])
+  assert.deepEqual(opencodeInstallLocations({ platform: 'darwin', home: '/h' }), [join('/h', '.opencode/bin/opencode'), '/opt/homebrew/bin/opencode', '/usr/local/bin/opencode'])
   assert.deepEqual(opencodeInstallLocations({ platform: 'win32', home: 'C:\\h', env: { APPDATA: 'C:\\a' } }), ['C:\\h\\.opencode\\bin\\opencode.exe', 'C:\\a\\npm\\node_modules\\@opencode\\cli\\bin\\opencode.exe'])
   assert.match(opencodeInstallCommand('win32'), /^npm /)
   const bin = join(root, 'bin')
@@ -53,7 +53,7 @@ try {
   assert.deepEqual(await probeOpencode({ located: { found: false }, platform: 'darwin', service: null }), { state: 'missing', command: opencodeInstallCommand('darwin'), installable: true })
   assert.equal((await probeOpencode({ located: { found: false }, platform: 'win32', service: null })).installable, false)
   const outdated = await probe({ OC_STUB_VERSION: '1.18.3' })
-  assert.deepEqual([outdated.state, outdated.installable], ['outdated', true])
+  assert.deepEqual([outdated.state, outdated.installable], ['outdated', process.platform !== 'win32'])
   assert.equal((await probeOpencode({ located, env: { ...env, OC_STUB_VERSION: '1.18.3' }, service: null, locations: ['/elsewhere', program] })).installable, false, 'one the script did not install is not replaced')
   assert.deepEqual(await probe(), { state: 'connected', path: program, version: '2.6.7', account: false, names: ['Anthropic'], usage: null }, 'without what is Claude Code’s')
   writeFileSync(join(home, 'empty'), '')
@@ -108,8 +108,12 @@ try {
   assert.equal(installStep('Installing opencode version: 2.6.7'), '下载中')
   const steps = []
   const script = async () => `#!/usr/bin/env bash\necho "Installing opencode version: 2.6.7"\necho "Successfully added opencode to \\$PATH in x"\n`
-  assert.deepEqual(await startOpencodeInstall({ env: process.env, onStep: step => steps.push(step), script }).done, { ok: true, message: null })
-  assert.deepEqual(steps, ['下载安装程序', '下载中', '配置终端环境'])
+  if (process.platform === 'win32') {
+    assert.throws(() => startOpencodeInstall({ script }), /Windows/)
+  } else {
+    assert.deepEqual(await startOpencodeInstall({ env: process.env, onStep: step => steps.push(step), script }).done, { ok: true, message: null })
+    assert.deepEqual(steps, ['下载安装程序', '下载中', '配置终端环境'])
+  }
 
   for (const made of services) await made.close()
   for (const row of log.spawned()) await until(() => !alive(row.pid), `opencode ${row.pid} to exit`)

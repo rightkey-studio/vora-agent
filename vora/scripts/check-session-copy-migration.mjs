@@ -33,7 +33,7 @@ try {
   await writeFile(join(output, 'sessions', file), 'corrupt')
   await assert.rejects(migrateSessionCopy({ source, output }), /does not match/)
   await assert.rejects(migrateSessionCopy({ source, output: join(source, 'nested') }), /overlap/)
-  const linked = join(root, 'linked'); await symlink(source, linked)
+  const linked = join(root, 'linked'); await symlink(source, linked, process.platform === 'win32' ? 'junction' : 'dir')
   await assert.rejects(migrateSessionCopy({ source: linked, output: join(root, 'escape') }), /real snapshot/)
   const blockedDir = join(source, '_no-cwd', 'blocked')
   await mkdir(blockedDir, { recursive: true })

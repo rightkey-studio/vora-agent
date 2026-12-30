@@ -20,7 +20,9 @@ async function until(predicate, label, ms = 5000) {
   }
 }
 
-try {
+{
+  await using cleanup = new AsyncDisposableStack()
+  cleanup.defer(() => isolation.remove())
   const { PartnerRegistry } = await import('../packages/partners/core/partners/registry.js')
   const { PartnerConductor, modelText } = await import('../packages/partners/core/engine/conductor.js')
   const { PartnerFeed } = await import('../packages/partners/core/engine/feed.js')
@@ -28,10 +30,13 @@ try {
   const { buildTimeline, plainText } = await import('../packages/partners/ui/timeline.js')
 
   const registry = new PartnerRegistry(join(isolation.dataHome, 'assistant'))
+  cleanup.defer(() => registry.close())
   const engine = scriptedEngine()
   const reports = []
   const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: engine.id }, rules: () => ({ partnerPersona: '', partnerMemory: '' }), report: error => reports.push(error) })
+  cleanup.defer(() => conductor.close())
   const feed = new PartnerFeed(conductor, { holdMs: 40, capacity: 50 })
+  cleanup.defer(() => feed.close())
   const rpc = createPartnerRpc({ registry, conductor, feed })
 
   // Attachments: stored by content hash in the partner home, read back as given;
@@ -49,7 +54,7 @@ try {
   assert.throws(() => attachments.read({ id: '../x', mediaType: 'image/png' }), /标识无效/)
   const stored = join(registry.home(a.id).root, 'attachments', `${image.id}.png`)
   unlinkSync(stored)
-  symlinkSync(join(isolation.root, 'outside.png'), stored)
+  symlinkSync(join(isolation.root, 'outside.png'), stored, process.platform === 'win32' ? 'junction' : 'file')
   assert.throws(() => attachments.read(image), /链接/)
   unlinkSync(stored)
 
@@ -263,9 +268,7 @@ try {
   assert.deepEqual(buildTimeline([{ id: '1', seq: 1, role: 'approval', content: { outcome: 'allowed' } }]).map(item => item.kind), ['approval'], 'an approval with no call beside it stands alone')
   assert.equal(plainText('**粗体**\n\n```js\ncode()\n```'), '粗体 code()')
 
-  feed.close()
-  await conductor.close()
-  registry.close()
+  await cleanup.disposeAsync()
   assert.deepEqual(reports.map(error => error.message), ['图片太大'])
   console.log('partner chat passed: partner-owned images, quotes before the words, queue before attach, edits and deletions, held and resumed queues, staged images re-checked, edit holds (turn end, staging, cancel, deletion, lapse), live feed with reset, roster leaving hidden partners out, timeline accounting in order')
-} finally { isolation.remove() }
+}

@@ -1,8 +1,8 @@
 // Plans: what the timeline keeps of one, its file, and the user letting it go ahead.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { temporary } from '../groups/test-kit.mjs'
 import { basename, join } from 'node:path'
 import { PartnerRegistry } from '../partners/registry.js'
 import { scriptedEngine } from '../../../../scripts/partner-scripted-engine.mjs'
@@ -12,7 +12,7 @@ import { planFacts, writePlan } from './plan.js'
 import { PartnerSettings } from './settings.js'
 
 const settled = () => new Promise(resolve => setTimeout(resolve, 20))
-const folder = t => { const path = mkdtempSync(join(tmpdir(), 'vora-plan-')); t.after(() => rmSync(path, { recursive: true, force: true, maxRetries: 5 })); return path }
+const folder = t => temporary(t, 'vora-plan-')
 
 test('a plan goes by its first heading and its first paragraph, in plain words', () => {
   assert.deepEqual(planFacts('# 给 `greet.js` 加**英文**\n\n## 目标\n\n在 [greet.js](file:///a) 里\n加一个函数。\n\n- 一步'), { title: '给 greet.js 加英文', summary: '在 greet.js 里 加一个函数。' })

@@ -98,17 +98,27 @@ export async function checkSelfContracts() {
     assert.match(registry.get(custom.id).avatar, /^upload:[0-9a-f]{64}\.webp$/, 'the type comes from the bytes')
     const kept = registry.get(custom.id).avatar
     fs.writeFileSync(join(scratch, 'hx-text.png'), 'not an image')
-    fs.symlinkSync(file, join(scratch, 'hx-link.webp'))
+    const windows = process.platform === 'win32'
+    fs.symlinkSync(windows ? scratch : file, join(scratch, 'hx-link.webp'), windows ? 'junction' : 'file')
     // Over the avatar limit with no host to shrink it (check-partner-avatar-fit has one), and over what is offered at all.
     fs.writeFileSync(join(scratch, 'hx-big.png'), Buffer.concat([PNG_SIGNATURE, Buffer.alloc(2 * 1024 * 1024)]))
     fs.writeFileSync(join(scratch, 'hx-huge.png'), Buffer.concat([PNG_SIGNATURE, Buffer.alloc(10 * 1024 * 1024)]))
-    execFileSync('mkfifo', [join(scratch, 'hx-pipe.png')])
-    for (const [path, code] of [[join(scratch, 'hx-pipe.png'), 'invalid-attachment'], ['hx-face.webp', 'invalid-avatar'], [join(scratch, 'hx-text.png'), 'invalid-avatar'], [join(scratch, 'hx-link.webp'), 'unsafe-path'], [join(scratch, 'hx-big.png'), 'avatar-too-large'], [join(scratch, 'hx-huge.png'), 'attachment-too-large'], [scratch, 'invalid-attachment'], [join(scratch, 'hx-none.png'), 'not-found']]) {
+    if (!windows) {
+      const pipe = join(scratch, 'hx-pipe.png')
+      execFileSync('mkfifo', [pipe])
+      await assert.rejects(update({ avatar: pipe }), { code: 'invalid-attachment' })
+    }
+    for (const [path, code] of [['hx-face.webp', 'invalid-avatar'], [join(scratch, 'hx-text.png'), 'invalid-avatar'], [join(scratch, 'hx-link.webp'), 'unsafe-path'], [join(scratch, 'hx-big.png'), 'avatar-too-large'], [join(scratch, 'hx-huge.png'), 'attachment-too-large'], [scratch, 'invalid-attachment'], [join(scratch, 'hx-none.png'), 'not-found']]) {
       await assert.rejects(update({ avatar: path }), { code }, path)
     }
     assert.equal(registry.get(custom.id).avatar, kept, 'a refused image leaves the avatar as it was')
+    const home = registry.home(custom.id)
+    const stored = join(home.root, 'avatars', kept.slice('upload:'.length))
+    fs.rmSync(stored)
+    fs.symlinkSync(windows ? scratch : file, stored, windows ? 'junction' : 'file')
+    assert.throws(() => home.avatars.read(kept), { code: 'unsafe-path' })
     // An upload gone from disk is reported in the profile instead of failing the read.
-    fs.rmSync(join(registry.home(custom.id).root, 'avatars', kept.slice('upload:'.length)))
+    fs.unlinkSync(stored)
     view = await read()
     assert.equal(view.avatar.kind, 'upload')
     assert.match(view.avatar.unavailable, /已不存在/)

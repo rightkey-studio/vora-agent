@@ -1,21 +1,24 @@
 import assert from 'node:assert/strict'
+import { assertPrivatePath } from './check-private-path.mjs'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { SCHEMA_VERSION } from '../packages/partners/core/partners/schema.js'
 import { assertIsolatedEnvironment, createCheckEnvironment } from './isolated-environment.mjs'
 
 // Isolation guards, judged against a fake home that has real-looking roots.
-const fakeHome = realpathSync(mkdtempSync(join(tmpdir(), 'check-partners-guard-')))
+const windows = process.platform === 'win32'
+const directoryLink = (target, path) => symlinkSync(target, path, windows ? 'junction' : 'dir')
+const fakeHome = realpathSync.native(mkdtempSync(join(tmpdir(), 'check-partners-guard-')))
 try {
   const realPlugins = join(fakeHome, '.dsh-plugins')
   mkdirSync(join(fakeHome, '.dsh')); mkdirSync(join(realPlugins, 'assistant'), { recursive: true })
-  symlinkSync(realPlugins, join(fakeHome, 'linked-plugins'))
-  symlinkSync(join(realPlugins, 'assistant'), join(fakeHome, 'linked-assistant'))
-  symlinkSync(fakeHome, join(fakeHome, 'linked-home'))
+  directoryLink(realPlugins, join(fakeHome, 'linked-plugins'))
+  directoryLink(join(realPlugins, 'assistant'), join(fakeHome, 'linked-assistant'))
+  directoryLink(fakeHome, join(fakeHome, 'linked-home'))
   const copy = join(fakeHome, 'copy')
   const caseInsensitive = existsSync(join(fakeHome, '.DSH-PLUGINS'))
   // macOS firmlinks: the same directory under /System/Volumes/Data, which realpath(3) keeps as written.
@@ -23,7 +26,7 @@ try {
   // Spellings of the real plugin root that string comparison misses: letter case,
   // a trailing slash, `.` and empty segments, `..` after a link (path.resolve and
   // the JS realpathSync drop `link/..` before following the link), linked ancestors.
-  const realSpellings = [realPlugins + '/', `${fakeHome}/./.dsh-plugins`, `${fakeHome}//.dsh-plugins`, `${fakeHome}/linked-assistant/..`, join(fakeHome, 'linked-home', '.dsh-plugins'), join(fakeHome, 'linked-plugins'),
+  const realSpellings = [realPlugins + '/', `${fakeHome}/./.dsh-plugins`, `${fakeHome}//.dsh-plugins`, windows ? `${fakeHome}/linked-plugins/assistant/..` : `${fakeHome}/linked-assistant/..`, join(fakeHome, 'linked-home', '.dsh-plugins'), join(fakeHome, 'linked-plugins'),
     ...(caseInsensitive ? [join(fakeHome, '.DSH-PLUGINS'), join(fakeHome.toUpperCase(), '.Dsh-Plugins')] : []), ...(existsSync(firmlinked) ? [firmlinked] : [])]
 
   // Scripts that use the caller's copy (Host and Desktop launches): both set, neither in or under a real root.
@@ -65,7 +68,7 @@ try {
     const built = createCheckEnvironment('check-partners-probe', { env, home: fakeHome, parent: under })
     assert.equal(env.DSH_HOME, built.dshHome); assert.equal(env.VORA_DATA_HOME, built.dataHome)
     assert.ok(statSync(built.dshHome).isDirectory() && statSync(built.dataHome).isDirectory(), JSON.stringify(before))
-    assert.equal(realpathSync(join(built.root, '..')), realpathSync(under))
+    assert.equal(realpathSync.native(join(built.root, '..')), realpathSync.native(under))
     built.remove()
     assert.ok(!existsSync(built.root))
   }
@@ -82,7 +85,6 @@ const workRoot = isolation.dataHome
 const dshHome = isolation.dshHome
 const rejects = (run, code) => assert.throws(run, error => error.code === code, `expected ${code}`)
 const md5Tree = path => readdirSync(path, { recursive: true }).sort().map(name => [name, statSync(join(path, name)).isFile() ? readFileSync(join(path, name), 'utf8') : '/'])
-const mode = path => statSync(path).mode & 0o777
 
 // Opens one registry per process at the same instant: every process imports
 // first, reports ready, and opens only when all of them are told to go.
@@ -98,7 +100,7 @@ process.stdin.once('data', () => {
     process.exit(0)
   } catch (error) { console.error(error.message); process.exit(3) }
 })`
-  const children = Array.from({ length: parties }, () => spawn(process.execPath, ['--input-type=module', '-e', source], { stdio: ['pipe', 'pipe', 'pipe'] }))
+  const children = Array.from({ length: parties }, () => spawn(process.execPath, ['--input-type=module', '-e', source], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }))
   const exits = children.map(child => new Promise(resolve => {
     let error = ''
     child.stderr.on('data', chunk => { error += chunk })
@@ -113,6 +115,7 @@ process.stdin.once('data', () => {
 }
 
 try {
+  using initial = new DisposableStack()
   const root = join(workRoot, 'assistant')
   const legacy = ['cordis', 'minimal', 'ptc', 'standard']
   for (const name of legacy) {
@@ -121,10 +124,10 @@ try {
   }
   const legacyBefore = md5Tree(join(root, 'partners'))
   let tick = 1_000
-  const registry = new PartnerRegistry(root, { now: () => (tick += 1) })
+  const registry = initial.adopt(new PartnerRegistry(root, { now: () => (tick += 1) }), value => value.close())
 
   // Tables and columns from §4.1, those of the groups included.
-  const db = new DatabaseSync(join(root, DATABASE_FILE))
+  const db = initial.use(new DatabaseSync(join(root, DATABASE_FILE)))
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map(row => row.name)
   assert.deepEqual(tables, ['group_members', 'group_messages', 'group_projects', 'group_reads', 'group_work', 'groups', 'messages', 'partner_profile_versions', 'partner_profiles', 'partner_projects', 'partner_session_links', 'projects', 'scheduled_runs', 'scheduled_tasks', 'sessions', 'system_requests', 'tasks'])
   const required = {
@@ -160,7 +163,7 @@ try {
   assert.equal(registry.version(solo.id, 1).soul, DEFAULT_SOUL)
   const canonical = registry.session(solo.canonicalSessionId)
   assert.equal(canonical.role, 'canonical'); assert.equal(canonical.partnerId, solo.id); assert.equal(canonical.workingDir, null)
-  assert.deepEqual(md5Tree(join(root, 'partners')).filter(([name]) => legacy.some(dir => name === dir || name.startsWith(dir + '/'))), legacyBefore, 'old preset folders are untouched')
+  assert.deepEqual(md5Tree(join(root, 'partners')).filter(([name]) => legacy.some(dir => name === dir || name.startsWith(dir + sep))), legacyBefore, 'old preset folders are untouched')
 
   // A generated ID that already names a folder is skipped, never adopted.
   const taken = randomUUID()
@@ -317,12 +320,12 @@ try {
   rejects(() => a.write({ type: 'user', name: `../${bPartner.id}/memories/secret`, title: 'x', body: 'pwned' }), 'invalid-slug')
   rejects(() => a.write({ type: 'user', name: bSecret, title: 'x', body: 'pwned' }), 'invalid-slug')
   rejects(() => a.read('user_secret.md'), 'not-found')
-  symlinkSync(bSecret, join(soloHome, 'memories', 'user_secret.md'))
+  symlinkSync(windows ? bHome : bSecret, join(soloHome, 'memories', 'user_secret.md'), windows ? 'junction' : 'file')
   rejects(() => a.read('user_secret.md'), 'unsafe-path')
   rejects(() => a.write({ type: 'user', name: 'secret', title: '穿过链接', body: 'pwned', mode: 'update' }), 'unsafe-path')
   assert.ok(!a.list().some(entry => entry.filename === 'user_secret.md'), 'a planted link is not listed')
   assert.doesNotMatch(a.rebuildIndex(), /B 的秘密/)
-  rmSync(join(soloHome, 'memories', 'user_secret.md'))
+  unlinkSync(join(soloHome, 'memories', 'user_secret.md'))
   // A hard link is the same file under a second name; neither name is served
   // until the extra one is gone, so A's index never carries B's entry.
   linkSync(bSecret, join(soloHome, 'memories', 'user_secret.md'))
@@ -330,7 +333,7 @@ try {
   assert.ok(!a.list().some(entry => entry.filename === 'user_secret.md'), 'a planted hard link is not listed')
   assert.doesNotMatch(a.rebuildIndex(), /B 的秘密/)
   rejects(() => b.read('user_secret.md'), 'unsafe-path')
-  rmSync(join(soloHome, 'memories', 'user_secret.md'))
+  unlinkSync(join(soloHome, 'memories', 'user_secret.md'))
   assert.equal(b.read('user_secret.md').title, 'B 的秘密')
   assert.equal(readFileSync(bSecret, 'utf8'), bBefore, "B's memory is unchanged by every refused attempt")
   assert.doesNotMatch(b.index(), /brevity/)
@@ -339,23 +342,23 @@ try {
   const realMemories = join(soloHome, 'memories')
   const parked = join(soloHome, 'memories-parked')
   renameSync(realMemories, parked)
-  symlinkSync(join(bHome, 'memories'), realMemories)
+  directoryLink(join(bHome, 'memories'), realMemories)
   rejects(() => a.list(), 'unsafe-path')
   rejects(() => a.read('user_secret.md'), 'unsafe-path')
   rejects(() => a.write({ type: 'user', name: 'x', title: 'x', body: 'pwned' }), 'unsafe-path')
   rejects(() => a.remove('user_secret.md'), 'unsafe-path')
-  rmSync(realMemories); renameSync(parked, realMemories)
+  unlinkSync(realMemories); renameSync(parked, realMemories)
   const parkedHome = soloHome + '-parked'
   renameSync(soloHome, parkedHome)
-  symlinkSync(bHome, soloHome)
+  directoryLink(bHome, soloHome)
   rejects(() => a.read('user_secret.md'), 'unsafe-path')
   rejects(() => a.index(), 'unsafe-path')
   rejects(() => registry.home(solo.id).readSoul(), 'unsafe-path')
-  rmSync(soloHome); renameSync(parkedHome, soloHome)
+  unlinkSync(soloHome); renameSync(parkedHome, soloHome)
   assert.equal(readFileSync(bSecret, 'utf8'), bBefore)
   const linked = registry.create({ name: 'hx-test-linked' })
   const linkedHome = join(root, 'partners', linked.id)
-  rmSync(linkedHome, { recursive: true }); symlinkSync(bHome, linkedHome)
+  rmSync(linkedHome, { recursive: true }); directoryLink(bHome, linkedHome)
   registry.delete(linked.id)
   assert.ok(!existsSync(linkedHome) && readFileSync(bSecret, 'utf8') === bBefore, 'deleting a partner whose home is a link removes only the link')
 
@@ -386,14 +389,14 @@ try {
 
   // Concurrent first opens: every process gets the one database, created once,
   // and the database with its -wal and -shm files is private to the user.
-  registry.close(); db.close()
+  initial.dispose()
   for (let round = 0; round < 3; round += 1) {
     const raceRoot = join(workRoot, `race-${round}`)
     const results = await openConcurrently(raceRoot, 6)
     assert.deepEqual(results.filter(result => result.code !== 0), [], `round ${round}: every first open succeeds`)
     const raced = new PartnerRegistry(raceRoot)
     assert.equal(raced.list().length, 6)
-    for (const file of [DATABASE_FILE, `${DATABASE_FILE}-wal`, `${DATABASE_FILE}-shm`]) assert.equal(mode(join(raceRoot, file)), 0o600, file)
+    for (const file of [DATABASE_FILE, `${DATABASE_FILE}-wal`, `${DATABASE_FILE}-shm`]) assertPrivatePath(join(raceRoot, file), 0o600)
     assert.deepEqual(readdirSync(raceRoot).filter(name => name.startsWith(`${DATABASE_FILE}.`)), [], 'no draft is left behind')
     raced.close()
   }
@@ -515,9 +518,9 @@ try {
   assert.equal(taskRegistry.taskWorkingDir(projectA.id), '/tmp/project-a')
   const dialogueDir = taskRegistry.taskWorkingDir(dialogue.id)
   assert.equal(dialogueDir, join(workRoot, 'tasks', 'dialogues', '2026-12-10', dialogue.id))
-  assert.equal(statSync(dialogueDir).mode & 0o777, 0o700)
+  assertPrivatePath(dialogueDir, 0o700)
   const files = taskRegistry.taskAttachments(projectA.id)
-  assert.equal(statSync(taskRegistry.taskRoot(projectA.id)).mode & 0o777, 0o700)
+  assertPrivatePath(taskRegistry.taskRoot(projectA.id), 0o700)
   assert.ok(files)
   rejects(() => taskRegistry.task(randomUUID()), 'not-found')
   rejects(() => taskRegistry.taskRoot('../escape'), 'not-found')

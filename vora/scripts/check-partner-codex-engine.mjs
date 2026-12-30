@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
+import { codexProgram } from './program-stub.mjs'
 import { createCheckEnvironment } from './isolated-environment.mjs'
 import { createStdioTransport } from '../packages/partners/core/engine/stdio-transport.js'
 
@@ -16,12 +17,9 @@ import { createStdioTransport } from '../packages/partners/core/engine/stdio-tra
 // reach a later turn and are stopped; the capabilities say what Codex does;
 // the auxiliary model answers once in a thread of its own and stops there.
 const isolation = createCheckEnvironment('check-partner-codex-engine')
-const stub = resolve(import.meta.dirname, 'codex-app-server-stub.mjs')
 const log = join(isolation.root, 'stub.log')
 writeFileSync(log, '')
-const program = join(isolation.root, 'codex')
-writeFileSync(program, `#!/bin/sh\nexec "${process.execPath}" "${stub}" "$@"\n`)
-chmodSync(program, 0o755)
+const program = codexProgram(isolation.root)
 const entries = () => readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line))
 const received = () => entries().filter(entry => entry.received).map(entry => entry.received)
 const requests = method => received().filter(message => message.method === method)

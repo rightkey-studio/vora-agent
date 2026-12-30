@@ -2,6 +2,11 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { after } from 'node:test'
+
+// Per-test hooks run in registration order. The file hook runs after all registries have closed their databases.
+const directories = new DisposableStack()
+after(() => directories.dispose())
 
 /** Lets every promise that can go on do so. */
 export const settled = async () => { for (let round = 0; round < 20; round += 1) await new Promise(resolve => setImmediate(resolve)) }
@@ -31,9 +36,9 @@ export function fakeClock(start = Date.UTC(2026, 11, 26, 6)) {
   }
 }
 
-export function temporary(t, name = 'groups-') {
+export function temporary(_t, name = 'groups-') {
   const path = mkdtempSync(join(tmpdir(), name))
-  t.after(() => rmSync(path, { recursive: true, force: true, maxRetries: 3 }))
+  directories.defer(() => rmSync(path, { recursive: true, force: true, maxRetries: 3 }))
   return path
 }
 

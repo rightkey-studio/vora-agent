@@ -101,8 +101,8 @@ async function mcpClient(threadId, name) {
   const server = threadMcp.get(threadId)?.[name]
   if (!server) throw new Error(`thread ${threadId} mounts no MCP server ${name}`)
   const runtime = createRequire(join(process.env.DSH_RUNTIME_ROOT, 'package.json'))
-  const { Client } = await import(runtime.resolve('@modelcontextprotocol/sdk/client/index.js'))
-  const { StreamableHTTPClientTransport } = await import(runtime.resolve('@modelcontextprotocol/sdk/client/streamableHttp.js'))
+  const { Client } = runtime('@modelcontextprotocol/sdk/client/index.js')
+  const { StreamableHTTPClientTransport } = runtime('@modelcontextprotocol/sdk/client/streamableHttp.js')
   const client = new Client({ name: 'codex-app-server-stub', version: '1.0.0' })
   await client.connect(new StreamableHTTPClientTransport(new URL(server.url), { requestInit: { headers: server.token ? { Authorization: `Bearer ${server.token}` } : {} } }))
   open.set(name, client)

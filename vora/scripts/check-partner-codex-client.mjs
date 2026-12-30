@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { delimiter, join, resolve } from 'node:path'
+import { delimiter, join } from 'node:path'
+import { codexProgram, stubProgram } from './program-stub.mjs'
 import { AppServerClient, AppServerRequestTimeoutError } from '../packages/partners/core/codex/app-server/client.js'
 import { AppServerHost, NOTIFICATIONS_TO_OPT_OUT, listCodexModels } from '../packages/partners/core/codex/app-server/host.js'
 import { createStdioTransport } from '../packages/partners/core/engine/stdio-transport.js'
@@ -12,12 +13,12 @@ import { CODEX_APP_LOCATIONS, CODEX_CLIENT_INFO, findCodex, probeCodex } from '.
 // Codex is never started. Lookup order follows spec T-3: PATH, then the
 // desktop app locations; nothing found is a state, not an error.
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'check-partner-codex-client-')))
-const stub = resolve(import.meta.dirname, 'codex-app-server-stub.mjs')
+const windows = process.platform === 'win32'
+const binary = windows ? 'codex.exe' : 'codex'
 const log = join(root, 'stub.log')
-const executable = (path, body) => { writeFileSync(path, body); chmodSync(path, 0o755); return path }
 const program = directory => {
   mkdirSync(directory, { recursive: true })
-  return executable(join(directory, 'codex'), `#!/bin/sh\nexec "${process.execPath}" "${stub}" "$@"\n`)
+  return codexProgram(directory)
 }
 const entries = () => readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line))
 const received = () => entries().filter(entry => entry.received).map(entry => entry.received)
@@ -30,7 +31,7 @@ try {
   const pathBin = join(root, 'path-bin')
   const pathProgram = program(pathBin)
   const notExecutable = join(root, 'not-executable'); mkdirSync(notExecutable); writeFileSync(join(notExecutable, 'codex'), '#!/bin/sh\n')
-  const directoryNamed = join(root, 'directory-named'); mkdirSync(join(directoryNamed, 'codex'), { recursive: true })
+  const directoryNamed = join(root, 'directory-named'); mkdirSync(join(directoryNamed, binary), { recursive: true })
   const appFirst = program(join(root, 'app-first'))
   const appSecond = program(join(root, 'app-second'))
   const missingApp = join(root, 'no-such-app', 'codex')
@@ -88,7 +89,9 @@ try {
 
   // A program that cannot start is unavailable, not a crash.
   const brokenBin = join(root, 'broken'); mkdirSync(brokenBin)
-  const broken = executable(join(brokenBin, 'codex'), '#!/bin/sh\nexit 7\n')
+  const failure = join(brokenBin, 'fail.mjs')
+  writeFileSync(failure, 'process.exit(7)')
+  const broken = stubProgram(brokenBin, 'codex', failure)
   const brokenResult = await probeCodex({ env: { PATH: brokenBin }, appLocations: [] })
   assert.equal(brokenResult.state, 'unavailable')
   assert.equal(brokenResult.path, broken)
@@ -248,7 +251,7 @@ try {
   await stubborn.close('check closes a stubborn server')
   assert.equal(alive(stubbornPid), false)
   assert.deepEqual(closes, ['check closes a stubborn server'])
-  assert.ok(entries().some(entry => entry.sigterm === stubbornPid), 'SIGTERM came before SIGKILL')
+  if (!windows) assert.ok(entries().some(entry => entry.sigterm === stubbornPid), 'SIGTERM came before SIGKILL')
   await assert.rejects(stubborn.writeLine('{}'), /after close/)
 
   // Catalog bounds: a repeated cursor or a malformed page is an error, never a partial list.

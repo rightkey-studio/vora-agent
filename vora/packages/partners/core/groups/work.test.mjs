@@ -145,11 +145,10 @@ test('a partner does one thing for groups at a time, whichever group it is from;
   const of = id => workers().find(handle => handle.spec.sessionId === id)
   word('好了', of(first))
   await end(undefined, of(first))
-  assert.deepEqual(states(), ['done', 'running', 'pending'])
+  await t.waitFor(() => assert.deepEqual(states(), ['done', 'running', 'pending']))
   // The group whose work it was may go meanwhile.
   coordinator.delete(store.getWork(second).groupId)
-  await settled()
-  assert.equal(state(third.id).state, 'running')
+  await t.waitFor(() => assert.equal(state(third.id).state, 'running'))
   assert.equal(registry.errands(lin, 9).length, 3)
 })
 
@@ -461,12 +460,10 @@ test('work whose turn had not come when the app stopped goes on in line after th
   await first.close()
   const second = open(t, root)
   second.coordinator.recover()
-  await settled()
   const states = () => [cut, next, last].map(id => second.store.getWork(id).state)
-  assert.deepEqual(states(), ['failed', 'running', 'pending'])
+  await t.waitFor(() => assert.deepEqual(states(), ['failed', 'running', 'pending']))
   second.engine.handles.find(handle => handle.spec.sessionId === next).finish()
-  await settled()
-  assert.deepEqual(states(), ['failed', 'done', 'running'])
+  await t.waitFor(() => assert.deepEqual(states(), ['failed', 'done', 'running']))
 })
 
 test('a queue on hold in the conversation is something the user is asked about', async t => {

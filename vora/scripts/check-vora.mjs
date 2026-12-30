@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { assertPrivatePath } from './check-private-path.mjs'
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -76,7 +77,7 @@ try {
     const first = loadDevice(target)
     assert.match(first.id, /^[A-Za-z0-9_-]{8,64}$/)
     assert.equal(loadDevice(target).id, first.id, 'the id survives a restart')
-    assert.equal(statSync(target).mode & 0o777, 0o600)
+    assertPrivatePath(target, 0o600)
     writeFileSync(target, '{"id":"no"}')
     assert.notEqual(await quietly(() => loadDevice(target).id), 'no', 'an unusable id is replaced')
     assert.equal(deviceName('Studio-MacBook-Pro.local'), 'Studio MacBook Pro')
@@ -91,8 +92,8 @@ try {
     const [first, second] = [session.signIn(EMAIL), session.signIn(EMAIL)]
     assert.deepEqual(await first, MOCK_VIEW)
     assert.deepEqual(await second, MOCK_VIEW, 'a second click joins the sign-in already running')
-    assert.equal(statSync(file('a')).mode & 0o777, 0o600, 'the session file is private')
-    assert.equal(statSync(join(home, 'a')).mode & 0o777, 0o700, 'so is its directory')
+    assertPrivatePath(file('a'), 0o600)
+    assertPrivatePath(join(home, 'a'), 0o700)
     assert.deepEqual(new VoraSession({ file: file('a'), provider: mockProvider }).view(), session.view(), 'a restart stays signed in')
     assert.deepEqual(session.signOut(), { status: 'signed-out', provider: 'mock' })
     assert.throws(() => statSync(file('a')), { code: 'ENOENT' }, 'signing out removes the record')
@@ -104,7 +105,7 @@ try {
     const open = () => new VoraSession({ file: file('guest'), guestFile, provider: mockProvider })
     const session = open()
     assert.deepEqual(session.skip(), { status: 'signed-out', provider: 'mock', guest: true })
-    assert.equal(statSync(guestFile).mode & 0o777, 0o600, 'the choice is kept privately')
+    assertPrivatePath(guestFile, 0o600)
     assert.equal(open().view().guest, true, 'a restart stays a guest')
     assert.deepEqual(await session.signIn(EMAIL), MOCK_VIEW, 'a guest can sign in later')
     assert.throws(() => statSync(guestFile), { code: 'ENOENT' }, 'signing in ends the guest choice')
@@ -200,7 +201,7 @@ try {
     assert.throws(() => statSync(kept), 'a fallback is never kept')
     await createVoraProvider({ origin: vora.origin, device: {}, methodsFile: kept, fetch: vora.fetch }).options()
     assert.deepEqual(JSON.parse(readFileSync(kept, 'utf8')), { origin: vora.origin, value: all }, 'kept per origin')
-    assert.equal(statSync(kept).mode & 0o777, 0o600)
+    assertPrivatePath(kept, 0o600)
     let answer
     const slow = fakeVora()
     const later = createVoraProvider({ origin: vora.origin, device: {}, methodsFile: kept, fetch: (url, init) => new Promise(resolve => { answer = () => resolve(slow.fetch(url, init)) }) })

@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { createRequire } from 'node:module'
 
 // A scripted `pi` for the Pi engine checks: its RPC mode, written after the docs and source of 1.10.0 and what that
 // release does. It loads Vora's extension as Pi does. What a turn does follows a [mark] in its words. VORA_STUB_LOG gets every
@@ -22,7 +22,7 @@ let mcp = null
 let serial = 0
 const asked = new Map()
 const ui = { confirm: (title, message) => new Promise(resolve => { const id = `ui-${++serial}`; asked.set(id, resolve); send({ type: 'extension_ui_request', id, method: 'confirm', title, message }) }) }
-const { default: extension } = await import(pathToFileURL(args.findLast((_, index) => args[index - 1] === '-e')))
+const { default: extension } = createRequire(process.execPath)(args.findLast((_, index) => args[index - 1] === '-e'))
 if (!process.env.VORA_STUB_BARE) extension({
   registerProvider: (id, config) => providers.set(id, config),
   registerMcpServer: (name, config) => { mcp = { name, ...config } },

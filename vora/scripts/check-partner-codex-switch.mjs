@@ -1,8 +1,10 @@
+import { codexProgram, stubProgram } from './program-stub.mjs'
+import { codexLoginCommand } from '../packages/partners/core/codex/discovery.js'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createCheckEnvironment } from './isolated-environment.mjs'
 
@@ -29,15 +31,6 @@ import { createCheckEnvironment } from './isolated-environment.mjs'
 // session (no partner) runs in a registered project without partner identity
 // or tools, stays on Codex, and leaves the project untouched.
 const script = fileURLToPath(import.meta.url)
-const stub = resolve(import.meta.dirname, 'codex-app-server-stub.mjs')
-
-function stubProgram(directory, name = 'codex') {
-  const program = join(directory, name)
-  writeFileSync(program, `#!/bin/sh\nexec "${process.execPath}" "${stub}" "$@"\n`)
-  chmodSync(program, 0o755)
-  return program
-}
-
 function stubLog(path, { keep = false } = {}) {
   if (!keep) writeFileSync(path, '')
   const entries = () => readFileSync(path, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line))
@@ -77,12 +70,12 @@ async function engineAlone() {
   const isolation = createCheckEnvironment('check-partner-codex-switch-engine')
   const log = stubLog(join(isolation.root, 'stub.log'))
   const compactMode = join(isolation.root, 'compact-mode')
-  const program = stubProgram(isolation.root)
+  const program = codexProgram(isolation.root)
   const { PartnerRegistry } = await import('../packages/partners/core/partners/registry.js')
   const { PartnerConductor, PARTNER_ENGINE_FILES } = await import('../packages/partners/core/engine/conductor.js')
   const { CodexEngine, CODEX_ENGINE_ID } = await import('../packages/partners/core/codex/engine.js')
   const { referencedFilesText } = await import('../packages/partners/core/engine/turn-input.js')
-  const { codexApp, codexLoginCommand, codexSignIn } = await import('../packages/partners/core/codex/discovery.js')
+  const { codexApp, codexSignIn } = await import('../packages/partners/core/codex/discovery.js')
   const env = { ...process.env, CODEX_STUB_MODE: 'ready', CODEX_STUB_LOG: join(isolation.root, 'stub.log'), CODEX_STUB_COMPACT: compactMode }
   const engine = new CodexEngine({ binaryPath: program, env, timeouts: { turn: 800, control: 800 } })
   const registry = new PartnerRegistry(join(isolation.dataHome, 'assistant'))
@@ -155,13 +148,13 @@ async function engineAlone() {
     const elsewhere = join(isolation.root, 'elsewhere')
     mkdirSync(elsewhere)
     rmSync(join(workspace, PARTNER_ENGINE_FILES), { recursive: true })
-    symlinkSync(elsewhere, join(workspace, PARTNER_ENGINE_FILES))
+    symlinkSync(elsewhere, join(workspace, PARTNER_ENGINE_FILES), process.platform === 'win32' ? 'junction' : 'dir')
     await conductor.send(partner.id, { text: '再看一个', files: [{ name: 'b.txt', data: Buffer.from('b').toString('base64') }] })
     await until(() => rows().at(-1).content.kind === 'send-failed', 'the refused file')
     assert.match(rows().at(-1).content.message, /不是普通目录/)
     assert.deepEqual(readdirSync(elsewhere), [])
     assert.equal(conductor.queue(partner.id).inputs.length, 1, 'the message stays queued')
-    rmSync(join(workspace, PARTNER_ENGINE_FILES))
+    unlinkSync(join(workspace, PARTNER_ENGINE_FILES))
     const ended = events.filter(event => event.type === 'turn-end').length
     await conductor.resumeQueue(partner.id)
     await until(() => events.filter(event => event.type === 'turn-end').length > ended, 'the resumed file turn')
@@ -169,7 +162,7 @@ async function engineAlone() {
     // Signed out: no models, and how to sign in to the Codex that was found, by its full path:
     // the one a desktop app ships is not on the terminal's PATH.
     const signedOut = new CodexEngine({ binaryPath: program, env: { ...env, CODEX_STUB_MODE: 'signed-out' } })
-    assert.deepEqual(await signedOut.catalog(), { sources: [], fallback: null, failures: [{ id: 'codex', name: 'ChatGPT', code: 'signed-out', message: `ChatGPT 还没有登录。在终端运行 ${program} login 后再试`, action: `在终端运行 ${program} login 后再打开` }] })
+    assert.deepEqual(await signedOut.catalog(), { sources: [], fallback: null, failures: [{ id: 'codex', name: 'ChatGPT', code: 'signed-out', message: `ChatGPT 还没有登录。在终端运行 ${codexLoginCommand(program)} 后再试`, action: `在终端运行 ${codexLoginCommand(program)} 后再打开` }] })
     assert.deepEqual(await signedOut.account(), { account: null, requiresOpenaiAuth: true }, 'the Settings · Model engines row reads nobody signed in')
     assert.deepEqual(codexApp('/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex'), { name: 'ChatGPT', bundle: '/Applications/ChatGPT.app' })
     assert.equal(codexApp('/usr/local/bin/codex'), null)
@@ -194,7 +187,7 @@ async function host(root) {
   const bin = join(root, 'codex-bin')
   mkdirSync(bin)
   const log = stubLog(join(root, 'stub.log'))
-  const location = join(bin, 'codex')
+  const location = join(bin, process.platform === 'win32' ? 'codex.exe' : 'codex')
   const runtime = await startPartnerHost({
     codex: { searchPath: false, appLocations: [location], env: { CODEX_STUB_MODE: 'ready', CODEX_STUB_LOG: join(root, 'stub.log'), DSH_RUNTIME_ROOT: process.env.DSH_RUNTIME_ROOT } },
   })
@@ -230,7 +223,7 @@ async function host(root) {
     assert.equal(log.spawned().length, 0, 'nothing of Codex started')
 
     // Installed meanwhile: found on the next read of the model list.
-    stubProgram(bin)
+    codexProgram(bin)
     model = await rpc('partners/model', { chatId: partner.id })
     assert.deepEqual(codexFailures(model), [])
     assert.deepEqual(model.catalog.sources.find(source => source.engine === 'codex'), { engine: 'codex', id: 'codex', name: 'ChatGPT', fallback: 'gpt-5.5-codex', models: [{ id: 'gpt-5.5-codex', name: 'GPT-5.5 Codex', description: '默认模型' }, { id: 'gpt-5.5-mini', name: 'GPT-5.5 Mini', description: '更快' }, { id: 'gpt-5.4', name: 'gpt-5.4', description: '上一代' }] })
@@ -267,7 +260,9 @@ async function host(root) {
 
     // A switch that fails keeps the message queued; resuming makes it.
     await conductor.engines.get('codex').host.shutdown('hx: the catalog process goes')
-    writeFileSync(location, '#!/bin/sh\nexit 9\n')
+    const failure = join(bin, 'fail.mjs')
+    writeFileSync(failure, 'process.exit(9)')
+    stubProgram(bin, 'codex', failure)
     const dshNative = registry.session(sessionId()).engineSessionId
     await rpc('partners/send', { chatId: partner.id, clientId: 'hx-switch-1', text: 'hx 第二句 [plain]' })
     await until(() => rows().at(-1)?.content.kind === 'switch-failed', 'the failed switch')
@@ -275,7 +270,7 @@ async function host(root) {
     assert.deepEqual(conductor.queue(partner.id).inputs.map(input => input.clientId), ['hx-switch-1'])
     assert.equal(conductor.queue(partner.id).reason, 'delivery-failed')
     assert.equal(registry.session(sessionId()).engineSessionId, dshNative, 'the session still records its DSH handle')
-    stubProgram(bin)
+    codexProgram(bin)
     const ended = ends()
     const catalogReads = log.requests('model/list').length
     await rpc('partners/queue/resume', { chatId: partner.id })
@@ -345,7 +340,7 @@ async function host(root) {
     // takes its models away, survives finding Codex again, and restoring brings them back.
     const connectionFile = join(registry.root, 'codex-connection.json')
     let status = await rpc('partners/engines', {})
-    assert.deepEqual(status.codex, { state: 'connected', program: { path: location, app: null, loginCommand: `${location} login` }, account: { type: 'chatgpt', email: 'stub@example.invalid', plan: 'plus' }, usage: { primary: { usedPercent: 12, minutes: 300, resetsAt: 1900000000 }, secondary: { usedPercent: 40, minutes: 10080, resetsAt: 1900500000 } }, ownConfig: false, partners: ['Vora'] }, 'Vora, never started, runs on the engine she was given')
+    assert.deepEqual(status.codex, { state: 'connected', program: { path: location, app: null, loginCommand: codexLoginCommand(location) }, account: { type: 'chatgpt', email: 'stub@example.invalid', plan: 'plus' }, usage: { primary: { usedPercent: 12, minutes: 300, resetsAt: 1900000000 }, secondary: { usedPercent: 40, minutes: 10080, resetsAt: 1900500000 } }, ownConfig: false, partners: ['Vora'] }, 'Vora, never started, runs on the engine she was given')
     assert.ok(status.dsh.sources >= 1 && status.dsh.models >= status.dsh.sources && status.dsh.partners.includes('hx-test-换'), `DSH counts its own sources: ${JSON.stringify(status.dsh)}`)
     await assert.rejects(rpc('partners/engines/codex/open-app', {}), { code: 'app-unavailable' })
     await rpc('partners/model/set', { chatId: partner.id, engine: 'codex', provider: 'codex', model: 'gpt-5.5-mini' })
@@ -491,7 +486,7 @@ async function host(root) {
     assert.equal(requests.slice(askedDialogue)[0].partner, null)
     assert.ok(!requests.slice(askedDialogue)[0].input.includes('hx-项目规则'), 'a dialogue has no project')
     const dialogueDir = registry.taskWorkingDir(dialogue.id)
-    assert.ok(dialogueDir.startsWith(join(registry.root, 'dialogues') + '/'))
+    assert.ok(dialogueDir.startsWith(join(registry.root, 'dialogues') + sep))
     assert.deepEqual((await rpc('tasks/list', {})).tasks.map(row => [row.id, row.kind]), [[dialogue.id, 'dialogue']])
     await rpc('tasks/delete', { sessionId: dialogue.id })
     assert.equal(existsSync(dialogueDir), false, 'deleting a dialogue takes its directory')

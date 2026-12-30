@@ -52,14 +52,16 @@ Vora Agent 同时发布 macOS 与 Windows，各模块、共用脚本和检查默
 - 路径用 `node:path` 拼接和解析，不手写分隔符。比较路径前先解析为绝对路径并统一斜杠，Windows 上忽略大小写（KB-314）。
 - 一个设置项填多个路径时不能直接按冒号切分，盘符里有冒号；用分号或换行，兼容冒号时要保留盘符（KB-314）。
 - 目录改名和删除会因杀毒软件或其他程序短暂占用而报 `EPERM`、`EBUSY`、`EACCES`，Windows 上做次数有限的短重试，仍失败就报错（KB-314）。
-- 比较真实路径时两边都用 `realpathSync.native`，它会展开 Windows 的 8.3 短路径，`realpathSync` 不会。删除目录前先关闭其中的数据库和文件（KB-364）。
+- 比较真实路径时两边都用 `realpathSync.native`，它会展开 Windows 的 8.3 短路径，`realpathSync` 不会。删除目录前先关闭其中的数据库和文件。`node:test` 的 `t.after` 按登记顺序执行，删除临时目录可放在文件级 `after` 中（KB-364、KB-421）。
 - 跨盘符改名报 `EXDEV`。原子替换的临时文件放在目标所在目录；确实要跨盘移动时，复制成功后再删除原文件（KB-314）。
-- 目录链接在 Windows 上用绝对目标的 `junction`，普通软链接需要开发者模式。判断链接是否存在用 `lstat`，才能识别指向已失效的链接（KB-314）。
+- 目录链接在 Windows 上用绝对目标的 `junction`，普通软链接需要开发者模式。判断链接是否存在用 `lstat`，才能识别指向已失效的链接（KB-314）。暂存目录改名后，联接的绝对目标也要落在发布目录中（KB-421）。
+- Windows 缺少 `O_NOFOLLOW`。读取禁止链接的文件时，先用 `lstat` 检查末级路径，再用 `fstat` 核对打开的文件身份（KB-421）。
 - 不用权限位和 `process.getuid` 判断目录是否私有，Windows 依靠用户目录的 ACL；类型和链接检查照做。不对目录执行 `fsync`（KB-310）。
 - 对文件内容算哈希或与 Git 对象比对时，先排除换行转换的影响：`git checkout` 加 `-c core.autocrlf=false`，JSON 按解析后的内容计算（KB-314）。
 
 **进程与网络**
 
+- 拼接和拆分 PATH 使用 `node:path` 的 `delimiter`，Windows 上给子进程只保留一个 PATH 键。模拟命令行程序要覆盖平台实际使用的可执行文件或脚本入口（KB-421）。
 - `npm`、`codex` 这类 `.cmd` 脚本不能不经 shell 直接启动。优先找到真正的可执行文件；只有参数固定时才用 `shell: true`，用户输入不得进入 shell（KB-284、KB-310）。
 - 在 Windows 上选过外部运行时的版本后，检查和启动都用选定的绝对路径。对桌面程序分别测系统环境和开发工具附加 PATH 的环境（KB-400）。
 - 经 `cross-spawn` 启动的程序不存在时，Windows 要等外壳退出才报 `ENOENT`，不能只看启动那一步的结果（KB-363）。

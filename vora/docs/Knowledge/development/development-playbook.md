@@ -66,6 +66,8 @@ Web 到 Desktop 的一次性迁移已在 `0.2.0-rc.2` 完成；当时依赖的�
 
 所有 `npm run check*` 入口通过 `scripts/run-checks.mjs` 选择固定 Web 检查环境。入口优先使用显式 `DSH_RUNTIME_ROOT`，默认读取当前 `DSH_HOME` 下 `profiles/web` 的官方 DSH 链接。它核验 DSH 与 `dsh-llm` 版本，再选择项目要求的 Node；受管理的 Web 安装可自动使用同一发行目录中的 Node。嵌套检查继承相同路径，检查命令清单由 `scripts/check-suites.json` 维护。
 
+伙伴引擎检查使用[本地模拟程序](../../../scripts/program-stub.mjs)。Windows 上由固定版本 Node 在临时目录构建模拟引擎，Pi 通过 npm 入口加载。排查超时时先对照启动参数、进程退出和调用记录。伙伴测试清理时报 `EPERM` 时先核对数据库关闭顺序，见 [KB-421](knowledge-base.md#kb-421windows-下测试清理顺序文件链接与引擎启动)。
+
 自定义安装可显式提供官方包的绝对路径 `DSH_RUNTIME_ROOT` 和固定版本 Node 的绝对路径 `DSH_CHECK_NODE`。错误路径或版本在产品检查前失败。此流程只读取已有安装。Desktop 专项检查仍使用官方应用的 Electron Node mode 与独立 Profile。不要把普通系统 Node 无法解析官方包解释为正在运行的 Desktop 缺少插件；诊断过程见 [KB-121](knowledge-base.md#kb-121检查入口必须绑定固定-node-与官方-runtime)。
 
 会创建伙伴数据或接触 DSH 状态的检查（当前为 `check-partners.mjs`）用 `scripts/isolated-environment.mjs` 的 `createCheckEnvironment` 自建副本：每次运行在系统临时目录（`TMPDIR`）下新建空目录，`DSH_HOME`、`DSH_PLUGINS_HOME` 指向其中的 `dsh/`、`plugins/`，再加载被测模块，结束后删除。所以不设变量的 `npm run check`、Assistant 维护沙箱（变量指向 `~/.dsh-plugins/assistant/maintenance/<任务>/scratch` 下尚不存在的目录）都照常运行。调用方的变量只要解析后就是用户真实的 `~/.dsh` 或 `~/.dsh-plugins`，检查拒绝运行，`npm run check` 随之失败。新增此类检查复用它。

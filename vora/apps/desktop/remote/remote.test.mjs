@@ -1,7 +1,7 @@
 /** The partner interface is the real one with a scripted engine; Vora, the relay, the key store and the computer's power are made up. */
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, linkSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { RemoteClient, createIdentity } from '../../../packages/remote-link/src/index.js'
@@ -219,7 +219,8 @@ test('A picture an answer shows is read by the words of the answer, and nothing 
   writeFileSync(at('beach.png'), 'picture')
   writeFileSync(at('notes.txt'), 'words')
   writeFileSync(at('huge.jpg'), Buffer.alloc(6 * 1024 * 1024))
-  symlinkSync(at('notes.txt'), at('dressed.png'))
+  if (process.platform === 'win32') linkSync(at('notes.txt'), at('dressed.png'))
+  else symlinkSync(at('notes.txt'), at('dressed.png'))
   const found = { 'beach.png': { path: at('beach.png') }, 'kept.png': { path: at('gone.png'), kept: at('beach.png') }, 'huge.jpg': { path: at('huge.jpg') }, 'dressed.png': { path: at('dressed.png') }, 'notes.txt': { path: at('notes.txt') }, 'folder.png': { path: null } }
   const asked = []
   const { methods } = createOffer({ request: async (operation, payload) => {

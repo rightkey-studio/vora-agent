@@ -21,9 +21,30 @@ export function assertRealDirectory(path) {
   if (!stat.isDirectory() || stat.isSymbolicLink()) throw new PartnerError('unsafe-path', '伙伴目录必须是普通目录')
 }
 
+/**
+ * Open a file without following a final link. Windows has no O_NOFOLLOW.
+ * @param {string} path File to open.
+ * @param {number} flags Additional open flags.
+ * @returns {number} Descriptor owned by the caller.
+ */
+export function openWithoutLink(path, flags = 0) {
+  if (constants.O_NOFOLLOW) return openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | flags)
+  const before = lstatSync(path, { bigint: true })
+  if (before.isSymbolicLink()) throw new PartnerError('unsafe-path', '文件不能是链接')
+  const fd = openSync(path, constants.O_RDONLY | flags)
+  try {
+    const opened = fstatSync(fd, { bigint: true })
+    if (opened.dev !== before.dev || opened.ino !== before.ino) throw new PartnerError('unsafe-path', '打开时文件已被替换')
+    return fd
+  } catch (error) {
+    closeSync(fd)
+    throw error
+  }
+}
+
 export function readOwnedText(path) {
   let fd
-  try { fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW) } catch (error) {
+  try { fd = openWithoutLink(path) } catch (error) {
     if (isMissing(error)) return null
     if (error.code === 'ELOOP') throw new PartnerError('unsafe-path', '伙伴目录里的文件不能是链接')
     throw error

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { stubProgram } from './program-stub.mjs'
 import { AGY_MINIMUM_VERSION, agyInstallCommand, agyInstallLocations, findAgy, installStep, parseUsage, probeAntigravity, startAgyInstall, startAgyLogin, startAgyUpdate, versionAtLeast } from '../packages/partners/core/antigravity/cli.js'
 
 // The lookup and state of the local Antigravity CLI, driven against a scripted `agy`; the real one is never started.
@@ -10,27 +11,15 @@ import { AGY_MINIMUM_VERSION, agyInstallCommand, agyInstallLocations, findAgy, i
 // logs its arguments, so the checks also prove which commands run in which state.
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'check-partner-antigravity-')))
 const log = join(root, 'calls.log')
-const FAKE = `#!/bin/sh
-echo "$*" >> "${log}"
-case "$1 $2" in
-  "--version ") [ -n "$AGY_FAKE_VERSION" ] && echo "$AGY_FAKE_VERSION" && exit 0; echo "broken install" >&2; exit 3 ;;
-  "login --status") exit "\${AGY_FAKE_STATUS:-0}" ;;
-  "usage --json") [ -n "$AGY_FAKE_USAGE" ] && printf '%s' "$AGY_FAKE_USAGE" && exit 0; echo "quota service down" >&2; exit 2 ;;
-  "update ") [ "$AGY_FAKE_UPDATE" = ok ] && exit 0; echo "update server unreachable" >&2; exit 1 ;;
-  "login ") [ -n "$AGY_FAKE_LOGIN_SLEEP" ] && sleep "$AGY_FAKE_LOGIN_SLEEP"; [ "$AGY_FAKE_LOGIN" = ok ] && exit 0; echo "sign-in refused by Google" >&2; exit 1 ;;
-esac
-exit 9
-`
+const windows = process.platform === 'win32'
+const cwd = process.cwd()
 const fake = directory => {
   mkdirSync(directory, { recursive: true })
-  const path = join(directory, 'agy')
-  writeFileSync(path, FAKE)
-  chmodSync(path, 0o755)
-  return path
+  return stubProgram(directory, 'agy', 'agy-cli-stub.mjs')
 }
 const calls = () => { try { return readFileSync(log, 'utf8').trim().split('\n').filter(Boolean) } catch { return [] } }
 const resetLog = () => writeFileSync(log, '')
-// The fake's own tools (sleep) live in the system directories, after the directory holding the fake.
+// The Unix install script uses system tools.
 const systemPath = ['/bin', '/usr/bin'].join(delimiter)
 const USAGE = JSON.stringify({
   status: 'SUCCESS',
@@ -56,10 +45,10 @@ try {
   const notExecutable = join(root, 'not-executable'); mkdirSync(notExecutable); writeFileSync(join(notExecutable, 'agy'), '#!/bin/sh\n')
   const pathProgram = fake(pathBin)
   process.chdir(root)
-  assert.deepEqual(findAgy({ env: { PATH: ['path-bin', notExecutable, pathBin].join(delimiter) }, platform: 'darwin', locations: [installed] }), { found: true, path: pathProgram })
-  assert.deepEqual(findAgy({ env: { PATH: ['path-bin', notExecutable].join(delimiter) }, platform: 'darwin', locations: [installed] }), { found: true, path: installed }, 'a GUI launch without the shell PATH still finds the installed CLI')
-  assert.deepEqual(findAgy({ env: { PATH: notExecutable }, platform: 'darwin', locations: [] }), { found: false })
-  assert.deepEqual(agyInstallLocations({ env: {}, platform: 'darwin', home: '/Users/a' }), ['/Users/a/.local/bin/agy'])
+  assert.deepEqual(findAgy({ env: { PATH: ['path-bin', notExecutable, pathBin].join(delimiter) }, platform: process.platform, locations: [installed] }), { found: true, path: pathProgram })
+  assert.deepEqual(findAgy({ env: { PATH: ['path-bin', notExecutable].join(delimiter) }, platform: process.platform, locations: [installed] }), { found: true, path: installed }, 'a GUI launch without the shell PATH still finds the installed CLI')
+  assert.deepEqual(findAgy({ env: { PATH: notExecutable }, platform: process.platform, locations: [] }), { found: false })
+  assert.deepEqual(agyInstallLocations({ env: {}, platform: 'darwin', home: '/Users/a' }), [join('/Users/a', '.local/bin/agy')])
   assert.deepEqual(agyInstallLocations({ env: { LOCALAPPDATA: 'C:\\Users\\a\\AppData\\Local' }, platform: 'win32' }).length, 1)
   assert.deepEqual(agyInstallLocations({ env: { LOCALAPPDATA: 'relative' }, platform: 'win32' }), [], 'a relative LOCALAPPDATA is not searched')
   assert.match(agyInstallCommand('darwin'), /^curl -fsSL https:\/\/antigravity\.google\/cli\/install\.sh \| bash$/)
@@ -81,8 +70,8 @@ try {
   assert.equal(parseUsage(JSON.stringify({ status: 'ERROR', command: { name: 'usage', data: { groups: [] } } })), null)
   assert.deepEqual(parseUsage(JSON.stringify({ status: 'SUCCESS', command: { name: 'usage', data: { groups: [{ buckets: [{ remaining_fraction: 0.5 }] }] } } })), [{ label: '额度', usedPercent: 50, resetsAt: null }])
 
-  const env = values => ({ ...process.env, PATH: [pathBin, systemPath].join(delimiter), ...values })
-  const probe = values => probeAntigravity({ env: env(values), platform: 'darwin', locations: [], appLocations: [] })
+  const env = values => ({ ...process.env, AGY_FAKE_LOG: log, PATH: [pathBin, systemPath].join(delimiter), ...values })
+  const probe = values => probeAntigravity({ env: env(values), platform: process.platform, locations: [], appLocations: [] })
 
   // Missing: the desktop app alone does not count, and is named so the user knows why.
   const app = join(root, 'Antigravity.app'); mkdirSync(app)
@@ -139,9 +128,11 @@ try {
   assert.equal(installStep('⠋ Downloading release package...'), '下载中')
   assert.equal(installStep('✓ Download complete and checksum verified.'), '校验完成')
   assert.equal(installStep('something else'), null)
-  const home = join(root, 'install-home')
-  mkdirSync(home)
-  const INSTALL = `#!/bin/bash
+  assert.throws(() => startAgyInstall({ platform: 'win32' }))
+  if (!windows) {
+    const home = join(root, 'install-home')
+    mkdirSync(home)
+    const INSTALL = `#!/bin/bash
 set -euo pipefail
 echo "⠋ Detecting system environment..."
 echo "⠋ Downloading release package..."
@@ -151,25 +142,25 @@ echo "✓ Download complete and checksum verified."
 mkdir -p "$HOME/.local/bin"
 cp "${pathProgram}" "$HOME/.local/bin/agy"
 `
-  const steps = []
-  assert.deepEqual(await startAgyInstall({ env: env({ HOME: home }), platform: 'darwin', onStep: step => steps.push(step), script: async () => INSTALL }).done, { ok: true, message: null })
-  assert.deepEqual(steps, ['下载安装程序', '检测系统', '下载中', '校验完成'])
-  assert.ok(findAgy({ env: { PATH: '' }, platform: 'darwin', locations: agyInstallLocations({ platform: 'darwin', home }) }).found, 'the installed CLI is found where the script put it')
-  assert.deepEqual(await startAgyInstall({ env: env({ FAKE_INSTALL_FAIL: '1' }), platform: 'darwin', script: async () => INSTALL }).done, { ok: false, message: 'Security Halt: checksum mismatch' })
-  assert.deepEqual(await startAgyInstall({ env: env({}), platform: 'darwin', script: async () => '<html>captive portal</html>' }).done, { ok: false, message: '下载到的不是安装脚本' })
-  assert.deepEqual(await startAgyInstall({ env: env({}), platform: 'darwin', script: async () => { throw new Error('下载安装脚本失败：HTTP 503') } }).done, { ok: false, message: '下载安装脚本失败：HTTP 503' })
-  assert.throws(() => startAgyInstall({ platform: 'win32' }))
-  const slow = startAgyInstall({ env: env({ FAKE_INSTALL_SLEEP: '30' }), platform: 'darwin', script: async () => INSTALL })
-  await sleep(500)
-  const stoppedAt = Date.now()
-  slow.cancel()
-  assert.deepEqual(await slow.done, { ok: false, message: null }, 'a cancelled install is not an error')
-  assert.ok(Date.now() - stoppedAt < 2000)
+    const steps = []
+    assert.deepEqual(await startAgyInstall({ env: env({ HOME: home }), platform: 'darwin', onStep: step => steps.push(step), script: async () => INSTALL }).done, { ok: true, message: null })
+    assert.deepEqual(steps, ['下载安装程序', '检测系统', '下载中', '校验完成'])
+    assert.ok(findAgy({ env: { PATH: '' }, platform: 'darwin', locations: agyInstallLocations({ platform: 'darwin', home }) }).found, 'the installed CLI is found where the script put it')
+    assert.deepEqual(await startAgyInstall({ env: env({ FAKE_INSTALL_FAIL: '1' }), platform: 'darwin', script: async () => INSTALL }).done, { ok: false, message: 'Security Halt: checksum mismatch' })
+    assert.deepEqual(await startAgyInstall({ env: env({}), platform: 'darwin', script: async () => '<html>captive portal</html>' }).done, { ok: false, message: '下载到的不是安装脚本' })
+    assert.deepEqual(await startAgyInstall({ env: env({}), platform: 'darwin', script: async () => { throw new Error('下载安装脚本失败：HTTP 503') } }).done, { ok: false, message: '下载安装脚本失败：HTTP 503' })
+    const slow = startAgyInstall({ env: env({ FAKE_INSTALL_SLEEP: '30' }), platform: 'darwin', script: async () => INSTALL })
+    await sleep(500)
+    const stoppedAt = Date.now()
+    slow.cancel()
+    assert.deepEqual(await slow.done, { ok: false, message: null }, 'a cancelled install is not an error')
+    assert.ok(Date.now() - stoppedAt < 2000)
+  }
 
   // The runtime's access: one task at a time, started only from the state it fixes, shown as running until it ends,
   // its failure kept for the row.
   const { antigravityAccess } = await import('../packages/partners/runtime.mjs')
-  const access = antigravityAccess({ env: { PATH: [pathBin, systemPath].join(delimiter), AGY_FAKE_VERSION: '1.6.2', AGY_FAKE_STATUS: '1', AGY_FAKE_LOGIN_SLEEP: '1' }, locations: [], appLocations: [] })
+  const access = antigravityAccess({ env: { AGY_FAKE_LOG: log, PATH: [pathBin, systemPath].join(delimiter), AGY_FAKE_VERSION: '1.6.2', AGY_FAKE_STATUS: '1', AGY_FAKE_LOGIN_SLEEP: '1' }, locations: [], appLocations: [] })
   assert.equal((await access.status()).state, 'signed-out')
   resetLog()
   assert.equal((await access.start('login')).state, 'signing-in')
@@ -183,7 +174,7 @@ cp "${pathProgram}" "$HOME/.local/bin/agy"
   assert.equal((await access.cancel()).state, 'signed-out')
   await assert.rejects(access.start('install'), { code: 'antigravity-task-refused' })
   await assert.rejects(access.start('uninstall'), { code: 'invalid-argument' })
-  await assert.rejects(antigravityAccess({ env: { PATH: pathBin, AGY_FAKE_VERSION: '1.6.2' }, locations: [], appLocations: [] }).start('login'), { code: 'antigravity-task-refused' })
+  await assert.rejects(antigravityAccess({ env: { AGY_FAKE_LOG: log, PATH: pathBin, AGY_FAKE_VERSION: '1.6.2' }, locations: [], appLocations: [] }).start('login'), { code: 'antigravity-task-refused' })
   await access.close()
 
   let finishInstall
@@ -192,15 +183,22 @@ cp "${pathProgram}" "$HOME/.local/bin/agy"
     env: { PATH: '' }, locations: [], appLocations: [],
     install: ({ onStep }) => { installs.push(onStep); onStep('下载中'); return { done: new Promise(resolve => { finishInstall = resolve }), cancel() {} } },
   })
-  const running = await installing.start('install')
-  assert.equal(running.state, 'installing')
-  assert.equal(running.step, '下载中')
-  await installing.start('install')
-  assert.equal(installs.length, 1, 'a second click joins the running install')
-  finishInstall({ ok: false, message: 'Security Halt: checksum mismatch' })
-  await sleep(10)
-  assert.deepEqual((await installing.status()).failure, { kind: 'install', message: 'Security Halt: checksum mismatch' })
+  if (windows) {
+    await assert.rejects(installing.start('install'), { code: 'antigravity-task-refused' })
+    assert.equal(installs.length, 0)
+  } else {
+    const running = await installing.start('install')
+    assert.equal(running.state, 'installing')
+    assert.equal(running.step, '下载中')
+    await installing.start('install')
+    assert.equal(installs.length, 1, 'a second click joins the running install')
+    finishInstall({ ok: false, message: 'Security Halt: checksum mismatch' })
+    await sleep(10)
+    assert.deepEqual((await installing.status()).failure, { kind: 'install', message: 'Security Halt: checksum mismatch' })
+  }
+  await installing.close()
   console.log('check-partner-antigravity: ok')
 } finally {
+  process.chdir(cwd)
   rmSync(root, { recursive: true, force: true })
 }

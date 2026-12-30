@@ -1,9 +1,7 @@
 // Project tasks a partner does: who works them, what they are told, and what stays when the partner goes.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { temporary } from '../groups/test-kit.mjs'
 import { PartnerRegistry } from './registry.js'
 import { PartnerConductor } from '../engine/conductor.js'
 import { PartnerFeed } from '../engine/feed.js'
@@ -57,7 +55,7 @@ function scriptedEngine(id) {
 }
 
 function setup(t) {
-  const dir = name => { const path = mkdtempSync(join(tmpdir(), name)); t.after(() => rmSync(path, { recursive: true, force: true })); return path }
+  const dir = name => temporary(t, name)
   const [site, notes] = [dir('site-'), dir('notes-')]
   const registry = new PartnerRegistry(dir('partners-'))
   const [dsh, codex] = [scriptedEngine('dsh'), scriptedEngine('codex')]

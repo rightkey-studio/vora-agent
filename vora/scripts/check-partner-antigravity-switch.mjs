@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { programLog, agyProgram, alive, until } from './program-stub.mjs'
+import { programLog, agyProgram, alive, until, stubPath } from './program-stub.mjs'
 import { createCheckEnvironment } from './isolated-environment.mjs'
 
 // Antigravity beside DSH on a real Web Host, against the scripted `agy`: not
@@ -32,7 +32,7 @@ async function host(root) {
   const log = programLog(join(root, 'stub.log'))
   const signedOut = join(root, 'signed-out')
   const runtime = await startPartnerHost({
-    antigravity: { env: { PATH: '', AGY_STUB_LOG: join(root, 'stub.log'), AGY_STUB_SIGNED_OUT: signedOut }, locations: [join(bin, 'agy')], appLocations: [] },
+    antigravity: { env: { PATH: '', AGY_STUB_LOG: join(root, 'stub.log'), AGY_STUB_SIGNED_OUT: signedOut }, locations: [stubPath(bin, 'agy')], appLocations: [] },
   })
   const { ctx, registry, conductor, feed, settings, engines } = runtime
   const rpc = createPartnerRpc({ registry, conductor, feed, settings, engines })
