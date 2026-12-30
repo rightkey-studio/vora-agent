@@ -68,6 +68,13 @@ DSH_RUNTIME_ROOT=$(realpath vora/runtime/node_modules/@deepseek-ai/dsh) npm run 
 
 插件检查跑在 `vora/runtime` 固定的全新官方运行时上，不用本机长期使用、可能打过补丁的运行时（[KB-276](Knowledge/development/knowledge-base.md#kb-276插件检查在-voraruntime-固定的官方-web-dsh-上跑)）。任何一项不通过就停下修复，不发版。
 
+CI 的机器没有装 `uv`，本地 AI 创作的检查在那里改用脚本自带的模拟核心；本机装了 `uv` 时跑的是真实核心，发现不了模拟核心的问题（0.1.15 因此第一次没过）。本机再用一个只有 `node` 的目录跑一次：
+
+```sh
+mkdir -p /tmp/vora-node && ln -sf "$(node -p process.execPath)" /tmp/vora-node/node
+(cd vora && PATH=/tmp/vora-node:/usr/bin:/bin node scripts/check-win-aigc.mjs)
+```
+
 ## 3. 定版本并推送 tag
 
 改 `vora/release.json` 的 `version`，`minimumVersion` 和 `onboardingVersion` 按上节保持或提高（`upstream` 只由上游同步改写）；先跑 `node vora/scripts/release-rules.mjs check` 确认；按 [changelog/README.md](../packages/changelog/README.md) 新增 `vora/packages/changelog/entries/<版本>.md`。提交、打 tag 并推送；推送是对外动作，先向用户确认，用户明确要求发版时视为已确认：
@@ -100,6 +107,8 @@ git tag v<版本> && git push origin v<版本>
 ```
 
 任务注解是 `The job was not acquired by Runner of type hosted` 时，是 GitHub 托管 runner 容量不足（2026-12-15 的 macOS arm64 排队 15 分钟后被取消），代码没问题：发布任务会跳过，直接 `gh run rerun <run-id>` 重跑整个运行，tag 不动。
+
+检查和打包任务跑在 WarpBuild 的付费机器上，平时几秒就开始。一直停在 `queued` 时，先让用户看 WarpBuild 账户的余额；2026-12-30 充值后，排队的任务自己开始了，不用重跑。
 
 上传中途失败（连接被重置之类）时直接在 Actions 页面重跑失败的任务：`stage` 复用草稿，跳过已完整上传的文件，替换残缺的；`finish` 发现缺文件或大小不符就停在草稿，不会发布。
 
