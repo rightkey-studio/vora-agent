@@ -35,7 +35,7 @@ export class VoicePort {
   }
 
   /** Who says the partner's voice messages. */
-  speaker(partnerId) { return partnerSpeaker(this.registry.capabilities(partnerId)) }
+  speaker(partnerId) { return partnerSpeaker(this.registry.capabilities(partnerId), this.registry.get(partnerId).avatar) }
 
   setSpeaker(partnerId, speaker) {
     this.registry.update(partnerId, { capabilities: capabilities => withPartnerSpeaker(capabilities, speaker) })

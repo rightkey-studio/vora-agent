@@ -3,8 +3,9 @@ import { PartnerError } from '../partners/errors.js'
 import { assertLeaves } from '../partners/abilities.js'
 import { spawn } from 'node:child_process'
 import { basename } from 'node:path'
-import { disabledApps, disabledConnectors, disabledSkills, memoryEnabled, quickModel, withApp, withConnector, withMemory, withPartnerSpeaker, withPrimaryRoute, withQuickModel, withSkill } from './capabilities.js'
+import { disabledApps, disabledConnectors, disabledSkills, memoryEnabled, partnerSpeaker, quickModel, withApp, withConnector, withMemory, withPartnerSpeaker, withPrimaryRoute, withQuickModel, withSkill } from './capabilities.js'
 import { PERMISSION_ASK, PERMISSION_MODES, permissionOf } from './permissions.js'
+import { DEFAULT_SPEAKER } from './spoken.js'
 import { listFolderFiles } from './folder-files.js'
 
 const folderBase = folder => (/[\\/]$/.test(folder) ? folder : `${folder}/`)
@@ -59,6 +60,7 @@ export class PartnerSettings {
    * @param {string[]} [choices.disabledSkills]
    * @param {string[]} [choices.disabledConnectors] - ids of the connectors it does not get.
    * @param {{ engine: string, provider: string, model: string, reasoningEffort?: string, preset?: string }} [choices.model] - with a `preset` where its engine has several ways of working.
+   * @param {string} [choices.speaker] - who says its voice messages; without it the voice that goes with its avatar.
    * @param {Record<string, 'off' | 'ask' | 'always'>} [choices.system] - how far it may go with the system abilities; asked first where nothing is said.
    */
   async create({ name, avatar, jobTitle, description, soul, projects, disabledApps: apps = [], disabledSkills: skills = [], disabledConnectors: connectors = [], model, speaker, system }) {
@@ -116,12 +118,14 @@ export class PartnerSettings {
   }
 
   // A picture over the stored limit (a photo, an image a model generated) is
-  // shrunk first, so it becomes the avatar instead of being refused.
+  // shrunk first, so it becomes the avatar instead of being refused. Nothing says
+  // which voice goes with it, so the partner keeps the one it has.
   async uploadAvatar(partnerId, image, expectedVersion) {
-    const avatars = this.registry.home(partnerId).avatars
+    const avatars = this.registry.home(partnerId).avatars, { avatar: before } = this.registry.get(partnerId)
     const avatar = avatars.save(await this.avatarImage(image))
+    const held = capabilities => { const speaker = partnerSpeaker(capabilities, before); return speaker === DEFAULT_SPEAKER ? capabilities : { ...capabilities, speaker } }
     try {
-      this.registry.update(partnerId, { avatar }, { expectedVersion })
+      this.registry.update(partnerId, { avatar, capabilities: held }, { expectedVersion })
     } catch (error) {
       avatars.prune(this.registry.get(partnerId).avatar)
       throw error

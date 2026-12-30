@@ -464,7 +464,7 @@ export class PartnerConductor {
     }
   }
 
-  speakerOf(partnerId) { return partnerSpeaker(this.registry.capabilities(partnerId)) }
+  speakerOf(partnerId) { return partnerSpeaker(this.registry.capabilities(partnerId), this.registry.get(partnerId).avatar) }
 
   // What a partner says aloud goes to the user at once, also out of a task it does while it talks: it is no step of that task.
   sendVoice(state, content) {

@@ -4,7 +4,8 @@ import { existsSync } from 'node:fs'
 import { test } from 'node:test'
 import { GALLERY } from '../../../packages/partners/core/partners/avatar-gallery.js'
 import { assertAvatarValue } from '../../../packages/partners/core/partners/avatars.js'
-import { SPEAKERS } from '../../../packages/partners/core/engine/spoken.js'
+import { FACE_VOICES } from '../../../packages/partners/core/partners/face-voices.js'
+import { SPEAKER_LOOKS, SPEAKERS } from '../../../packages/partners/core/engine/spoken.js'
 import { LANGUAGES, sampleOf, VOICES } from '../voice/speakers.mjs'
 import { GROUPS, TEMPLATES, findTemplates, fromTemplate } from './templates.mjs'
 
@@ -30,9 +31,14 @@ test('the form takes a whole partner from any template, and the name stays out o
     // In a personality 「你」 is the partner, so these lines never mean the user by it.
     assert.doesNotMatch(template.personality + template.tone, /你/, name)
     if (name.length > 1) assert.ok(!soul.includes(name), name + ' may be renamed')
-    assert.ok(!template.speaker || SPEAKERS.includes(template.speaker), name)
     assert.ok(template.greeting && template.strengths.length && template.tasks.length, name)
   }
+})
+
+test('every face has a voice, and a man or a woman one of their own sex', () => {
+  assert.deepEqual(Object.keys(FACE_VOICES).toSorted(), GALLERY.map(({ id }) => id).toSorted())
+  assert.deepEqual(Object.keys(SPEAKER_LOOKS).toSorted(), [...SPEAKERS].toSorted())
+  for (const [id, { look, speaker }] of Object.entries(FACE_VOICES)) if (/^[男女]/u.test(look)) assert.equal(SPEAKER_LOOKS[speaker][0], look[0], id)
 })
 
 test('each group has partners, and a search narrows within the group', () => {

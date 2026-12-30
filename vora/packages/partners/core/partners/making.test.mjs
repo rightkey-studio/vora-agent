@@ -13,7 +13,7 @@ const route = { engine: 'hx-scripted', provider: 'hx-source', model: 'hx-model-b
 const NOBODY = { userTask: false, todo: false }
 const USER = { userTask: true, todo: true }
 const PROJECT = { name: '新官网', reason: '是一件要做几个月的事', quotes: ['给新官网建个项目'] }
-const PARTNER = { name: '程骁', job_title: '测试工程师', duties: '回归测试和提 Bug', personality: '说话直接，先说结论', reason: '每周都要测', quotes: ['再给我建一个测试'] }
+const PARTNER = { name: '程骁', job_title: '测试工程师', duties: '回归测试和提 Bug', personality: '说话直接，先说结论', avatar: 'kai', voice: 'dylan', reason: '每周都要测', quotes: ['再给我建一个测试'] }
 
 async function setup(t, system = {}) {
   const registry = new PartnerRegistry(temporary(t)), engine = scriptedEngine({ steer: true })
@@ -64,7 +64,7 @@ test('no tool takes a folder, and always allowed the project begins without one'
 })
 
 test('a partner is made as asked for, and may do nothing by itself yet', async t => {
-  const { registry, requests, lin, site, handle, use } = await setup(t)
+  const { registry, conductor, requests, lin, site, handle, use } = await setup(t)
   await use('partner_create', { ...PARTNER, projects: ['官网'] })
   const [request] = requests.requestsOf(lin)
   assert.deepEqual([request.name, request.jobTitle, request.description, request.personality, request.projectName], ['程骁', '测试工程师', '回归测试和提 Bug', '说话直接，先说结论', '官网'])
@@ -77,7 +77,7 @@ test('a partner is made as asked for, and may do nothing by itself yet', async t
   assert.deepEqual(new Set(Object.values(partner.system)), new Set(['ask']))
   assert.equal(registry.get(lin).system.partners, 'always', 'the leave is of the one who asked')
   assert.match(registry.home(made.id).readSoul(), /你是程骁，测试工程师。[^]*先说结论/u)
-  assert.ok(partner.avatar.startsWith('gallery:') && partner.avatar !== 'gallery:mochi', 'nobody else’s face')
+  assert.deepEqual([partner.avatar, conductor.speakerOf(made.id)], ['gallery:kai', 'dylan'], 'the looks and the voice the model chose')
 })
 
 test('what the user left out of a partner stays plain; a name twice, or a project it is not in, is refused', async t => {
@@ -85,7 +85,8 @@ test('what the user left out of a partner stays plain; a name twice, or a projec
   await use('partner_create', { ...PARTNER, personality: undefined })
   assert.equal(registry.home(registry.list().find(partner => partner.name === '程骁').id).readSoul(), DEFAULT_SOUL)
   await assert.rejects(async () => use('partner_create', PARTNER), { code: 'duplicate-name' })
-  await assert.rejects(async () => use('partner_create', { ...PARTNER, name: '阿冲', projects: ['商城'] }), { code: 'no-project' })
+  await assert.rejects(async () => use('partner_create', { ...PARTNER, name: '阿冲', avatar: 'pip', projects: ['商城'] }), { code: 'no-project' })
+  await assert.rejects(async () => use('partner_create', { ...PARTNER, name: '阿冲' }), error => error.code === 'avatar-taken' && /theo（男/u.test(error.message) && !/kai（/u.test(error.message), 'nobody else’s face')
   assert.equal(registry.list().length, 3)
 })
 
@@ -122,7 +123,7 @@ test('a yes carries what the user asked for on to the next one; a no does not', 
   await use('partner_create', PARTNER)
   const yes = await answered('once')
   assert.match(yes.text, /「程骁」已经建好。[^]*还有没做完的，现在接着做/u)
-  assert.equal((await use('partner_create', { ...PARTNER, name: '周礼' }, yes.inputs[0].grants)).waiting, true)
+  assert.equal((await use('partner_create', { ...PARTNER, name: '周礼', avatar: 'theo', voice: 'ryan' }, yes.inputs[0].grants)).waiting, true)
   const no = await answered('refuse')
   await assert.rejects(async () => use('project_create', PROJECT, no.inputs[0].grants), { code: 'user-only' })
 })

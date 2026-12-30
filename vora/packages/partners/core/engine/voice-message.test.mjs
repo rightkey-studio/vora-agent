@@ -6,7 +6,7 @@ import { scriptedEngine } from '../../../../scripts/partner-scripted-engine.mjs'
 import { settled, temporary } from '../groups/test-kit.mjs'
 import { buildTimeline } from '../../ui/timeline.js'
 import { PartnerRegistry } from '../partners/registry.js'
-import { DEFAULT_SPEAKER, spokenWords } from './spoken.js'
+import { DEFAULT_SPEAKER, SPEAKERS, spokenWords } from './spoken.js'
 import { partnerLanguage, partnerSpeaker, withPartnerLanguage, withPartnerSpeaker, withQuickModel } from './capabilities.js'
 import { PartnerConductor } from './conductor.js'
 import { PartnerFeed } from './feed.js'
@@ -57,6 +57,8 @@ test('what cannot be read out is refused with what to do instead', () => {
 test('the message is said by the voice chosen for the partner, and one that is gone is not replaced', async t => {
   const { registry, id, say, voice, main, rows } = await setup(t)
   assert.equal(partnerSpeaker(registry.capabilities(id)), DEFAULT_SPEAKER)
+  assert.deepEqual(['gallery:kai', 'gallery:clara', 'gallery:long-gone', 'upload:x.png', ''].map(avatar => SPEAKERS.includes(partnerSpeaker({}, avatar))), Array(5).fill(true))
+  assert.deepEqual([partnerSpeaker({}, 'gallery:kai'), partnerSpeaker({ speaker: 'serena' }, 'gallery:kai')], ['dylan', 'serena'], 'the avatar’s voice, until one is chosen')
   assert.throws(() => withPartnerSpeaker({}, 'nobody'), { code: 'invalid-speaker' })
   registry.update(id, { capabilities: capabilities => withPartnerSpeaker(capabilities, 'ryan') })
   await say('发条语音给我')

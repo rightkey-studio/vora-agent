@@ -4,7 +4,9 @@ import { PartnerError } from '../partners/errors.js'
 
 /** The built-in voices, by the model's own names for them. */
 export const SPEAKERS = Object.freeze(['serena', 'vivian', 'ryan', 'dylan'])
-/** Who speaks for a partner nobody chose a voice for. */
+/** What each voice is like, in words for a model that chooses one. */
+export const SPEAKER_LOOKS = Object.freeze({ serena: '女声，温柔舒缓', vivian: '女声，清亮干练', ryan: '男声，低沉沉稳', dylan: '男声，年轻清亮，带北京口音' })
+/** Who speaks for a partner whose voice nobody chose and whose looks say nothing. */
 export const DEFAULT_SPEAKER = 'serena'
 
 export function assertSpeaker(speaker) {

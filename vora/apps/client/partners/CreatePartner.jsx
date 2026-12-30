@@ -1,9 +1,13 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Button, Dialog, Input, Keys, Textarea, useToast } from '../../../packages/ui/index.jsx'
 import { SettingAlert, SettingRow } from '../../../packages/ui/settings.jsx'
 import { reason } from '../../../packages/ui/saving.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { GALLERY } from '../../../packages/partners/ui/avatars.js'
+import { faceSpeaker } from '../../../packages/partners/core/partners/face-voices.js'
+import { speech } from '../voice/model.mjs'
+import { VOICES } from '../voice/speakers.mjs'
+import { MessageVoices } from '../voice/VoicePicker.jsx'
 import { workModes } from '../models/work-modes.mjs'
 import { ModelLine } from './ModelLine.jsx'
 import { Templates, submitKeys } from './Templates.jsx'
@@ -12,11 +16,11 @@ import { DUTIES, DUTIES_HINT, DUTIES_MAX, JOB, JOB_HINT, JOB_MAX, SOUL_HINT, Cap
 
 const randomFace = () => 'gallery:' + GALLERY[Math.floor(Math.random() * GALLERY.length)].id
 
-const PAGES = { capabilities: '能力', soul: '性格与说话习惯' }
+const PAGES = { capabilities: '能力', soul: '性格与说话习惯', voice: '音色' }
 
 /**
  * A new partner: only its name is required. Everything it could be given starts switched on, what the system lets it do is asked about first, and the model is the one
- * new tasks take. A template fills in who it is and leaves the rest of the form alone.
+ * new tasks take. A template fills in who it is and leaves the rest of the form alone. The voice goes with the avatar until the user chooses one.
  * @param {object} props `onCreated` gets the partner before the dialog closes; `projectId` is a project it starts with.
  */
 export function CreatePartner({ lang, call, projectId, onClose, onCreated }) {
@@ -27,6 +31,9 @@ export function CreatePartner({ lang, call, projectId, onClose, onCreated }) {
   const [nameError, setNameError] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // Nothing of a voice is offered where none can be made.
+  const { model: voices } = speech.use(), speaker = form.speaker ?? faceSpeaker(form.avatar)
+  useEffect(() => { speech.read().catch(() => {}) }, [])
   const change = patch => setForm(old => ({ ...old, ...patch }))
   const projects = useProjects(call)
   const models = useRead(() => call('partners/model', {}))
@@ -84,6 +91,7 @@ export function CreatePartner({ lang, call, projectId, onClose, onCreated }) {
     {page === 'capabilities' ? <Capabilities {...{ apps, skills, connectors }} system={form.system} onChange={(kind, names, enabled) => setForm(old => kind === 'system' ? { ...old, system: { ...old.system, ...Object.fromEntries(names.map(id => [id, enabled])) } } : ({ ...old,
       off: { ...old.off, [kind]: enabled ? old.off[kind].filter(id => !names.includes(id)) : [...new Set([...old.off[kind], ...names])] } }))} />
       : page === 'soul' ? <Textarea className="partner-soul" aria-label={PAGES.soul} placeholder={SOUL_HINT} autoFocus value={form.soul} onChange={event => change({ soul: event.target.value })} />
+      : page === 'voice' ? <MessageVoices {...{ lang, speaker }} onChoose={id => change({ speaker: id })} />
       : <div className="partner-form" onKeyDown={event => {
         if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing) { event.preventDefault(); void submit() }
       }}>
@@ -95,6 +103,7 @@ export function CreatePartner({ lang, call, projectId, onClose, onCreated }) {
         <label className="project-field"><span>{DUTIES}</span><Textarea placeholder={DUTIES_HINT} maxLength={DUTIES_MAX} value={form.description} onChange={event => change({ description: event.target.value })} /></label>
         <div className="partner-choices">
           <SettingRow label="性格"><Button variant="ghost" className="partner-value" onClick={() => setPage('soul')}>{form.soul.trim() ? '已填写' : '未填写'}<Icon name="chevronRight" size={14} /></Button></SettingRow>
+          {voices?.phase !== 'unsupported' && <SettingRow label={PAGES.voice}><Button variant="ghost" className="partner-value" onClick={() => setPage('voice')}>{VOICES.find(row => row.id === speaker).name[lang]}<Icon name="chevronRight" size={14} /></Button></SettingRow>}
           <SettingRow label="项目"><LinkChips addLabel="关联项目" removeLabel="移除" create={newProject(link)} onAdd={link}
             items={(projects.value ?? []).filter(row => form.projects.includes(row.id)).map(chip)} options={(projects.value ?? []).filter(row => !form.projects.includes(row.id)).map(chip)}
             onRemove={id => setForm(old => ({ ...old, projects: old.projects.filter(row => row !== id) }))} /></SettingRow>

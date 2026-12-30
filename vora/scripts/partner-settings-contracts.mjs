@@ -1,3 +1,4 @@
+import { partnerSpeaker } from '../packages/partners/core/engine/capabilities.js'
 import { partnerTools } from '../packages/partners/core/engine/tools.js'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
@@ -79,7 +80,12 @@ export async function checkSettingsContracts() {
     }
     await assert.rejects(rpc('partners/avatar/upload', { partnerId: id, expectedVersion: profile.version, mediaType: 'image/gif', data: PNG }), /PNG、JPEG 与 WebP/)
     await assert.rejects(rpc('partners/avatar/upload', { partnerId: id, expectedVersion: profile.version, mediaType: 'image/png', data: '@@' }), /base64/)
+    // The voice goes with a gallery face; an upload does not say whose it is, so it keeps the voice there was.
+    const speaks = () => partnerSpeaker(registry.capabilities(id), registry.get(id).avatar)
+    profile = await rpc('partners/profile/update', { partnerId: id, expectedVersion: profile.version, avatar: 'gallery:theo' })
+    assert.equal(speaks(), 'ryan')
     profile = await rpc('partners/avatar/upload', { partnerId: id, expectedVersion: profile.version, mediaType: 'image/png', data: PNG })
+    assert.equal(speaks(), 'ryan')
     const firstUpload = profile.avatar.slice('upload:'.length)
     assert.deepEqual(fs.readdirSync(join(home, 'avatars')), [firstUpload], 'the upload is kept in the partner home')
     assert.equal((await rpc('partners/avatar', { partnerId: id })).data, PNG)

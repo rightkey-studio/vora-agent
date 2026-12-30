@@ -6,11 +6,14 @@
 // No tool names a folder: a partner reads and writes in the folders of its projects, so only the user opens one to it, on
 // the card or in the project's settings. A new partner begins like any other, asking first for every ability.
 import { REASON_MAX } from '../system/limits.js'
+import { withPartnerSpeaker } from '../engine/capabilities.js'
+import { SPEAKER_LOOKS, SPEAKERS } from '../engine/spoken.js'
 import { quoteReference } from '../engine/suggestion.js'
 import { tool } from '../engine/tool.js'
 import { alike, named, saidOf } from '../system/matter.js'
 import { GALLERY } from './avatar-gallery.js'
 import { PartnerError } from './errors.js'
+import { FACE_VOICES } from './face-voices.js'
 import { validatePartnerName } from './names.js'
 import { DESCRIPTION_MAX_LENGTH, JOB_TITLE_MAX_LENGTH, PROJECT_NAME_MAX_LENGTH } from './registry.js'
 
@@ -20,6 +23,9 @@ const SAID_LENGTH = 300
 const FIRST_MAX = 200
 const cut = (text, max) => [...text.trim()].slice(0, max).join('')
 const line = text => text.replace(/\s+/g, ' ')
+// How a new partner may look and sound, for the model that chooses.
+const FACES = GALLERY.map(({ id }) => `${id}（${FACE_VOICES[id].look}）`).join('、')
+const VOICES = SPEAKERS.map(id => `${id}（${SPEAKER_LOOKS[id]}）`).join('、')
 const QUOTES = { type: 'array', items: { type: 'string' }, description: '用户说到这件事的原话，每句照抄开头十几个字就行' }
 const REASON = { type: 'string', description: '为什么要新建，一句话，给用户看' }
 const waitingNote = what => `还没有建：要用户先点「允许」，请求卡片已经放在这段对话里。现在用一句话告诉用户你想新建什么${what}、为什么，等 TA 点「允许」，然后结束这一轮。有了结果你会收到。`
@@ -123,17 +129,21 @@ export class PartnerMaking extends Making {
   // The projects it is to work in: those the one who asks works in still.
   places({ partnerId, projectIds }) { return this.registry.partnerProjects(partnerId).filter(project => projectIds.includes(project.id)) }
 
+  freeFaces() {
+    const taken = new Set(this.registry.list({ includeHidden: true }).map(partner => partner.avatar))
+    return GALLERY.filter(face => !taken.has(`gallery:${face.id}`))
+  }
+
   shown(request) {
     const { name, reason, jobTitle, description, personality, first } = request
     return { name, reason, jobTitle, description, personality, first, projectName: this.places(request).map(project => project.name).join('、') }
   }
 
   grant(request) {
-    const { name, jobTitle, description, personality, reason, said, first, partnerId } = request
-    const taken = new Set(this.registry.list({ includeHidden: true }).map(partner => partner.avatar))
-    const free = GALLERY.filter(face => !taken.has(`gallery:${face.id}`)), faces = free.length ? free : GALLERY
+    const { name, jobTitle, description, personality, reason, said, first, partnerId, face, speaker } = request
+    const free = this.freeFaces(), faces = free.length ? free : GALLERY
     const { id } = this.conductor.settings.make({
-      name, jobTitle, description, avatar: `gallery:${faces[Math.floor(Math.random() * faces.length)].id}`, projects: this.places(request).map(project => project.id),
+      name, jobTitle, description, avatar: `gallery:${face ?? faces[Math.floor(Math.random() * faces.length)].id}`, ...(speaker && { capabilities: withPartnerSpeaker({}, speaker) }), projects: this.places(request).map(project => project.id),
       origin: { by: { id: partnerId, name: this.registry.get(partnerId).name }, reason, said: said.map(row => cut(row.text, SAID_LENGTH)), first },
       ...(personality && { soul: `你是${name}${jobTitle && `，${jobTitle}`}。\n\n性格：${personality}\n` }),
     })
@@ -156,24 +166,28 @@ export class PartnerMaking extends Making {
       job_title: { type: 'string', description: `岗位，比如「测试工程师」，不超过 ${JOB_TITLE_MAX_LENGTH} 个字` },
       duties: { type: 'string', description: `负责什么，不超过 ${DESCRIPTION_MAX_LENGTH} 个字` },
       personality: { type: 'string', description: '性格和说话习惯，两三句' },
+      avatar: { type: 'string', enum: GALLERY.map(face => face.id), description: `头像。用户说了长相、性别或动物就照着选，没说就按名字、岗位和性格选最像 TA 的，不要总选同一个：${FACES}` },
+      voice: { type: 'string', enum: [...SPEAKERS], description: `发语音消息的音色。性别必须和头像一致：男性头像用男声，女性头像用女声；动物头像按名字和性格选：${VOICES}` },
       reason: REASON,
       first_task: { type: 'string', description: '建好以后 TA 先做什么，一句话，TA 第一次见用户时会提起。用户说过，或已经和用户商量好才写' },
       ...(places.length && { projects: { type: 'array', items: { type: 'string' }, description: `TA 要在哪些项目里做事，写项目名。只能选你关联的：${named(places)}。TA 会看到里面的文件，用户没提就留空` } }),
       quotes: QUOTES,
-    }, ['name', 'job_title', 'duties', 'reason'], (args, call) => this.use(state, args, call))]
+    }, ['name', 'job_title', 'duties', 'avatar', 'voice', 'reason'], (args, call) => this.use(state, args, call))]
   }
 
-  use(state, { name: wanted, job_title: job, duties, personality = '', reason, first_task: first = '', projects = [], quotes = [] }, call) {
+  use(state, { name: wanted, job_title: job, duties, personality = '', avatar: face, voice: speaker, reason, first_task: first = '', projects = [], quotes = [] }, call) {
     if (!this.requests.mayMake(state, 'partners', cut(line(wanted), PROJECT_NAME_MAX_LENGTH), call)) return { created: false, refused: true, note: '用户刚刚没有同意新建伙伴。用户没有再说话之前不要再提。' }
     const { displayName: name, nameKey } = validatePartnerName(wanted)
     this.registry.assertNameFree(nameKey)
+    const free = this.freeFaces()
+    if (free.length && !free.some(row => row.id === face)) throw new PartnerError('avatar-taken', `这个头像已经有伙伴在用。还能选：${free.map(({ id }) => `${id}（${FACE_VOICES[id].look}）`).join('、')}。换头像时音色也要跟着对上`)
     const places = this.registry.partnerProjects(state.partnerId)
     const projectIds = projects.map(row => {
       const place = places.find(project => alike(project.name) === alike(row))
       if (!place) throw new PartnerError('no-project', `你没有关联叫「${row}」的项目${places.length ? `。你关联的有：${named(places)}` : ''}`)
       return place.id
     })
-    return this.want(state, { name, reason, quotes, jobTitle: cut(line(job), JOB_TITLE_MAX_LENGTH), description: cut(duties, DESCRIPTION_MAX_LENGTH), personality: cut(personality, PERSONALITY_MAX), first: cut(line(first), FIRST_MAX), projectIds: [...new Set(projectIds)] })
+    return this.want(state, { name, reason, quotes, jobTitle: cut(line(job), JOB_TITLE_MAX_LENGTH), description: cut(duties, DESCRIPTION_MAX_LENGTH), personality: cut(personality, PERSONALITY_MAX), first: cut(line(first), FIRST_MAX), face, speaker, projectIds: [...new Set(projectIds)] })
   }
 }
 

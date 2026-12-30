@@ -6,8 +6,10 @@ import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import { GALLERY } from '../packages/partners/core/partners/avatar-gallery.js'
+import { faceSpeaker } from '../packages/partners/core/partners/face-voices.js'
 import { DEFAULT_SOUL } from '../packages/partners/core/partners/home.js'
 import { TEMPLATES, fromTemplate } from '../apps/client/partners/templates.mjs'
+import { VOICES } from '../apps/client/voice/speakers.mjs'
 import { createCheckEnvironment } from './isolated-environment.mjs'
 import { PNG, settingsRuntime, settle, until } from './partner-settings-fixture.mjs'
 
@@ -187,6 +189,24 @@ export async function checkSettingsClient() {
     assert.equal($('[aria-label="性格与说话习惯"]').value, chosen.soul)
     await key(document.activeElement, 'Escape')
     await until(() => value('性格'), 'back at the form')
+    // The voice goes with the avatar until one is chosen; then another template leaves it.
+    const voiceOf = avatar => VOICES.find(row => row.id === faceSpeaker(avatar)).name.zh
+    assert.equal(value('音色').textContent, voiceOf(chosen.avatar))
+    const useTemplate = async id => {
+      await click(button('模板'))
+      await until(() => $('.partner-templates'), 'the templates')
+      await click($(`.partner-templates [data-template="${id}"]`))
+      await click($('.partner-templates .partner-submit'))
+      await until(() => !$('.partner-templates'), 'the form filled in')
+    }
+    await useTemplate('theo')
+    assert.equal(value('音色').textContent, '低沉男声')
+    await click(value('音色'))
+    await click($('[aria-label="使用 清亮女声"]'))
+    await key(document.activeElement, 'Escape')
+    await until(() => value('音色'), 'back at the form')
+    await useTemplate(chosen.avatar.slice('gallery:'.length))
+    assert.equal(value('音色').textContent, '清亮女声', 'the user’s own choice stays')
     // A held name is refused on the name, and what was filled in stays.
     await type(input('岗位职责'), 'hx-新建时写的职责')
     for (const name of [' vora', 'ＶＯＲＡ']) {
@@ -238,6 +258,7 @@ export async function checkSettingsClient() {
     await act(async () => $('.partner-name').dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true })))
     await until(() => $('.page[data-partner]') && !$('.partner-create'), 'the new partner on the page')
     const partner = registry.list().find(row => row.name === 'hx-test-界面')
+    assert.equal(registry.capabilities(partner.id).speaker, 'vivian')
     const home = registry.home(partner.id).root
     assert.equal($('.page').dataset.partner, partner.id)
     assert.match(partner.avatar, /^gallery:[a-z-]+$/, 'a face is chosen for it')
