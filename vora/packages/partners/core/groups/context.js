@@ -32,9 +32,7 @@ export function markedMessage(message, reader) {
   const { author } = message
   const from = author.kind === 'user' ? 'from="user"' : author.id === reader ? 'from="you"' : `from="partner" name="${attribute(author.name)}"`
   const files = (message.content.files ?? []).filter(file => file.path).map(file => `\n文件位置：${file.path}`).join('')
-  const { asks } = message.content
-  const options = asks?.options.length ? `\n给用户的选项：${asks.options.join(' / ')}` : ''
-  return `<message ${from} at="${stamp(message.createdAt)}">\n${quoteReference(messageText(message.content) + files + options)}\n</message>`
+  return `<message ${from} at="${stamp(message.createdAt)}">\n${quoteReference(messageText(message.content) + files)}\n</message>`
 }
 
 /**
@@ -60,9 +58,6 @@ ${said.map(words => quoteReference(words)).join('\n---\n')}
 </user-brief>` : ''}
 </group-goal>`
 }
-
-/** How far the group is with it. */
-export const progressText = ({ done, total }) => total ? `这件事现在分成 ${total} 件，做完了 ${done} 件。` : ''
 
 /** @returns {import('./interface.js').SourcedInput} */
 export function sourcedInput(message) {

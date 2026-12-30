@@ -507,13 +507,12 @@ export class PartnerRegistry {
 
   // Empties a session for good: its messages, what waits and the engine's context. One row stays in their place, so
   // positions go on from the last one: feedback and what clients hold name a message by its position (clearedSeq).
-  // What the partner had put before the user there, something it asked for or a plan to start, goes with the talk it came from.
+  // What the partner had asked the user for there goes with the talk it came from.
   clearSession(sessionId, { route }) {
     this.db.transaction(() => {
       const { seq } = this.appendMessage(sessionId, { role: 'notice', source: 'host', content: { kind: CLEARED } })
       this.db.run('DELETE FROM messages WHERE session_id = ? AND seq < ?', sessionId, seq)
       this.db.run("UPDATE system_requests SET state = 'void', updated_at = ? WHERE session_id = ? AND state = 'open'", this.now(), sessionId)
-      this.db.run("UPDATE board_plans SET state = 'dismissed', updated_at = ? WHERE session_id = ? AND state = 'open'", this.now(), sessionId)
       this.releaseEngineHandle(sessionId)
       this.setRoute(sessionId, route)
       this.db.run("UPDATE sessions SET queue_json = '[]', queue_paused = 0 WHERE id = ?", sessionId)

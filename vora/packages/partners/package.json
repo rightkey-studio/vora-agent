@@ -45,20 +45,6 @@
             "description": "什么时候记下来，怎么查以前的事"
           },
           {
-            "key": "taskBoard",
-            "label": "任务看板",
-            "type": "textarea",
-            "default": "",
-            "emptyUsesDefault": true,
-            "contextRule": "taskBoard",
-            "contextSlot": "partner.tasks",
-            "contextType": "rule",
-            "maxLength": 3000,
-            "rows": 4,
-            "group": "所有伙伴",
-            "description": "什么事要记到任务看板，怎么和你对计划"
-          },
-          {
             "key": "agentRules",
             "label": "做事方法",
             "type": "textarea",

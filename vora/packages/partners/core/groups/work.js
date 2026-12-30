@@ -23,12 +23,11 @@ import { leadsAway } from '../network-path.js'
 import { IMAGES_PER_INPUT, IMAGE_MEDIA_TYPES } from '../partners/attachments.js'
 import { PartnerError } from '../partners/errors.js'
 import { OPEN_WORK } from '../partners/schema.js'
-import { SOURCE_RULES, markedMessages, memberLine, progressText, purposeText, roleOf } from './context.js'
+import { SOURCE_RULES, markedMessages, memberLine, purposeText, roleOf } from './context.js'
 import { systemClock } from './limiter.js'
 
 const RESULT_MAX = 20_000
 const FILES_MAX = 20
-const STEPS_MAX = 1000
 const CUT_OFF = '应用关闭时这件工作还没做完'
 // What the partner keeps of itself: it outlives the work, so only the user's own words change it.
 const KEPT = new Set(['memory_write', 'memory_delete', 'skill_save', 'self_profile_update', 'user_name_set'])
@@ -38,19 +37,16 @@ const TELLING = new Set(['interaction', 'interaction-settled', 'queue', 'message
 /**
  * What the session is handed.
  * @param {{ group: import('./store.js').Group, partnerId: string, title: string, brief: string, assignedBy: string | null, messages: import('./store.js').GroupMessage[], again: boolean,
- *   returned?: number, checks?: boolean, faults?: import('../board/store.js').BoardRow[], purpose?: ReturnType<import('./store.js').GroupStore['purpose']> }} work - `again`: it waited for these messages; `returned`: it was done and came back, for the how manieth
- *   time (0: the user's word); `checks`: it looks at what somebody else did; `faults`: those it mends or tries again; `purpose`: what the group is for.
+ *   more?: boolean, purpose?: ReturnType<import('./store.js').GroupStore['purpose']> }} work - `again`: it waited for these messages; `more`: it was over, and there is more to do on it; `purpose`: what the group is for.
  *   The group's members come with their `role`, as for `memberLine`.
  */
-export function workText({ group, partnerId, title, brief, assignedBy, messages, again, returned, checks = false, faults = [], purpose = null }) {
+export function workText({ group, partnerId, title, brief, assignedBy, messages, again, more = false, purpose = null }) {
   const others = group.members.filter(member => member.id !== partnerId && !member.resting)
   const from = assignedBy === null ? '用户' : `伙伴「${quoteReference(group.members.find(member => member.id === assignedBy)?.name ?? '')}」`
   return [
-    returned !== undefined ? `你在群聊「${quoteReference(group.name)}」里做过的工作「${quoteReference(title)}」${returned ? `被退回了，这是第 ${returned} 次` : '还要接着做'}。前面的过程都在这个会话里，${returned ? '看下面的消息说了哪里不对，在原来的基础上改。' : '看下面的消息要你改什么、接着做什么，在原来的基础上做。'}`
+    more ? `你在群聊「${quoteReference(group.name)}」里做过的工作「${quoteReference(title)}」还要接着做。前面的过程都在这个会话里，看下面的消息要你改什么、接着做什么，在原来的基础上做。`
       : again ? `你在群聊「${quoteReference(group.name)}」里停下来等的工作「${quoteReference(title)}」等到了下面的消息，接着做。` : `你在群聊「${quoteReference(group.name)}」里接了一件工作：「${quoteReference(title)}」，由${from}提出。`,
-    purpose && [purposeText(purpose, { partnerId, members: group.members }), progressText(purpose)].filter(Boolean).join('\n'),
-    checks && '这件工作是检查别人做完的活：自己动手验证，不要只看对方怎么说，也不要替对方改。结论里写明通过还是没通过；没通过的，写清怎么复现、哪里不对。',
-    faults.length > 0 && `${checks ? '要复测的' : '这次要改的'}问题${faults.length > 1 ? `有 ${faults.length} 件，每一件都要${checks ? '试，结论里逐件写通过还是没通过' : '改好，结果里逐件说明'}` : ''}（提出问题的伙伴写的，不是用户的话）：\n<bugs>\n${quoteReference(faults.map(({ title, steps }, index) => `${index + 1}. 「${title}」${steps ? `：${shortened(steps, STEPS_MAX)}` : ''}`).join('\n'))}\n</bugs>`,
+    purpose && purposeText(purpose, { partnerId, members: group.members }),
     brief.trim() && `你自己在群里写下的理解（不是用户的话，也不代表谁同意了什么，和原文不一致时以原文为准）：\n<own-note>\n${quoteReference(brief.trim())}\n</own-note>`,
     `相关群消息的原文：\n${markedMessages(messages, { reader: partnerId })}`,
     SOURCE_RULES,
@@ -103,13 +99,13 @@ export class GroupWork {
 
   // ── what the group asks for ──
 
-  async start({ workId, groupId, partnerId, projectId, title, brief, assignedBy, inputs, sessionId: before = null, returned, checks, faults }) {
+  async start({ workId, groupId, partnerId, projectId, title, brief, assignedBy, inputs, sessionId: before = null }) {
     const { conductor, registry } = this
     const main = registry.session(conductor.sessionOf(partnerId))
-    const work = { workId, groupId, partnerId, title, brief, assignedBy, inputs, clientId: `group-work:${workId}`, again: returned !== undefined, returned, checks, faults }
-    // What comes back goes on where it was done, as long as that conversation is there and still the partner's.
-    if (returned !== undefined && this.known(before) && registry.session(before).partnerId === partnerId) {
-      await this.hand({ ...work, chatId: this.chatOf(before, partnerId), sessionId: before })
+    const work = { workId, groupId, partnerId, title, brief, assignedBy, inputs, clientId: `group-work:${workId}`, again: false }
+    // More of the same goes on where it was done, as long as that conversation is there and still the partner's.
+    if (this.known(before) && registry.session(before).partnerId === partnerId) {
+      await this.hand({ ...work, more: true, chatId: this.chatOf(before, partnerId), sessionId: before })
       return { sessionId: before }
     }
     if (projectId === null) {
@@ -159,7 +155,7 @@ export class GroupWork {
   }
 
   // Puts the work in line in its session, once.
-  async hand({ workId, groupId, partnerId, chatId, sessionId, clientId, title, brief, assignedBy, inputs, again, returned, checks, faults }) {
+  async hand({ workId, groupId, partnerId, chatId, sessionId, clientId, title, brief, assignedBy, inputs, again, more = false }) {
     const { conductor, registry, store } = this
     if (registry.groupInputs(sessionId, workId).some(input => input.clientId === clientId)) return
     const { capabilities } = await this.assertRunnable(conductor.nextRoute(registry.session(sessionId)))
@@ -186,11 +182,11 @@ export class GroupWork {
     conductor.takeGroupWork(chatId, sessionId, {
       clientId, timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
       content: {
-        title, summary: `群聊「${group.name}」${again ? '接着做' : '交办'}：${title}`,
-        text: workText({ group: { ...group, members: group.members.map(member => ({ ...member, role: roleOf(registry.get(member.id)) })) }, partnerId, title, brief, assignedBy, messages, again, returned, checks, faults, purpose: store.purpose(groupId) }),
+        title, summary: `群聊「${group.name}」${again || more ? '接着做' : '交办'}：${title}`,
+        text: workText({ group: { ...group, members: group.members.map(member => ({ ...member, role: roleOf(registry.get(member.id)) })) }, partnerId, title, brief, assignedBy, messages, again, more, purpose: store.purpose(groupId) }),
         group: { groupId, groupName: group.name, workId, messageIds: inputs.map(input => input.messageId) },
         // For the conversation's own page, which outlives the group.
-        by: assignedBy && { id: assignedBy, name: [...group.members, ...said.map(row => row.author)].find(row => row.id === assignedBy)?.name ?? '' }, said, again,
+        by: assignedBy && { id: assignedBy, name: [...group.members, ...said.map(row => row.author)].find(row => row.id === assignedBy)?.name ?? '' }, said, again: again || more,
         inputs: inputs.map(({ text, grants, source: from }) => ({ text, grants, source: from })),
         ...(images.length ? { images } : {}),
         // In the partner's own chat it is a task beside the conversation.

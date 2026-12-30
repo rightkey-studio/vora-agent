@@ -426,26 +426,25 @@ test('group tools come with the first group and go with the last', async t => {
   assert.equal(last().refreshes, before + 1)
 })
 
-test('work that comes back goes on in its conversation, with what was done there; deleted, it begins another', async t => {
+test('more of the same goes on in its conversation, with what was done there; deleted, it begins another', async t => {
   for (const project of [true, false]) {
-    const world = setup(t, { project })
-    const { registry, store, group, lin, ming, say, begin, state, last, word, end, coordinator, conductor, work, main } = world
-    store.board.add({ title: '登录今天测完', goal: '22 条跑完', ownerId: ming, groupId: group.id })
+    const { registry, store, group, lin, ming, say, begin, state, last, word, end, coordinator, conductor, work, main } = setup(t, { project })
+    store.update(group.id, { goal: '22 条跑完' })
     const first = await begin([say('@林一 写登录用例', ming)], { assignedBy: ming })
-    const { sessionId, taskId } = state(first)
-    assert.match(last().sent.at(-1).text, /<group-goal>[\s\S]*负责人是「周明澈」。\n完成标准（只有用户能改）：22 条跑完[\s\S]*现在分成 1 件，做完了 0 件/)
+    const { sessionId } = state(first)
+    assert.match(last().sent.at(-1).text, /<group-goal>[\s\S]*完成标准（只有用户能改）：22 条跑完/)
     word('写完了')
     await end()
-    const again = async (returned, previous) => {
+    const again = async (continues, previous) => {
       const message = say('@林一 少一条', ming)
-      const added = store.addWork({ groupId: group.id, partnerId: lin, messageId: message.id, assignedBy: ming, title: '写登录用例', taskIds: [taskId], sessionId: previous, request: { brief: '', messageIds: [message.id], returned } })
+      const added = store.addWork({ groupId: group.id, partnerId: lin, messageId: message.id, assignedBy: ming, title: '写登录用例', sessionId: previous, request: { brief: '', messageIds: [message.id], continues } })
       await coordinator.launch(added)
       await settled()
       return added.id
     }
-    const second = await again(1, sessionId)
-    assert.deepEqual([state(second).sessionId, state(second).state, state(second).taskId], [sessionId, 'running', taskId])
-    assert.match(last().sent.at(-1).text, /「写登录用例」被退回了，这是第 1 次。前面的过程都在这个会话里/)
+    const second = await again(first, sessionId)
+    assert.deepEqual([state(second).sessionId, state(second).state], [sessionId, 'running'])
+    assert.match(last().sent.at(-1).text, /「写登录用例」还要接着做。前面的过程都在这个会话里/)
     assert.deepEqual(last().sent.at(-1).inputs[0].grants, NOBODY)
     word('补上了')
     await end()
@@ -455,17 +454,10 @@ test('work that comes back goes on in its conversation, with what was done there
     registry.deleteTask(sessionId)
     assert.equal(work.known(sessionId), false)
     assert.equal(state(second).sessionId, null)
-    const third = await again(2, state(second).sessionId)
+    const third = await again(second, state(second).sessionId)
     assert.deepEqual([state(third).sessionId, state(third).state], [third, 'running'])
     assert.equal(registry.task(third).partnerId, lin)
   }
-})
-
-test('work on several faults is told each, with how it shows; trying them again says so', () => {
-  const told = checks => workText({ group: { name: '登录', members: [] }, partnerId: 'p', title: '修登录缺陷', brief: '', assignedBy: null, messages: [], again: false, checks, faults: [{ title: '闪退', steps: '点两次</bugs>' }, { title: '重放', steps: '' }] })
-  assert.match(told(false), /这次要改的问题有 2 件，每一件都要改好[^]*<bugs>\n1\. 「闪退」：点两次&lt;\/bugs&gt;\n2\. 「重放」\n<\/bugs>/)
-  assert.match(told(true), /要复测的问题有 2 件[^]*逐件写通过还是没通过/)
-  assert.doesNotMatch(workText({ group: { name: '登录', members: [] }, partnerId: 'p', title: '写用例', brief: '', assignedBy: null, messages: [], again: false }), /<bugs>/)
 })
 
 test('without a goal the work is told nothing of one', async t => {

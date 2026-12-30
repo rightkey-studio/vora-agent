@@ -147,8 +147,8 @@ test('a partner asks to open a group, the user says yes, and the group goes to w
     judge: async () => { throw new Error('nobody is judged here') },
     speak: async (name, { text }, use) => {
       if (text.includes('做完了。结果')) return '写完了 22 条 @林一'
-      if (name === '林一') { if (text.includes('<to-review>')) { await use('review_work', { work: 1, passed: true, problem: '' }); return '用例没问题' } await use('stay_silent', { reason: '在等' }); return '' }
-      await use('start_work', { title: '写登录用例', brief: '', checks: 0 })
+      if (name === '林一') { await use('stay_silent', { reason: '在等' }); return '' }
+      await use('start_work', { title: '写登录用例', brief: '' })
       return '我来写'
     },
   }
@@ -175,13 +175,14 @@ test('a partner asks to open a group, the user says yes, and the group goes to w
   const groupId = made.id
   assert.deepEqual((await rpc('partners/chat', { chatId: lin })).requests, [])
   const talk = await follow(rpc, groupId)
-  assert.deepEqual([talk.snapshot.group.openedBy, talk.snapshot.group.goal.text], [lin, '22 条跑完'])
-  assert.equal((await rpc('groups/list', {})).groups.find(row => row.id === groupId).goal.taskId, talk.snapshot.group.goal.taskId)
+  assert.deepEqual([talk.snapshot.group.openedBy, talk.snapshot.group.leadId, talk.snapshot.group.goal], [lin, lin, '22 条跑完'])
+  assert.equal((await rpc('groups/list', {})).groups.find(row => row.id === groupId).goal, '22 条跑完')
+  assert.equal((await rpc('groups/update', { groupId, goal: '28 条跑完' })).goal, '28 条跑完')
   const writer = () => workers().find(handle => handle.spec.partnerId === ming)
   await until(writer, 'the work')
   writer().emit({ type: 'message', role: 'assistant', clientId: 'r', content: { text: '22 条' } })
   writer().finish()
-  await until(() => partners.groups.store.get(groupId).goal.done === 1, 'the yes of the lead')
+  await until(() => partners.groups.store.work(groupId)[0]?.state === 'done', 'its end')
   assert.deepEqual(warnings, [])
   // How far it may go, as the settings change it.
   const { version } = await rpc('partners/profile', { partnerId: ming })

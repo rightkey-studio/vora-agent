@@ -5,7 +5,7 @@
 //
 // No tool names a folder: a partner reads and writes in the folders of its projects, so only the user opens one to it, on
 // the card or in the project's settings. A new partner begins like any other, asking first for every ability.
-import { REASON_MAX } from '../board/limits.js'
+import { REASON_MAX } from '../system/limits.js'
 import { conversationLink } from '../conversations/link.js'
 import { quoteReference } from '../engine/suggestion.js'
 import { tool } from '../engine/tool.js'

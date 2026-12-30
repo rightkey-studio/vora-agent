@@ -126,7 +126,7 @@ try {
   // Tables and columns from §4.1, those of the groups included.
   const db = new DatabaseSync(join(root, DATABASE_FILE))
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map(row => row.name)
-  assert.deepEqual(tables, ['board_plans', 'board_tasks', 'group_members', 'group_messages', 'group_projects', 'group_reads', 'group_work', 'groups', 'messages', 'partner_profile_versions', 'partner_profiles', 'partner_projects', 'partner_session_links', 'projects', 'scheduled_runs', 'scheduled_tasks', 'sessions', 'system_requests', 'tasks'])
+  assert.deepEqual(tables, ['group_members', 'group_messages', 'group_projects', 'group_reads', 'group_work', 'groups', 'messages', 'partner_profile_versions', 'partner_profiles', 'partner_projects', 'partner_session_links', 'projects', 'scheduled_runs', 'scheduled_tasks', 'sessions', 'system_requests', 'tasks'])
   const required = {
     partner_profiles: ['id', 'display_name', 'description', 'avatar', 'status', 'hidden_at', 'pinned_at', 'attention_reason', 'current_version', 'canonical_session_id'],
     partner_profile_versions: ['partner_id', 'version', 'identity_source', 'capabilities_json'],
@@ -420,7 +420,7 @@ try {
   assert.deepEqual(readFileSync(join(newerRoot, DATABASE_FILE)), newerBytes)
 
   // What the versions after 5 added, taken away for the older files.
-  const TO_V5 = 'DROP TABLE scheduled_runs; DROP TABLE scheduled_tasks; DROP TRIGGER board_owner_deleted; DROP TRIGGER system_request_partner_rests; DROP TRIGGER system_request_group_deleted; DROP TRIGGER system_request_work_over; DROP TABLE board_plans; DROP TABLE system_requests; DROP INDEX group_work_by_task; ALTER TABLE group_work DROP COLUMN task_id; DROP TABLE board_tasks; ALTER TABLE partner_profiles DROP COLUMN system_json; ALTER TABLE partner_profiles DROP COLUMN job_title; ALTER TABLE partner_profile_versions DROP COLUMN job_title; DROP TRIGGER group_partner_deleted; DROP TABLE group_projects; DROP TABLE group_work; DROP TABLE group_reads; DROP TABLE group_messages; DROP TABLE group_members; DROP TABLE groups;'
+  const TO_V5 = 'DROP TABLE scheduled_runs; DROP TABLE scheduled_tasks; DROP TRIGGER system_request_partner_rests; DROP TRIGGER system_request_group_deleted; DROP TRIGGER system_request_work_over; DROP TABLE system_requests; ALTER TABLE partner_profiles DROP COLUMN system_json; ALTER TABLE partner_profiles DROP COLUMN job_title; ALTER TABLE partner_profile_versions DROP COLUMN job_title; DROP TRIGGER group_partner_deleted; DROP TABLE group_projects; DROP TABLE group_work; DROP TABLE group_reads; DROP TABLE group_messages; DROP TABLE group_members; DROP TABLE groups;'
 
   // A version 1 file (before Codex sessions) gains the tasks on open and keeps its partners and timeline.
   const olderRoot = join(workRoot, 'older')

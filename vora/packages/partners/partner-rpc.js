@@ -3,7 +3,6 @@ import { assertLeaves } from './core/partners/abilities.js'
 import { DEFAULT_SOUL } from './core/partners/home.js'
 import { TASK_WRITTEN } from './core/partners/registry.js'
 import { firstWords } from './core/engine/title.js'
-import { BOARD_ENDPOINTS, boardHandlers } from './board-rpc.js'
 import { GROUP_ENDPOINTS, groupHandlers } from './group-rpc.js'
 import { SCHEDULE_ENDPOINTS, scheduleHandlers } from './schedules-rpc.js'
 import { fields, flag, page, text, texts } from './rpc-fields.js'
@@ -15,7 +14,7 @@ import { fields, flag, page, text, texts } from './rpc-fields.js'
 // composer reads and changes name it by `chatId`; those of a partner's
 // profile, memory and roster by `partnerId`; `tasks/*` list, start, hand over,
 // rename and delete tasks; `conversations/*` find and hand on conversations of any
-// kind; `groups/*` are in group-rpc.js, `board/*` in board-rpc.js.
+// kind; `groups/*` are in group-rpc.js.
 const PAGE_SIZE = 200
 const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/clear', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/request/answer', 'partners/first-talk/begin', 'partners/first-talk/set', 'partners/attachment', 'partners/suggestion', 'partners/context', 'partners/compact', 'partners/continue', 'partners/plan/set', 'partners/plan/start']
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/assign', 'tasks/rename', 'tasks/archive', 'tasks/delete']
@@ -35,7 +34,7 @@ const ENDPOINTS = new Set([...CHAT_ENDPOINTS, ...TASK_ENDPOINTS, ...CONVERSATION
 // What puts a conversation away, brings it back or names it otherwise: the scheduled tasks in it are shown with it.
 const PLACES_CHANGED = new Set(['tasks/archive', 'tasks/rename', 'tasks/delete', 'projects/update', 'projects/delete'])
 
-export const isPartnerEndpoint = endpoint => ENDPOINTS.has(endpoint) || GROUP_ENDPOINTS.includes(endpoint) || BOARD_ENDPOINTS.includes(endpoint) || SCHEDULE_ENDPOINTS.includes(endpoint)
+export const isPartnerEndpoint = endpoint => ENDPOINTS.has(endpoint) || GROUP_ENDPOINTS.includes(endpoint) || SCHEDULE_ENDPOINTS.includes(endpoint)
 
 const version = value => {
   if (!Number.isSafeInteger(value) || value < 1) throw new PartnerError('bad-request', 'expectedVersion 必须是正整数')
@@ -182,7 +181,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       return {
         ...subject, ...shown(registry.messagePage(sessionId, { limit, exceptWork: conductor.runningWork(chatId)?.id })), cleared, queue: conductor.queue(chatId),
         quick: conductor.quickActive(chatId), replying: conductor.replying(chatId), compacting: conductor.compacting(chatId), work: conductor.work(chatId),
-        interactions: conductor.pendingInteractions(chatId), requests: groups?.requests.requestsOf(chatId) ?? [], boardTask: groups?.board.ofChat(chatId) ?? null, taskPlan: groups?.board.plans.ofChat(chatId) ?? null, ...(subject.task ? { plan: settings.plan(chatId) } : { first: conductor.firstTalk?.view(chatId) ?? null, noted: conductor.firstTalk?.noted(chatId) ?? null }), ...live,
+        interactions: conductor.pendingInteractions(chatId), requests: groups?.requests.requestsOf(chatId) ?? [], ...(subject.task ? { plan: settings.plan(chatId) } : { first: conductor.firstTalk?.view(chatId) ?? null, noted: conductor.firstTalk?.noted(chatId) ?? null }), ...live,
       }
     },
     'partners/events': (payload, signal) => {
@@ -191,9 +190,8 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       return feed.wait(chatId, cursor, signal)
     },
     'partners/send': async payload => {
-      const { chatId, clientId, text: words = '', images = [], files = [], quote = null, timeZone, taskId } = chatOf('partners/send', payload, ['clientId'], ['text', 'images', 'files', 'quote', 'timeZone', 'taskId'])
-      const task = taskId === undefined || !groups ? undefined : groups.board.about(text(taskId, 'taskId '), chatId, typeof words === 'string' ? words : '')
-      const sent = await conductor.converse(chatId, { clientId: text(clientId, 'clientId '), text: words, images, files, quote, timeZone, task })
+      const { chatId, clientId, text: words = '', images = [], files = [], quote = null, timeZone } = chatOf('partners/send', payload, ['clientId'], ['text', 'images', 'files', 'quote', 'timeZone'])
+      const sent = await conductor.converse(chatId, { clientId: text(clientId, 'clientId '), text: words, images, files, quote, timeZone })
       if (typeof words === 'string') titleFromFirstWords(chatId, words)
       return sent
     },
@@ -555,7 +553,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     },
   }
 
-  if (groups) Object.assign(handlers, groupHandlers({ groups, settings, conversations }), boardHandlers({ board: groups.board }), scheduleHandlers({ schedules: groups.schedules }))
+  if (groups) Object.assign(handlers, groupHandlers({ groups, settings, conversations }), scheduleHandlers({ schedules: groups.schedules }))
 
   return async (endpoint, payload, signal) => {
     const result = await handlers[endpoint](payload, signal)
