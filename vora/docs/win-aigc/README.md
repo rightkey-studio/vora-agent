@@ -3,7 +3,7 @@
 | 目录 | 内容 | 打包 |
 | --- | --- | --- |
 | [next](next/) | 定稿：「生成 / 作品」两页、工作流、按声明生成的参数、导入工作流、首次使用 | `node docs/win-aigc/next/build.mjs` |
-| 旧版 | 改版前的产品页面，仅供历史对照 | 在提交 `ab1c760cb8` 中运行 `node docs/win-aigc/ui/build.mjs` |
+| 旧版 | 改版前的产品页面，仅供历史对照 | 在 Git 历史中查找「本地 AI 创作」Windows 改版设计稿，在该版本的 `vora/` 目录下运行 `node docs/win-aigc/ui/build.mjs` |
 
 打包出来是一个双击就能打开的网页，在 `output/win-aigc-next/`。示例图取自同级的 `vora-frontend` 仓库，短片用 ffmpeg 生成，两样缺一样都打不了包。
 
