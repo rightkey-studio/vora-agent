@@ -30,6 +30,7 @@ import { pageScheme } from './local-page.mjs'
 import { installMenu, messages } from './menu.mjs'
 import { createRemote } from './remote/index.mjs'
 import { SURVEY_OPEN, createSurvey } from './first-run.mjs'
+import { followFullScreen } from './fullscreen.mjs'
 import { createRegion } from './region.mjs'
 import { createContacts } from './contacts.mjs'
 import { createLoginItem, findBattery } from './remote/power.mjs'
@@ -428,10 +429,7 @@ function createWindow() {
     })
   }
   // macOS hides the traffic lights in full screen, so the renderer drops their clearance.
-  if (process.platform === 'win32' || process.platform === 'darwin') {
-    primary.on('enter-full-screen', () => send({ type: 'desktop.fullscreen', fullscreen: true }))
-    primary.on('leave-full-screen', () => send({ type: 'desktop.fullscreen', fullscreen: false }))
-  }
+  if (process.platform === 'win32' || process.platform === 'darwin') followFullScreen(primary, send)
   const contents = primary.webContents
   contents.setWindowOpenHandler(({ url }) => {
     if (Object.values(LEGAL).includes(url)) {
