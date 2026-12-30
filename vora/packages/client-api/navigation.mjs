@@ -21,7 +21,7 @@ export function navigation(value) {
 }
 
 // Where pages were by default while the editor still saved every page, whether the user had moved it or not.
-const FORMER = { 'dsh-workbench': 'more', schedules: 'top', 'dsh-content': 'more', 'win-aigc': 'more', 'dsh-skill-map': 'more' }
+const FORMER = { schedules: 'top', 'dsh-content': 'more', 'win-aigc': 'more', 'dsh-skill-map': 'more' }
 
 /**
  * @param {object} prefs Valid desktop preferences.

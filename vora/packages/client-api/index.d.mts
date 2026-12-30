@@ -34,10 +34,12 @@ type Message = {
   files?: (({ name: string } & ({ data: string; mediaType?: string } | { id: string; conversation?: { id: string; title: string } })) | { conversation: string })[]
   quote?: { messageId: string } | null
 }
-type Conversation = { id: string; kind: 'partner' | 'task' | 'group'; title: string; project: string | null; partner: { id: string; name: string; avatar: string } | null; archived: boolean; updatedAt: number }
+type Conversation = { id: string; kind: 'partner' | 'task' | 'group'; title: string; errand?: boolean; project: string | null; partner: { id: string; name: string; avatar: string } | null; archived: boolean; updatedAt: number }
 type Answer = { decision: 'allow' | 'reject' } | { answers: { id: string; selected?: string[]; custom?: string }[] }
 type Draft = Chat & { text: string; revision: number }
 type Task = { id: string; kind: 'dialogue' | 'project'; title: string; project: null | { name: string; path: string } }
+/** A conversation a group had a partner do something in, as the partner's chat lists it (`errands` of `partners/chat`, and the event of that name). `state` is that of the last work in it, null once the group is gone; `asks` is what it waits for from the user. */
+export type Errand = { id: string; title: string; project: string | null; group: { id: string; name: string; avatar: string; gone: boolean }; by: { id: string; name: string } | null; state: GroupWork['state'] | 'ended' | 'stuck' | null; done: number | null; total: number | null; asks: 'approval' | 'question' | 'plan' | 'held' | null; updatedAt: number }
 type Detail = Record<string, unknown>
 type GroupOf = { groupId: string }
 type GroupSettings = {
@@ -56,10 +58,12 @@ type Group = GroupSettings & {
   /** `asking`: the partners wait for the user to say whether they talk on; `stopped`: the user said no. */
   halt: 'asking' | 'stopped' | null
   members: { id: string; name: string; joinedAt: number; resting: boolean }[]
-  /** What it was opened for, and how many of its parts are done; null in a group for talk of any kind. */
-  goal: { taskId: string; text: string; done: number; total: number } | null
+  /** What it is for; null in a group for talk of any kind. */
+  goal: string | null
   /** The partner that opened it; null when the user did. */
   openedBy: string | null
+  /** The partner that leads it. */
+  leadId: string | null
   createdAt: number
   updatedAt: number
 }
@@ -74,23 +78,29 @@ type GroupMessage = {
   id: string; groupId: string; seq: number; clientId: string
   author: { kind: 'user' } | { kind: 'partner'; id: string; name: string } | { kind: 'host' }
   /** A row of the host's says what happened in `kind`: `stopped`; `opened`, `by` whom with which `members`; `brief`, what the user `said` of the matter elsewhere. A file of a partner's may be one on this computer, by its `path`. */
-  content: { text?: string; images?: { id: string; mediaType: Media; bytes: number; name: string }[]; files?: { id?: string; path?: string; name: string; bytes?: number }[]; links?: string[]; kind?: string; by?: { id: string; name: string }; members?: { id: string; name: string }[]; said?: { id: string; text: string }[]; asks?: { question: string; options: string[] } }
+  content: { text?: string; images?: { id: string; mediaType: Media; bytes: number; name: string }[]; files?: { id?: string; path?: string; name: string; bytes?: number }[]; links?: string[]; kind?: string; by?: { id: string; name: string }; members?: { id: string; name: string }[]; said?: { id: string; text: string }[] }
   mentions: string[]; answersId: string | null; quoteId: string | null; chained: boolean; createdAt: number
   /** With the messages of `groups/open` and `groups/around`. */
   reads?: GroupRead[]; work?: GroupWork[]
 }
 type GroupWork = {
   id: string; groupId: string; partnerId: string; messageId: string; assignedBy: string | null; title: string
-  request: { brief: string; messageIds: string[] }; reportId: string | null
-  /** Where it is done: a project conversation, or the main session of the partner's chat. */
+  /** `continues` names the work it takes up again. */
+  request: { brief: string; messageIds: string[]; continues?: string }; reportId: string | null
+  /** The conversation it is done in, once it began. */
   sessionId: string | null
   state: 'pending' | 'running' | 'waiting' | 'done' | 'failed' | 'stopped'
   done: number | null; total: number | null; now: string; waitingFor: string | null
-  result: { text: string; files?: { path: string; name: string }[] } | null
+  /** `unsure`: its turn ended, and nobody said that it is done. `stuck`: why trying again is of no use before the user does something. */
+  result: { text: string; files?: { path: string; name: string }[]; unsure?: true; stuck?: 'tool' | 'leave' | 'blocked' | 'user' | 'again' } | null
   createdAt: number; updatedAt: number; endedAt: number | null
 }
 /** What a work's session asks the user (an approval with the `call` it is about, when the engine names one); answered in the chat it names with `partners/respond`, `partners/plan/start` or `partners/queue/resume`. */
-type GroupAttention = { chatId: string; interactions: Detail[]; plan: { id: string; title: string; summary: string } | null; held: { reason: string | null } | null; requests: SystemRequest[] }
+/** What the user answered of a piece of work, oldest first: every question, and the latest permission or plan. `by` names the device, when it was not this one. */
+type GroupAnswered = { id: string; by?: string } & (
+  | { kind: 'approval'; toolName: string | null; reason: string | null; outcome: 'allowed' | 'rejected'; call?: Detail }
+  | { kind: 'question'; questions: Detail[]; outcome: 'answered'; answer: Detail } | { kind: 'plan'; title: string })
+type GroupAttention = { chatId: string; interactions: Detail[]; plan: { id: string; title: string; text: string } | null; folder: string | null; held: { reason: string | null } | null }
 /** How far a partner may go with each system ability: not at all, after asking, or always. */
 type SystemLeaves = Record<'groups' | 'conversations' | 'projects' | 'partners' | 'schedules', 'off' | 'ask' | 'always'>
 /** What a partner asks for with a system ability; answered with `partners/request/answer`. `groups`: to open a group, or to bring others into the one `groupId` names. `conversations`: to open a conversation of its own in a project. `projects`: to make a project, which `members` work in. `partners`: to make another partner. `schedules`: to set a scheduled task, or change one; of a change only what is another is given. `always` says that it may do so unasked, but is asking because the user is not there. */
@@ -98,7 +108,7 @@ type SystemRequest = { id: string; partnerId: string; chatId: string; name: stri
   | { ability: 'groups'; goal: string; groupId: string | null; projectName: string | null; members: { id: string; name: string; duty: string }[] }
   | { ability: 'conversations'; goal: string; projectName: string }
   | { ability: 'projects'; members: { id: string; name: string }[] }
-  | { ability: 'partners'; jobTitle: string; description: string; personality: string; projectName: string }
+  | { ability: 'partners'; jobTitle: string; description: string; personality: string; first: string; projectName: string }
   | { ability: 'schedules'; change: 'create' | 'update' | 'pause' | 'resume' | 'delete'; rule: ScheduleRule | null; words: string | null })
 /** When a scheduled task is due, on the clock of the computer. `days` counts from Monday, 1; `monthDay` is the last day in a shorter month; `every` counts from `from`. */
 export type ScheduleRule =
@@ -112,32 +122,14 @@ export type ScheduledTask = {
 }
 type GroupPage = { messages: GroupMessage[]; hasMore: boolean }
 type GroupSnapshot = GroupPage & {
-  group: Group; work: (GroupWork & { attention: GroupAttention | null })[]; reporting: Detail[]
-  asking: { partners: string[]; count: number } | null; task: BoardTask | null; cursor: Cursor
+  group: Group; work: (GroupWork & { attention: GroupAttention | null; answered: GroupAnswered[] })[]; reporting: Detail[]
+  asking: { partners: string[]; count: number } | null; cursor: Cursor
 }
 type GroupEvent =
   | { type: 'message'; message: GroupMessage } | { type: 'read'; read: GroupRead } | { type: 'work'; work: GroupWork }
-  | { type: 'attention'; workId: string; attention: GroupAttention | null } | { type: 'group'; group: Group }
-  | { type: 'reporting'; partnerId: string; reporting: Detail | null } | { type: 'deleted'; groupId: string } | { type: 'task'; task: BoardTask | null }
-type TaskOwner = { kind: 'partner'; id: string; name: string } | { kind: 'user' } | null
-/** One task of the board, as docs/features/task-board.md describes it. `now` comes with `doing`, `ask` with `confirm`; `ask` names the task the user is to decide on, which may be a part of this one. */
-export type BoardTask = {
-  id: string; parentId: string | null; kind: 'task' | 'bug'; title: string; goal: string; steps: string
-  owner: TaskOwner; assignedBy: string | null; raisedBy: string | null; crew: string[]
-  projectId: string | null; groupId: string | null; chatId: string | null
-  column: 'confirm' | 'doing' | 'todo' | 'done'; dropped: boolean; returns: number; dueAt: number | null; position: number
-  now: { kind: 'working' | 'queued' | 'waiting' | 'reviewing' | 'returned' | 'concluding'; text: string; partnerId: string | null; done: number | null; total: number | null } | null
-  ask: { kind: 'request' | 'approval' | 'question' | 'plan' | 'held' | 'talked' | 'returns' | 'review' | 'interrupted'; text: string; taskId: string; title: string; returns: number; options: string[] } | null
-  result: { text: string; files?: { path: string; name: string }[] } | null
-  children: { done: number; total: number } | null; source: { text: string; links: string[] } | null
-  createdAt: number; updatedAt: number; closedAt: number | null
-}
-/** What a partner proposes to do, waiting for the user in its chat (`partners/chat`, `taskPlan`). */
-export type TaskPlan = { id: string; title: string; rows: { id: string; title: string; goal: string; owner: TaskOwner; on: boolean; candidate: boolean }[] }
+  | { type: 'attention'; workId: string; attention: GroupAttention | null; answered: GroupAnswered[] } | { type: 'group'; group: Group }
+  | { type: 'reporting'; partnerId: string; reporting: Detail | null } | { type: 'deleted'; groupId: string }
 type TaskOf = { taskId: string }
-/** Where a task is talked of; `draft` is what to say of one nobody began on. */
-type TaskPlace = { kind: 'group'; groupId: string } | { kind: 'chat'; chatId: string; draft: string | null }
-type GivenOwner = { kind: 'partner'; id: string; name?: string } | { kind: 'user' } | null
 
 /** Operation to request and result tuple. Plugin-owned records retain their own fields. */
 export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCalls, WinAigcCalls, SkillMapCalls, CanvasCalls, VoiceCalls, ExecutionCalls, PluginCalls, AppearanceCalls {
@@ -177,8 +169,9 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/create': [{ name: string; avatar?: string; description?: string; projects?: string[]; disabledApps?: string[]; disabledSkills?: string[]; speaker?: string; system?: Partial<SystemLeaves>; model?: { engine: Engine; provider: string; model: string; reasoningEffort?: string } }, Detail]
   'partners/chat': [Chat & { beforeSeq?: number; limit?: number }, Detail]
   'partners/status': [Chat & { clientId: string }, Chat & { clientId: string; status: 'accepted' | 'queued' | 'unknown' }]
-  'partners/send': [Chat & Message & { clientId: string; timeZone?: string; taskId?: string }, Detail]
+  'partners/send': [Chat & Message & { clientId: string; timeZone?: string }, Detail]
   'partners/request/answer': [{ requestId: string; decision: 'once' | 'always' | 'refuse'; folders?: string[] }, { state: 'granted' | 'refused' | 'void'; made: { kind: 'group' | 'conversation' | 'project' | 'partner' | 'schedule'; id: string } | null }]
+  'partners/greet': [Chat & { lang: 'zh' | 'en' }, Empty]
   'partners/first-talk/begin': [Chat & { lang: 'zh' | 'en'; want?: string }, Empty]
   'partners/first-talk/set': [Chat & { call?: string; style?: string; name?: string }, { noted: { call: string; style: string; name: string } | null }]
   'partners/respond': [Chat & { interactionId: string; answer: Answer; by?: string }, Empty]
@@ -249,7 +242,8 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'groups/stop': [GroupOf, Empty]
   'groups/continue': [GroupOf, Empty]
   'groups/work/stop': [GroupOf & { workId: string }, { stopped: boolean }]
-  'groups/update': [GroupOf & Partial<GroupSettings> & { members?: string[] }, Group]
+  /** An empty `goal` takes it away. */
+  'groups/update': [GroupOf & Partial<GroupSettings> & { members?: string[]; goal?: string }, Group]
   'groups/delete': [GroupOf, Empty]
   'groups/avatar': [GroupOf, { data: string; mediaType: Media }]
   'groups/avatar/upload': [GroupOf & { data: string; mediaType: Media }, Group]
@@ -268,23 +262,6 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'schedules/restore': [TaskOf, ScheduledTask]
   /** Has it done now; while it is under way, it leads there. */
   'schedules/run': [TaskOf, { chatId: string; messageId: string }]
-  'board/list': [Empty, { tasks: BoardTask[]; cursor: Cursor }]
-  'board/events': [{ cursor: Cursor }, { reset: true } | { cursor: Cursor; events: { seq: number; event: { type: 'task'; task: BoardTask } | { type: 'removed'; taskId: string } }[] }]
-  'board/add': [{ title: string; projectId?: string | null; dueAt?: number | null }, BoardTask]
-  'board/update': [TaskOf & { title?: string; goal?: string; owner?: GivenOwner; projectId?: string | null; dueAt?: number | null }, BoardTask]
-  'board/move': [TaskOf & { beforeId: string | null }, BoardTask]
-  'board/open': [TaskOf, TaskPlace]
-  /** Asked again, it begins nothing twice. */
-  'board/start': [TaskOf, TaskPlace]
-  'board/accept': [TaskOf, BoardTask]
-  'board/return': [TaskOf & { text: string }, BoardTask]
-  'board/carry-on': [TaskOf, BoardTask]
-  'board/drop': [TaskOf, BoardTask]
-  'board/reopen': [TaskOf, BoardTask]
-  'board/delete': [TaskOf, Empty]
-  /** Pressed again, it answers with the tasks of the first time. */
-  'board/plan/start': [{ planId: string; rows: { id: string; on: boolean; owner: GivenOwner }[] }, { started: string[]; failed: { taskId: string; message: string }[] }]
-  'board/plan/dismiss': [{ planId: string }, Empty]
   'projects/list': [{ archived?: boolean }, Detail]
   'projects/create': [{ name: string; folders?: string[]; partners?: string[] }, Detail]
   'projects/update': [{ projectId: string; name?: string; folders?: string[]; partners?: string[]; pinned?: boolean; archived?: boolean }, Detail]

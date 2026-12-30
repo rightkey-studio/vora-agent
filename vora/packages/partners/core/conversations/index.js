@@ -28,6 +28,7 @@ function excerpt(text, term) {
  * @property {string} id - what clients open it by: the ID of the partner, the task or the group.
  * @property {'partner' | 'task' | 'group'} kind
  * @property {string} title
+ * @property {boolean} [errand] - a task a group gave the partner to do: it is in no list of the user's, so it is looked at beside the page.
  * @property {string | null} project
  * @property {{ id: string, name: string, avatar: string } | null} partner - who the user talks with there; null for the plain Agent and for a group.
  * @property {boolean} archived
@@ -57,7 +58,7 @@ export class Conversations {
     if (registry.isTask(id)) {
       const task = registry.session(id)
       const partner = task.partnerId ? registry.get(task.partnerId) : null
-      return { id, kind: 'task', title: task.title || UNTITLED, project: task.projectId ? registry.project(task.projectId).name : null, partner: partner && { id: partner.id, name: partner.name, avatar: partner.avatar }, archived: task.archivedAt !== null, updatedAt: task.updatedAt }
+      return { id, kind: 'task', title: task.title || UNTITLED, errand: task.errand !== null, project: task.projectId ? registry.project(task.projectId).name : null, partner: partner && { id: partner.id, name: partner.name, avatar: partner.avatar }, archived: task.archivedAt !== null, updatedAt: task.updatedAt }
     }
     const row = this.db.one("SELECT p.id, p.display_name AS name, p.avatar, s.updated_at FROM partner_profiles p JOIN sessions s ON s.id = p.canonical_session_id WHERE p.id = ? AND p.status != 'deleting'", id)
     if (row) return { id, kind: 'partner', title: row.name, project: null, partner: { id, name: row.name, avatar: row.avatar }, archived: false, updatedAt: row.updated_at }
@@ -68,7 +69,7 @@ export class Conversations {
   // Every conversation something was said in, newest first.
   all() {
     return this.db.all(`SELECT id FROM (
-      SELECT t.session_id AS id, s.updated_at AS at FROM tasks t JOIN sessions s ON s.id = t.session_id WHERE ${TASK_WRITTEN}
+      SELECT t.session_id AS id, s.updated_at AS at FROM tasks t JOIN sessions s ON s.id = t.session_id WHERE t.errand_json IS NULL AND ${TASK_WRITTEN}
       UNION ALL SELECT p.id, s.updated_at FROM partner_profiles p JOIN sessions s ON s.id = p.canonical_session_id
         WHERE p.status != 'deleting' AND EXISTS (SELECT 1 FROM messages m WHERE m.session_id = s.id AND m.role IN ('user', 'assistant'))
       UNION ALL SELECT g.id, g.updated_at FROM groups g WHERE EXISTS (SELECT 1 FROM group_messages m WHERE m.group_id = g.id AND m.origin != 'host')

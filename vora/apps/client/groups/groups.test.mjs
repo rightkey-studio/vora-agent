@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
-import { applyEvent, asksOf, foundIn, fromSnapshot, isBusy, lacksAsking, mentionAt, mentionsIn, plain, readersOf, referAt, rowsOf, workOf } from './state.mjs'
+import { applyEvent, asksOf, holdsOf, foundIn, fromSnapshot, isBusy, lacksAsking, mentionAt, mentionsIn, plain, readersOf, referAt, rowsOf, workOf } from './state.mjs'
 import { forgetGroup, groupSession } from './session.mjs'
 
 const user = { kind: 'user' }
@@ -8,7 +8,7 @@ const lin = { kind: 'partner', id: 'lin', name: '林一' }
 const ming = { kind: 'partner', id: 'ming', name: '周明澈' }
 const said = (seq, author, text, more = {}) => ({ id: 'm' + seq, seq, clientId: 'c' + seq, author, content: { text }, mentions: [], answersId: null, quoteId: null, createdAt: seq, ...more })
 const read = (messageId, partnerId, state, more = {}) => ({ messageId, partnerId, state, verdict: null, reason: '', late: false, wrong: false, updatedAt: 1, ...more })
-const job = (id, partnerId, messageId, more = {}) => ({ id, partnerId, messageId, title: '测登录', state: 'running', done: 1, total: 3, createdAt: 1, attention: null, ...more })
+const job = (id, partnerId, messageId, more = {}) => ({ id, partnerId, messageId, title: '测登录', state: 'running', done: 1, total: 3, createdAt: 1, attention: null, answered: [], ...more })
 const group = { id: 'g', name: '功能测试', halt: null, members: [{ id: 'lin', name: '林一' }, { id: 'ming', name: '周明澈' }] }
 const snapshot = (messages, more = {}) => ({ group, messages, hasMore: false, work: [], reporting: [], asking: null, cursor: { epoch: 'e', seq: 0 }, ...more })
 const after = (state, ...events) => events.reduce(applyEvent, state)
@@ -48,25 +48,26 @@ test('a face stands where the speaker changes and at an answer that quotes', () 
 test('work stands under the message that began it, and keeps what it asks until it ends', () => {
   const attention = { chatId: 'w', interactions: [{ id: 'i', kind: 'approval', reason: '命令：npm test' }], plan: null, held: null }
   const start = fromSnapshot(snapshot([said(1, lin, '好，我去跑')]))
-  const running = after(start, { type: 'work', work: job('w', 'lin', 'm1') }, { type: 'attention', workId: 'w', attention }, { type: 'work', work: job('w', 'lin', 'm1', { done: 2 }) })
+  const running = after(start, { type: 'work', work: job('w', 'lin', 'm1') }, { type: 'attention', workId: 'w', attention, answered: [{ id: 'before' }] }, { type: 'work', work: job('w', 'lin', 'm1', { done: 2 }) })
   assert.equal(rowsOf(running)[0].work[0].done, 2)
-  assert.deepEqual(asksOf(running).map(ask => [ask.kind, ask.id, ask.chatId]), [['approval', 'w:i', 'w']])
+  assert.deepEqual(asksOf(running.work.get('w')).map(ask => [ask.kind, ask.id, ask.chatId]), [['approval', 'i', 'w']])
   assert.equal(workOf(running, 'lin').id, 'w')
   const over = after(running, { type: 'work', work: job('w', 'lin', 'm1', { state: 'done' }) })
-  assert.deepEqual(asksOf(over), [])
+  assert.deepEqual(asksOf(over.work.get('w')), [])
+  assert.deepEqual(over.work.get('w').answered, [{ id: 'before' }], 'what was answered stays')
   assert.equal(workOf(over, 'lin'), null)
 })
 
-test('what waits for the user: a single choice by buttons, the rest by a form, a plan, a queue on hold, a long talk', () => {
-  const ask = (id, createdAt, attention) => job(id, 'lin', 'm1', { createdAt, attention: { chatId: id, interactions: [], plan: null, held: null, ...attention } })
-  const question = (options, multiSelect = false) => ({ id: 'q' + options.length + multiSelect, kind: 'question', questions: [{ id: 'q', question: '？', options, multiSelect }] })
+test('what belongs to a message waits under it; work on hold and a long talk belong to none', () => {
+  const ask = (id, createdAt, attention) => job(id, 'lin', 'm1', { createdAt, attention: { chatId: id, interactions: [], plan: null, folder: null, held: null, ...attention } })
   const state = fromSnapshot(snapshot([], { group: { ...group, halt: 'asking' }, asking: { partners: ['lin', 'ming'], count: 10 }, work: [
-    ask('late', 9, { held: { reason: 'host-restart' } }), ask('b', 2, { interactions: [question([{ label: '是' }]), question([{ label: '是' }], true), question([])] }), ask('c', 3, { plan: { id: 'p', title: '计划' } }),
+    ask('late', 9, { held: { reason: 'host-restart' } }), ask('b', 2, { interactions: [{ id: 'q', kind: 'question', questions: [] }] }), ask('c', 3, { plan: { id: 'p', title: '计划' } }), ask('early', 1, { held: { reason: null } }),
   ] }))
-  assert.deepEqual(asksOf(state).map(row => row.kind), ['choice', 'question', 'question', 'plan', 'held', 'asking'])
+  assert.deepEqual([...state.work.values()].flatMap(asksOf).map(row => [row.kind, row.id, row.chatId]), [['question', 'q', 'b'], ['plan', 'p', 'c']])
+  assert.deepEqual(holdsOf(state).map(row => row.id), ['early:held', 'late:held', 'asking'])
   assert.ok(!lacksAsking(state))
   const went = after(state, { type: 'group', group })
-  assert.equal(asksOf(went).at(-1).kind, 'held')
+  assert.equal(holdsOf(went).at(-1).kind, 'held')
   assert.ok(lacksAsking(after(went, { type: 'group', group: { ...group, halt: 'asking' } })), 'who talks on is not known from the event')
 })
 
@@ -177,18 +178,6 @@ test('what is sent stands in the group at once and leaves the composer free', as
   session.dispose()
 })
 
-test('what a button says goes into the group and leaves the composer alone', async () => {
-  const { session, now } = start()
-  await settle()
-  session.save('还没写完')
-  host.answers['groups/send'] = async ({ clientId, text }) => ({ message: said(2, user, text, { clientId }) })
-  await session.say('上线', 'c1')
-  const { groupId: _group, ...sent } = host.calls.findLast(([op]) => op === 'groups/send')[1]
-  assert.deepEqual(sent, { clientId: 'c1', text: '上线' })
-  assert.deepEqual([now().text, now().state.messages.at(-1).content.text], ['还没写完', '上线'])
-  session.dispose()
-})
-
 test('a message that did not go out stays, and is sent again as the same one', async () => {
   let { session, now } = start()
   await settle()
@@ -288,37 +277,6 @@ test('a deleted group ends the session and leaves nothing behind', async () => {
   assert.equal(host.listeners.size, 0)
   assert.equal(localStorage.getItem('groupDraft:g'), null)
   assert.equal(start().now().state, null)
-})
-
-const wanted = { id: 'q', ability: 'groups', partnerId: 'lin', chatId: 'w', groupId: null, name: '登录测试', goal: '给出结论', reason: '一个人做不完', members: [{ id: 'ming', name: '周明澈', duty: '修 Bug' }], createdAt: 1 }
-const back = (kind, more = {}) => ({ id: 't', title: '登录测完', owner: { kind: 'partner', id: 'lin', name: '林一' }, returns: 0, result: null, ask: { kind, text: '', taskId: 't', title: '登录测完', returns: 0 }, ...more })
-
-test('a partner that asks to open a group waits with its work, until the user has answered', () => {
-  const attention = { chatId: 'w', interactions: [], plan: null, held: null, requests: [wanted] }
-  const asking = after(fromSnapshot(snapshot([said(1, lin, '一')], { work: [job('w', 'lin', 'm1')] })), { type: 'attention', workId: 'w', attention })
-  assert.deepEqual(asksOf(asking).map(ask => [ask.id, ask.kind, ask.partnerId, ask.work.id, ask.asked.name]), [['request:q', 'request', 'lin', 'w', '登录测试']])
-  assert.deepEqual(asksOf(after(asking, { type: 'attention', workId: 'w', attention: { ...attention, requests: [] } })), [])
-})
-
-test('a task of the group is settled there only when it came back to be looked at, was returned too often, or broke off', () => {
-  const start = fromSnapshot(snapshot([said(1, lin, '一')], { task: back('review') }))
-  assert.deepEqual(asksOf(start).map(ask => [ask.id, ask.kind, ask.partnerId]), [['task:t:review', 'review', 'lin']])
-  // Returned and made again, it is another thing to look at: what stood on the card of the last time is gone.
-  assert.deepEqual(asksOf(after(start, { type: 'task', task: back('returns', { owner: null }) })).map(ask => [ask.id, ask.partnerId]), [['task:t:returns', null]])
-  const part = back('interrupted')
-  assert.deepEqual(asksOf(after(start, { type: 'task', task: { ...part, ask: { ...part.ask, taskId: 'bug' } } })).map(ask => [ask.id, ask.partnerId]), [['task:bug:interrupted', null]], 'who does the part is not told')
-  for (const task of [back('approval'), { ...back('review'), ask: null }, null]) assert.deepEqual(asksOf(after(start, { type: 'task', task })), [])
-  assert.deepEqual(asksOf(fromSnapshot(snapshot([]))), [], 'a group without a task has nothing to settle')
-})
-
-test('whoever leads the group asks once about its task; what a part asks has its own card', () => {
-  const asking = (text, taskId = 't') => { const task = back('question'); return { ...task, ask: { ...task.ask, taskId, text, options: ['上线', '再等一天'] } } }
-  const start = fromSnapshot(snapshot([said(1, lin, '一')], { task: asking('今晚上线吗？') }))
-  const [first, ...rest] = asksOf(start)
-  assert.deepEqual([first.kind, first.partnerId, rest.length], ['led', 'lin', 0])
-  assert.notEqual(asksOf(after(start, { type: 'task', task: asking('先修哪个？') }))[0].id, first.id, 'another question is another card')
-  assert.deepEqual(asksOf(after(start, { type: 'task', task: asking('今晚上线吗？', 'part') })), [])
-  assert.deepEqual(asksOf(after(start, { type: 'task', task: { ...asking(''), column: 'doing', ask: null } })), [], 'answered, it goes')
 })
 
 test('who opened the group and what the user had said before stand apart from what is said in it', () => {

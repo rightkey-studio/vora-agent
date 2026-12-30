@@ -11,7 +11,8 @@
 | 资讯 `dsh-news` | [资讯热点](news.md) | 不再提供 |
 | 健身饮食 `dsh-health` | [研发方案](health-plan.md) | 不再提供 |
 | 家庭控制 `dsh-home` | 没有单独的文档，说明随代码删除 | 不再提供 |
-| 旧任务看板 | [留下了什么](workbench.md) | [任务看板](../task-board/README.md) |
+| 任务看板 | [方案](task-board/README.md)、[接口约定](task-board-api.md) | 不再提供，原因见[群聊派活重做方案](../group-rework/README.md#一砍掉任务看板已定) |
+| 更早的任务看板 `dsh-workbench` | [留下了什么](workbench.md) | 不再提供 |
 | 切换到伙伴系统、换外壳 | [切换与回退](partners-switch.md)、[外壳与登录交接](vora-agent-shell-handoff.md) | 已完成 |
 
 用户电脑上由这些功能写下的数据原样保留在[数据目录](../../packages/data-home/README.md)里，应用不打开、不修改、不删除。

@@ -5,6 +5,15 @@ import { buildTimeline, delegating, everyStep } from './timeline.js'
 const row = (seq, role, content = {}, toolUseId) => ({ id: 'm' + seq, seq, role, content, toolUseId })
 const sent = (seq, id, agent) => row(seq, 'tool_use', { name: 'subagent', arguments: {}, ...(agent ? { agent } : {}) }, id)
 
+test('what a partner makes in one go shares a card between what it did and what it says; the answer that led to it is not told twice', () => {
+  const row = (seq, role, content, toolUseId) => ({ id: 'r' + seq, seq, role, content, toolUseId })
+  const make = (seq, id) => [row(seq, 'tool_use', { name: 'partner_create' }, id), row(seq + 1, 'notice', { kind: 'made', made: { kind: 'partner', id } }), row(seq + 2, 'tool_result', { text: '' }, id)]
+  const items = buildTimeline([row(1, 'user', { text: '建两位' }), ...make(2, 'a'), ...make(5, 'b'), row(8, 'assistant', { text: '建好了' }), row(9, 'notice', { kind: 'made', made: { kind: 'project', id: 'c' } }), row(10, 'notice', { kind: 'request-answer', carded: true })])
+  assert.deepEqual(items.map(item => item.kind), ['user', 'work', 'made', 'assistant', 'made'])
+  assert.deepEqual(items[1].steps.map(step => Boolean(step.result)), [true, true])
+  assert.deepEqual(items[2].rows.map(row => row.content.made.id), ['a', 'b'])
+})
+
 test('what a sub-agent does goes under its call, whatever is said in between', () => {
   const rows = [
     row(1, 'user', { text: 'x' }), sent(2, 'a'), sent(3, 'b'), row(4, 'assistant', { text: '等它们' }),

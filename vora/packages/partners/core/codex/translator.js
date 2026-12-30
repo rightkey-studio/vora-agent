@@ -15,6 +15,7 @@
 
 import { codexErrorInfoTag, Notification } from './app-server/protocol.js'
 import { PARTNER_MCP_SERVER } from '../engine/partner-mcp.js'
+import { asksAlong } from './request-user-input.js'
 
 // ── file citations ───────────────────────────────────────────────────────────
 // Codex marks a file reference as `:codex-file-citation{path="…" …}`; the
@@ -339,6 +340,8 @@ export class CodexTranslator {
       if (!completed) return
       this.flushReply()
       if (this.partial?.itemId === item.id) this.partial = null
+      // Its text only repeats the questions, which the engine asks (askAlong).
+      if (asksAlong(item)) return
       this.reply = { clientId: this.key(item.id), text: finalizeCodexCitationText(item.text ?? '') }
       return
     }

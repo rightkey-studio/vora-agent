@@ -8,29 +8,24 @@ import { fields, flag, page, text } from './rpc-fields.js'
 // endpoints: `partners/respond`, `partners/plan/start`, `partners/queue/resume`.
 const PAGE_SIZE = 100
 export const GROUP_ENDPOINTS = ['groups/list', 'groups/create', 'groups/open', 'groups/events', 'groups/send', 'groups/stop', 'groups/continue', 'groups/work/stop', 'groups/update', 'groups/delete', 'groups/avatar', 'groups/avatar/upload', 'groups/read/wrong', 'groups/search', 'groups/around', 'groups/attachment', 'groups/file']
-const SETTINGS = ['name', 'avatar', 'answers', 'answererId', 'waitMinutes', 'maxSpeakers', 'projectIds']
+const SETTINGS = ['name', 'avatar', 'answers', 'answererId', 'waitMinutes', 'maxSpeakers', 'projectIds', 'goal']
 
 /**
  * @param {{ groups: ReturnType<import('./core/groups/index.js').createGroups>, settings: import('./core/engine/settings.js').PartnerSettings, conversations: import('./core/conversations/index.js').Conversations }} partners
  * @returns {Record<string, (payload: object, signal?: AbortSignal) => unknown>} by endpoint.
  */
 export function groupHandlers({ groups, settings, conversations }) {
-  const { store, coordinator, work, feed, board } = groups
+  const { store, coordinator, work, feed } = groups
   const groupOf = (endpoint, payload, required = [], optional = []) => {
     const given = fields(endpoint, payload, ['groupId', ...required], optional)
     store.require(given.groupId)
     return given
   }
-  const withAttention = row => ({ ...row, attention: work.attentionOf(row) })
-  // The lead asked the user something that is still open.
-  const waits = ({ id }) => {
-    const whole = store.board.ofGroup(id)
-    return Boolean(whole && whole.closed === null && whole.deliveredAt === null && store.openQuestion(id))
-  }
+  const withAttention = row => ({ ...row, attention: work.attentionOf(row), answered: work.answeredOf(row) })
   // `working` counts the work under way; `asking` is whether the user is waited for.
   const summary = group => {
     const open = store.work(group.id, { states: ['pending', 'running'] })
-    return { ...group, working: open.length, asking: group.halt === 'asking' || waits(group) || open.some(row => work.attentionOf(row)) }
+    return { ...group, working: open.length, asking: group.halt === 'asking' || open.some(row => work.attentionOf(row)) }
   }
   return {
     'groups/list': payload => {
@@ -45,7 +40,7 @@ export function groupHandlers({ groups, settings, conversations }) {
       if (beforeSeq !== undefined) return store.page(groupId, { beforeSeq, limit })
       const { cursor } = feed.watch(groupId)
       const snapshot = coordinator.snapshot(groupId, { limit })
-      return { ...snapshot, work: snapshot.work.map(withAttention), task: board.ofGroup(groupId), cursor }
+      return { ...snapshot, work: snapshot.work.map(withAttention), cursor }
     },
     'groups/events': (payload, signal) => {
       const { groupId, cursor } = groupOf('groups/events', payload, ['cursor'])
@@ -59,7 +54,7 @@ export function groupHandlers({ groups, settings, conversations }) {
         images: images.map(image => (typeof image?.id === 'string' ? image : attachments.save(image ?? {}))), files: conversations.files({ text: words, files }, () => attachments, groupId),
       }) }
     },
-    // Stops whoever is thinking or writing; the work under way goes on (groups/work/stop).
+    // Stops all of it: what is thought and written, and the work the group handed out. One piece alone: groups/work/stop.
     'groups/stop': payload => {
       coordinator.stop(groupOf('groups/stop', payload).groupId)
       return {}

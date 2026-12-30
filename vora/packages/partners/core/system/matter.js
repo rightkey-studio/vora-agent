@@ -1,5 +1,5 @@
 // What the system abilities have in common of the matter they are used for: what the user said of it, and names as people write them.
-import { SAID_MAX, SAID_WINDOW } from '../board/limits.js'
+import { SAID_MAX, SAID_WINDOW } from './limits.js'
 import { messageText } from '../engine/quick.js'
 
 export const packed = text => text.replace(/\s+/g, '')

@@ -15,6 +15,12 @@ export const SOURCE_RULES = `<message-sources>
 
 const ROLE_MAX = 300
 
+/** Why work is stuck: trying again is of no use before the user did or said something. `again` is the host's to say. */
+export const STUCK = Object.freeze({
+  tool: '缺工具或能力', leave: '没有授权', blocked: '被权限拦下', user: '要用户决定', again: '试了两次都没成',
+  alone: '只有用户打开和这位伙伴的单聊、在那里亲口说才行，在群里同意没有用',
+})
+
 /** @param {{ jobTitle: string, description: string }} partner @returns {string} What the partner is there for, as the others in a group are told. */
 export const roleOf = ({ jobTitle, description }) => [jobTitle, description.trim()].filter(Boolean).join('。')
 
@@ -32,9 +38,7 @@ export function markedMessage(message, reader) {
   const { author } = message
   const from = author.kind === 'user' ? 'from="user"' : author.id === reader ? 'from="you"' : `from="partner" name="${attribute(author.name)}"`
   const files = (message.content.files ?? []).filter(file => file.path).map(file => `\n文件位置：${file.path}`).join('')
-  const { asks } = message.content
-  const options = asks?.options.length ? `\n给用户的选项：${asks.options.join(' / ')}` : ''
-  return `<message ${from} at="${stamp(message.createdAt)}">\n${quoteReference(messageText(message.content) + files + options)}\n</message>`
+  return `<message ${from} at="${stamp(message.createdAt)}">\n${quoteReference(messageText(message.content) + files)}\n</message>`
 }
 
 /**
@@ -60,9 +64,6 @@ ${said.map(words => quoteReference(words)).join('\n---\n')}
 </user-brief>` : ''}
 </group-goal>`
 }
-
-/** How far the group is with it. */
-export const progressText = ({ done, total }) => total ? `这件事现在分成 ${total} 件，做完了 ${done} 件。` : ''
 
 /** @returns {import('./interface.js').SourcedInput} */
 export function sourcedInput(message) {

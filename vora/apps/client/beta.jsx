@@ -2,7 +2,7 @@
 import React from 'react'
 import { Tooltip } from '../../packages/ui/index.jsx'
 
-const features = new Set(['companion', 'call', 'voice', 'remote', 'dsh-workbench', 'canvas'])
+const features = new Set(['companion', 'call', 'voice', 'remote', 'canvas'])
 
 /** @param {{ of: string, note?: string }} props `of` names the feature: a page of the navigation or the settings, `call`, or `canvas`. `note` is what a user should know about it, shown on hover and focus. */
 export function Beta({ of, note }) {

@@ -17,7 +17,7 @@
 
 ## 和对话、资产的配合
 
-- 画布旁边的对话由 [main.jsx](../main.jsx) 的 `openCanvasChat` 打开，布局沿用任务看板那一套（`data-lead=board`）。用的是伙伴自己的聊天，`canvasChat:<画布>` 记住每张画布上次是谁。自动带出的对话不抢光标（`calm`）。
+- 画布旁边的对话由 [main.jsx](../main.jsx) 的 `openCanvasChat` 打开，画布为主、对话在旁边的布局在 [lead.css](../lead.css)，本地 AI 创作也用它。用的是伙伴自己的聊天，`canvasChat:<画布>` 记住每张画布上次是谁。自动带出的对话不抢光标（`calm`）。
 - [about.mjs](about.mjs) 决定下一条消息要不要写明画布：这段对话最近提到的已经是这张画布时不再写，用户移除后也不写。写法和 [handover.mjs](handover.mjs) 相同。
 - [carry.mjs](carry.mjs) 接住从资产拖出或点「放到画布」的东西，换成画布节点。主体换成它的图片，按图片背后的文件存；文字先读正文。落点和高亮在 [Flow.jsx](board/Flow.jsx)。
 - 标题栏右侧在 [Band.jsx](board/Band.jsx)；分享由 [share.mjs](board/share.mjs) 逐次提交，连续改动时最后的样子会留下。

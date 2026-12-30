@@ -98,6 +98,45 @@
 .gc-page .gc-asker .dshp-assistant-avatar { width:24px; height:24px }
 .gc-asker > * + * { margin-left:-6px; box-shadow:0 0 0 2px var(--vora-surface) }
 .gc-pager { flex:none; display:flex; align-items:center; gap:2px; color:var(--vora-muted); font-size:var(--vora-caption); font-variant-numeric:tabular-nums }
+/* What work asks for, under the message that began it. A card takes the room there is; the words above it do not. */
+.gc-line:has(> .gc-body > :is(.pc-card,.pc-replied)) > .gc-body { flex:1; max-width:560px }
+.gc-line:has(> .gc-body > [data-sketched]) > .gc-body { max-width:none }
+.gc-body > .pc-decision { padding:0 8px }
+.gc-want.pc-card { box-sizing:border-box; width:100%; gap:8px; padding:10px 10px 10px 14px; transition:border-color var(--vora-duration-feedback) }
+.gc-want > header { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px }
+.gc-want .pc-card-title { flex:1 1 180px; min-width:0; font-size:var(--vora-text) }
+.gc-want .pc-card-actions { flex:none; flex-wrap:wrap; gap:6px }
+.gc-fold { display:flex; align-items:flex-start; gap:8px; min-width:0; min-height:28px; margin:0 0 0 -8px; padding:4px 8px; border:0; border-radius:var(--vora-radius-sm); background:none; color:var(--vora-muted); font:inherit; font-size:var(--vora-caption); line-height:20px; text-align:left; cursor:pointer }
+.gc-fold:hover { background:var(--vora-hover); color:var(--vora-ink) }
+.gc-fold code { flex:1; min-width:0; overflow:hidden; font-family:var(--vora-font-mono); font-size:var(--vora-caption); text-overflow:ellipsis; white-space:nowrap }
+.gc-fold[aria-expanded=true] code { color:var(--vora-ink); white-space:pre-wrap; overflow-wrap:anywhere }
+.gc-fold svg { flex:none; margin-top:3px; transition:rotate var(--vora-duration-feedback) }
+.gc-fold[aria-expanded=true] svg { rotate:180deg }
+.gc-more { display:grid; gap:4px; margin:0 0 4px; color:var(--vora-muted); font-size:var(--vora-caption); line-height:1.6; overflow-wrap:anywhere }
+.gc-more p { margin:0 }
+.gc-more b { margin-right:8px; color:var(--vora-ink); font-weight:500 }
+.gc-more code { font-family:var(--vora-font-mono) }
+[data-ask][data-found] { border-color:var(--vora-ink) }
+.gc-unseen.vora-button { justify-self:center; gap:6px; margin-bottom:8px; border-radius:var(--vora-radius-full); background:var(--vora-elevate); box-shadow:0 0 0 1px var(--vora-edge-float),var(--vora-glass-shadow); animation:gc-unseen 220ms cubic-bezier(.25,1,.5,1) }
+@keyframes gc-unseen { from { opacity:0; translate:0 6px } }
+@media (prefers-reduced-motion:reduce) { .gc-unseen.vora-button { animation:none } }
+/* What was made, in the chat where it was asked for. */
+.gc-made { display:grid; width:min(340px,100%); border:1px solid var(--vora-edge-card); border-radius:var(--vora-radius-card); overflow:hidden; background:var(--vora-surface); animation:gc-made 320ms cubic-bezier(.25,1,.5,1) }
+@keyframes gc-made { from { opacity:0; scale:.97 } }
+@media (prefers-reduced-motion:reduce) { .gc-made { animation:none } }
+.gc-made > button { display:flex; align-items:center; gap:12px; min-width:0; width:100%; padding:12px; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer }
+.gc-made > button + button { box-shadow:inset 0 1px var(--vora-line) }
+.gc-made > button:hover:enabled { background:var(--vora-hover) }
+.gc-made > button:disabled { cursor:default; opacity:.5 }
+.gc-made > button > svg { flex:none; color:var(--vora-muted) }
+.gc-made .dshp-assistant-avatar { flex:none; display:grid; place-items:center; width:36px; height:36px; padding:0; border-radius:50%; overflow:hidden; background:var(--vora-control) }
+.gc-made .gc-tile { --size:36px }
+.gc-sign { flex:none; display:grid; place-items:center; width:36px; height:36px; border-radius:50%; background:var(--vora-control); color:var(--vora-muted) }
+.gc-made-words { flex:1; display:grid; min-width:0; line-height:1.45 }
+.gc-made-words > * { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.gc-made-words > b { font-size:var(--vora-body); font-weight:500 }
+.gc-made-words > small { color:var(--vora-muted); font-size:var(--vora-caption) }
+.gc-made-words > small > span + span { margin-left:8px }
 /* However much is asked, the messages it is about stay in sight. */
 .gc-ask > .vora-scroll-view { height:auto; max-height:min(320px,36vh) }
 .gc-ask > .vora-scroll-view > div > div { display:grid; gap:10px }
@@ -112,7 +151,7 @@
 .gc-called span:last-child { color:var(--vora-muted); overflow-wrap:anywhere }
 .gc-folder { display:flex; align-items:center; min-height:28px }
 .gc-folder > b { flex:none }
-:is(.gc-ask,.tb-plan) .pc-card-text > b { margin-right:8px; color:var(--vora-ink); font-weight:500 }
+.gc-ask .pc-card-text > b { margin-right:8px; color:var(--vora-ink); font-weight:500 }
 /* In a conversation with one partner its face already stands beside the card. */
 .task-page:not(.gc-page) .gc-asker { display:none }
 
@@ -123,11 +162,51 @@
 .gc-hello h2 { margin:0; font-size:24px; font-weight:600; line-height:1.35 }
 .gc-hello .gc-tile { --size:72px }
 
-/* What the group is there for, over its messages. */
-.gc-goal { flex:none; display:flex; align-items:center; gap:8px; min-width:0; min-height:36px; padding:0 16px; border-bottom:1px solid var(--vora-line); font-size:var(--vora-text) }
-.gc-goal b { flex:none; color:var(--vora-muted); font-weight:400 }
-.gc-goal > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.gc-goal small { flex:none; margin-left:auto; color:var(--vora-muted); font-size:var(--vora-caption); font-variant-numeric:tabular-nums }
+/* What a partner does for groups: a list behind a button of its heading, and whose each one is on top of it. */
+.gc-whose { display:flex; align-items:center; min-width:0; white-space:pre }
+.gc-whose > * { flex:none }
+.gc-whose > svg { margin-right:5px }
+.gc-whose > :nth-child(3) { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis }
+.gc-errands-open.vora-button { flex:none; gap:5px; height:32px; min-height:32px; font-weight:500; font-variant-numeric:tabular-nums }
+.gc-errands-open.vora-button[data-size=sm] { padding:0 9px }
+.gc-errands-open[aria-expanded=true] { background:var(--vora-hover) }
+.gc-errands { flex:1; min-width:0; min-height:0 }
+.gc-errands .vora-scroll-view > div { display:block !important; min-width:0 !important }
+.gc-errands .vora-scroll-view > div > div { padding:8px }
+.gc-errands section + section { margin-top:6px }
+.gc-errands h2 { margin:0; font:inherit }
+.gc-errands-part.vora-button, .gc-errands-more.vora-button { justify-content:flex-start; width:100%; min-height:32px; border-radius:var(--vora-radius-input); color:var(--vora-muted); font-size:var(--vora-caption) }
+.gc-errands-part.vora-button { gap:5px; padding:0 10px 0 8px; font-weight:500 }
+.gc-errands-more.vora-button { margin-top:2px; padding:0 10px 0 46px; font-weight:400 }
+:is(.gc-errands-part,.gc-errands-more).vora-button:not(:hover) { background:none }
+:is(.gc-errands-part,.gc-errands-more).vora-button:hover { color:var(--vora-ink) }
+.gc-errands-part small { font-weight:400; font-variant-numeric:tabular-nums }
+.gc-errands-part svg { flex:none; transition:rotate var(--vora-motion-caret) }
+.gc-errands-part[aria-expanded=false] svg { rotate:-90deg }
+.gc-errands-part em { margin-left:auto }
+.gc-errands ul { display:grid; gap:2px; margin:0; padding:0; list-style:none }
+.gc-errands li > button { display:flex; align-items:center; gap:10px; width:100%; min-height:52px; padding:6px 10px 6px 8px; border:0; border-radius:var(--vora-radius-input); background:none; color:inherit; font:inherit; text-align:left; cursor:pointer }
+.gc-errands li > button:hover { background:var(--vora-hover) }
+.gc-errands .gc-tile { --size:28px }
+.gc-errand { flex:1; display:grid; min-width:0; line-height:1.45 }
+.gc-errand > b { overflow:hidden; font-size:var(--vora-text); font-weight:500; text-overflow:ellipsis; white-space:nowrap }
+.gc-errand > small { display:flex; gap:8px; min-width:0; color:var(--vora-muted); font-size:var(--vora-caption) }
+.gc-errand > small > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.gc-errand > small > time { flex:none }
+.gc-errands em { flex:none; color:var(--vora-muted); font-size:var(--vora-caption); font-style:normal }
+.gc-errands em[data-wants] { color:var(--vora-ink); font-weight:500 }
+.gc-errands em[data-tone=error] { color:var(--vora-error) }
+.gc-errands em[data-tone=warning] { color:var(--vora-warning) }
+/* What the group is there for: a button in the band, and all of it in what it opens. */
+.gc-goal { flex:none; gap:5px; color:var(--vora-muted) }
+.gc-goal:is(:hover,[aria-expanded=true]) { color:var(--vora-ink) }
+.gc-goal[aria-expanded=true] { background:var(--vora-hover) }
+/* Something to read, so nothing of the talk shows through. */
+:is(.gc-goal-pop,.gc-errands-pop).vora-menu { display:flex; width:320px; max-width:calc(100vw - 24px); max-height:min(320px,var(--radix-popover-content-available-height)); padding:0; overflow:hidden; background:var(--vora-stage); -webkit-backdrop-filter:none; backdrop-filter:none; box-shadow:0 0 0 1px var(--vora-edge-float),var(--vora-shadow) }
+.gc-errands-pop.vora-menu { width:360px; max-height:min(480px,var(--radix-popover-content-available-height)) }
+.gc-goal-pop > * { flex:1; min-width:0; min-height:0 }
+.gc-goal-pop p { margin:0; padding:14px 16px; font-size:var(--vora-text); line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere }
+
 .gc-brief { display:flex; flex-direction:column; gap:6px }
 .gc-brief > .gc-name { align-self:flex-end }
 .gc-brief .pc-row[data-role=user] { margin:0 }
@@ -241,4 +320,3 @@ span.gc-job:not([data-tone]):hover { color:var(--vora-muted) }
 .gc-line[data-flash=true] .gc-bubble .pc-assistant { box-shadow:none }
 .pc-divider > span:has(> .gc-from) { display:block; text-wrap:balance; overflow-wrap:anywhere }
 .gc-search input::-webkit-search-cancel-button { appearance:none }
-.from-group { flex:none; display:grid; place-items:center; color:var(--vora-muted) }

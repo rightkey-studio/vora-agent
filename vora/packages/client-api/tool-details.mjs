@@ -54,7 +54,7 @@ export function displayRow(row) {
 
 const interaction = item => item.kind === 'approval' ? { ...item, reason: maskText(item.reason), ...(item.call && { call: maskValue(item.call) }) } : item
 
-const attended = row => row.attention ? { ...row, attention: { ...row.attention, interactions: row.attention.interactions.map(interaction) } } : row
+const attended = row => ({ ...row, attention: row.attention && { ...row.attention, interactions: row.attention.interactions.map(interaction) }, answered: row.answered.map(interaction) })
 
 /** @returns {object} What a group answers (`groups/open`, `groups/events`), with what its work asks the user masked as in a chat. */
 export function displayGroup(page) {

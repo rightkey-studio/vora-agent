@@ -266,6 +266,8 @@ const Hearing = createContext(() => {})
  * they are going to replace, or null once it is over. Until then the draft can be neither changed nor sent.
  */
 export const useHearing = () => useContext(Hearing)
+/** The same for a field that is no `Composer`: its `value` is that function. */
+export const HearingProvider = Hearing.Provider
 
 /** The draft with what is being heard in it. The field stays under it, holding the draft and the focus. */
 function Heard({ value, heard: { text, start, end } }) {

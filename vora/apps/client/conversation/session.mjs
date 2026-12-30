@@ -5,7 +5,6 @@ import { withReference } from '../../../packages/partners/core/conversations/lin
 import { REFUSED, outboxOf, withoutMeta } from '../talk/outbox.mjs'
 import { mergePage } from './pages.mjs'
 import { clearScreen, restoreScreen, screenStart } from '../talk/screen.mjs'
-import { beginsOf, setBegins } from '../board/begin.mjs'
 
 export const initial = { connection: 'connecting', text: '', chat: null, ready: false, status: '', opened: 0 }
 export function rosterChanged() { window.dispatchEvent(new Event('vora:roster-change')) }
@@ -89,7 +88,7 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
   })
   function update(change) {
     if (disposed) return
-    view = { ...view, ...change, store, draft: store.draft(chatId), notice: store.get(chatId).notice, begins: beginsOf(chatId) }
+    view = { ...view, ...change, store, draft: store.draft(chatId), notice: store.get(chatId).notice }
     render(view)
   }
   store.subscribe(() => update({}))
@@ -152,8 +151,8 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
   function follow(id, chat) {
     unwatch()
     outbox = chat.partner ? outboxOf(id, {
-      async deliver({ clientId, text, files, images, quote, begins }) {
-        const result = await request('partners/send', { chatId: id, clientId, text, ...(begins ? { taskId: begins.taskId } : {}),
+      async deliver({ clientId, text, files, images, quote }) {
+        const result = await request('partners/send', { chatId: id, clientId, text,
           ...(files.length ? { files: files.map(withoutMeta) } : {}),
           ...(images.length ? { images: images.map(withoutMeta) } : {}),
           ...(quote ? { quote: { messageId: quote.messageId } } : {}) })
@@ -232,7 +231,6 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     localStorage.removeItem('pending:' + chatId)
     if (outcome !== 'unknown' && pending) {
       clearExtras()
-      setBegins(chatId, null)
       await save('')
       if (!current(turn)) return
     }
@@ -362,20 +360,18 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     const turn = generation
     const id = chatId
     const clientId = crypto.randomUUID()
-    const begins = beginsOf(id)
     update({ sending: true })
     try {
       await save(view.text)
       if (!current(turn)) return
       localStorage.setItem('lastSend:' + id, clientId)
       localStorage.setItem('pending:' + id, clientId)
-      await request('partners/send', { chatId: id, clientId, text: about.put(view.text), ...(begins ? { taskId: begins.taskId } : {}),
+      await request('partners/send', { chatId: id, clientId, text: about.put(view.text),
         ...(files.length ? { files: files.map(withoutMeta) } : {}),
         ...(images.length ? { images: images.map(withoutMeta) } : {}),
         ...(quote ? { quote: { messageId: quote.messageId } } : {}) })
       if (!current(turn)) return
       localStorage.removeItem('pending:' + id)
-      setBegins(id, null)
       clearExtras()
       update({ status: '' })
       await save('')
@@ -404,19 +400,16 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     if (!view.ready || view.unknown || edit || !text.trim() && !images.length && !files.length) return null
     // One that has to wait its turn shows among those that wait.
     const queues = !quick && Boolean(queue.paused || (replying ?? partner.running))
-    const begins = beginsOf(chatId)
-    setBegins(chatId, null)
     clearExtras()
     update({ status: '' })
     void save('').catch(() => { /* `save` reports it. */ })
-    return outbox.add({ text: about.put(text), files, images, quote, queues, begins })
+    return outbox.add({ text: about.put(text), files, images, quote, queues })
   }
   /** Sends one again that did not go out. Its files may be gone since, and then its words are written again. */
   async function again(clientId) {
     if (outbox.again(clientId)) return
     if (view.text.trim() || store.draft(chatId).edit) return update({ status: 'finishDraft' })
-    const { text, begins } = outbox.drop(clientId)
-    if (begins) setBegins(chatId, begins)
+    const { text } = outbox.drop(clientId)
     void save(about.take(text)).catch(() => { /* `save` reports it. */ })
   }
   const drop = async clientId => outbox.drop(clientId)
@@ -501,19 +494,13 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     rosterChanged()
     if (current(turn)) await refresh()
   }
+  /** Rejects when the answer did not arrive, so it can be given again. */
   async function respond(interaction, answer) {
     if (answering.has(interaction.id)) return
     answering.add(interaction.id)
     try { await act('partners/respond', { interactionId: interaction.id, answer }) }
-    catch (error) { report(error); scheduleRefresh() }
+    catch (error) { scheduleRefresh(); throw error }
     finally { answering.delete(interaction.id) }
-  }
-  /** The words in the composer no longer begin a task; those it brought go with it unless they were changed. */
-  function detach() {
-    const begins = beginsOf(chatId)
-    setBegins(chatId, null)
-    if (begins && view.text === begins.text) return save('')
-    update({})
   }
   function modify(change) { store.updateDraft(chatId, value => ({ ...value, ...change })) }
   /** Another conversation goes along with the message being written. */
@@ -540,6 +527,8 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
       update({ chat: { ...view.chat, messages: view.chat.messages.map(row => row.id === event.id ? { ...row, voice: event.view } : row) } })
       scheduleRefresh()
     }
+    // What was made here may have another name now, or be gone.
+    if (['partners.changed', 'groups.changed'].includes(event.type) && view.ready && view.chat.messages.some(row => row.content.kind === 'made')) scheduleRefresh()
     if (event.type === 'host.status') void connect(event).catch(report)
     if (event.type === 'desktop.command' && event.command === 'newChat' && !only) void change().catch(report)
     if (event.type === 'desktop.files' || event.type === 'desktop.error') {
@@ -555,14 +544,14 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     const state = await request('host/status', {})
     if (current(turn)) await connect(state)
   }
-  // The board wrote a task into the composer.
-  const written = event => { if (event.detail === chatId) void seen().then(() => update({})).catch(report) }
+  // The draft was written from outside the view (schedules/store.mjs).
+  const written = event => { if (event.detail === chatId) void seen().catch(report) }
   const page = window
   page.addEventListener?.('vora:draft', written)
   void reload().catch(report)
   return {
     get chatId() { return chatId },
-    partnerRequest, save, detach, type, suggest, send, say, again, drop, reload, followDefault, act, assign, continueInNew, compact, wipe, plan, planFor, startPlan, retry, change, query, seen, report, attach, refresh, modify, refer, older, jump, respond,
+    partnerRequest, save, type, suggest, send, say, again, drop, reload, followDefault, act, assign, continueInNew, compact, wipe, plan, planFor, startPlan, retry, change, query, seen, report, attach, refresh, modify, refer, older, jump, respond,
     beginDrop() { dropTurn = generation },
     dispose() {
       const { images, files, quote, edit } = store.draft(chatId)

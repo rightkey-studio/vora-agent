@@ -26,11 +26,11 @@
  * @property {SourcedInput[]} inputs - with `answer`, what it answers, oldest first; they are answered together.
  * @property {object | null} work - with `report` and `waiting`: the work (GroupStore.getWork).
  * @property {object[]} openWork - what the partner is doing for this group.
- * @property {ReturnType<import('./store.js').GroupStore['purpose']>} [purpose] - what the group was opened for; it, `finished` and `review` come only with a group that has a goal.
- * @property {{ task: object, tasks: object[], work: object }[]} [finished] - what the partner did for it before and may go on with, numbered after `openWork`; `tasks` are all that was done in the one go, `task` the first.
- * @property {{ task: object, tasks: object[], work: object }[]} [review] - what others handed in and the partner is to look at.
- * @property {object[]} [faults] - the faults on the board nobody began on, whomever they were meant for.
- * @property {{ text: string, answered: boolean } | null} [question] - what the partner, leading, put to the user: `answered` by one of `inputs`, or still open.
+ * @property {ReturnType<import('./store.js').GroupStore['purpose']>} purpose - what the group was opened for, if anything.
+ * @property {object[]} finished - what the partner did for it before and may go on with, numbered after `openWork`.
+ * @property {string[]} held - ids of its work that is stuck: it does not go on with that before the user said something.
+ * @property {object[]} results - the work whose end the messages it answers told.
+ * @property {boolean} stopping - the user said to stop, and everything has: it says so, and begins nothing.
  * @property {string[]} continued - ids of its work that these messages have the host take up again: the partner starts nothing for it.
  * @property {AbortSignal} signal - aborted when the user stops it, the partner leaves or the app closes.
  * @property {() => void} alive - call at any sign of the model working; without one for long enough the request counts as failed.
@@ -46,12 +46,9 @@
  * @property {object[]} [files] - the same, or `{ path, name }`.
  * @property {string} [reason]
  * @property {string} [quoteId] - which of the messages it answers to show above a late answer; without it the last.
- * @property {{ title: string, brief: string, projectId?: string, continues?: string, checks?: string, faults?: string[], bug?: { raisedBy: string | null }, sentBack?: boolean }} [work] - with `answer` only: work it begins once this is sent. `brief` is the partner's
+ * @property {{ title: string, brief: string, projectId?: string, continues?: string }} [work] - with `answer` only: work it begins once this is sent. `brief` is the partner's
  *   own account of it, and nobody's permission. `projectId` is where, for a group with several projects. `continues` names work of its own that waits, or that
- *   came back, to take up again instead. `sentBack`: it goes on because what it handed in was wrong, and not to do the next step. `checks` names the task of `review` it looks at, with those done along with it; `faults` those of the request it mends, all in one go; `bug`, for one that is not among them, who found it, null being the user.
- * @property {{ taskId: string, passed: boolean, problem: string, failed?: string[] }[]} [reviews] - what it says of the rows of `review`, each by its first task; what did not pass goes back to where it was done. `failed`: only these of its tasks did not, and the others passed.
- * @property {string} [concluded] - the lead's conclusion on the whole, for the user to look at.
- * @property {{ question: string, options: string[] }} [asks] - what the lead has the user decide; ready answers are none or two to four.
+ *   is over, to take up again instead.
  */
 
 /**
@@ -75,29 +72,29 @@
  * @property {string} workId - the same work never starts twice: a call that repeats an id yields the session it has.
  * @property {string} groupId
  * @property {string} partnerId
- * @property {string | null} projectId - a new conversation in this project; without one the work queues in the partner's own chat.
+ * @property {string | null} projectId - the project its conversation belongs to, if any.
  * @property {string} title
  * @property {string} brief - what the partner itself wrote about it.
  * @property {string | null} assignedBy - the partner who asked for it; null when the user did.
  * @property {SourcedInput[]} inputs - the messages that asked for it, word for word.
- * @property {number} [returned] - it was done and came back, for the how manieth time (0: on the user's word); it goes on in `sessionId` while that is there.
- * @property {string | null} [sessionId]
- * @property {boolean} [checks] - it looks at what another partner did.
- * @property {import('../board/store.js').BoardRow[]} [faults] - the faults it mends or tries again.
+ * @property {string | null} [sessionId] - there is more to do on what was done there: it goes on in this session while that is there.
  */
 
 /**
  * How work stands, as its session knows it.
  * @typedef {{ state: 'running', done?: number | null, total?: number | null, now?: string } | { state: 'waiting', forId: string, text?: string }
- *   | { state: 'done' | 'failed' | 'stopped', text?: string, files?: object[] }} WorkStatus
+ *   | { state: 'done' | 'failed' | 'stopped', text?: string, files?: object[], sure?: boolean, stuck?: string | null }} WorkStatus
  */
 
 /**
- * The sessions work is done in. What happens in them comes back through GroupCoordinator.workProgress, workWaiting and workEnded.
+ * The sessions work is done in, each a conversation of its own. What happens in them comes back through GroupCoordinator.workProgress, workWaiting and workEnded.
  * @typedef {object} GroupWork
  * @property {(request: WorkRequest) => Promise<{ sessionId: string }>} start - resolves once the session holds the work; `sessionId` is a product session of the registry.
- * @property {(request: { workId: string, sessionId: string | null, groupId: string, partnerId: string, brief: string, inputs: SourcedInput[] }) => Promise<void>} resume -
+ * @property {(request: { workId: string, sessionId: string, groupId: string, partnerId: string, brief: string, inputs: SourcedInput[] }) => Promise<void>} resume -
  *   hands messages to work that waited, in the session it was done in; the same message is handed over once.
+ * @property {(workId: string) => Promise<unknown>} stop - the user's stop on work that runs; its end comes back as `stopped`.
+ * @property {(work: object) => void} changed - work began, waits or is over; called before the group hears of it.
+ * @property {(work: object) => void} reported - the group was told what came of it.
  * @property {(work: object) => Promise<WorkStatus | null>} inspect - asked after a restart; null when the session no longer works on it.
  */
 
@@ -108,7 +105,7 @@
  * @property {(listener: (partnerId: string) => void) => () => void} onIdle - told when a partner's work is over; returns how to stop being told.
  */
 
-const PORTS = Object.freeze({ voice: ['account', 'speak'], judge: ['account', 'complete'], work: ['start', 'resume', 'inspect'], presence: ['busy', 'onIdle'] })
+const PORTS = Object.freeze({ voice: ['account', 'speak'], judge: ['account', 'complete'], work: ['start', 'resume', 'stop', 'inspect', 'changed', 'reported'], presence: ['busy', 'onIdle'] })
 
 /** @param {{ voice: GroupVoice, judge: GroupJudge, work: GroupWork, presence: GroupPresence }} ports */
 export function assertGroupPorts(ports) {

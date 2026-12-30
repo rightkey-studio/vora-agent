@@ -1,5 +1,5 @@
 /** What every view of a group draws: its picture, its members' faces and the words they say. */
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../../packages/partners/ui/avatars.js'
 import { Button, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
@@ -8,6 +8,25 @@ import { markAlone } from '../conversation/files.mjs'
 import { useRead } from '../partners/parts.jsx'
 import { mentionsIn } from './state.mjs'
 import './groups.css'
+
+/**
+ * An answer of the user's. Once given, its card stays as it is until it is told that it is settled, so nothing is answered twice; one that fails can be given again.
+ * @param {(error: Error) => void} report
+ * @returns {[boolean, (run: () => Promise<unknown>) => Promise<void>]}
+ */
+export function useSettle(report) {
+  const [busy, setBusy] = useState(false), settling = useRef(false)
+  return [busy, async run => {
+    if (settling.current) return
+    settling.current = true
+    setBusy(true)
+    try { await run() } catch (error) {
+      report(error)
+      settling.current = false
+      setBusy(false)
+    }
+  }]
+}
 
 /** Everyone there is, by ID: a group knows its members by ID and name alone. */
 const Crew = createContext(new Map())
@@ -72,9 +91,6 @@ function Letters({ words }) {
   const lines = words.length > 2 && !narrow ? [words.slice(0, 2), words.slice(2)] : [words]
   return <b data-fit={narrow ? Math.ceil(words.length / 2) : words.length > 2 ? 3 : words.length}>{lines.map((line, index) => <span key={index}>{line.join('')}</span>)}</b>
 }
-
-/** Marks a conversation that a group handed out. */
-export const FromGroup = ({ name, t }) => <Tooltip label={t.from(name)}><span className="from-group" role="img" aria-label={t.from(name)}><Icon name="group" size={14} absoluteStrokeWidth={false} /></span></Tooltip>
 
 /** Names after an @, in the user's plain words. */
 export const Words = ({ text, names }) => mentionsIn(text, names).map((part, index) => part.named ? <b key={index} className="gc-at">{part.text}</b> : part.text)

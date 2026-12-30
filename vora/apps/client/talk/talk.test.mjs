@@ -33,7 +33,7 @@ async function until(check) {
 }
 
 /** A page with one partner, whose Host does with a message what `send` says. */
-async function page(t, { messages = [], running = false, send, clear, status = 'unknown', kept, begins, first = null, noted = null, model = 'm', armed, moves, voice }) {
+async function page(t, { messages = [], running = false, send, clear, status = 'unknown', kept, first = null, greeting = null, noted = null, model = 'm', armed, moves, voice }) {
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://fixture.invalid/', pretendToBeVisual: true, runScripts: 'outside-only' })
   const { document } = window
   t.after(() => { window.dispose?.(); window.close() })
@@ -41,11 +41,10 @@ async function page(t, { messages = [], running = false, send, clear, status = '
   window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
   window.Element.prototype.animate = () => ({ finished: Promise.resolve() })
   if (kept) window.localStorage.setItem('outbox:clara', JSON.stringify(kept))
-  if (begins) window.localStorage.setItem('begins:clara', JSON.stringify(begins))
   if (armed) window.localStorage.setItem('vora.tour.v1', JSON.stringify(armed))
   const told = new Set(), tell = event => { for (const fn of told) fn(event) }
   const host = { calls: [], chat: { partner: { id: 'clara', name: '知夏', jobTitle: '内容策划', running, status: 'active' }, messages, hasMore: false, interactions: [], work: [],
-    first, noted, cleared: 0, queue: { inputs: [], paused: false }, streaming: { text: '', reasoning: '' }, cursor: { epoch: 'e', seq: 0 } } }
+    first, greeting, noted, cleared: 0, queue: { inputs: [], paused: false }, streaming: { text: '', reasoning: '' }, cursor: { epoch: 'e', seq: 0 } } }
   window.vora = { subscribe: fn => { told.add(fn); return () => told.delete(fn) }, async request(method, payload) {
     host.calls.push([method, payload])
     switch (method) {
@@ -59,7 +58,7 @@ async function page(t, { messages = [], running = false, send, clear, status = '
       case 'partners/status': return { status }
       case 'partners/send': return send(payload)
       case 'partners/clear': return clear()
-      case 'partners/respond': case 'partners/first-talk/begin': case 'partners/first-talk/set': case 'desktop/companion/set': case 'desktop/companion/sight': return {}
+      case 'partners/respond': case 'partners/greet': case 'partners/first-talk/begin': case 'partners/first-talk/set': case 'desktop/companion/set': case 'desktop/companion/sight': return {}
       case 'workspaces/list': return { workspaces: [] }
       case 'projects/list': return { projects: [] }
       case 'partners/list': return { partners: [] }
@@ -241,24 +240,7 @@ test('summing up older parts while the user waits is not called typing', async t
   await until(() => document.querySelector('.gc-typing')?.textContent === '正在输入')
 })
 
-test('a task written into the composer begins with the message that is sent, and with it alone', async t => {
-  let lost = true
-  const { document, host, say } = await page(t, { begins: { taskId: 'b1', title: '写周报', text: '写周报' }, send: () => { if (lost) throw Object.assign(new Error('timeout'), { code: 'timeout' }); return {} } })
-  const chip = () => [...document.querySelectorAll('.pc-composer-chip')].some(node => node.textContent.includes('写周报'))
-  const sent = () => host.calls.filter(([method]) => method === 'partners/send').map(([, payload]) => [payload.text, payload.taskId])
-  await until(chip)
-  say('写周报，今天要')
-  await until(() => document.querySelector('.pt-under[data-failed]'))
-  assert.equal(chip(), false)
-  lost = false
-  document.querySelector('.pt-under button').click()
-  await until(() => sent().length === 2)
-  say('另外一件')
-  await until(() => sent().length === 3)
-  assert.deepEqual(sent(), [['写周报，今天要', 'b1'], ['写周报，今天要', 'b1'], ['另外一件', undefined]], 'sent again it is still about the task')
-})
-
-test('a wish to open a group, its answer and a plan stand in the talk after what was said', async t => {
+test('a wish to open a group and its answer stand in the talk after what was said', async t => {
   const said = { id: 'm', seq: 1, role: 'assistant', content: { text: '我想拉上林舟。' }, createdAt: 1 }
   const { document, change } = await page(t, { messages: [said] })
   const kinds = () => [...document.querySelectorAll('.pt-row')].map(node => node.dataset.kind)
@@ -266,10 +248,9 @@ test('a wish to open a group, its answer and a plan stand in the talk after what
   await until(() => document.querySelector('.gc-wait'))
   assert.deepEqual(kinds(), ['time', 'said', 'ask'])
   assert.equal(document.querySelectorAll('.gc-typing').length, 0, 'nobody writes while the user is asked')
-  change({ requests: [], messages: [said, { id: 'n', seq: 2, role: 'notice', source: 'host', content: { kind: 'request-answer', requestId: 'r', ability: 'groups', state: 'granted', made: { kind: 'group', id: 'g' }, name: '周报', text: '' }, createdAt: 3 }],
-    taskPlan: { id: 'p', title: '今天', rows: [{ id: 'x', title: '写周报', goal: '', owner: null, on: true, candidate: false, project: null }] } })
-  await until(() => document.querySelector('.tb-plan'))
-  assert.deepEqual(kinds(), ['time', 'said', 'other', 'ask'])
+  change({ requests: [], messages: [said, { id: 'n', seq: 2, role: 'notice', source: 'host', content: { kind: 'request-answer', requestId: 'r', ability: 'groups', state: 'granted', made: { kind: 'group', id: 'g' }, name: '周报', text: '' }, createdAt: 3 }] })
+  await until(() => !document.querySelector('.gc-wait'))
+  assert.deepEqual(kinds(), ['time', 'said', 'other'])
   assert.equal(document.querySelector('[data-kind="other"] .gc-from').textContent, '周报')
 })
 
@@ -298,6 +279,17 @@ test('a new user is spoken to first: a line, a voice message and a question, one
   assert.equal(asked(host, 'partners/first-talk/begin').length, 1)
   await until(() => asked(host, 'desktop/companion/set').length)
   assert.deepEqual(asked(host, 'desktop/companion/set'), [{ enabled: true }], 'she comes out on the desktop')
+})
+
+test('a new partner is asked for its greeting once, and is seen writing until it came', async t => {
+  const { document, host, change } = await page(t, { greeting: 'due' })
+  await until(() => asked(host, 'partners/greet').length && document.querySelector('.gc-typing'))
+  change({ greeting: 'writing' })
+  await delay(50)
+  assert.deepEqual([asked(host, 'partners/greet'), said(document)], [[{ chatId: 'clara', lang: 'zh' }], []])
+  change({ greeting: null, messages: [{ ...HELLO, clientId: 'greeting', content: { text: '你好，我是林一。', quick: 1 } }] })
+  await until(() => said(document).length === 1 && !document.querySelector('.gc-typing'))
+  assert.deepEqual(said(document), ['你好，我是林一。'])
 })
 
 test('she waits for the tour, and without a model says only what is missing', async t => {

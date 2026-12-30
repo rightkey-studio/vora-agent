@@ -215,7 +215,7 @@ test('one that no engine takes has failed, says so in the conversation, and hold
   await clock.advance(HOUR)
   assert.equal(only().runs[0].state, 'failed')
   assert.ok(only().runs[0].result)
-  assert.deepEqual(kinds(registry, main), ['schedule-missed'])
+  assert.deepEqual(kinds(registry, main), ['made', 'schedule-missed'])
   assert.equal(registry.findMessageById(main, only().runs[0].messageId).content.kind, 'schedule-missed')
   assert.deepEqual([conductor.queue(lin).paused, conductor.queue(lin).inputs.length], [false, 0])
 })
@@ -223,7 +223,7 @@ test('one that no engine takes has failed, says so in the conversation, and hold
 test('in a conversation of its own it is done there, and rests while that is put away', async t => {
   const { registry, conductor, rpc, schedules, lin, use, handle, clock } = await setup(t)
   const site = registry.createProject({ name: '官网', folders: [], partners: [lin] }).id
-  const { id } = conductor.startInProject({ projectId: site, partnerId: lin, title: '首页改版' })
+  const { id } = conductor.startConversation({ projectId: site, partnerId: lin, title: '首页改版' })
   await conductor.send(id, { text: '每天看一下首页' })
   await settled()
   await use('scheduled_task_create', DAILY, { id })

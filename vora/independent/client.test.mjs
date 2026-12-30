@@ -73,15 +73,16 @@ test('legacy panel order and hidden pages survive restart without changing the A
   const prefs0 = next.getNavigation()
   assert.equal(prefs0.apps.placement.schedules, 'hidden')
   // The editor used to save every page: what was only the default of its time goes, what the user moved stays.
-  const saved = { collapsed: prefs0.collapsed, apps: { order: ['dsh-workbench', 'plugins', 'schedules'], placement: { 'dsh-workbench': 'more', schedules: 'top', plugins: 'top', 'dsh-content': 'top' } } }
+  const saved = { collapsed: prefs0.collapsed, apps: { order: ['dsh-workbench', 'plugins', 'schedules'], placement: { 'dsh-workbench': 'top', schedules: 'top', plugins: 'top', 'dsh-content': 'top' } } }
   try {
     for (const plugins of ['top', 'more', 'hidden']) {
       next.saveNavigation({ ...saved, apps: { ...saved.apps, placement: { ...saved.apps.placement, plugins } } })
-      assert.deepEqual(next.getNavigation().apps, { order: ['dsh-workbench', 'schedules'], placement: { 'dsh-content': 'top' } })
+      assert.deepEqual(next.getNavigation().apps, { order: ['dsh-workbench', 'schedules'], placement: { 'dsh-workbench': 'top', 'dsh-content': 'top' } })
     }
-    const chosen = { ...saved, apps: { ...saved.apps, placement: { 'dsh-workbench': 'more', schedules: 'top' } } }
+    const chosen = { ...saved, apps: { ...saved.apps, placement: { schedules: 'top' } } }
     next.saveNavigation(chosen)
     assert.deepEqual(next.getNavigation(), chosen, 'the same places chosen since are kept')
+    assert.deepEqual(arrange([{ id: 'dsh-content', placement: 'more' }, { id: 'schedules', placement: 'more' }], saved).map(page => page.id), ['schedules', 'dsh-content'], 'a page there is no more is passed over')
   } finally { next.close() }
   assert.equal(migrateNavigation({ version: 2, collapsed: { partners: true, codex: true }, apps }).collapsed.partners, true)
   assert.throws(() => migrateNavigation({ version: 3, collapsed: {}, apps: { ...apps, order: ['panel:a', 'a'] } }))

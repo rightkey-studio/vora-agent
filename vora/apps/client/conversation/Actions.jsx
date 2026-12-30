@@ -47,7 +47,7 @@ function ClearChat({ chat, t, close, run, call, notify }) {
       restoreScreen(chat.partner.id)
       run('refresh')
       rosterChanged()
-    } catch (error) { notify(error.code === 'clear-group-work' ? t.clearBusy(chat.partner.name) : t.failed) }
+    } catch (error) { notify(t.failed) }
     close()
   }
   return <Dialog open onOpenChange={close} title={t.clearChat} closeLabel={t.cancel} description={t.clearWarning(chat.partner.name)} footer={<>
@@ -74,7 +74,8 @@ export function Actions({ bare, view, t, run, call, disabled, notify, dialog, se
     { label: t.rename, onSelect: () => setDialog({ action: 'rename' }) },
     ...(crew ? [{ ...crew, disabled: live }] : []),
     copy,
-    { label: t.archive, disabled: live, onSelect: archiveTask },
+    // What a partner does for a group is in no list it could be put away from.
+    ...(chat.task.errand ? [] : [{ label: t.archive, disabled: live, onSelect: archiveTask }]),
     { label: t.delete, danger: true, disabled: live, onSelect: () => setDialog({ action: 'delete' }) },
   ] : []
   return <>

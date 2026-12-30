@@ -3678,11 +3678,11 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 
 ## KB-383：从别处推导出来的状态，要先列清「证据没了」时怎么算
 
-- 适用：`packages/partners/core/board/view.js`，以及以后任何不存状态、靠会话或工作记录现算的界面。
+- 适用：任何不存状态、靠会话或工作记录现算的界面。
 - 症状：群或会话一删，已经交付、等用户看的任务悄悄回到「计划待办」，像是没人做过。
 - 根因：推导时先看「有没有会话、有没有执行记录」，再看「交付过没有」。前两样会跟着群和会话一起删，交付时间和结果写在任务自己身上，还在。
 - 规则：写推导表时，每一种依据都补一行「它被删了算什么」，并各测一次：删群、删伙伴、删会话、重启。写在任务自己身上的事实（交付、关闭）先于从别处查来的。默认落在「正在执行」的分支要能说出是谁在做，说不出就是中断，否则停下以后会一直显示在做。
-- 回归验证：`packages/partners/core/board/board.test.mjs` 的「a group, a partner or a conversation goes」「a team is at it while somebody reads」和「in a project it gets a conversation of its own」。
+- 证据边界：出自任务看板，看板已在 2026-12-30 随群聊派活重做移除，规则继续适用。
 
 ## KB-384：共用菜单放进自带应用的弹窗，要先看两边是不是同一套层级
 
@@ -3698,7 +3698,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：看板上记了三件 Bug，伙伴一次改完，却多出第四件「修复三个登录缺陷」；复测通过后那三件还在待办，大任务停在 2/5。
 - 根因：工具只收提出人的名字，宿主按标题去配。标题几乎不会一样，开着的又不止一件，配不上就悄悄新建。
 - 规则：把已有的列成编号给模型看，工具收编号，允许一次选几件。该选没选时返回提醒并写出编号，不替它猜，也不悄悄新建。一次执行带几件时，状态、复测、退回和「停下来」都要按整组想一遍：只停其中一件，不能把别的也停掉。
-- 回归验证：`packages/partners/core/groups/goal.test.mjs` 的「several faults mended in one go」等三项，`voice.test.mjs` 的「it says which faults on the board it mends」，`packages/partners/core/board/board.test.mjs` 的「faults mended in one go stand in one place」。
+- 证据边界：出自任务看板，看板已在 2026-12-30 随群聊派活重做移除，规则继续适用。
 
 ## KB-386：压缩也算「引擎在运行」，插话要单独排除
 
@@ -3862,3 +3862,30 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 现象：模型写「标题、换行、图片、换行、文件链接」时，桌面和手机都把图显示成文字链接。原来的三处判断都要求图片独占一段，而且各写一份：桌面读 react-markdown 的树，气泡拆分用正则读文字，手机读 marked 的 token。
 - 做法：[pictures.mjs](../../../apps/client/conversation/pictures.mjs) 的 `showMedia` 只认「文字、换行、链接、图片、包着别的内容」这几种节点，由调用方说明怎么读自己的树。手机原样复制这个文件。测试同时核对网页的树和纯文字两种读法，结论必须一致。
 - 远程连接一条消息要么完整到达要么没有，中途没有进度。需要进度的大内容要在应用层分段：每段长度是 3 的倍数，各段的 base64 可以直接相连；每段带文件的版本标记，前后不同就作废重读。断网时进行中的一段会等连上后继续，已读到的不用重来。见 [pictures.mjs](../../../apps/desktop/remote/pictures.mjs)。
+
+## KB-408：Codex 边做边问的问题只写在消息里，DSH 的提问示例从 Vora 这边加
+
+- 现象：换成新的 Codex 模型后，伙伴有时把问题当成一段话说出来，没有可以点的卡片。
+- 根因：模型目录里部分模型（本机 Codex 0.180 实测有 gpt-6.1-sol、gpt-6.2-sol、gpt-6.2-astra、gpt-6.3-astra）带 `request_user_input_async`。它立刻返回 `{"accepted":true}`，不发服务器请求；问题只出现在 `agentMessage` 的 `questions: [{ title, options }]` 里，只读 `text` 就只剩文字。用 `tools.experimental_request_user_input` 关掉它，模型会改用只能发文字的 `send_message_to_user_async`，所以要接，不能关。
+- 做法：[request-user-input.js](../../../packages/partners/core/codex/request-user-input.js) 把它转成普通提问。用户答完时那一轮还在做就用 `turn/steer` 送回，已经做完就用新的一轮送回；内容用 Codex 认得的 `<send_user_message_question_reply>`。
+- 跳过的问题：DSH 收到 `selected: []`，工具说明写明这表示用户跳过；Codex 的阻塞提问收空答案，边做边问的要写一句话说明；ACP 不带这一题。
+- 引擎按选项原文认答案。「(Recommended)」只在显示时去掉，发回去的必须是原文。
+- 正式版的 DSH 由锁定的上游版本组装，改本仓库根目录的 `packages/` 不会进产品。选项的 `preview` 由 [dsh-engine.mjs](../../../packages/runtime-adapter/dsh-engine.mjs) 在会话范围里重新登记 `ask_user_question` 时加上，上游代码不用动。
+- 回归验证：`scripts/check-partner-codex-engine.mjs`，以及对着打包后的运行时跑 `scripts/check-shipped-engine.mjs`。
+
+## KB-409：伙伴之间的来回靠程序停，不靠提示词
+
+- 现象：三位伙伴做一件必然被拒绝的事，互相转述「用户同意了」，约 4 分钟刷了 54 条，10 条的上限一直没有触发。
+- 根因：四处叠加。汇报会 @ 派活的人，被 @ 的必须回应；一轮正常结束就记为做成；工作开始或结束都把计数清零；报错没说重试没有用。
+- 做法：汇报不叫醒派活的人，由 [coordinator.js](../../../packages/partners/core/groups/coordinator.js) 的 `hear` 决定谁来看；做没做成由伙伴用 `group_result` 报，没报的不算；只有明确做成才清零；卡住的活在用户说话之前，重试和 @ 都由程序拒绝。
+- 汇报改成不 @ 之后，等着它的那件工作要靠「谁派的」接上（`handOver` 的 `askedBy`），只看 @ 会让它一直等下去。
+- 写这类回归测试时，假的伙伴要「故意不听话」：每次都 @、每次都想再试。只写配合的伙伴，测不出重复开工这种漏洞。
+- 回归验证：`node --test vora/packages/partners/core/groups/goal.test.mjs`。
+
+## KB-410：给伙伴的提示词要用真实模型演一遍，假引擎测不出「它怎么理解」
+
+- 现象：假引擎的回归全部通过，换成真实模型（2026-12-30，GPT-6.3 Astra 和 Gemini Neon）重演「建三位伙伴、拉群、换头像」，一轮就暴露三处。
+- 一次交代几样会断在第一样：点「允许」之后的那一轮由宿主发起，不带用户授权，再建第二位被 `user-only` 拒绝；提示词还写着「告诉用户，然后结束这一轮」。做法：[requests.js](../../../packages/partners/core/system/requests.js) 的 `settle` 在同意时带上 `userTask`，拒绝和作废不带；提示词改成「还有没做完的接着做」。
+- 规则只写在报错里没有用：群里改不了头像，原来等工具拒绝时才说。真实模型看到「改设置要用户点头」就停了，根本没调用工具，还请用户在群里确认，而群里确认没有用。做法：把结论写进交办说明，并给 `group_result` 一个单独的原因 `alone`，负责人汇总时照着说。
+- 「不知道的就说还不清楚」会让模型把所有没写到的事都列一遍。改成「没写的不用提」。
+- 演的办法：打包后的应用用单独的 `VORA_INDEPENDENT_HOME`，通过调试端口调用 `window.vora.request`，自动点「允许」，把群消息和工作状态按时间打出来。一轮约一分半。

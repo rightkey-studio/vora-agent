@@ -1,10 +1,10 @@
-/** The stored fraction applies to the two panes, excluding the navigation rail. A leading board has one of its own, wider than a conversation's. */
+/** The stored fraction applies to the two panes, excluding the navigation rail. A page that leads has one of its own, wider than a conversation's. */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { watchResizeIntent } from '../resize-intent.mjs'
 
-/** @param {object} props Interface language; `board` is on when the board leads. @returns {React.ReactElement} Keyboard and pointer resize handle. */
-export function Splitter({ lang, board }) {
-  const kept = board ? 'boardRatio' : 'workspaceRatio', usual = board ? 0.66 : 0.5
+/** @param {object} props Interface language; `lead` is on when a page leads and not a conversation. @returns {React.ReactElement} Keyboard and pointer resize handle. */
+export function Splitter({ lang, lead }) {
+  const kept = lead ? 'leadRatio' : 'workspaceRatio', usual = lead ? 0.66 : 0.5
   const handle = useRef(null)
   const [ratio, setRatio] = useState(() => Number(localStorage[kept]) || usual)
   const [width, setWidth] = useState(1000)
@@ -30,7 +30,7 @@ export function Splitter({ lang, board }) {
   // The panes follow the pointer at once; their widths only ease when the workspace opens, closes or changes size.
   const dragging = on => { handle.current.parentElement.toggleAttribute('data-resizing', on) }
   return <div className="workspace-divider" ref={handle} role="separator" aria-orientation="vertical" tabIndex={0}
-    aria-label={lang === 'zh' ? board ? '调整看板与工作区宽度' : '调整对话与工作区宽度' : board ? 'Resize board and workspace' : 'Resize conversation and workspace'}
+    aria-label={lang === 'zh' ? lead ? '调整页面与工作区宽度' : '调整对话与工作区宽度' : lead ? 'Resize page and workspace' : 'Resize conversation and workspace'}
     aria-valuemin={Math.round(42000 / width)} aria-valuemax={Math.round(100 - 34000 / width)} aria-valuenow={Math.round(actual * 100)}
     onPointerDown={e => {
       if (e.button !== 0) return

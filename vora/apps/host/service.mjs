@@ -178,14 +178,6 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
       emit({ type: 'groups.changed' })
     }, 200)
   })
-  let boardTimer = null
-  const stopBoard = partners.groups.board.subscribe('board', () => {
-    if (boardTimer) return
-    boardTimer = setTimeout(() => {
-      boardTimer = null
-      emit({ type: 'board.changed' })
-    }, 200)
-  })
   function watch(chatId) {
     if (subscriptions.has(chatId)) return
     const stop = conductor.subscribe(chatId, event => {
@@ -354,8 +346,6 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
       stopRoster()
       stopGroups()
       clearTimeout(groupsTimer)
-      stopBoard()
-      clearTimeout(boardTimer)
       stopKeeping()
       voice.close()
       clearTimeout(rosterTimer)

@@ -1,7 +1,7 @@
 /** The scheduled tasks of the window: one list, shown beside a conversation, on a page of its own, and told of in the conversations. */
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { ApiError } from '../../../packages/client-api/index.mjs'
-import { follow } from '../follow.mjs'
+import { follow } from './follow.mjs'
 import { fromDsh, toDsh } from './words.mjs'
 
 const DSH_MS = 6000

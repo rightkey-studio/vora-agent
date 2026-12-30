@@ -18,6 +18,13 @@
 .preview-title > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preview-title b { font-size: var(--vora-text); font-weight: 500; }
 .preview-title small { color: var(--vora-muted); font-size: var(--vora-caption); }
+/* What a partner does for a group says whose it is on top, as a card of its own. */
+.task-page[data-compact=true] .preview-heading[data-errand] { box-sizing: border-box; height: 52px; margin: 8px 8px 0; padding: 0 8px 0 10px; border-radius: calc(var(--vora-radius-card) - 8px); background: var(--vora-control); }
+.preview-heading[data-errand] > .dshp-assistant-avatar { width: 32px; height: 32px; }
+.preview-heading[data-errand] b { font-weight: 600; }
+.task-heading > .task-whose.vora-button { flex: 0 1 auto; gap: 8px; min-width: 0; margin-left: -6px; padding: 0 6px 0 4px; color: var(--vora-ink); font-weight: 600; }
+.task-whose .dshp-assistant-avatar { flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: 50%; overflow: hidden; }
+.task-heading > i { flex: none; color: var(--vora-muted); font-style: normal; }
 .preview-acts { flex: none; display: flex; gap: 2px; margin-left: auto; }
 .preview-acts .vora-button { width: 28px; height: 28px; min-height: 28px; color: var(--vora-muted); }
 .preview-acts .vora-button:hover { color: var(--vora-ink); }
@@ -152,7 +159,6 @@
 :is(.task-page, .workspace-markdown) .pc-assistant :is(td,th) { border-bottom: 1px solid var(--vora-line); padding: 4px 8px; }
 :is(.task-page, .workspace-markdown) .pc-assistant code { font-family: var(--vora-font-mono); font-size: var(--vora-text); }
 :is(.task-page, .workspace-markdown) .pc-assistant :not(pre) > code { padding: 2px 4px; border-radius: var(--vora-radius-xs); background: var(--vora-control); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-.task-page .pc-question { max-height: 48vh; overflow-y: auto; }
 .task-approval code { display: block; font-family: var(--vora-font-mono); }
 .task-page .pc-thumbs .pc-thumb-remove.vora-button { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; min-height: 20px; border-radius: 50%; border: 1px solid var(--vora-edge-float); background: var(--vora-elevate); color: var(--vora-ink); }
 .task-page .pc-composer-chip { display: flex; gap: 8px; justify-content: space-between; }

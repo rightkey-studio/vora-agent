@@ -45,8 +45,8 @@ function write(field, words) {
   field.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
-/** @param {object} props Locale, notification callback, draft ref, and what listens. Its key is the draft's: another draft never gets what was said for this one. */
-export function VoiceButton({ lang, notify, input, source = listen }) {
+/** @param {object} props Locale, notification callback, draft ref, what listens, and the button's ID where it is not the composer's. Its key is the draft's: another draft never gets what was said for this one. */
+export function VoiceButton({ lang, notify, input, source = listen, id = 'voice-input' }) {
   const t = labels[lang] ?? labels.zh
   const [state, setState] = useState(null)
   const listening = state === 'listening', writing = state === 'writing'
@@ -125,7 +125,7 @@ export function VoiceButton({ lang, notify, input, source = listen }) {
   return <>
     {listening && <canvas ref={wave} className="pc-voice-wave" aria-hidden="true" />}
     {writing && <span className="pc-voice-wave" role="status">{t.writing}</span>}
-    <Hint label={label}><button type="button" id="voice-input" className="pc-icon-button pc-voice-button" data-variant="quiet"
+    <Hint label={label}><button type="button" id={id} className="pc-icon-button pc-voice-button" data-variant="quiet"
       aria-label={label} aria-pressed={listening} aria-busy={writing || undefined} aria-disabled={writing || undefined} onClick={press}>
       <MicIcon /><i aria-hidden="true" />{writing && <span className="vora-spinner" aria-hidden="true" />}
     </button></Hint>

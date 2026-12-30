@@ -19,8 +19,8 @@ const replace = (map, id, value) => {
  * @param {object[]} [older] Messages from before the snapshot's own, read after it.
  * @param {boolean} [hasMore] Whether there are messages before those.
  */
-export function fromSnapshot({ group, messages, hasMore: more, work, reporting, asking, task = null }, older = [], hasMore = more) {
-  return { group, messages: mergePage(older, messages), hasMore, asking, task,
+export function fromSnapshot({ group, messages, hasMore: more, work, reporting, asking }, older = [], hasMore = more) {
+  return { group, messages: mergePage(older, messages), hasMore, asking,
     work: new Map(work.map(row => [row.id, row])), reporting: new Map(reporting.map(row => [row.partnerId, row])), gone: false }
 }
 
@@ -43,15 +43,14 @@ export function applyEvent(state, event) {
       }) }
     }
     case 'work': {
-      const { work } = event
-      return { ...state, work: replace(state.work, work.id, { ...work, attention: work.state === 'running' ? state.work.get(work.id)?.attention ?? null : null }) }
+      const { work } = event, { attention = null, answered = [] } = state.work.get(work.id) ?? {}
+      return { ...state, work: replace(state.work, work.id, { ...work, attention: work.state === 'running' ? attention : null, answered }) }
     }
     case 'attention': {
       const work = state.work.get(event.workId)
-      return work ? { ...state, work: replace(state.work, work.id, { ...work, attention: event.attention }) } : state
+      return work ? { ...state, work: replace(state.work, work.id, { ...work, attention: event.attention, answered: event.answered }) } : state
     }
     case 'group': return { ...state, group: event.group, asking: event.group.halt === 'asking' ? state.asking : null }
-    case 'task': return { ...state, task: event.task }
     case 'reporting': return { ...state, reporting: replace(state.reporting, event.partnerId, event.reporting) }
     case 'deleted': return { ...state, gone: true }
     default: return state
@@ -117,49 +116,27 @@ export function readersOf(message) {
   return { rows, seen: rows.filter(row => row.mark !== 'unread').length, thinking: rows.some(row => row.mark === 'thinking'), failed: rows.filter(row => row.mark === 'failed') }
 }
 
-/** Whether somebody thinks or writes, which the user can stop. Whoever waits for the model's limit does neither. */
+/** Whether somebody thinks, writes or works, which the user can stop. Whoever waits for the model's limit does none of it. */
 export const isBusy = state => state.messages.some(row => row.reads?.some(read => read.state === 'thinking' || read.state === 'typing')) ||
-  [...state.reporting.values()].some(row => row.state !== 'later')
+  [...state.reporting.values()].some(row => row.state !== 'later') || [...state.work.values()].some(row => ['pending', 'running', 'waiting'].includes(row.state))
 
 /** What partners ask for with a system ability, e.g. to open a group. */
 export const requestsOf = requests => (requests ?? []).map(row => ({ id: 'request:' + row.id, kind: 'request', partnerId: row.partnerId, asked: row }))
 
-/**
- * What a task came back for: a look at what was made, one returned too often, or one that broke off. Whatever else a task
- * waits for has a card of its own. It may be about a part of the task, whose owner is not told.
- */
-export const settlesOf = task => ['review', 'returns', 'interrupted'].includes(task?.ask?.kind)
-  ? [{ id: ['task', task.ask.taskId, task.ask.kind].join(':'), kind: task.ask.kind, partnerId: task.ask.taskId === task.id ? task.owner?.id ?? null : null, task }] : []
-
-/** What whoever leads the group asks the user about its task. A part that asks something has a card of its own already. */
-const ledTo = ({ task }) => task?.ask?.kind === 'question' && task.ask.taskId === task.id
-  ? [{ id: ['task', task.id, 'question', task.ask.text].join(':'), kind: 'led', partnerId: task.owner?.id ?? null, task }] : []
-
-/** What waits for the user, oldest work first. A question of one choice is answered by a button. */
-export function asksOf(state) {
-  const asks = []
-  for (const work of [...state.work.values()].sort((a, b) => a.createdAt - b.createdAt)) {
-    const { attention, partnerId } = work
-    if (!attention) continue
-    const ask = (id, kind, more) => asks.push({ id: work.id + ':' + id, kind, partnerId, work, chatId: attention.chatId, ...more })
-    for (const interaction of attention.interactions) {
-      if (interaction.kind === 'approval') ask(interaction.id, 'approval', { interaction })
-      else {
-        const [question, ...others] = interaction.questions
-        ask(interaction.id, !others.length && !question.multiSelect && question.options.length ? 'choice' : 'question', { interaction })
-      }
-    }
-    if (attention.plan) ask(attention.plan.id, 'plan', { plan: attention.plan })
-    asks.push(...requestsOf(attention.requests).map(row => ({ ...row, work })))
-    if (attention.held) ask('held', 'held', { held: attention.held })
-  }
-  asks.push(...settlesOf(state.task), ...ledTo(state))
-  if (state.asking) asks.push({ id: 'asking', kind: 'asking', partners: state.asking.partners, count: state.asking.count })
-  return asks
+/** What a piece of work asks the user, answered under the message that began it. */
+export function asksOf(work) {
+  const { attention } = work
+  if (!attention) return []
+  const { chatId, interactions, plan, folder } = attention
+  return [...interactions.map(interaction => ({ id: interaction.id, kind: interaction.kind, work, chatId, interaction, folder })), ...(plan ? [{ id: plan.id, kind: 'plan', work, chatId, plan }] : [])]
 }
 
-/** The chat a piece of work is done in: a conversation of its own in a project, else the partner's own chat. */
-export const chatOf = work => work.sessionId === work.id ? work.id : work.partnerId
+/** What waits for the user and belongs to no message: work on hold, oldest first, and partners who talked on for long. */
+export function holdsOf(state) {
+  const holds = [...state.work.values()].filter(work => work.attention?.held).sort((a, b) => a.createdAt - b.createdAt)
+    .map(work => ({ id: work.id + ':held', kind: 'held', partnerId: work.partnerId, work, chatId: work.attention.chatId, held: work.attention.held }))
+  return state.asking ? [...holds, { id: 'asking', kind: 'asking', partners: state.asking.partners, count: state.asking.count }] : holds
+}
 
 /** The work a partner is at now, or null. */
 export const workOf = (state, partnerId) => [...state.work.values()].findLast(row => row.partnerId === partnerId && row.state === 'running') ?? null
@@ -212,6 +189,9 @@ export function foundIn(text, term, before = 24) {
 
 /** The words of a message on one line, credentials covered: a link is its label, and the rule under a table's head says nothing. */
 export const plain = text => plainText(maskText(text).replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/gu, '$1').replace(/^[ \t]*\|?[ \t]*:?-{3,}[ \t|:-]*$/gmu, ''))
+
+/** How work stands, finer than its state: `stuck` waits for the user, and of `ended` nobody said that it is done. */
+export const standing = ({ state, result }) => state === 'failed' && result?.stuck ? 'stuck' : state === 'done' && result?.unsure ? 'ended' : state
 
 /** The names of what a message brings, where its words are missing. */
 export const namesOf = ({ content: { images = [], files = [] } }) => [...images, ...files].map(row => row.conversation?.title ?? row.name).join('、')

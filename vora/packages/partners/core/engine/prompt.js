@@ -1,3 +1,4 @@
+import { originText } from '../greeting/words.js'
 import { memoryEnabled } from './capabilities.js'
 
 // The partner's model-facing identity: editable framing rules from
@@ -18,6 +19,7 @@ export function partnerPromptParts(registry, partnerId, sessionId) {
     name: partner.name,
     jobTitle: partner.jobTitle,
     description: partner.description.trim(),
+    origin: originText(registry.originOf(partnerId)),
     // The user's main assistant is the default partner's canonical session:
     // the one session other plugins hand their work to (partners-plan §9, A-110).
     mainTask: partner.kind === 'default' && sessionId === partner.canonicalSessionId,
@@ -43,7 +45,7 @@ function linkedProjects(projects) {
 /**
  * A partner's prompt as the pieces it is made of, each under the name the context view shows it by (message-context.js).
  * @param {ReturnType<typeof partnerPromptParts>} parts
- * @param {{ partnerPersona: string, partnerMemory: string, taskRules?: string, mainRules: string }} rules - effective rule texts.
+ * @param {{ partnerPersona: string, partnerMemory: string, mainRules: string }} rules - effective rule texts.
  * @returns {Record<keyof import('./interface.js').PartnerPrompt, { kind: string, text: string }[]>}
  */
 export function partnerPromptBlocks(parts, rules) {
@@ -54,6 +56,7 @@ export function partnerPromptBlocks(parts, rules) {
       { kind: 'name', text: `你的名字是「${parts.name}」。` },
       { kind: 'job-title', text: parts.jobTitle ? `你的岗位是「${parts.jobTitle}」。` : '' },
       { kind: 'description', text: parts.description ? `<profile-description>\n${parts.description}\n</profile-description>` : '' },
+      { kind: 'origin', text: parts.origin },
       { kind: 'soul', text: `<soul>\n${parts.soul}\n</soul>` },
       { kind: 'partner-instructions', text: parts.systemPrompt ? `<partner-instructions>\n${parts.systemPrompt}\n</partner-instructions>` : '' },
     ]),
@@ -63,7 +66,7 @@ export function partnerPromptBlocks(parts, rules) {
       { kind: 'memory', text: parts.memoryEnabled ? `<memory-index>\n${parts.memoryIndex || '（暂无记忆）'}\n</memory-index>` : '' },
       { kind: 'projects', text: linkedProjects(parts.projects) },
     ]),
-    mainRules: written([{ kind: 'task-rules', text: rules.taskRules ?? '' }, { kind: 'task-rules', text: parts.mainTask ? rules.mainRules : '' }]),
+    mainRules: written([{ kind: 'task-rules', text: parts.mainTask ? rules.mainRules : '' }]),
     project: written([{ kind: 'project', text: parts.project ? composeProjectPrompt(parts.project) : '' }]),
   }
 }

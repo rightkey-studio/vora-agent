@@ -8,6 +8,7 @@ const KINDS = {
   name: ['partner', '名字', 'Name'],
   'job-title': ['partner', '岗位', 'Job title'],
   description: ['partner', '岗位职责', 'Responsibilities'],
+  origin: ['partner', '来历', 'Where it comes from'],
   soul: ['partner', '人格', 'Personality'],
   'partner-instructions': ['partner', '补充说明', 'Extra instructions'],
   'memory-rules': ['partner', '记忆规则', 'Memory rules'],

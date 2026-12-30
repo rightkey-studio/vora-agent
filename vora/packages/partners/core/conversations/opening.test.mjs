@@ -39,14 +39,15 @@ async function setup(t, { allowed = false, linked = true, root = temporary(t) } 
     await say(text)
     if (text.startsWith('我')) await end()
   }
-  return { registry, engine, conductor, groups, board: groups.store.board, requests: groups.requests, shownBoard: groups.board, reports, lin, site, shop, main, of, names, ask, say, end, close }
+  return { registry, engine, conductor, groups, requests: groups.requests, reports, lin, site, shop, main, of, names, ask, say, end, close }
 }
+const conversations = registry => registry.tasks()
 const opened = (registry, id) => registry.messages(id).filter(row => row.content.kind === 'conversation-opened')
 
 test('where it is to ask first nothing is opened, and a yes opens it in the project and begins there', async t => {
-  const { registry, conductor, board, requests, shownBoard, reports, lin, site, main, of, names, ask, end } = await setup(t)
+  const { registry, conductor, requests, reports, lin, site, main, of, names, ask, end } = await setup(t)
   const result = await ask()
-  assert.deepEqual([result.opened, result.waiting, board.all().length], [false, true, 0])
+  assert.deepEqual([result.opened, result.waiting, conversations(registry).length], [false, true, 0])
   const [request] = requests.requestsOf(lin)
   assert.deepEqual({ ...request, id: 0, createdAt: 0 }, { id: 0, createdAt: 0, ability: 'conversations', partnerId: lin, chatId: lin, name: WANTED.title, goal: WANTED.goal, reason: WANTED.reason, projectName: '官网' })
   await end()
@@ -63,50 +64,36 @@ test('where it is to ask first nothing is opened, and a yes opens it in the proj
   assert.ok(sent.text.includes(conversationLink(lin)) && sent.text.includes(WANTED.goal))
   assert.doesNotMatch(sent.text, /体检/)
   assert.equal(names(made.id).includes('conversation_open'), false, 'it opens no other')
-  // The partner is told where it was asked, with a link it can hand on.
-  assert.ok(of(main).sent.at(-1).text.includes(conversationLink(made.id)))
+  // The partner is told where it was asked; the way there is the host's card.
+  assert.ok(of(main).sent.at(-1).text.includes(WANTED.title))
+  assert.equal(of(main).sent.at(-1).text.includes(conversationLink(made.id)), false)
   assert.deepEqual(registry.messages(main).filter(line => line.content.kind === 'request-answer').map(({ content }) => [content.ability, content.state, content.made]), [['conversations', 'granted', made]])
-  // On the board it is under way there, and the user's to accept once it is done.
-  const [task] = board.all()
-  assert.deepEqual([shownBoard.shown(task.id).column, shownBoard.shown(task.id).chatId, task.ownerId, task.assignedBy], ['doing', made.id, lin, null])
   await end()
-  assert.equal(shownBoard.shown(task.id).column, 'doing', 'the turn it was asked in says nothing of it')
   await end(made.id)
-  assert.deepEqual([shownBoard.shown(task.id).column, shownBoard.shown(task.id).ask.kind], ['confirm', 'review'])
   assert.match(buildHandoff(registry.messages(made.id), { reason: 'engine-switch' }).text, /### 宿主通知（[^\n]*\n这是你为一件事新开的对话/)
-  assert.deepEqual([requests.answer(request.id, 'once').made, board.all().length], [made, 1], 'pressed twice it is one')
+  assert.deepEqual([requests.answer(request.id, 'once').made, conversations(registry).length], [made, 1], 'pressed twice it is one')
   assert.deepEqual([conductor.waitingFor(lin), reports], [null, []])
 })
 
 test('where the user always allows it, it is opened at once, for what the user asked and nothing else', async t => {
-  const { registry, board, lin, main, ask, end } = await setup(t, { allowed: true })
+  const { registry, lin, main, ask, end } = await setup(t, { allowed: true })
   await assert.rejects(async () => ask({}, { grants: NOBODY }), { code: 'user-only' })
   await assert.rejects(async () => ask({ project: '商城' }), { code: 'no-project' }, 'only where it works already')
   assert.deepEqual(registry.partnerProjects(lin).map(project => project.name), ['官网'])
   const result = await ask()
   assert.equal(result.opened, true)
   await settled()
-  const [task] = board.all()
-  assert.ok(result.note.includes(conversationLink(task.sessionId)))
+  const [task] = conversations(registry)
+  assert.equal(result.note.includes(conversationLink(task.id)), false, 'the card leads there')
   await assert.rejects(async () => ask({ title: '登录页 回归测试' }), { code: 'conversation-exists' })
-  await end()
-  assert.equal(board.get(task.id).deliveredAt, null, 'what is said here is no result of it')
+  // Put away it is over, and the same may begin anew.
+  registry.setTaskArchived(task.id, true)
+  assert.equal((await ask()).opened, true)
   assert.equal(opened(registry, main).length, 0)
 })
 
-test('the task the turn is on goes on in the conversation, and is no second one', async t => {
-  const { board, shownBoard, main, ask, end, of } = await setup(t, { allowed: true })
-  const turn = { callId: 'c', turn: () => ({ id: 't', inputs: [{ text: '', grants: USER }] }) }
-  await of(main).spec.tools().find(tool => tool.name === 'task_create').execute({ mode: 'start', title: '测登录页', goal: '用例都跑完' }, turn)
-  await ask()
-  await settled()
-  await end()
-  const [task, ...more] = board.all()
-  assert.deepEqual([more.length, task.goal, shownBoard.shown(task.id).column, task.sessionId], [0, '用例都跑完', 'doing', task.id])
-})
-
 test('a no holds until the user speaks, another matter waits its turn, and leaving the project ends the request', async t => {
-  const { registry, conductor, requests, board, lin, site, main, of, ask, say, end } = await setup(t)
+  const { registry, conductor, requests, lin, site, main, of, ask, say, end } = await setup(t)
   await ask()
   await assert.rejects(async () => ask({ title: '首页提速' }), { code: 'not-now' })
   await ask({ goal: '冒烟跑完就行' })
@@ -121,7 +108,7 @@ test('a no holds until the user speaks, another matter waits its turn, and leavi
   assert.equal((await ask()).waiting, true)
   const [{ id }] = requests.requestsOf(lin)
   await conductor.leaveProject([lin], site, () => registry.setPartnerProject(lin, site, false))
-  assert.deepEqual([requests.answer(id, 'once').state, board.all().length], ['void', 0])
+  assert.deepEqual([requests.answer(id, 'once').state, conversations(registry).length], ['void', 0])
   assert.deepEqual(registry.partnerProjects(lin), [], 'a yes gives no project back')
 })
 

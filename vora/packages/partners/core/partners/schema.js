@@ -1,6 +1,6 @@
 // "DSHP"; identifies the partner database so a foreign SQLite file is never adopted.
 export const APPLICATION_ID = 0x44534850
-export const SCHEMA_VERSION = 11
+export const SCHEMA_VERSION = 12
 
 export const PARTNER_KINDS = Object.freeze(['default', 'custom'])
 export const PARTNER_STATUSES = Object.freeze(['active', 'paused', 'error', 'archived', 'deleting'])
@@ -23,9 +23,6 @@ export const OPEN_WORK = Object.freeze(['pending', 'running', 'waiting'])
 export const WORK_STATES = Object.freeze([...OPEN_WORK, 'done', 'failed', 'stopped'])
 // What became of what a partner asked the user for. `void`: nobody can answer it any more, or a later one took its place.
 export const REQUEST_STATES = Object.freeze(['open', 'granted', 'refused', 'void'])
-export const BOARD_KINDS = Object.freeze(['task', 'bug'])
-export const BOARD_ENDS = Object.freeze(['done', 'dropped'])
-export const PLAN_STATES = Object.freeze(['open', 'started', 'dismissed'])
 // How far one time of a scheduled task is: in line in its conversation, being done, or over.
 export const OPEN_RUNS = Object.freeze(['waiting', 'running'])
 export const RUN_STATES = Object.freeze([...OPEN_RUNS, 'done', 'failed', 'stopped'])
@@ -55,13 +52,17 @@ CREATE TABLE projects (
 );
 `
 
+// What a group had a partner do in a conversation made for it: which group and who asked, as they were called then. Such a
+// conversation outlives the group; it is the partner's, and never one the user began.
+const ERRAND_OF_TASK = `errand_json TEXT ${OPTIONAL_JSON_OBJECT('errand_json')}`
 const TASKS = String.raw`
 CREATE TABLE tasks (
   session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
   kind TEXT NOT NULL CHECK (kind IN (${list(TASK_KINDS)})),
   project_id TEXT REFERENCES projects(id),
   archived_at INTEGER,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  ${ERRAND_OF_TASK}
 );
 `
 
@@ -91,12 +92,15 @@ CREATE INDEX partner_projects_by_project ON partner_projects(project_id);
 // never count as the user's. `chained` marks a partner's message that answers
 // a partner; `counted_from` is where the count of those begins anew (`halt`).
 // `answers_id` and `quote_id` name messages of the same group, none of which
-// is ever deleted alone.
+// is ever deleted alone. `goal` is what a partner opened the group for, and
+// `opened_in` the session where the user asked for it.
 const NOW_MS = "CAST(unixepoch('subsec') * 1000 AS INTEGER)"
 const TASK_OF_WORK = 'task_id TEXT REFERENCES board_tasks(id) ON DELETE SET NULL'
-const GROUPS = groups({ work: `,\n  ${TASK_OF_WORK}` })
+const GROUP_GOAL = "goal TEXT NOT NULL DEFAULT ''"
+const GROUP_OPENED_IN = 'opened_in TEXT REFERENCES sessions(id) ON DELETE SET NULL'
+const GROUPS = groups({ purpose: `,\n  ${GROUP_GOAL},\n  ${GROUP_OPENED_IN}` })
 const GROUPS_V6 = groups({ project: 'project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,\n  ' })
-function groups({ project = '', work = '' }) { return String.raw`
+function groups({ project = '', purpose = '' }) { return String.raw`
 CREATE TABLE groups (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND ${GROUP_NAME_MAX}),
@@ -108,7 +112,7 @@ CREATE TABLE groups (
   ${project}halt TEXT CHECK (halt IN ('asking', 'stopped')),
   counted_from INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL${purpose},
   CHECK ((answers = 'one') = (answerer_id IS NOT NULL))
 );
 
@@ -177,7 +181,7 @@ CREATE TABLE group_work (
   report_id TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
-  ended_at INTEGER${work},
+  ended_at INTEGER,
   CHECK ((state = 'waiting') = (waiting_for IS NOT NULL))
 );
 CREATE INDEX group_work_by_group ON group_work(group_id, created_at);
@@ -230,23 +234,12 @@ ALTER TABLE partner_profiles ADD COLUMN job_title TEXT NOT NULL DEFAULT '';
 ALTER TABLE partner_profile_versions ADD COLUMN job_title TEXT NOT NULL DEFAULT '';
 `
 
-// The task board (docs/task-board), and the partners opening groups by themselves.
-//
-// A task has no column that says where it stands: that follows from the
-// sessions and the work of the groups (core/board). `group_id` is the group a
-// task with parts is done in, one at most; what its parts are done in is told
-// by their `group_work`. `assigned_by` and `raised_by` are partners, null being
-// the user; they stay when the partner goes, and so does the name of whoever
-// owned a task that is closed. `delivered_at` says the last run was handed in,
-// `returns` how often it was sent back since the user last had a say.
-//
-// A request is about one session, and `work_id` names the group's work it was
-// made in; `group_id` is the group to add to, `opened_id` the one it led to.
+// What versions 9 to 11 had: the tasks of a board, whose parts were done by the work of the groups, and the plans partners put before the user.
 const BOARD = String.raw`
 CREATE TABLE board_tasks (
   id TEXT PRIMARY KEY,
   parent_id TEXT REFERENCES board_tasks(id) ON DELETE CASCADE,
-  kind TEXT NOT NULL DEFAULT 'task' CHECK (kind IN (${list(BOARD_KINDS)})),
+  kind TEXT NOT NULL DEFAULT 'task' CHECK (kind IN ('task', 'bug')),
   title TEXT NOT NULL CHECK (length(title) >= 1),
   goal TEXT NOT NULL DEFAULT '',
   steps TEXT NOT NULL DEFAULT '',
@@ -265,7 +258,7 @@ CREATE TABLE board_tasks (
   returns INTEGER NOT NULL DEFAULT 0 CHECK (returns >= 0),
   delivered_at INTEGER,
   result_json TEXT ${OPTIONAL_JSON_OBJECT('result_json')},
-  closed TEXT CHECK (closed IN (${list(BOARD_ENDS)})),
+  closed TEXT CHECK (closed IN ('done', 'dropped')),
   closed_at INTEGER,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
@@ -297,7 +290,7 @@ CREATE TABLE board_plans (
   session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
   partner_id TEXT NOT NULL REFERENCES partner_profiles(id) ON DELETE CASCADE,
   content_json TEXT NOT NULL ${JSON_OBJECT('content_json')},
-  state TEXT NOT NULL DEFAULT 'open' CHECK (state IN (${list(PLAN_STATES)})),
+  state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open', 'started', 'dismissed')),
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -417,6 +410,26 @@ DROP TABLE group_requests;
 ALTER TABLE partner_profiles DROP COLUMN can_open_groups;
 ${SYSTEM_REQUESTS}`
 
+// The task board of versions 9 to 11 is gone: its tables stay where they were made, and nothing reads them. What a group
+// was opened for is the group's own from now on. And what a group gives a partner to do gets a conversation of its own.
+// A partner made from now on greets the user once; those there before do not. `origin_json` is where one that another partner made comes from.
+const GREETS = 'greets INTEGER NOT NULL DEFAULT 0 CHECK (greets IN (0, 1))'
+const ORIGIN = `origin_json TEXT ${OPTIONAL_JSON_OBJECT('origin_json')}`
+const GOALS_OF_GROUPS = String.raw`
+ALTER TABLE partner_profiles ADD COLUMN ${GREETS};
+ALTER TABLE partner_profiles ADD COLUMN ${ORIGIN};
+ALTER TABLE groups ADD COLUMN ${GROUP_GOAL};
+ALTER TABLE groups ADD COLUMN ${GROUP_OPENED_IN};
+ALTER TABLE tasks ADD COLUMN ${ERRAND_OF_TASK};
+UPDATE groups SET (goal, opened_in) = (SELECT COALESCE(NULLIF(goal, ''), title), session_id FROM board_tasks WHERE group_id = groups.id)
+  WHERE id IN (SELECT group_id FROM board_tasks);
+UPDATE tasks SET errand_json = (SELECT json_object('groupId', g.id, 'groupName', g.name, 'by', json(CASE WHEN p.id IS NULL THEN NULL ELSE json_object('id', p.id, 'name', p.display_name) END))
+    FROM group_work w JOIN groups g ON g.id = w.group_id LEFT JOIN partner_profiles p ON p.id = w.assigned_by WHERE w.id = tasks.session_id)
+  WHERE session_id IN (SELECT w.id FROM group_work w JOIN partner_session_links l ON l.session_id = w.id AND l.partner_id = w.partner_id);
+UPDATE group_work SET state = 'stopped', ended_at = updated_at WHERE state IN (${list(OPEN_WORK)}) AND session_id IN (SELECT canonical_session_id FROM partner_profiles);
+UPDATE group_work SET session_id = NULL WHERE session_id IN (SELECT canonical_session_id FROM partner_profiles);
+`
+
 const PROJECTS_AND_ARCHIVE = String.raw`
 ${PROJECTS}
 ALTER TABLE tasks ADD COLUMN project_id TEXT REFERENCES projects(id);
@@ -467,7 +480,7 @@ CREATE TABLE direct_sessions (
 
 // What an older database runs to reach each version, in order; a version is
 // reached inside one transaction, so a database is never left between two.
-export const MIGRATIONS = Object.freeze({ 2: DIRECT_SESSIONS, 3: TASKS_FROM_DIRECT_SESSIONS, 4: PROJECTS_AND_ARCHIVE, 5: PARTNER_PROJECTS, 6: GROUPS_V6, 7: PROJECTS_OF_GROUPS, 8: JOB_TITLES, 9: TASK_BOARD, 10: SYSTEM_ABILITIES, 11: SCHEDULES })
+export const MIGRATIONS = Object.freeze({ 2: DIRECT_SESSIONS, 3: TASKS_FROM_DIRECT_SESSIONS, 4: PROJECTS_AND_ARCHIVE, 5: PARTNER_PROJECTS, 6: GROUPS_V6, 7: PROJECTS_OF_GROUPS, 8: JOB_TITLES, 9: TASK_BOARD, 10: SYSTEM_ABILITIES, 11: SCHEDULES, 12: GOALS_OF_GROUPS })
 
 // sessions.queue_json holds the inputs waiting for the engine, oldest first; the
 // queue belongs to the product session, not to an engine, so it survives Host
@@ -511,7 +524,9 @@ CREATE TABLE partner_profiles (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   job_title TEXT NOT NULL DEFAULT '',
-  ${SYSTEM_LEAVES}
+  ${SYSTEM_LEAVES},
+  ${GREETS},
+  ${ORIGIN}
 );
 CREATE UNIQUE INDEX uniq_partner_profiles_name ON partner_profiles(name_key) WHERE status != 'deleting';
 CREATE UNIQUE INDEX uniq_partner_profiles_default ON partner_profiles(kind) WHERE kind = 'default';
@@ -584,6 +599,5 @@ ${TASKS}
 ${PARTNER_PROJECTS}
 ${GROUPS}
 ${GROUP_PROJECTS}
-${BOARD}
 ${SYSTEM_REQUESTS}
 ${SCHEDULES}`

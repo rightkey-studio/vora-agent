@@ -79,8 +79,7 @@
  * @typedef {object} PartnerPrompt
  * @property {string} persona - identity framing plus SOUL.md (and system_prompt.md).
  * @property {string} memory - memory rules, the user's profile and the MEMORY.md index.
- * @property {string} mainRules - what every partner is told of the task board, and
- *   the task rules of the user's main assistant (task handling, record destinations) in her main chat.
+ * @property {string} mainRules - the task rules of the user's main assistant (task handling, record destinations) in her main chat.
  */
 
 /**
@@ -159,13 +158,16 @@
  * @property {string} question
  * @property {string} [header] - a short label for the question.
  * @property {string} [detail]
- * @property {{ label: string, description?: string }[]} options - may be empty: then only a written answer fits.
+ * @property {{ label: string, description?: string, preview?: string }[]} options - may be empty: then only a written answer
+ *   fits. A label is what the engine knows the choice by: an answer repeats it as it is. `preview` is an example in
+ *   monospaced text, lines and all.
  * @property {boolean} multiSelect
  */
 
 /**
  * The answer to a pending interaction. A question answer carries one item per
- * question: the chosen option labels and, optionally, the user's own words.
+ * question: the chosen option labels and, optionally, the user's own words. One
+ * with neither was skipped, and the engine tells the model so.
  * @typedef {{ decision: 'allow' | 'reject' } | { answers: { id: string, selected: string[], custom?: string }[] }} InteractionAnswer
  */
 

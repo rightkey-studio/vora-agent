@@ -303,7 +303,7 @@ test('DshEngine wiring tells a task of no partner of the user and its project, a
 })
 
 // The parts of DSH that plan mode goes through: its /plan command, the session's sandbox, and the review that ends a turn.
-function planningDsh() {
+function planningDsh({ ask = null } = {}) {
   const calls = []
   const listeners = new Map()
   const answerers = new Map()
@@ -312,7 +312,9 @@ function planningDsh() {
   let sandbox = 'workspace-write'
   let held = null
   const policy = { registerWritableRoot: () => () => {}, overrideOf: () => sandbox }
-  const agentCtx = { get: key => (key === 'sandboxPolicy' ? policy : null), on: (event, handler) => { answerers.set(event, handler); return () => {} } }
+  const registered = []
+  const tools = { get: () => ask, register: definition => { registered.push(definition); return () => {} } }
+  const agentCtx = { get: key => (key === 'sandboxPolicy' ? policy : key === 'tools' ? tools : null), on: (event, handler) => { answerers.set(event, handler); return () => {} } }
   const ctx = {
     agentPresets: { resolve: async () => ({ id: 'base' }), mount: async () => {} },
     agents: {
@@ -337,8 +339,31 @@ function planningDsh() {
       set: (_session, name) => { calls.push(['preset', name]); sandbox = name },
     } : null),
   }
-  return { ctx, calls, answerers, event: event => listeners.get('session/event')({ id: agent.id }, event), hold: promise => { held = promise } }
+  return { ctx, calls, answerers, registered, event: event => listeners.get('session/event')({ id: agent.id }, event), hold: promise => { held = promise } }
 }
+
+test('a DSH question brings its examples, and what was skipped goes back as nothing chosen', async t => {
+  const option = { type: 'object', additionalProperties: true, properties: { label: { type: 'string' } } }
+  const ask = { name: 'ask_user_question', parameters: { type: 'object', properties: { questions: { items: { properties: { options: { type: 'array', items: option } } } } } }, execute() {} }
+  const host = planningDsh({ ask }), dsh = new DshEngine(host.ctx), events = []
+  dsh.mountClock = async () => {}
+  const route = { engine: 'dsh' }
+  const handle = await dsh.start({ partnerId: null, sessionId: 's1', title: '', workingDir: tmpdir(), writableRoots: () => [], route, currentRoute: () => route, prompt: () => ({}), onEvent: event => events.push(event) })
+  t.after(() => handle.close())
+  const [offered] = host.registered
+  assert.deepEqual([host.registered.length, offered.name, offered.execute, offered.parameters.properties.questions.items.properties.options.items.properties.preview.type], [1, ask.name, ask.execute, 'string'])
+  assert.deepEqual(Object.keys(option.properties), ['label'], 'the definition every session shares is left as it is')
+
+  const answered = host.answerers.get('user-questions/request')({ questions: [
+    { id: 'layout', question: '哪种布局？', options: [{ label: '左右', preview: '┌┬┐' }, { label: '上下 (Recommended)', description: '窄屏', preview: ' ' }] }, { id: 'name', question: '叫什么？' }] })
+  const { interaction } = events.find(event => event.type === 'interaction')
+  assert.deepEqual(interaction.questions, [
+    { id: 'layout', question: '哪种布局？', options: [{ label: '左右', preview: '┌┬┐' }, { label: '上下 (Recommended)', description: '窄屏' }], multiSelect: false },
+    { id: 'name', question: '叫什么？', options: [], multiSelect: false }])
+  const answers = [{ id: 'layout', selected: ['上下 (Recommended)'] }, { id: 'name', selected: [] }]
+  handle.respond(interaction.id, { answers })
+  assert.deepEqual(await answered, { answers })
+})
 
 test('a DSH turn that plans runs in /plan with a sandbox that writes nothing, and its review becomes the plan', async t => {
   const host = planningDsh()

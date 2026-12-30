@@ -12,6 +12,7 @@ import { assertEngine } from './interface.js'
 import { ProductCapabilities } from './products.js'
 import { MessageContexts, sentBlocks } from './message-context.js'
 import { composePartnerPrompt, composeProjectPrompt, composeUserPrompt, partnerPromptBlocks, partnerPromptParts } from './prompt.js'
+import { errandLead } from './errand.js'
 import { LEAD_MESSAGES, QuickLane, handedContent, quickChatLead, stoppedWorkLead } from './quick.js'
 import { failureOf } from './failure.js'
 import { Conversations } from '../conversations/index.js'
@@ -93,7 +94,7 @@ export class PartnerConductor {
    * @param {(engineId: string) => string | null} [options.unavailable] - why an engine that is not attached is
    *   missing, in words for the user (the host knows which of its interfaces are absent); null when it cannot tell.
    * @param {import('./interface.js').EngineRoute} options.defaultRoute - route of a session that never chose one.
-   * @param {() => { partnerPersona: string, partnerMemory: string, taskRules?: string, mainRules: string }} options.rules - effective rule texts.
+   * @param {() => { partnerPersona: string, partnerMemory: string, mainRules: string }} options.rules - effective rule texts.
    * @param {(error: unknown, context: string) => void} [options.report]
    * @param {number} [options.editHoldMs] - lease of an edit hold.
    * @param {{ list(): { id: string, name: string, path: string }[] }} [options.projects] - the folders the host
@@ -116,12 +117,11 @@ export class PartnerConductor {
     this.settings = null
     // The work groups give the partners (groups/work.js), attached once it exists.
     this.groups = null
-    // The tasks the user looks at on the board (board/board.js), attached once it exists.
-    this.board = null
     // The tasks that begin turns at their time (schedules/schedules.js), attached once it exists.
     this.schedules = null
     // The first talk with a new user (first-talk/first-talk.js), attached once it exists.
     this.firstTalk = null
+    this.greetings = null
     // Whether the partners can say something aloud, which takes a program this computer may have none of (attachSpeaker).
     this.speaks = false
     this.coming = () => []
@@ -174,14 +174,13 @@ export class PartnerConductor {
    */
   attachSpeaker({ coming = this.coming, model = this.voiceModel } = {}) { Object.assign(this, { speaks: true, coming, voiceModel: model }) }
 
-  /** @param {import('../board/board.js').TaskBoard} board - told how the turns of every chat go. */
-  attachBoard(board) { this.board = board }
-
   /** @param {import('../schedules/schedules.js').Schedules} schedules - told how the turns it began go. */
   attachSchedules(schedules) { this.schedules = schedules }
 
   /** @param {import('../first-talk/first-talk.js').FirstTalk} firstTalk - what the default partner asks a new user; it says what a turn must know of it. */
   attachFirstTalk(firstTalk) { this.firstTalk = firstTalk }
+
+  attachGreetings(greetings) { this.greetings = greetings }
 
   /**
    * @param {{ active(): boolean, acquire(request: object): Promise<import('../groups/limiter.js').Slot> }} limits - while `active`, a turn takes its
@@ -245,7 +244,7 @@ export class PartnerConductor {
     }
     const partner = this.registry.get(chatId)
     const home = this.registry.home(chatId)
-    const workingDir = (partner.canonicalSessionId ? this.registry.session(partner.canonicalSessionId).workingDir : null) ?? home.workspace
+    const workingDir = this.registry.partnerWorkingDir(chatId)
     return {
       id: chatId, partnerId: chatId, sessionId: partner.canonicalSessionId, projectId: null, status: partner.status, workingDir,
       writableRoots: this.registry.partnerFolders(chatId),
@@ -290,7 +289,6 @@ export class PartnerConductor {
       this.endSteering(state)
       this.leaveTurn(state)
       this.groups?.ended(state, { outcome: 'error', error: new PartnerError('engine-unavailable', this.unavailable(id) ?? `引擎 ${id} 当前不可用`) })
-      this.board?.ended(state, { outcome: 'error' })
       this.schedules?.ended(state, { outcome: 'error', error: new PartnerError('engine-unavailable', this.unavailable(id) ?? `引擎 ${id} 当前不可用`) })
     }
     const others = [...this.endings].map(listener => listener({ engineId: id }))
@@ -354,7 +352,7 @@ export class PartnerConductor {
     const session = this.registry.session(this.sessionOf(chatId))
     const existing = this.live.get(session.id)
     if (existing) return existing
-    const state = { chatId, partnerId: session.partnerId, task: session.taskKind !== null, sessionId: session.id, handle: null, token: null, busy: false, turn: null, work: null, group: null, forGroup: false, slot: null, asking: new Set(), entering: null, rebuilding: null, staging: null, interactions: new Map(), answeredBy: new Map(), approvals: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null, tidying: false, yielding: false, compacting: false, tidyTimer: null }
+    const state = { chatId, partnerId: session.partnerId, task: session.taskKind !== null, errand: session.errand !== null, sessionId: session.id, handle: null, token: null, busy: false, turn: null, work: null, group: null, forGroup: false, slot: null, asking: new Set(), entering: null, rebuilding: null, staging: null, interactions: new Map(), answeredBy: new Map(), approvals: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null, tidying: false, yielding: false, compacting: false, tidyTimer: null }
     const target = this.pendingSwitch(session)
     if (session.engineSessionId && target && !this.engines.has(session.engine)) {
       // The engine the session ran on is gone, and the user chose another: it opens there now.
@@ -457,7 +455,7 @@ export class PartnerConductor {
     if (!state.partnerId) return null
     const composed = [...partnerTools(this.registry, state.partnerId, () => this.refresh(state.partnerId), this.settings, this.conversations), ...(state.task ? [] : [clearTool(this, state), ...(this.speaks ? [voiceTool(() => this.speakerOf(state.partnerId), () => this.voiceModel(), content => this.sendVoice(state, content))] : [])])]
     return () => {
-      const own = this.groups ? [...composed.map(tool => this.groups.guarded(state, tool)), ...this.groups.tools(state), ...this.board?.tools(state) ?? [], ...this.schedules?.tools(state) ?? [], ...this.firstTalk?.tools(state) ?? []] : composed
+      const own = this.groups ? [...composed.map(tool => this.groups.guarded(state, tool)), ...this.groups.tools(state), ...this.schedules?.tools(state) ?? [], ...this.firstTalk?.tools(state) ?? []] : composed
       const names = new Set(own.map(tool => tool.name))
       const products = this.products.tools(this.disabledApps(state.partnerId)).filter(({ tool }) => !names.has(tool.name))
       const taken = new Set([...names, ...products.map(({ tool }) => tool.name)])
@@ -652,7 +650,7 @@ export class PartnerConductor {
   // A conversation it refers to is kept among the files (conversations/index.js).
   // An image is either new (`data` in base64) or one already stored (`id`).
   // `voice` marks a task the user handed over in a voice call.
-  inputContent(chatId, sessionId, { text = '', images = [], files = [], quote = null, voice = false, task = null }) {
+  inputContent(chatId, sessionId, { text = '', images = [], files = [], quote = null, voice = false }) {
     if (typeof text !== 'string') throw new PartnerError('invalid-input', '消息必须是文字')
     if (text.length > MAX_INPUT_LENGTH) throw new PartnerError('invalid-input', `消息不能超过 ${MAX_INPUT_LENGTH} 个字符`)
     if (!Array.isArray(images) || images.length > IMAGES_PER_INPUT) throw new PartnerError('invalid-input', `一条消息最多带 ${IMAGES_PER_INPUT} 张图片`)
@@ -661,7 +659,7 @@ export class PartnerConductor {
     const attachments = () => this.chat(chatId).attachments()
     const imageRefs = images.map(image => (typeof image?.id === 'string' ? attachments().ref(image) : attachments().save(image ?? {})))
     const fileRefs = this.conversations.files({ text, files }, attachments, chatId)
-    return { text, ...(imageRefs.length ? { images: imageRefs } : {}), ...(fileRefs.length ? { files: fileRefs } : {}), ...(quote === null ? {} : { quote: this.quoteOf(sessionId, quote) }), ...(voice === true ? { voice: true } : {}), ...(task ? { task } : {}) }
+    return { text, ...(imageRefs.length ? { images: imageRefs } : {}), ...(fileRefs.length ? { files: fileRefs } : {}), ...(quote === null ? {} : { quote: this.quoteOf(sessionId, quote) }), ...(voice === true ? { voice: true } : {}) }
   }
 
   quoteOf(sessionId, quote) {
@@ -701,7 +699,7 @@ export class PartnerConductor {
   // inputs from going out unasked; a send into a held queue with nothing else
   // waiting is the user carrying on, so it goes. `timeZone` is the zone of the
   // device the input was written on (time-zone.js).
-  async enqueue(chatId, { text, images, files, quote, voice, task, timeZone, clientId = randomUUID() }) {
+  async enqueue(chatId, { text, images, files, quote, voice, timeZone, clientId = randomUUID() }) {
     if (this.closed) throw new PartnerError('runtime-closed', '伙伴运行时已停止')
     this.assertSendable(chatId)
     const zone = inputTimeZone(timeZone)
@@ -713,7 +711,7 @@ export class PartnerConductor {
       const catalog = await engine.catalog()
       if (!catalog.fallback) throw new PartnerError('model-unavailable', '还没有可用的模型：先在输入框下方选一个模型，或到设置的「模型引擎」里添加')
     }
-    const content = this.inputContent(chatId, sessionId, { text, images, files, quote, voice, task })
+    const content = this.inputContent(chatId, sessionId, { text, images, files, quote, voice })
     const { duplicate } = this.registry.enqueueInput(sessionId, { clientId, content, timeZone: zone })
     if (!duplicate) {
       const { paused, inputs } = this.registry.queue(sessionId)
@@ -725,26 +723,20 @@ export class PartnerConductor {
 
   // What the user writes in a chat. With quick replies on, the message enters
   // the timeline at once and the quick model answers it; else it is sent, and
-  // resolves once the message is kept: the user goes on writing while the session opens. What is said of a task of the
-  // board (`task`, TaskBoard.about) is work, whatever the quick model would make of it.
+  // resolves once the message is kept: the user goes on writing while the session opens.
   async converse(chatId, input) {
     if (!this.quickActive(chatId)) {
       const { sessionId, ...sent } = await this.enqueue(chatId, input)
       void this.pumpChat(chatId, sessionId)
       return sent
     }
-    const { text, images, files, quote, task, timeZone, clientId = randomUUID() } = input
+    const { text, images, files, quote, timeZone, clientId = randomUUID() } = input
     const zone = inputTimeZone(timeZone)
     const sessionId = this.sessionOf(chatId)
     if (this.registry.findMessage(sessionId, clientId)) return { clientId, duplicate: true }
-    const content = { ...this.inputContent(chatId, sessionId, { text, images, files, quote, task }), quick: true }
+    const content = { ...this.inputContent(chatId, sessionId, { text, images, files, quote }), quick: true }
     const message = this.registry.appendMessage(sessionId, { clientId, role: 'user', content, source: 'user' })
     this.emit(chatId, { type: 'message', message })
-    if (task) {
-      this.lanes.get(chatId)?.outdate()
-      this.handOver(chatId, sessionId, [{ message, timeZone: zone }])
-      return { clientId, duplicate: false }
-    }
     // Ready by the time there is something to do; a failure shows when there is.
     this.open(chatId).catch(error => this.report(error, '打开工作模型的会话失败'))
     this.lane(chatId).take(message, zone)
@@ -903,7 +895,7 @@ export class PartnerConductor {
       const from = this.registry.task(taskId)
       const { inputs, messages } = this.refusedInputs(taskId)
       const route = this.nextRoute(from)
-      const task = this.registry.createTask({ kind: from.taskKind, projectId: from.projectId, title: continuedTitle(from.title), route })
+      const task = this.registry.createTask({ kind: from.taskKind, projectId: from.projectId, title: continuedTitle(from.title), route, errand: from.errand })
       if (from.partnerId) this.registry.assignTask(task.id, from.partnerId)
       const note = this.registry.appendMessage(taskId, { role: 'notice', source: 'host', engine: route.engine, content: { kind: 'continued-in', chatId: task.id, title: task.title } })
       const handoff = this.handoff(taskId, 'continued', from.partnerId, from.partnerId, { messages, record }).text
@@ -1021,12 +1013,12 @@ export class PartnerConductor {
   editQueued(chatId, inputId, { text, images, files, quote }) {
     const sessionId = this.sessionIdOf(chatId)
     if (this.isSteering(sessionId, inputId)) throw new PartnerError('input-sent', '这条消息已经发出')
-    const { handed, group, answered, opened, scheduled, task } = this.registry.queue(sessionId).inputs.find(row => row.id === inputId)?.content ?? {}
+    const { handed, group, answered, opened, scheduled } = this.registry.queue(sessionId).inputs.find(row => row.id === inputId)?.content ?? {}
     if (group || answered) throw new PartnerError('group-work', '这是群里交办的工作，不能在这里改')
     if (opened) throw new PartnerError('conversation-opened', '这是伙伴开对话时要做的事，不能改，可以直接再发一条')
     if (scheduled) throw new PartnerError('scheduled', '这是定时任务到点要做的事，不能在这里改')
-    // A task stays one: its message is in the timeline already. So does what it says of a task of the board.
-    const content = this.inputContent(chatId, sessionId, { text, images, files, quote, task })
+    // A task stays one: its message is in the timeline already.
+    const content = this.inputContent(chatId, sessionId, { text, images, files, quote })
     const input = this.registry.updateInput(sessionId, inputId, handed ? { ...content, handed: { ...handed, text: content.text } } : content)
     if (!input) throw this.leftQueue(sessionId, inputId)
     this.emit(chatId, { type: 'queue', queue: this.queue(chatId) })
@@ -1171,7 +1163,6 @@ export class PartnerConductor {
     const context = state.steering.get(message.id)?.context
     if (context) this.keepContext(state, message, context)
     state.steering.delete(message.id)
-    if (message.content.task) this.board?.began(state, message)
     this.emit(state.chatId, { type: 'message', message })
     this.emit(state.chatId, { type: 'queue', queue: this.queue(state.chatId) })
   }
@@ -1282,7 +1273,6 @@ export class PartnerConductor {
   /** Refuses while the partner's own chat holds work of a group's: the group still waits for what stands there. */
   assertClearable(chatId) {
     if (this.registry.isTask(chatId)) throw new PartnerError('access-denied', '只有和伙伴的聊天可以清空')
-    if (this.groups?.holds(this.sessionOf(chatId))) throw new PartnerError('clear-group-work', '正在做群里交办的工作，做完再清空')
   }
 
   // Begins a partner's own chat anew: its messages, its queue and what was kept for them go, and so does the engine's
@@ -1711,7 +1701,6 @@ export class PartnerConductor {
       state.spoke = false
       state.work = handed ? { id: taken.id, text: handed.text, messageId: handed.messageIds.at(-1), startedAt: Date.now() } : null
       this.groups?.began(state, taken)
-      this.board?.began(state, taken)
       this.schedules?.began(state, taken)
       // It was not told of this turn; one it passed on itself, it was.
       if (!handed && !relay) this.lanes.get(state.chatId)?.outdate()
@@ -1797,11 +1786,11 @@ export class PartnerConductor {
 
   // What was said without the primary model since it last took an input, in a voice call or by the quick model; it leads
   // that input. What the user asked for and still waits its turn is no part of it. An input that opens a turn also says
-  // when the task before it stopped halfway.
+  // when the task before it stopped halfway. Work groups gave the partner, done elsewhere, is told as well.
   lead(sessionId, input, { opens = false } = {}) {
     const asked = new Set([input, ...this.registry.queue(sessionId).inputs].flatMap(({ content }) => (content.handed ?? content.relay)?.messageIds ?? []))
     const stopped = opens ? this.registry.stoppedWork(sessionId) : null
-    return voiceCallLead(this.registry.voiceCallsSince(sessionId, LEAD_NOTES)) + (stopped ? stoppedWorkLead(stopped) : '') + quickChatLead(this.registry.quickChatSince(sessionId, LEAD_MESSAGES).filter(row => !asked.has(row.id)))
+    return voiceCallLead(this.registry.voiceCallsSince(sessionId, LEAD_NOTES)) + errandLead(this.registry.errandsSince(sessionId)) + (stopped ? stoppedWorkLead(stopped) : '') + quickChatLead(this.registry.quickChatSince(sessionId, LEAD_MESSAGES).filter(row => !asked.has(row.id)))
   }
 
   // One stretch of a voice call in Vora's timeline. The voice model answered it
@@ -1834,7 +1823,7 @@ export class PartnerConductor {
         return
       case 'interaction':
         state.interactions.set(event.interaction.id, event.interaction)
-        // While the turn waits for the user it asks the model nothing, so its place is for others.
+        // While the turn waits for the user it asks the model little or nothing, so its place is for others.
         if (state.slot) {
           state.asking.add(event.interaction.id)
           state.slot.stepOut()
@@ -1948,7 +1937,6 @@ export class PartnerConductor {
     if (work) this.appendEvent(state, route, { clientId: `work-end:${work.id}`, role: 'notice', source: 'host', content: { kind: 'work-end', outcome: event.outcome, text: work.text, messageId: work.messageId, startedAt: work.startedAt } })
     state.work = null
     this.groups?.ended(state, event)
-    this.board?.ended(state, event)
     this.schedules?.ended(state, event)
     this.firstTalk?.ended(state, event)
     state.completedSeq = event.outcome === 'completed' && !event.fault ? this.latestSeq(state.sessionId) : null
@@ -2043,13 +2031,13 @@ export class PartnerConductor {
   }
 
   /**
-   * A conversation of a project that a partner does, on the model its own chat runs on. Whether that one plans first stays there.
-   * Its other sessions work in the project's folders too from now on.
+   * A conversation that a partner does, on the model its own chat runs on. Whether that one plans first stays there. In a project,
+   * its other sessions work in the project's folders too from now on; without one it is an `errand`, what a group gave the partner to do.
    */
-  startInProject({ id, projectId, partnerId, title }) {
+  startConversation({ id, projectId = null, partnerId, title, errand = null }) {
     const { plan: _plan, ...route } = this.nextRoute(this.registry.session(this.sessionOf(partnerId)))
     const task = this.registry.db.transaction(() => {
-      const { id: chatId } = this.registry.createTask({ id, kind: 'project', projectId, title, route })
+      const { id: chatId } = this.registry.createTask({ id, kind: projectId ? 'project' : 'dialogue', projectId, title, route, errand })
       return this.registry.assignTask(chatId, partnerId)
     })
     this.refresh(partnerId)
@@ -2082,6 +2070,7 @@ export class PartnerConductor {
   async assign(taskId, partnerId, route) {
     const task = this.registry.task(taskId)
     if (task.partnerId === partnerId) return
+    if (task.errand) throw new PartnerError('group-work', '这是群里交办给 TA 的事，不能换人做。要换人就在群里说')
     const idle = () => { if (this.activity(taskId).running) throw new PartnerError('busy', '这一轮还没结束，结束后再交接') }
     idle()
     await this.reassign([task], partnerId, 'chosen', { route, check: idle })
@@ -2197,8 +2186,7 @@ function approvalArguments(args) {
 
 // What the model reads for a user input: the quoted message comes first, as a
 // quotation, then the user's words. The timeline keeps the two apart.
-export function modelText({ task, ...content }) {
-  if (task?.lead) return `${task.lead}\n\n${modelText(content)}`
+export function modelText(content) {
   if (content.voice) return voiceText(content)
   if (!content.quote) return content.text
   const { images, files, text } = content.quote

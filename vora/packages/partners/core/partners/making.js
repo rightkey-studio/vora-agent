@@ -5,8 +5,7 @@
 //
 // No tool names a folder: a partner reads and writes in the folders of its projects, so only the user opens one to it, on
 // the card or in the project's settings. A new partner begins like any other, asking first for every ability.
-import { REASON_MAX } from '../board/limits.js'
-import { conversationLink } from '../conversations/link.js'
+import { REASON_MAX } from '../system/limits.js'
 import { quoteReference } from '../engine/suggestion.js'
 import { tool } from '../engine/tool.js'
 import { alike, named, saidOf } from '../system/matter.js'
@@ -16,6 +15,9 @@ import { validatePartnerName } from './names.js'
 import { DESCRIPTION_MAX_LENGTH, JOB_TITLE_MAX_LENGTH, PROJECT_NAME_MAX_LENGTH } from './registry.js'
 
 const PERSONALITY_MAX = 1000
+// What a new partner keeps of the matter it was made for.
+const SAID_LENGTH = 300
+const FIRST_MAX = 200
 const cut = (text, max) => [...text.trim()].slice(0, max).join('')
 const line = text => text.replace(/\s+/g, ' ')
 const QUOTES = { type: 'array', items: { type: 'string' }, description: '用户说到这件事的原话，每句照抄开头十几个字就行' }
@@ -33,7 +35,7 @@ class Making {
   // Asks for it, or does it: what the tool answers either way.
   want(state, { name, reason, quotes, ...rest }) {
     const { partnerId, sessionId } = state
-    const done = this.requests.act({ ability: this.ability, partnerId, sessionId, workId: null, groupId: null, name, reason: cut(reason, REASON_MAX), ...rest, said: saidOf(this.registry, sessionId, quotes) })
+    const done = this.requests.act({ ability: this.ability, partnerId, sessionId, groupId: null, name, reason: cut(reason, REASON_MAX), ...rest, said: saidOf(this.registry, sessionId, quotes) })
     return done ? { created: true, name, note: done.text } : { created: false, waiting: true, note: waitingNote(this.thing) }
   }
 }
@@ -63,7 +65,12 @@ export class ProjectMaking extends Making {
   grant(request, { folders = [] } = {}) {
     const partners = this.workers(request).map(partner => partner.id)
     const { id, name } = this.registry.createProject({ name: request.name, folders, partners })
-    return { made: { kind: 'project', id }, name, text: projectText({ name, folders }), announce: () => this.conductor.settings.projectsChanged(partners) }
+    return { made: { kind: 'project', id }, fresh: true, name, text: projectText({ name, folders }), announce: () => this.conductor.settings.projectsChanged(partners) }
+  }
+
+  standing(id) {
+    const project = this.registry.projects().find(row => row.id === id)
+    return project ? { name: project.name } : null
   }
 
   refused({ name }) { return `用户没有同意新建项目「${quoteReference(name)}」。用户没有再说话之前不要再提，也不要自己建文件夹来代替。告诉用户你知道了，然后结束这一轮。` }
@@ -117,19 +124,25 @@ export class PartnerMaking extends Making {
   places({ partnerId, projectIds }) { return this.registry.partnerProjects(partnerId).filter(project => projectIds.includes(project.id)) }
 
   shown(request) {
-    const { name, reason, jobTitle, description, personality } = request
-    return { name, reason, jobTitle, description, personality, projectName: this.places(request).map(project => project.name).join('、') }
+    const { name, reason, jobTitle, description, personality, first } = request
+    return { name, reason, jobTitle, description, personality, first, projectName: this.places(request).map(project => project.name).join('、') }
   }
 
   grant(request) {
-    const { name, jobTitle, description, personality } = request
+    const { name, jobTitle, description, personality, reason, said, first, partnerId } = request
     const taken = new Set(this.registry.list({ includeHidden: true }).map(partner => partner.avatar))
     const free = GALLERY.filter(face => !taken.has(`gallery:${face.id}`)), faces = free.length ? free : GALLERY
     const { id } = this.conductor.settings.make({
       name, jobTitle, description, avatar: `gallery:${faces[Math.floor(Math.random() * faces.length)].id}`, projects: this.places(request).map(project => project.id),
+      origin: { by: { id: partnerId, name: this.registry.get(partnerId).name }, reason, said: said.map(row => cut(row.text, SAID_LENGTH)), first },
       ...(personality && { soul: `你是${name}${jobTitle && `，${jobTitle}`}。\n\n性格：${personality}\n` }),
     })
-    return { made: { kind: 'partner', id }, name, text: partnerText({ id, name }), announce: () => this.conductor.settings.changed(id) }
+    return { made: { kind: 'partner', id }, fresh: true, name, text: partnerText({ id, name }), announce: () => this.conductor.settings.changed(id) }
+  }
+
+  standing(id) {
+    const partner = this.registry.list({ includeHidden: true }).find(row => row.id === id)
+    return partner ? { name: partner.name, avatar: partner.avatar, jobTitle: partner.jobTitle } : null
   }
 
   refused({ name }) { return `用户没有同意新建伙伴「${quoteReference(name)}」。用户没有再说话之前不要再提。告诉用户你知道了，然后结束这一轮。` }
@@ -144,12 +157,13 @@ export class PartnerMaking extends Making {
       duties: { type: 'string', description: `负责什么，不超过 ${DESCRIPTION_MAX_LENGTH} 个字` },
       personality: { type: 'string', description: '性格和说话习惯，两三句' },
       reason: REASON,
+      first_task: { type: 'string', description: '建好以后 TA 先做什么，一句话，TA 第一次见用户时会提起。用户说过，或已经和用户商量好才写' },
       ...(places.length && { projects: { type: 'array', items: { type: 'string' }, description: `TA 要在哪些项目里做事，写项目名。只能选你关联的：${named(places)}。TA 会看到里面的文件，用户没提就留空` } }),
       quotes: QUOTES,
     }, ['name', 'job_title', 'duties', 'reason'], (args, call) => this.use(state, args, call))]
   }
 
-  use(state, { name: wanted, job_title: job, duties, personality = '', reason, projects = [], quotes = [] }, call) {
+  use(state, { name: wanted, job_title: job, duties, personality = '', reason, first_task: first = '', projects = [], quotes = [] }, call) {
     if (!this.requests.mayMake(state, 'partners', cut(line(wanted), PROJECT_NAME_MAX_LENGTH), call)) return { created: false, refused: true, note: '用户刚刚没有同意新建伙伴。用户没有再说话之前不要再提。' }
     const { displayName: name, nameKey } = validatePartnerName(wanted)
     this.registry.assertNameFree(nameKey)
@@ -159,9 +173,11 @@ export class PartnerMaking extends Making {
       if (!place) throw new PartnerError('no-project', `你没有关联叫「${row}」的项目${places.length ? `。你关联的有：${named(places)}` : ''}`)
       return place.id
     })
-    return this.want(state, { name, reason, quotes, jobTitle: cut(line(job), JOB_TITLE_MAX_LENGTH), description: cut(duties, DESCRIPTION_MAX_LENGTH), personality: cut(personality, PERSONALITY_MAX), projectIds: [...new Set(projectIds)] })
+    return this.want(state, { name, reason, quotes, jobTitle: cut(line(job), JOB_TITLE_MAX_LENGTH), description: cut(duties, DESCRIPTION_MAX_LENGTH), personality: cut(personality, PERSONALITY_MAX), first: cut(line(first), FIRST_MAX), projectIds: [...new Set(projectIds)] })
   }
 }
 
-const projectText = ({ name, folders }) => `项目「${quoteReference(name)}」已经建好，你已经关联它。${folders.length ? `用户给它选了文件夹：${folders.map(quoteReference).join('、')}。` : '它还没有文件夹，用户可以在项目设置里添加。'}现在用一句话告诉用户，然后结束这一轮。要在里面做什么，等用户说。`
-const partnerText = ({ id, name }) => `伙伴「${quoteReference(name)}」已经建好：[${quoteReference(name).replace(/[[\]]/g, '')}](${conversationLink(id)})。现在用一句话告诉用户，附上这个链接（照抄，用户能点开），然后结束这一轮。不要替用户给 TA 派活。`
+// The host shows a card that leads there, so nothing of it has to be told.
+const ONWARDS = '用户已经看到一张能点开的卡片，不用再写链接。用户交代的事里还有没做完的，现在接着做；都做完了，就用一句话告诉用户，然后结束这一轮。'
+const projectText = ({ name, folders }) => `项目「${quoteReference(name)}」已经建好，你已经关联它。${folders.length ? `用户给它选了文件夹：${folders.map(quoteReference).join('、')}。` : '它还没有文件夹，用户可以在项目设置里添加。'}${ONWARDS}用户没说要在里面做什么，就等用户说。`
+const partnerText = ({ name }) => `伙伴「${quoteReference(name)}」已经建好。${ONWARDS}用户没说要 TA 做什么，就不要替用户派活。`

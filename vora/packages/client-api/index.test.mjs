@@ -55,9 +55,10 @@ const examples = {
   'tools/mcp': chat, 'feedback/get': { ...chat, seq: 2 },
   'feedback/set': { ...chat, seq: 2, rating: 'positive', version: null },
   'host/status': {}, 'partners/list': {}, 'partners/create': { name: '伙伴' }, 'partners/chat': chat,
-  'partners/status': { ...chat, clientId: 'a' }, 'partners/send': { ...chat, clientId: 'a', text: '你好', taskId: 't' },
+  'partners/status': { ...chat, clientId: 'a' }, 'partners/send': { ...chat, clientId: 'a', text: '你好' },
   'partners/respond': { ...chat, interactionId: 'approval', answer: { decision: 'reject' } },
   'partners/request/answer': { requestId: 'r', decision: 'once' },
+  'partners/greet': { chatId: 'c', lang: 'zh' },
   'partners/first-talk/begin': { chatId: 'c', lang: 'zh' },
   'partners/first-talk/set': { chatId: 'c', call: '小堡' },
   'partners/events': { ...chat, cursor: { seq: 0, epoch: 'e' } },
@@ -83,18 +84,13 @@ const examples = {
   'groups/open': group, 'groups/events': { ...group, cursor: { seq: 0, epoch: 'e' } },
   'groups/send': { ...group, clientId: 'a', text: '@周明澈 看一下', quote: { messageId: 'm' } },
   'groups/stop': group, 'groups/continue': group, 'groups/work/stop': { ...group, workId: 'w' },
-  'groups/update': { ...group, waitMinutes: 2, maxSpeakers: 3, projectIds: [] }, 'groups/delete': group,
+  'groups/update': { ...group, waitMinutes: 2, maxSpeakers: 3, projectIds: [], goal: '' }, 'groups/delete': group,
   'groups/avatar': group, 'groups/avatar/upload': { ...group, data: 'Zm8=', mediaType: 'image/png' },
   'groups/read/wrong': { ...group, messageId: 'm', partnerId: 'p', wrong: true },
   'groups/search': { ...group, kind: 'image' }, 'groups/around': { ...group, messageId: 'm' },
   'groups/attachment': { ...group, id: 'a'.repeat(64), mediaType: 'image/png' }, 'groups/file': { ...group, id: 'a'.repeat(64) },
   'schedules/list': {}, 'schedules/events': { cursor: { seq: 0, epoch: 'e' } }, 'schedules/update': { taskId: 't', rule: { repeat: 'week', time: '17:00', days: [1, 5] } },
   'schedules/delete': { taskId: 't' }, 'schedules/restore': { taskId: 't' }, 'schedules/run': { taskId: 't' },
-  'board/list': {}, 'board/events': { cursor: { seq: 0, epoch: 'e' } }, 'board/add': { title: '给域名续费', dueAt: 1 },
-  'board/update': { taskId: 't', owner: { kind: 'partner', id: 'p', name: '陈野' }, projectId: null }, 'board/move': { taskId: 't', beforeId: null },
-  'board/open': { taskId: 't' }, 'board/start': { taskId: 't' }, 'board/accept': { taskId: 't' }, 'board/return': { taskId: 't', text: '还没好' }, 'board/carry-on': { taskId: 't' },
-  'board/drop': { taskId: 't' }, 'board/reopen': { taskId: 't' }, 'board/delete': { taskId: 't' },
-  'board/plan/start': { planId: 'n', rows: [{ id: 'r', on: true, owner: { kind: 'user' } }, { id: 's', on: false, owner: null }] }, 'board/plan/dismiss': { planId: 'n' },
   'partners/user': {},
   'partners/user/set': { name: '昵称' },
   'partners/user/learned/enabled': { enabled: false },
@@ -211,6 +207,7 @@ test('conversation input keeps stored references separate from raw attachment by
   assert.throws(() => validate('partners/memory/remove', { ...memoryEntry, filename: '../another.md' }))
   const payload = { ...chat, interactionId: 'question', answer: { answers: [{ id: 'q', selected: ['Label'], custom: 'Notes' }] } }
   validate('partners/respond', payload)
+  validate('partners/respond', { ...payload, answer: { answers: [{ id: 'skipped', selected: [] }] } })
   assert.throws(() => validate('partners/respond', { ...payload, answer: { answers: [{ id: 'q', custom: {} }] } }))
 })
 

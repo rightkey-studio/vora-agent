@@ -1,7 +1,7 @@
 import { PartnerError } from '../partners/errors.js'
 import { tool } from './tool.js'
 
-/** The tool's name, by which the timeline knows the user's answer (apps/client/conversation/Cards.mjs). */
+/** The tool's name, by which the timeline knows the user's answer (apps/client/conversation/Decision.jsx). */
 export const CLEAR_TOOL = 'chat_clear'
 
 /**

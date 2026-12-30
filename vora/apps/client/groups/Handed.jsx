@@ -42,12 +42,18 @@ const UserSaid = ({ text, lang, names, children }) => <div className="pc-row gc-
 /** What a conversation a partner opened is for: where the user asked for it, and in which words. */
 export function Opened({ message, partners, lang }) {
   const { from, said } = message.content
-  const [before, after] = strings[lang].group.startedFrom
+  const [before, after] = strings[lang].group.startedFrom(partners.some(row => row.id === from.id))
   const names = partners.map(row => row.name)
   return <>
     <div className="pc-divider" role="separator" data-seq={message.seq}><span>{before}<button type="button" className="gc-from" onClick={() => openLinked(from.id)}>{from.title}</button>{after}</span></div>
     {said.map(row => <UserSaid key={row.id} text={row.text} {...{ lang, names }} />)}
   </>
+}
+
+/** That the group was told what came of the work above. */
+export function Reported({ message, lang, onOpenGroup }) {
+  const { groupId, groupName } = message.content.group, [before, after] = strings[lang].group.resultSent
+  return <div className="pc-divider" role="separator" data-seq={message.seq}><span>{before}<button type="button" className="gc-from" onClick={() => onOpenGroup(groupId)}>{groupName}</button>{after}</span></div>
 }
 
 /** What became of what a partner asked for: the user's answer, or that nothing is left to answer. What was made is a press away. */

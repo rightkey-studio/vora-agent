@@ -86,13 +86,6 @@ async function verify(service, root, mode, ctx) {
   assert.deepEqual((await request('groups/list', {})).groups.map(group => [group.name, group.asking, group.last.content.text]), [['smoke', false, 'hello']])
   await request('groups/delete', { groupId })
   await assert.rejects(request('groups/open', { groupId }), { code: 'not-found' })
-  const { cursor: boardCursor, tasks } = await request('board/list', {})
-  assert.deepEqual(tasks, [])
-  const { id: taskId } = await request('board/add', { title: 'renew the domain' })
-  assert.equal((await request('board/events', { cursor: boardCursor })).events[0].event.task.id, taskId)
-  await request('board/update', { taskId, owner: { kind: 'user' } })
-  assert.equal((await request('board/accept', { taskId })).column, 'done')
-  await request('board/delete', { taskId })
   const { id: chatId } = await request('tasks/draft', {})
   await assert.rejects(request('terminal/open', { chatId, workspaceId: 'unknown' }), { code: 'access-denied' })
   const draft = { chatId, text: 'draft', revision: 0 }

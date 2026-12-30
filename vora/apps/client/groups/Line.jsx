@@ -7,9 +7,10 @@ import { Icon } from '../../../packages/icons/index.jsx'
 import { timeAgo } from '../time.mjs'
 import { MarkdownText, SentText } from '../conversation/Text.jsx'
 import { usePreviewed } from '../conversation/Preview.jsx'
+import { Asked } from './Asked.jsx'
 import { Attached, Drafted } from './Attached.jsx'
 import { Face, Small, Words } from './parts.jsx'
-import { chatOf, namesOf, plain, readersOf } from './state.mjs'
+import { namesOf, plain, readersOf, standing } from './state.mjs'
 
 // How long the faces stay after everyone made up their mind.
 const DECIDED_MS = 1300
@@ -83,24 +84,24 @@ export const Brief = memo(function Brief({ message, rowKey, names, lang, t }) {
       <Attached message={{ ...message, content: { images, files } }} /></article></div>)}</section>
 })
 
-/** The work a message set off: one quiet line that opens the conversation it is done in, on the page or beside the group. */
+/** The work a message set off: one quiet line that opens the conversation it is done in, beside the group or over it. */
 export function Job({ work, t, act }) {
-  const { state, done, total, title, attention } = work
-  const held = Boolean(attention?.held)
-  const words = held ? t.work.held : state === 'waiting' ? t.waitingFor(act.nameOf(work.waitingFor)) : state === 'running' && total ? `${done}/${total}` : t.work[state]
-  const verb = work.sessionId && work.sessionId !== work.id ? t.sentToOwnChat : t.sentToNewChat
-  const shown = usePreviewed(chatOf(work))
-  const inside = <><Icon name={state === 'done' ? 'check' : state === 'failed' || held ? 'alert' : 'message'} size={14} absoluteStrokeWidth={false} /><em>{verb}</em><span>{title}</span><small>{words}</small></>
-  const tone = state === 'failed' ? 'error' : held ? 'warning' : undefined
+  const { done, total, title, attention } = work, state = standing(work)
+  const asked = attention && (attention.interactions[0]?.kind ?? (attention.plan ? 'plan' : 'held')), held = asked === 'held'
+  const words = asked ? t.asksFor[asked] : state === 'waiting' ? t.waitingFor(act.nameOf(work.waitingFor)) : state === 'running' && total ? `${done}/${total}` : t.work[state]
+  const verb = work.request.continues ? t.sentAgain : t.sent
+  const shown = usePreviewed(work.sessionId)
+  const inside = <><Icon name={state === 'done' ? 'check' : ['failed', 'stuck'].includes(state) || held ? 'alert' : 'tidy'} size={14} absoluteStrokeWidth={false} /><em>{verb}</em><span>{title}</span><small>{words}</small></>
+  const tone = state === 'failed' ? 'error' : held || state === 'stuck' ? 'warning' : undefined
   if (!work.sessionId) return <span className="gc-job" data-tone={tone}>{inside}</span>
   const beside = () => act.openBeside(work), over = () => act.openWindow(work)
   return <ContextMenu items={[
-    { label: t.enterChat, icon: 'message', onSelect: () => act.openWork(work) },
     ...(act.roomy ? [{ label: t.openBeside, icon: 'panelRight', onSelect: beside }] : []),
     { label: t.openWindow, icon: 'pip', onSelect: over },
+    { label: t.enterChat, icon: 'expand', onSelect: () => act.enterWork(work) },
   ]}><div className="gc-work" data-shown={shown || undefined}>
     <button type="button" className="gc-job" data-tone={tone} aria-label={t.openWork(`${verb} ${title}，${words}`)} onClick={() => act.openWork(work)}>{inside}<Icon name="chevronRight" size={12} /></button>
-    <span className="gc-ways">{act.roomy && <Small icon="panelRight" label={t.openBeside} onClick={beside} />}<Small icon="pip" label={t.openWindow} onClick={over} /></span></div></ContextMenu>
+    {act.roomy && <span className="gc-ways"><Small icon="pip" label={t.openWindow} onClick={over} /></span>}</div></ContextMenu>
 }
 
 /** What a partner said, or the place where it is saying it. */
@@ -129,7 +130,7 @@ export const Line = memo(function Line({ by, message, rowKey, typing, from, firs
     <div className="gc-body">{first && <span className="gc-name">{name}</span>}
       {message ? <Bubble {...{ message, t, act }}>{bubble}</Bubble> : typing === 'later' ? bubble
         : <ContextMenu items={[{ label: t.stopAll, onSelect: act.stop }]}><div className="pt-said">{bubble}<span className="pt-acts"><Small icon="stop" label={t.stopAll} onClick={act.stop} /></span></div></ContextMenu>}
-      {work.map(row => <Job key={row.id} work={row} {...{ t, act }} />)}
+      {work.map(row => <React.Fragment key={row.id}><Job work={row} {...{ t, act }} /><Asked work={row} {...{ t, act }} request={act.request} /></React.Fragment>)}
       {failed.length > 0 && <Readers {...{ message, rows, t, act, wait }} align="start" trigger={<button type="button" className="gc-seen" data-failed=""><b>{t.failedBy(failed.map(read => act.nameOf(read.partnerId)))}</b></button>} />}
     </div></div>
 }, (a, b) => Object.keys(b).every(key => key === 'work' ? a.work.length === b.work.length && a.work.every((row, index) => row === b.work[index]) : a[key] === b[key]))

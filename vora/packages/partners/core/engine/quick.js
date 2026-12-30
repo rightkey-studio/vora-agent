@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { conversationLink } from '../conversations/link.js'
 import { PartnerError } from '../partners/errors.js'
+import { errandLines, isErrand } from './errand.js'
 import { failureOf } from './failure.js'
 import { buildHandoff } from './handoff.js'
 import { stamp } from './local-stamp.js'
@@ -114,9 +115,9 @@ memory_write 只记以后长期用得上的、关于用户的事（偏好、背�
 
 /**
  * How the partner's work stands, as the quick model reads it before the user's words.
- * @param {{ work: object[], paused: boolean, finished: { text: string, outcome: string, result: string }[], now?: number }} state
+ * @param {{ work: object[], paused: boolean, finished: { text: string, outcome: string, result: string }[], errands?: string[], now?: number }} state - `errands`: lines on what it does for groups elsewhere (errand.js).
  */
-export function workStatus({ work, paused, finished, now = Date.now() }) {
+export function workStatus({ work, paused, finished, errands = [], now = Date.now() }) {
   const lines = []
   const [current, waiting] = [work.find(task => task.startedAt), work.filter(task => !task.startedAt)]
   if (current) {
@@ -132,7 +133,7 @@ export function workStatus({ work, paused, finished, now = Date.now() }) {
     lines.push(`刚结束：「${clip(text, TEXT_MAX)}」${outcome === 'done' ? '，做完了，结果已经发给用户：' : outcome === 'stopped' ? '，被停下了，没有做完' : `，没做成：${clip(result, TEXT_MAX)}`}`)
     if (outcome === 'done') lines.push(`<result>\n${ends(result, RESULT_MAX)}\n</result>`)
   }
-  return `<work-status>\n${lines.join('\n')}\n</work-status>`
+  return `<work-status>\n${[...lines, ...errands].join('\n')}\n</work-status>`
 }
 
 /** What came of a task, from its rows: one without an end was cut off by the Host. */
@@ -334,8 +335,9 @@ export class QuickLane {
     ended.delete(running)
     const finished = [...ended].map(id => ({ text: registry.findMessageById(sessionId, id)?.content.text ?? '', ...workOutcome(registry.workRows(sessionId, id, RESULT_ROWS)) }))
     this.following = running ?? null
+    const errands = errandLines(registry.errandsSince(sessionId, this.seen), conductor.groups?.errandsUnderWay(partnerId) ?? [])
     this.seen = conductor.latestSeq(sessionId) ?? 0
-    return workStatus({ work: conductor.work(partnerId), paused: registry.queue(sessionId).paused, finished })
+    return workStatus({ work: conductor.work(partnerId), paused: registry.queue(sessionId).paused, finished, errands })
   }
 
   // A session of its own that reads and writes no file. What was said so far leads its first turn.
@@ -365,7 +367,7 @@ export class QuickLane {
       throw new PartnerError('quick-closed', '快速模型的会话已关闭')
     }
     this.handle = handle
-    this.handoff = past.some(message => ['user', 'assistant'].includes(message.role)) ? buildHandoff(past, { reason: 'quick-chat' }).text : ''
+    this.handoff = past.some(message => ['user', 'assistant'].includes(message.role) || isErrand(message)) ? buildHandoff(past, { reason: 'quick-chat' }).text : ''
     if (this.handoff) handle.prime(this.handoff)
   }
 

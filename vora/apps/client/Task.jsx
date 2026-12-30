@@ -10,17 +10,17 @@ import { AddPicker, ModelControls, SuggestingInput, TALK_COMMANDS, commandOf, en
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/avatars.js'
 import { PortalContainer, TooltipProvider } from '../../packages/partners/ui/controls.js'
 import { strings } from './locale.mjs'
-import { CrewProvider, FromGroup } from './groups/parts.jsx'
-import { requestsOf, settlesOf } from './groups/state.mjs'
+import { CrewProvider } from './groups/parts.jsx'
+import { ErrandsButton, Whose } from './groups/Errands.jsx'
+import { requestsOf } from './groups/state.mjs'
 import { Waiting } from './groups/Waiting.jsx'
-import { PlanCard } from './board/Plan.jsx'
 import { taskSession, initial } from './conversation/session.mjs'
 import { useAbout } from './canvas/about.mjs'
 import { readCanvas, withCanvas } from './canvas/handover.mjs'
 import { Attachments } from './conversation/Attachments.jsx'
 import { Approval } from './conversation/Approval.jsx'
-import { Gallery, ReplyContext } from './conversation/ReplyFile.jsx'
-import { PartnerSide, QuestionCard, QueuePanel, StoredImage } from './conversation/Cards.mjs'
+import { PartnerSide, QueuePanel, StoredImage } from './conversation/Cards.mjs'
+import { Question } from './conversation/Question.jsx'
 import { Branch } from './conversation/Branch.jsx'
 import { Actions } from './conversation/Actions.jsx'
 import { CallButton } from './call/CallButton.jsx'
@@ -50,6 +50,7 @@ import { SetupNotice } from './setup/Notice.jsx'
 import { waitingLine } from './setup/engines.mjs'
 import { engineSetup } from './setup/session.mjs'
 import { useFirstTalk } from './talk/first.jsx'
+import { useGreeting } from './talk/greet.mjs'
 import { onScreen, useScreenStart } from './talk/screen.mjs'
 import { tour } from './tour/state.mjs'
 import './task.css'
@@ -61,7 +62,7 @@ const labels = {
     renameUnavailable: '请先打开已有的对话。', rename: '重命名', archive: '归档', delete: '删除对话', deleteWarning: '这项操作将永久删除对话记录。', more: '更多操作',
     configure: '设置模型', reload: '重新读取模型', noModel: { error: '没有读到模型', choose: '这位伙伴还没有选模型' },
     copied: '已复制', preview: '预览', close: '关闭', previous: '上一个', next: '下一个', play: '播放', pause: '暂停', seek: '播放进度', turnFailed: '这一轮没有完成', missing: '找不到文件或消息，请检查项目和访问权限', unavailable: '暂时无法连接',
-    clearChat: '清空聊天记录', clear: '清空', clearWarning: name => `聊天记录和上下文会删除，${name} 记住的事会保留。`, clearBusy: name => name + ' 正在做群里交办的工作，做完再清空',
+    clearChat: '清空聊天记录', clear: '清空', clearWarning: name => `聊天记录和上下文会删除，${name} 记住的事会保留。`,
     compacting: '正在压缩上下文', unchanged: '当前上下文无需压缩', paused: '伙伴已暂停', resume: '恢复',
     older: '更早的消息', unread: '等待读取', opening: '正在打开会话', sending: '正在发送', queue: '排队发送', edit: '正在编辑队列中的消息', detached: '原消息已离开队列，可作为新消息发送',
     save: '保存更改', retry: '重新发送', replying: '正在回复', reveal: reveal.zh, download: '另存为…', openWith: '用默认应用打开',
@@ -83,7 +84,7 @@ const labels = {
     workspace: 'Open workspace', finishDraft: 'Finish your current draft first', manage: 'Partner settings',
     renameUnavailable: 'Open an existing chat first.', rename: 'Rename', archive: 'Archive', delete: 'Delete chat', deleteWarning: 'This permanently deletes chat history.', more: 'More actions',
     copied: 'Copied', preview: 'Preview', close: 'Close', previous: 'Previous', next: 'Next', play: 'Play', pause: 'Pause', seek: 'Playback position', turnFailed: 'This turn did not finish', missing: 'File or message unavailable. Check project access.', unavailable: 'Unavailable',
-    clearChat: 'Clear chat history', clear: 'Clear', clearWarning: name => `This deletes the chat history and its context. ${name} keeps what is in memory.`, clearBusy: name => name + ' is working for a group. Clear the chat once that is done.',
+    clearChat: 'Clear chat history', clear: 'Clear', clearWarning: name => `This deletes the chat history and its context. ${name} keeps what is in memory.`,
     compacting: 'Compacting context', unchanged: 'No compaction needed', paused: 'Partner paused', resume: 'Resume',
     older: 'Earlier messages', unread: 'Waiting to be read', opening: 'Opening the session', sending: 'Sending', queue: 'Queue message', edit: 'Editing a queued message', detached: 'No longer queued. Send as a new message.',
     configure: 'Set up model', reload: 'Retry models', noModel: { error: 'Could not read the models', choose: 'This partner has no model yet' }, save: 'Save changes', retry: 'Retry', replying: 'Replying', reveal: reveal.en, download: 'Save as…', openWith: 'Open in default app',
@@ -134,15 +135,15 @@ function TaskMenu({ label, items, icon, disabled }) {
 const wordsOf = text => readCanvas(text ?? '')?.text ?? text
 
 /** Whose conversation it is and how it stands, then what can be done with the view. */
-function PreviewHeading({ preview, partner, title, name, waits, live, lang, children }) {
+function PreviewHeading({ preview, partner, title, name, errand, waits, live, lang, children }) {
   const t = strings[lang]
   const state = [name, waits ? t.wantsYou : live ? t.group.work.running : ''].filter(Boolean).join(lang === 'en' ? ', ' : '，')
   const act = (icon, label, onClick) => <Tooltip label={label} side="bottom"><Button size="icon" variant="ghost" aria-label={label} onClick={onClick}><Icon name={icon} size={14} absoluteStrokeWidth={false} /></Button></Tooltip>
-  return <header className="task-heading preview-heading">
-    {/* A tab already wears the face and the title. */}
-    {preview.place === 'window' && partner && <PartnerAvatar partner={partner} />}
-    <span className="preview-title">{preview.place === 'window' && <ClippedText text={title} as="b" />}{state && <small>{state}</small>}</span>
-    {live && !waits && <WorkingLamp label={t.working} />}
+  return <header className="task-heading preview-heading" data-errand={errand || undefined}>
+    {/* A tab already wears the face and the title. What is done for a group says whose it is wherever it stands. */}
+    {(errand || preview.place === 'window') && partner && <PartnerAvatar partner={partner} />}
+    {errand ? <span className="preview-title"><b><Whose name={name} t={t.group} /></b><ClippedText text={title} as="small" /></span>
+      : <><span className="preview-title">{preview.place === 'window' && <ClippedText text={title} as="b" />}{state && <small>{state}</small>}</span>{live && !waits && <WorkingLamp label={t.working} />}</>}
     <span className="preview-acts">
       {children}
       {preview.place === 'window' && preview.dock && act('panelRight', t.group.openBeside, () => preview.dock({ name: title, partner }))}
@@ -157,9 +158,10 @@ function PreviewHeading({ preview, partner, title, name, waits, live, lang, chil
  * Keep one editor and one Host subscription while the shell changes its placement.
  * @param {object} props `preview` shows one conversation beside or over the page, with that place's own heading:
  *   `{ chatId, place, enter, dock, float, close }`, where `dock` is missing without room for it. The page itself has none.
+ *   `onWatch` shows what a partner does for a group, beside or over the page.
  *   `onCanvas` is the canvas it stands beside, `lead` what its heading starts with there, and `calm` leaves the focus where it is.
  */
-export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onContext, edits, lang, openProviders, settingsOpen, visible, compact, workspaceOpen, onOpen, onOpenGroup, group, target, notify, onVisit, roomy }) {
+export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onContext, edits, lang, openProviders, settingsOpen, visible, compact, workspaceOpen, onOpen, onOpenGroup, group, target, notify, onVisit, onWatch, roomy }) {
   const t = labels[lang]
   const { preferences, openPage } = useGeneral()
   const [view, render] = useState(initial)
@@ -185,7 +187,9 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
       .then(([{ partners }, { projects }]) => setRoster({ partners, projects }), () => { /* The sidebar reads the same lists and says so. */ })
     void refresh()
     window.addEventListener('vora:roster-change', refresh)
-    return () => window.removeEventListener('vora:roster-change', refresh)
+    // A partner may bring in another, whose face the request to open a group shows next.
+    const unsubscribe = window.vora.subscribe(event => { if (event.type === 'partners.changed') void refresh() })
+    return () => { window.removeEventListener('vora:roster-change', refresh); unsubscribe() }
   }, [])
   const [mention, setMention] = useState(null)
   const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
@@ -235,9 +239,7 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
   aboutNow.current = about
   const interaction = chat?.interactions.find(row => row.kind === 'approval')
   const subject = chat?.partner ?? chat?.task
-  const asks = useMemo(() => [...requestsOf(chat?.requests), ...settlesOf(chat?.boardTask)], [chat?.requests, chat?.boardTask])
-  const lastReply = chat?.messages.findLast(row => row.role === 'assistant'), lastSaid = lastReply?.id
-  const asked = useMemo(() => ({ chatId: id, t, notify, revision: lastSaid }), [id, t, notify, lastSaid])
+  const asks = useMemo(() => requestsOf(chat?.requests), [chat?.requests])
   // A partner with quick replies answers while its tasks go on, so neither they nor what they ask hold up the composer.
   const quick = Boolean(chat?.quick)
   const tasks = chat?.work ?? []
@@ -254,6 +256,8 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
   const locked = disabled || unknown
   // The partner linked to a project task.
   const worker = chat?.task?.partner ?? null
+  // What the partner does here a group gave it to do.
+  const errand = Boolean(chat?.task?.errand && worker)
   const face = chat?.partner ?? worker
   const paused = (chat?.partner ?? worker)?.status === 'paused'
   const engineOff = subject?.engine?.available === false
@@ -266,12 +270,14 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
   const touring = useSyncExternalStore(tour.subscribe, tour.isAhead), alive = uncovered && !touring
   useSight(id, visible && ready && uncovered && !settingsOpen)
   const waiting = useSyncExternalStore(engineSetup.subscribe, () => waitingLine(engineSetup.getSnapshot(), lang))
-  const first = useFirstTalk({ chat, here: visible && uncovered && ready && !preview && !settingsOpen, ready: modelReady, waiting, lang, report: error => commands.current.report(error) })
+  const here = visible && uncovered && ready && !preview && !settingsOpen
+  const greets = useGreeting({ chat, here, lang, report: error => commands.current.report(error) })
+  const first = useFirstTalk({ chat, here, ready: modelReady, waiting, lang, report: error => commands.current.report(error) })
   const start = useScreenStart(id)
   const seenChat = useMemo(() => talk ? onScreen(first.chat, start) : first.chat, [talk, first.chat, start])
   // What the user may say next, once the last round is answered and nothing is in the composer.
   const answered = chat?.messages.at(-1)?.seq
-  const suggestible = Boolean(preferences.suggestions && visible && answered && empty && !quote && !edit && !live && !tasks.length && !asks.length && !first.writing && !planning && !locked && !paused && !engineOff)
+  const suggestible = Boolean(preferences.suggestions && visible && answered && empty && !quote && !edit && !live && !tasks.length && !asks.length && !first.writing && !greets && !planning && !locked && !paused && !engineOff)
   const suggestion = suggestible && view.suggestion?.revision === answered ? view.suggestion.text : null
   useEffect(() => {
     if (suggestible) void commands.current.suggest().catch(() => { /* No suggestion then. */ })
@@ -287,13 +293,14 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
     if (known.mode?.on && !chat.plan?.supported) notify(t.planGone(engineName(chat.plan.engine)))
   }, [ready, view.opened, plan?.id, planning, chat?.plan?.engine])
   const answer = decision => run('respond', interaction, { decision })
+  const reply = (row, answer) => commands.current.respond(row, answer).catch(error => { commands.current.report(error); throw error })
   const modify = patch => commands.current.modify(patch)
   const call = commands.current?.partnerRequest ?? window.vora.request
   const primaryFolder = chat?.task?.project?.folders?.[0]?.path
   const workspace = view.workspaces?.find(row => row.path === primaryFolder)
   useLayoutEffect(() => {
-    if (ready) onContext?.({ chatId: id, project: workspace && { ...workspace, projectId: chat.task.project.id }, projectId: chat?.task?.project?.id, partner: Boolean(chat?.partner), title, face })
-  }, [onContext, ready, id, workspace, chat?.task?.project?.id, Boolean(chat?.partner), title, face?.id, face?.avatar])
+    if (ready) onContext?.({ chatId: id, project: workspace && { ...workspace, projectId: chat.task.project.id }, projectId: chat?.task?.project?.id, partner: Boolean(chat?.partner), errandOf: errand ? worker.id : null, title, face })
+  }, [onContext, ready, id, workspace, chat?.task?.project?.id, Boolean(chat?.partner), errand && worker.id, title, face?.id, face?.avatar])
   const stage = useRef(null)
   const outfit = useOutfit(preferences)
   useEffect(() => starting && alive ? mountSeason(stage.current, '.task-entry, .task-desk[data-outfit]') : undefined, [starting, alive])
@@ -381,7 +388,7 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
     if (talk && !edit) sent.current = commands.current.say()
     else run('send')
   }
-  const crew = chat?.task?.project && { lang, partners: roster.partners, current: worker, onChoose: partnerId => run('assign', partnerId),
+  const crew = chat?.task?.project && !errand && { lang, partners: roster.partners, current: worker, onChoose: partnerId => run('assign', partnerId),
     linked: roster.projects.find(item => item.id === chat.task.project.id)?.partners ?? [],
     onCreate: () => setDialog({ action: 'create', projectId: chat.task.project.id }) }
   const newChat = <Button id="new" className="task-new" variant="ghost" aria-label={t.create} disabled={disabled} onClick={() => run('change')}>
@@ -402,26 +409,21 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
     else if (action === 'continue') run('continueInNew')
     else if (action === 'setup' || action === 'engines') openProviders()
   }
-  // A conversation in which a group's work is done, and the group the user came from to see it.
-  const errand = Boolean(chat?.task) && chat.messages.some(row => row.content.kind === 'group-work')
+  // The group the user came from to see what is done for it.
   const from = group && group.chatId === (chat?.task?.id ?? chat?.partner?.id) ? group.id : null
   const actions = <Actions bare={Boolean(preview)} {...{ view, t, run, call, disabled, notify, dialog, setDialog, onVisit }} live={live || tasks.length > 0} crew={crew && !starting && crewMenu(crew)}
     copy={chat?.task && copyMenu({ id, folder: chat.task.project?.folders?.[0]?.path, t: strings[lang].references, notify })} />
   const partnerSettings = talk && <Tooltip label={t.manage} side="bottom"><Button id={own('partner-settings')} aria-label={t.manage} size="icon" variant="ghost" disabled={disabled}
     onClick={() => setDialog({ action: 'manage', partnerId: id })}><Icon name="settings" size={16} /></Button></Tooltip>
+  const errands = talk && <ErrandsButton partnerId={id} errands={chat.errands ?? []} lang={lang} onOpen={row => onWatch(row.id, { name: row.title, partner: chat.partner })} />
   const talkDoes = talk && {
     quote: onQuote, jump: key => run('jump', key), again: key => run('again', key), drop: key => run('drop', key), stop: () => act('partners/interrupt'), stopTask: workId => act('partners/work/stop', { workId }), answer,
-    respond: (row, answer) => commands.current.respond(row, answer), older: () => run('older'), openChat: chatId => run('change', chatId), openGroup: onOpenGroup, fail: onFailure, retry: message => run('retry', message),
+    respond: reply, older: () => run('older'), openChat: chatId => run('change', chatId), openGroup: onOpenGroup, fail: onFailure, retry: message => run('retry', message),
   }
-  // What waits for the user beside the partner's own questions: groups it wants to open, a task to look at, a plan to start.
-  const cards = [
-    ...(asks.length ? [{ key: 'asks', node: <CrewProvider partners={roster.partners} avatars={avatars}><ReplyContext.Provider value={asked}><Gallery>
-      <Waiting asks={asks} above={lastReply?.content.text} t={strings[lang].group} act={{ nameOf: id => roster.partners.find(row => row.id === id)?.name ?? name, report: commands.current.report, fileAt: href => ({ href, messageId: lastSaid }) }} request={call} />
-    </Gallery></ReplyContext.Provider></CrewProvider> }] : []),
-    ...(chat?.taskPlan ? [{ key: 'plan:' + chat.taskPlan.id, node: <CrewProvider partners={roster.partners} avatars={avatars}>
-      <PlanCard plan={chat.taskPlan} t={strings[lang].board} request={call} report={error => commands.current.report(error)} notify={notify} />
-    </CrewProvider> }] : []),
-  ]
+  // What the partner asks for with a system ability, e.g. to open a group, beside its own questions.
+  const requests = asks.length > 0 && <CrewProvider partners={roster.partners} avatars={avatars}>
+    <Waiting asks={asks} t={strings[lang].group} act={{ nameOf: id => roster.partners.find(row => row.id === id)?.name ?? name, report: commands.current.report }} request={call} />
+  </CrewProvider>
   const setUp = phase => <Button id={own('model-setup')} size="sm" variant="ghost" className="task-choice"
     disabled={phase === 'loading'} onClick={phase === 'error' ? reloadModels : phase === 'choose' ? choosePartnerModel : openProviders}>
     {phase === 'loading' ? t.connecting : phase === 'error' ? t.reload : phase === 'choose' ? t.model : t.configure}
@@ -444,18 +446,18 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
         if (event.nativeEvent.isTrusted && event.dataTransfer.files.length && !locked) commands.current.beginDrop()
       }}
       data-task={chat?.task?.id} data-crew={Boolean(worker || chat?.task && chat.messages.some(row => row.content?.reason === 'partner-change'))} data-partner={chat?.partner?.id} aria-label={t.messages}>
-      {preview ? <PreviewHeading {...{ preview, title, lang }} partner={chat?.partner ?? worker} name={chat?.partner ? '' : worker?.name} waits={Boolean(chat?.interactions.length || asks.length)} live={!talk && (live || tasks.length > 0)}>{partnerSettings}</PreviewHeading> : <header className="task-heading">
+      {preview ? <PreviewHeading {...{ preview, title, lang, errand }} partner={chat?.partner ?? worker} name={chat?.partner ? '' : worker?.name} waits={Boolean(chat?.interactions.length || asks.length)} live={!talk && (live || tasks.length > 0)}>{errands}{partnerSettings}</PreviewHeading> : <header className="task-heading">
         {!starting && <>
           {from && <Tooltip label={strings[lang].group.back}><Button size="icon" variant="ghost" aria-label={strings[lang].group.back} onClick={() => onOpenGroup(from)}><Icon name="chevronLeft" size={16} /></Button></Tooltip>}
-          {lead ?? (chat?.partner ? <PartnerAvatar partner={chat.partner} /> : worker ? <CrewBadge partner={worker} /> : compact && <img className="task-avatar" src={avatar} alt="" />)}
+          {lead ?? (chat?.partner ? <PartnerAvatar partner={chat.partner} /> : errand ? <><Button variant="ghost" size="sm" className="task-whose" onClick={() => run('change', worker.id)}><PartnerAvatar partner={worker} /><Whose name={worker.name} t={strings[lang].group} /></Button><i>/</i></> : worker ? <CrewBadge partner={worker} /> : compact && <img className="task-avatar" src={avatar} alt="" />)}
           <span className="task-title">{title}</span>
-          {chat?.task?.group && <FromGroup name={chat.task.group.name} t={strings[lang].group} />}
           {!talk && (live || tasks.length > 0) && <WorkingLamp label={t.replying} />}
         </>}
         {!nav && newChat}
         <span id="connection" data-connected={ready}>{t[view.connection]}</span>
         {!starting && <TasksButton chatId={id} lang={lang} />}
         {actions}
+        {errands}
         {talk && <CallButton lang={lang} partner={chat.partner} />}
         {partnerSettings}
         {!compact && !workspaceOpen && onVisit && <Tooltip label={t.workspace}><Button id="open-workspace" size="icon" variant="ghost"
@@ -468,8 +470,8 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
             const node = event.currentTarget
             pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80
           }}>
-          {talk ? <Talk key={id} {...{ canvas, store, live, visible, ready, own, t, lang }} chat={seenChat} writing={first.writing} greeting={first.greeting} chatId={id} partners={roster.partners} sending={view.outbox} loadingOlder={view.loadingOlder}
-            refs={{ view: scroll, dock, sent }} on={talkDoes} cards={cards} /> : <div className="task-column">
+          {talk ? <Talk key={id} {...{ canvas, store, live, visible, ready, own, t, lang }} chat={seenChat} writing={first.writing || (greets ? 'typing' : null)} greeting={first.greeting} chatId={id} partners={roster.partners} sending={view.outbox} loadingOlder={view.loadingOlder}
+            refs={{ view: scroll, dock, sent }} on={talkDoes} requests={requests} /> : <div className="task-column">
             {chat?.hasMore && <Button variant="ghost" className="pc-older" disabled={view.loadingOlder} onClick={() => {
               before.current = scroll.current.scrollHeight - scroll.current.scrollTop
               run('older')
@@ -481,8 +483,8 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
               <Approval interaction={interaction} own={own} disabled={!ready} onAnswer={answer} t={t} />
             </PartnerSide> : !preview && <aside id="approval" hidden />}
             {chat?.interactions.filter(row => row.kind !== 'approval').map(row =>
-              <PartnerSide key={row.id}><QuestionCard interaction={row} onAnswer={answer => commands.current.respond(row, answer)} /></PartnerSide>)}
-            {cards.map(({ key, node }) => <PartnerSide key={key}>{node}</PartnerSide>)}
+              <PartnerSide key={row.id}><Question interaction={row} onAnswer={answer => reply(row, answer)} /></PartnerSide>)}
+            {requests && <PartnerSide>{requests}</PartnerSide>}
           </div>}
         </ScrollArea>
         {starting && <div className="task-hero">
@@ -497,8 +499,6 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
           {paused && <div className="pc-composer-chip">{t.paused}<Button size="sm" onClick={() => store.resumePartner(id, (chat.partner ?? worker).id).then(() => run('refresh'))}>{t.resume}</Button></div>}
           {edit && <div className="pc-composer-chip"><span>{edit.phase === 'detached' ? t.detached : t.edit}</span>
             <Button size="sm" disabled={disabled} onClick={() => store.cancelEdit(id)}>{t.cancel}</Button></div>}
-          {view.begins && !edit && <div className="pc-composer-chip"><span>{strings[lang].board.begins(view.begins.title)}</span>
-            <Button size="sm" disabled={locked} onClick={() => run('detach')}>{strings[lang].board.detach}</Button></div>}
           {about && !edit && <div className="pc-composer-chip"><Icon name="canvas" size={14} /><span>{about.name}</span>
             <Button size="sm" disabled={locked} onClick={forgoAbout}>{t.remove}</Button></div>}
           {quote && !talk && <div className="pc-composer-chip"><span>{quote.text || t.image}</span>

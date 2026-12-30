@@ -34,7 +34,7 @@ export const REQUESTS = {
   partners: {
     title: (name, row, t) => t.asksForPartner(name, row.name),
     Body: ({ row, t }) => <>{row.reason && <Detail text={row.reason} />}
-      {[[t.jobTitle, row.jobTitle], [t.duties, row.description], [t.personality, row.personality], [t.project, row.projectName]].map(([label, text]) => text && <Detail key={label} {...{ label, text }} />)}</>,
+      {[[t.jobTitle, row.jobTitle], [t.duties, row.description], [t.personality, row.personality], [t.first, row.first], [t.project, row.projectName]].map(([label, text]) => text && <Detail key={label} {...{ label, text }} />)}</>,
   },
   schedules: {
     title: (name, row, t) => t.asksToSchedule[row.change](name, row.name),

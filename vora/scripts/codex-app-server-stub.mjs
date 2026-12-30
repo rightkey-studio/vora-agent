@@ -157,6 +157,8 @@ const reply = (turn, itemId, text) => {
   item('completed', turn, { type: 'agentMessage', id: itemId, text, phase: 'final_answer' })
 }
 
+const askAlong = turn => item('completed', turn, { type: 'agentMessage', id: `ask-${turn.turnId}`, text: '用哪种颜色？\n- 红（推荐）\n- 蓝\n\n写给谁？', phase: 'final_answer', delivery: 'async', questions: [{ title: '用哪种颜色？', options: ['红（推荐）', '蓝'] }, { title: '写给谁？', options: null }] })
+
 // A turn of a sub-agent's own thread.
 function subAgent(root, threadId) {
   const turn = { threadId, turnId: `turn-${threadId}-${++subTurns}` }
@@ -192,6 +194,22 @@ const TURN_SCRIPTS = {
     item('started', turn, { type: 'agentMessage', id: 'msg-2', text: '' })
     reply(turn, 'msg-2', `选了${JSON.stringify(answer.answers['q-color']?.answers ?? [])}，见 :codex-file-citation{path="/stub/README.md" line_range_start=1}`)
     usage(turn, 200, 50, 40)
+    complete(turn, 'completed')
+  },
+  // Asks without waiting (request_user_input_async): the item carries the questions beside their words. Works on, and
+  // answers what comes while it does; `[ask-along-late]` is done before anyone answers.
+  async 'ask-along'(turn) {
+    askAlong(turn)
+    reply(turn, 'msg-along', '我先做别的。')
+    turn.onSteer = (text, read) => {
+      read()
+      reply(turn, 'msg-along-2', '知道了')
+      complete(turn, 'completed')
+    }
+  },
+  async 'ask-along-late'(turn) {
+    askAlong(turn)
+    reply(turn, `msg-late-${turn.turnId}`, '等你选。')
     complete(turn, 'completed')
   },
   // Generated images: bytes inline, a saved file only, a spent quota, bytes that are no image, one from an MCP tool.

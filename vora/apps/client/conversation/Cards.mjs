@@ -5,8 +5,8 @@ import { Button, ClippedText, Hint, IconButton } from '../../../packages/partner
 import { engineName } from '../../../packages/partners/ui/composer-tools.js'
 import { GalleryContext, producedImages } from './files.mjs'
 import { turnFailure } from './turn-failure.mjs'
-import { AlertIcon, ApprovedIcon, CloseIcon, ConversationIcon, CopyIcon, DeleteIcon, EditIcon, FileIcon, ForwardIcon, QuestionIcon, QuoteIcon,
-  RebuiltIcon, RejectedIcon, SteerIcon } from '../../../packages/partners/ui/icons.js'
+import { AlertIcon, CloseIcon, ConversationIcon, CopyIcon, DeleteIcon, EditIcon, FileIcon, ForwardIcon, QuoteIcon,
+  RebuiltIcon, SteerIcon } from '../../../packages/partners/ui/icons.js'
 import { delegating, everyStep, plainText, toolState } from '../../../packages/partners/ui/timeline.js'
 import { activity, ageText, describeTool, durationText, exploreText, fileName, groupSteps, toolArguments, toolKind, workCopy, workLabel } from './work-text.mjs'
 
@@ -18,9 +18,6 @@ const REBUILD_REASONS = {
   restart: '重启伙伴', compact: '上下文压缩', 'preset-change': '更换工作方式', 'project-folders': '项目文件夹已更改', 'context-overflow': '上下文已满', 'compaction-failed': '压缩失败',
   migration: '迁入伙伴系统', 'native-session-recovery': '原会话已丢失',
 }
-const APPROVAL_OUTCOMES = { allowed: '已批准', rejected: '已拒绝', cancelled: '审批已取消' }
-// `by` is the phone it was answered on; what was answered here says nothing of it.
-const answeredFrom = ({ by }, outcome) => by ? `${outcome}（${by}）` : outcome
 const clip = text => (text.length > DETAIL_MAX_LENGTH ? `${text.slice(0, DETAIL_MAX_LENGTH)}\n…` : text)
 
 function prettyArguments(raw) {
@@ -181,9 +178,9 @@ function Elapsed({ startedAt, lang }) {
 // The work between two messages: one line saying how long it took, the steps indented under it.
 // While it runs, the closed line says what is happening now and the open list ends with it.
 // What the work produced (a generated image) stays in sight while its steps are folded.
-// `shown` are the addresses of the pictures the answer itself shows.
+// `shown` are the addresses of the pictures the answer itself shows; `children`, what the user decided meanwhile, stay in sight too.
 // `startOf` gives the time of the row stored before a message, when its step began.
-function WorkItem({ item, live, streamingReasoning, partnerName, store, chatId, shown,
+function WorkItem({ item, live, streamingReasoning, store, chatId, shown, children,
   expanded, onExpanded, transcript = 'detailed', codeView = true, lang = 'zh', startOf = () => NaN }) {
   const [local, setLocal] = useState(false)
   const open = expanded ?? local
@@ -207,32 +204,7 @@ function WorkItem({ item, live, streamingReasoning, partnerName, store, chatId, 
       live && !running ? h('li', { className: 'pc-step', 'data-kind': 'now' },
         h('div', { className: 'pc-step-head', 'data-static': 'true' }, h(Doing, { ...now, busy: true }))) : null),
     h(Images, { store, chatId, images: producedImages(everyStep(steps), shown), produced: true }),
-    item.decisions.map(decision => h(DecisionLine, { key: decision.key, item: decision, partnerName, nested: true })))
-}
-
-// Inside a work item the work item lists this row's seq.
-function DecisionLine({ item, partnerName, nested = false }) {
-  const { content } = item.message
-  const seq = nested ? undefined : item.message.seq
-  if (item.kind === 'approval') {
-    const outcome = APPROVAL_OUTCOMES[content.outcome] ?? content.outcome
-    // A chat that was cleared shows nothing of it, so this one was turned down.
-    if (content.toolName === 'chat_clear') {
-      return h('div', { className: 'pc-decision', 'data-kind': 'approval', 'data-outcome': content.outcome, 'data-seq': seq }, h(RejectedIcon), h('span', null, '没有清空聊天记录'))
-    }
-    return h('div', { className: 'pc-decision', 'data-kind': 'approval', 'data-outcome': content.outcome, 'data-seq': seq },
-      content.outcome === 'allowed' ? h(ApprovedIcon) : h(RejectedIcon),
-      h('span', null, `${answeredFrom(content, outcome)}：${content.reason || content.toolName || '操作'}`))
-  }
-  const answers = content.answer?.answers ?? []
-  const text = content.outcome === 'answered'
-    ? content.questions.map(question => {
-      const answer = answers.find(row => row.id === question.id)
-      return `${question.question} ${[...(answer?.selected ?? []), ...(answer?.custom ? [answer.custom] : [])].join('、') || '（未作答）'}`
-    }).join('；')
-    : `${partnerName}的提问已取消`
-  return h('div', { className: 'pc-decision', 'data-outcome': content.outcome, 'data-seq': seq },
-    h(QuestionIcon), h('span', null, content.outcome === 'answered' ? `${answeredFrom(content, '已回答')}：${text}` : text))
+    children)
 }
 
 // A failed turn shows what happened and what to do; the provider's raw text is only copied on request.
@@ -317,40 +289,6 @@ function SwitchDivider({ item, face, onOpenChat }) {
       from ? h('span', null, '接续自：', h(ChatLink, { ...from, onOpenChat })) : h('span', null, face ?? h(RebuiltIcon), label),
       content.handoff ? h('button', { type: 'button', className: 'pc-link', 'aria-expanded': open, 'aria-controls': bodyId, onClick: () => setOpen(!open) }, open ? '收起交接' : '查看交接') : null),
     open ? h('pre', { id: bodyId, className: 'pc-code pc-handoff' }, content.handoff) : null)
-}
-function QuestionCard({ interaction, onAnswer }) {
-  const [selected, setSelected] = useState({})
-  const [custom, setCustom] = useState({})
-  const [busy, setBusy] = useState(false)
-  const answered = question => (selected[question.id]?.length ?? 0) > 0 || Boolean(custom[question.id]?.trim())
-  const ready = interaction.questions.every(answered)
-  const toggle = (question, label) => {
-    const current = selected[question.id] ?? []
-    const next = question.multiSelect ? (current.includes(label) ? current.filter(value => value !== label) : [...current, label]) : (current.includes(label) ? [] : [label])
-    setSelected({ ...selected, [question.id]: next })
-  }
-  const submit = async () => {
-    if (!ready || busy) return
-    setBusy(true)
-    await onAnswer({ answers: interaction.questions.map(question => ({ id: question.id, selected: selected[question.id] ?? [], ...(custom[question.id]?.trim() ? { custom: custom[question.id].trim() } : {}) })) })
-    setBusy(false)
-  }
-  return h('section', { className: 'pc-card', 'aria-label': '需要回答' },
-    interaction.questions.map(question => h('div', { key: question.id, className: 'pc-question', role: 'group', 'aria-labelledby': `pc-question-${interaction.id}-${question.id}` },
-      question.header ? h('span', { className: 'pc-chip' }, question.header) : null,
-      h('h3', { id: `pc-question-${interaction.id}-${question.id}`, className: 'pc-card-title' }, question.question),
-      question.detail ? h('p', { className: 'pc-card-text' }, question.detail) : null,
-      question.options.length ? h('div', { className: 'pc-options' }, question.options.map(option => {
-        const pressed = (selected[question.id] ?? []).includes(option.label)
-        return h('button', { key: option.label, type: 'button', className: 'pc-option', 'aria-pressed': pressed, onClick: () => toggle(question, option.label) },
-          h('span', { className: 'pc-option-label' }, option.label),
-          option.description ? h('span', { className: 'pc-option-description' }, option.description) : null)
-      })) : null,
-      h('textarea', {
-        className: 'pc-textarea', rows: 2, value: custom[question.id] ?? '', placeholder: question.options.length ? '其他回答（可选）' : '写下你的回答',
-        'aria-label': `${question.question} 的回答`, onChange: event => setCustom({ ...custom, [question.id]: event.target.value }),
-      }))),
-    h('div', { className: 'pc-card-actions' }, h(Button, { variant: 'primary', 'aria-disabled': !ready || busy ? 'true' : undefined, 'aria-busy': busy ? 'true' : undefined, onClick: submit }, '提交回答')))
 }
 
 // One edit at a time: while a draft edits (or is about to edit) an input,
@@ -484,4 +422,4 @@ function WorkspaceChangesCard({ summary, chatId, lang = 'zh', defaultOpen = fals
       }))) : null)
 }
 
-export { DecisionLine, DisclosureHead, Elapsed, ExploreStep, ThoughtStep, ToolStep, Doing, Files, HostNote, Images, MessageActions, PartnerSide, QuestionCard, QueuePanel, QuoteBlock, StoredImage, WorkItem, WorkspaceChangesCard }
+export { DisclosureHead, Elapsed, ExploreStep, ThoughtStep, ToolStep, Doing, Files, HostNote, Images, MessageActions, PartnerSide, QueuePanel, QuoteBlock, StoredImage, WorkItem, WorkspaceChangesCard }

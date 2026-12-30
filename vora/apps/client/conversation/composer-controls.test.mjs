@@ -2,32 +2,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
-import { build } from 'esbuild'
-import { JSDOM } from 'jsdom'
-
-async function page(t, contents, setUp = () => {}) {
-  const built = await build({
-    stdin: { resolveDir: import.meta.dirname, loader: 'jsx', contents: `
-      import React from 'react'
-      import { createRoot } from 'react-dom/client'
-      import { PortalContainer, TooltipProvider } from '../../../packages/partners/ui/controls.js'
-      ${contents}` },
-    bundle: true, format: 'iife', platform: 'browser', jsx: 'automatic', write: false, outdir: 'out',
-    loader: { '.css': 'empty', '.png': 'empty', '.webp': 'empty', '.svg': 'text', '.ttf': 'empty', '.woff2': 'empty' },
-  })
-  const { window } = new JSDOM('<div id="root"></div>', { url: 'https://vora.test/', runScripts: 'outside-only', pretendToBeVisual: true })
-  t.after(() => window.close())
-  window.ResizeObserver = window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }
-  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
-  window.HTMLElement.prototype.setPointerCapture = () => {}
-  window.HTMLElement.prototype.scrollIntoView = () => {}
-  window.HTMLElement.prototype.getAnimations = () => []
-  window.HTMLCanvasElement.prototype.getContext = () => null
-  setUp(window)
-  window.eval(built.outputFiles.find(file => file.path.endsWith('.js')).text)
-  await delay(60)
-  return window
-}
+import { page } from './test-page.mjs'
 
 test('the effort is a control of its own: one change once the slider rests, and the default by naming none', { timeout: 20_000 }, async t => {
   const sent = []

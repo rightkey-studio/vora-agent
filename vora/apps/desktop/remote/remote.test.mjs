@@ -169,7 +169,7 @@ test('Only what is named may be asked for, and only of partners', async t => {
   await assert.rejects(desk.call('partners/send', {}), { code: 'invalid-argument' })
   await assert.rejects(desk.call('partners/chat', null), { code: 'invalid-argument' })
   await assert.rejects(desk.call('partners/avatar', { partnerId: 'someone-else' }), { code: 'access-denied' })
-  assert.deepEqual([...new Set(world.host.asked)], ['partners/list'])
+  assert.deepEqual([...new Set(world.host.asked)], ['partners/list', 'partners/chat'], 'no more than whose conversation it is')
   const chat = watch(desk, 'chat', { chatId: 'someone-else' })
   await until(() => chat.ended?.code === 'access-denied', 'the refusal')
   await assert.rejects(desk.call('partners/chat', { chatId: id, limit: 0 }), { code: 'invalid-argument' })
@@ -224,6 +224,7 @@ test('A picture an answer shows is read by the words of the answer, and nothing 
   const asked = []
   const { methods } = createOffer({ request: async (operation, payload) => {
     if (operation === 'partners/list') return { partners: [{ id: 'p' }], hidden: [] }
+    if (operation === 'partners/chat') return { task: { errand: null } }
     asked.push([operation, payload])
     return found[payload.href]
   } })
@@ -415,6 +416,13 @@ test('A phone follows a group from a message to the work it begins, answers what
   await came(event => event.type === 'work' && event.work.state === 'running', 'the work')
   const { work } = events().find(event => event.type === 'work')
   assert.deepEqual([work.title, 'request' in work, 'result' in work], ['测登录', false, false])
+  // The conversation it is done in, from the group and from the partner's list. The user's own on the computer stay there.
+  assert.deepEqual((await desk.call('partners/chat', { chatId: lin })).errands.map(({ id, title, group, state }) => [id, title, group.name, state]), [[work.id, '测登录', '登录测试', 'running']])
+  assert.deepEqual((await desk.call('partners/chat', { chatId: work.id })).task.errand, { groupName: '登录测试', by: null })
+  assert.equal((await desk.call('partners/chat', { chatId: ming })).greeting, 'due')
+  await desk.call('partners/greet', { chatId: ming, lang: 'zh' })
+  await until(async () => (await desk.call('partners/chat', { chatId: ming })).greeting === null, 'the greeting')
+  await assert.rejects(desk.call('partners/chat', { chatId: mac.partners.registry.createTask({ kind: 'dialogue', route: { engine: 'hx-scripted' } }).id }), { code: 'access-denied' })
   await until(() => row().last?.text === '好，我去测登录', 'the preview')
   assert.equal(row().last.author.name, '林一')
 
@@ -436,7 +444,7 @@ test('A phone follows a group from a message to the work it begins, answers what
   await desk.call('groups/respond', { groupId, workId: work.id, interactionId: 'i1', answer })
   await until(() => row().waits === null, 'that nothing is asked')
   assert.deepEqual(worker.answers, [['i1', answer]])
-  assert.equal(mac.partners.registry.messagePage(mac.partners.conductor.sessionIdOf(lin), { limit: 50 }).messages.find(({ role }) => role === 'approval').content.by, 'phone')
+  assert.equal(mac.partners.registry.messagePage(work.id, { limit: 50 }).messages.find(({ role }) => role === 'approval').content.by, 'phone')
   await assert.rejects(desk.call('groups/work/resume', { groupId, workId: work.id }), { code: 'not-found' })
   await desk.call('groups/work/stop', { groupId, workId: work.id })
   await came(event => event.type === 'work' && event.work.state === 'stopped', 'the stop')
@@ -445,7 +453,7 @@ test('A phone follows a group from a message to the work it begins, answers what
   await desk.call('groups/answers', { groupId, answers: 'one', answererId: ming, name: '别的名字', members: [] })
   await came(event => event.type === 'group' && event.group.answererId === ming, 'who answers from now on')
   assert.deepEqual([row().name, row().members.length], ['登录测试', 2])
-  for (const operation of ['groups/update', 'groups/delete', 'groups/create', 'groups/avatar/upload', 'groups/search', 'board/accept']) await assert.rejects(desk.call(operation, { groupId }), { code: 'UNKNOWN_METHOD' }, operation)
+  for (const operation of ['groups/update', 'groups/delete', 'groups/create', 'groups/avatar/upload', 'groups/search']) await assert.rejects(desk.call(operation, { groupId }), { code: 'UNKNOWN_METHOD' }, operation)
 
   const page = await desk.call('groups/open', { groupId, beforeSeq: events().findLast(event => event.message).message.seq, limit: 1 })
   assert.equal(page.messages.length, 1)
@@ -460,7 +468,7 @@ test('A phone follows a group from a message to the work it begins, answers what
 /** Uses a tool of the turn an engine is at, as a partner does. */
 const useOf = handle => (name, args) => handle.spec.tools().find(tool => tool.name === name).execute(args, { callId: 'c', turn: () => ({ id: 't', inputs: [{ grants: { userTask: true } }] }) })
 
-test('A phone answers whatever else a conversation waits for: a request, tasks to hand out and a task that came back', async t => {
+test('A phone answers what a partner asks for with a system ability', async t => {
   const mac = groupComputer(t, {})
   const world = await setup(t, { mac })
   const [lin, ming] = await Promise.all(['林一', '周明澈'].map(async name => (await mac.rpc('partners/create', { name })).id))
@@ -468,7 +476,7 @@ test('A phone answers whatever else a conversation waits for: a request, tasks t
   const chat = watch(desk, 'chat', { chatId: lin })
   await until(() => chat.snapshots.length === 1, 'the conversation')
   const [first] = chat.snapshots
-  assert.deepEqual([first.cards, first.requests, first.boardTask, first.taskPlan], [true, [], null, null])
+  assert.deepEqual([first.cards, first.requests], [true, []])
   const state = () => chat.events.findLast(event => event.state)?.state
   await desk.call('partners/send', { chatId: lin, clientId: 'c1', text: '登录今天测完' })
   await until(() => mac.workers().length === 1, 'the turn')
@@ -483,71 +491,34 @@ test('A phone answers whatever else a conversation waits for: a request, tasks t
   await desk.call('partners/decide', { chatId: lin, requestId: request.id, decision: 'refuse', folders: ['/'] })
   await until(() => state().requests.length === 0, 'the answer')
   await assert.rejects(desk.call('partners/decide', { chatId: lin, requestId: request.id, decision: 'once' }), { code: 'not-found' })
-
-  const plan = async title => {
-    await use('task_create', { mode: 'plan', title, rows: [{ title: '写用例', goal: '20 条', owner: '周明澈' }, { title: '看日志', goal: '', owner: '我' }] })
-    await until(() => state().taskPlan?.title === title, 'the tasks')
-    return state().taskPlan
-  }
-  const old = await plan('昨天'), { id: planId, rows } = await plan('今天')
-  const chosen = rows.map(({ id, owner }, index) => ({ id, on: index === 0, owner }))
-  await assert.rejects(desk.call('partners/tasks', { chatId: lin, planId: old.id, rows: chosen }), { code: 'not-found' })
-  assert.deepEqual(await desk.call('partners/tasks', { chatId: lin, planId, rows: chosen }), { started: 1, failed: 0 })
-  await until(() => state().taskPlan === null, 'the tasks begun')
-  const { id: unwanted } = await plan('明天')
-  await desk.call('partners/tasks', { chatId: lin, planId: unwanted })
-  await until(() => state().taskPlan === null, 'the tasks put away')
-
-  await use('task_create', { mode: 'start', title: '测登录', goal: '走通手机号登录' })
-  await use('task_deliver', { text: '走通了，注销没测' })
-  // The answer to the request is told in a turn of its own.
-  const came = kind => until(() => { if (worker.running) worker.finish(); return state().boardTask?.ask?.kind === kind }, kind)
-  await came('review')
-  const task = state().boardTask
-  assert.equal(task.result.text, '走通了，注销没测')
-  const settle = params => desk.call('partners/settle', { chatId: lin, taskId: task.id, ...params })
-  await assert.rejects(settle({ taskId: 'other', verdict: 'accept' }), { code: 'not-found' })
-  await assert.rejects(settle({ verdict: 'constructor' }), { code: 'invalid-argument' })
-  await assert.rejects(settle({ verdict: 'return', text: ' ' }), { code: 'invalid-argument' })
-  await settle({ verdict: 'return', text: '注销也要测' })
-  await until(() => mac.workers().some(handle => handle.sent.some(input => input.text.includes('注销也要测'))), 'what is wrong reaching the partner')
-  // The user speaks again, and the turn is cut off.
-  await until(() => worker.running, 'the partner at it again')
-  worker.finish('interrupted')
-  await until(() => state().boardTask?.ask?.kind === 'interrupted', 'the task broken off')
-  await settle({ verdict: 'drop' })
-  await until(() => !state().boardTask?.ask, 'the end of the task')
 })
 
-test('In a group a phone reads a plan and lets it go ahead, agrees to what the work asks for, and sees what the task came to', async () => {
+test('In a group a phone reads a plan and lets it go ahead', async () => {
   const calls = []
   const group = { id: 'g', name: '登录测试', members: [], halt: null, goal: null }
-  const attention = { chatId: 'talk', interactions: [], plan: { id: 'plan', title: '先看再测', summary: '分两步' }, held: null, requests: [{ id: 'ask', ability: 'conversations', name: '回归' }] }
+  const attention = { chatId: 'talk', interactions: [], plan: { id: 'plan', title: '先看再测', text: '# 先看再测\n\n全文' }, held: null }
   const page = {
-    group, messages: [], hasMore: false, reporting: [], asking: null, cursor: { epoch: 'e', seq: 0 },
-    work: [{ id: 'talk', sessionId: 'talk', messageId: 'm', partnerId: 'p', title: '测登录', state: 'running', createdAt: 1, request: {}, result: null, attention }],
-    task: { id: 't', title: '测登录', owner: { id: 'p', name: '林一' }, steps: '不给手机', ask: { taskId: 't', kind: 'review', title: '测登录', text: '走通' }, result: { text: '走通了', files: [{ path: '/Users/me/a.md', name: 'a.md' }] } },
+    group, messages: [{ id: 'm' }], hasMore: false, reporting: [], asking: null, cursor: { epoch: 'e', seq: 0 },
+    work: [{ id: 'talk', sessionId: 'talk', messageId: 'm', partnerId: 'p', title: '测登录', state: 'running', createdAt: 1, request: { continues: 'before' }, result: null, attention },
+      { id: 'stuck', messageId: 'm', state: 'failed', request: {}, result: { text: '密码在钥匙串里', stuck: 'tool' } }, { id: 'ended', messageId: 'm', state: 'done', request: {}, result: { text: '跑了', unsure: true } }, { id: 'done', messageId: 'm', state: 'done', request: {}, result: { text: '都过了' } }],
   }
   const { methods, topics } = createOffer({ async request(operation, payload = {}) {
     validate(operation, payload)
     if (operation === 'host/status') return { state: 'ready' }
     if (operation === 'groups/open') return structuredClone(page)
     if (operation === 'groups/events') return new Promise(() => {})
-    if (operation === 'partners/chat') return { messages: [{ id: 'other', role: 'assistant', content: { text: '别的' } }, { id: 'plan', role: 'plan', content: { title: '先看再测', text: '# 先看再测\n\n全文' } }] }
     calls.push([operation, payload])
     return {}
   } })
   const { data } = await topics.group({ groupId: 'g' }, { signal: AbortSignal.timeout(1000), emit() {} })
-  assert.deepEqual([data.cards, data.task.result, 'steps' in data.task], [true, { text: '走通了', files: [{ name: 'a.md' }] }, false])
+  assert.deepEqual([data.cards, 'request' in data.work[0]], [true, false])
+  // How an end is short of done, and that work was taken up again, are told without what it was told.
+  assert.deepEqual(data.work.map(({ again, result }) => [again, result]), [[true, undefined], [undefined, { stuck: 'tool' }], [undefined, { unsure: true }], [undefined, undefined]])
   const work = { groupId: 'g', workId: 'talk' }
   assert.deepEqual(await methods['groups/plan']({ ...work, planId: 'plan' }), { text: '# 先看再测\n\n全文' })
   for (const operation of ['groups/plan', 'groups/plan/start']) await assert.rejects(methods[operation]({ ...work, planId: 'old' }), { code: 'not-found' })
-  await assert.rejects(methods['groups/decide']({ ...work, requestId: 'other', decision: 'once' }), { code: 'not-found' })
-  await assert.rejects(methods['groups/settle']({ groupId: 'g', taskId: 'other', verdict: 'accept' }), { code: 'not-found' })
   await methods['groups/plan/start']({ ...work, planId: 'plan' })
-  await methods['groups/decide']({ ...work, requestId: 'ask', decision: 'always' })
-  await methods['groups/settle']({ groupId: 'g', taskId: 't', verdict: 'accept' })
-  assert.deepEqual(calls, [['partners/plan/start', { chatId: 'talk', planId: 'plan' }], ['partners/request/answer', { requestId: 'ask', decision: 'always' }], ['board/accept', { taskId: 't' }]])
+  assert.deepEqual(calls, [['partners/plan/start', { chatId: 'talk', planId: 'plan' }]])
 })
 
 test('A group that talked on by itself says for how long, and a phone too far behind gets it anew', async () => {
@@ -556,7 +527,7 @@ test('A group that talked on by itself says for how long, and a phone too far be
   const asking = { partners: ['p', 'q'], count: 30 }
   const { topics } = createOffer({ async request(operation, _payload, signal) {
     if (operation === 'host/status') return { state: 'ready' }
-    if (operation === 'groups/open') return { group, messages: [], hasMore: false, work: [], reporting: [], asking, task: null, cursor: { epoch: 'e', seq: 9 } }
+    if (operation === 'groups/open') return { group, messages: [], hasMore: false, work: [], reporting: [], asking, cursor: { epoch: 'e', seq: 9 } }
     return pages.shift() ?? new Promise((_done, fail) => signal.addEventListener('abort', () => fail(new ApiError('cancelled')), { once: true }))
   } })
   const phone = new AbortController()
@@ -570,23 +541,18 @@ test('A group that talked on by itself says for how long, and a phone too far be
 })
 
 test('What a group waits for names who asks, and the steps of a piece of work leave out what else is said beside it', () => {
-  const quiet = { work: [], asking: null, task: null }
-  const attention = { interactions: [], plan: null, held: null, requests: [] }
+  const quiet = { work: [], asking: null }
+  const attention = { interactions: [], plan: null, held: null }
   assert.equal(waitOf(quiet), null)
   assert.deepEqual(waitOf({ ...quiet, asking: { partners: [], count: 9 } }), { kind: 'asking', by: null })
-  assert.deepEqual(waitOf({ ...quiet, task: { id: 't', owner: { id: 'p' }, ask: { taskId: 't', kind: 'review' } } }), { kind: 'review', by: 'p' })
   assert.deepEqual(waitOf({ ...quiet, work: [{ createdAt: 2, partnerId: 'q', attention: { ...attention, held: {} } }, { createdAt: 1, partnerId: 'p', attention: { ...attention, plan: {} } }] }), { kind: 'plan', by: 'p' })
 
   const row = (id, role, content = {}) => ({ id, role, content })
   const given = (id, workId, more) => row(id, 'notice', { kind: 'group-work', group: { workId }, ...more })
   const ids = ({ steps }) => steps.map(step => step.id)
-  const plain = [given('a', 'w0'), row('b', 'assistant'), given('c', 'w1'), row('d', 'tool_use'), row('e', 'user', { steer: true }), row('f', 'tool_use'), row('g', 'user'), row('h', 'assistant')]
-  assert.deepEqual(ids(workSteps(plain, { id: 'w1', own: false })), ['d', 'f'])
-  assert.deepEqual(ids(workSteps(plain, { id: 'w1', own: true })), ['d', 'f', 'h'])
-  assert.deepEqual([workSteps(plain, { id: 'w1', own: false }).whole, workSteps(plain.slice(3), { id: 'w1', own: false }).whole], [true, false])
-  // A quick model talks with the user meanwhile.
-  const beside = [given('a', 'w1', { work: 't1' }), row('b', 'user'), row('c', 'assistant', { quick: 1 }), row('d', 'assistant', { work: 't0' })]
-  assert.deepEqual(ids(workSteps(beside, { id: 'w1', own: false, tasks: [{ id: 't1', steps: [row('e', 'tool_use')] }, { id: 't2', steps: [row('f', 'tool_use')] }] })), ['e'])
+  const rows = [given('a', 'w0'), row('b', 'assistant'), given('c', 'w1', { again: true }), row('d', 'tool_use'), row('e', 'user', { steer: true }), row('f', 'tool_use'), row('g', 'user'), row('h', 'assistant'), given('i', 'w2', { again: true }), row('j', 'assistant')]
+  assert.deepEqual([ids(workSteps(rows, 'w1')), ids(workSteps(rows, 'w2'))], [['d', 'f', 'h'], ['j']])
+  assert.deepEqual([workSteps(rows, 'w1').whole, workSteps(rows.slice(2, 8), 'w1').whole, workSteps([given('c', 'w1')], 'w1').whole], [true, false, true])
 })
 
 test('After a lost connection a phone goes on where it was; too far behind, it gets the conversation anew', async t => {

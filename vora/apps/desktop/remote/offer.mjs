@@ -12,14 +12,12 @@ import { chatState, slimChat, slimEvents, slimGroup, slimGroupEvents, slimGroupP
 const conversation = [
   'partners/send', 'partners/steer', 'partners/status', 'partners/interrupt', 'partners/work/stop', 'partners/warm', 'partners/compact',
   'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer',
-  'partners/file', 'partners/attachment', 'partners/suggestion', 'partners/skills',
+  'partners/file', 'partners/attachment', 'partners/suggestion', 'partners/skills', 'partners/greet', 'partners/plan/start',
   'partners/model', 'partners/model/describe', 'partners/model/set', 'partners/permission/set',
   'feedback/get', 'feedback/set',
 ]
 /** The same for groups, named as `groupId`: the Host knows none but the user's own. */
 const inGroup = ['groups/send', 'groups/stop', 'groups/continue', 'groups/work/stop', 'groups/avatar']
-/** What the user may say of a task that came back, by what the phone calls it. */
-const VERDICTS = { accept: 'board/accept', return: 'board/return', continue: 'board/carry-on', drop: 'board/drop' }
 const PAGE = 30
 const LARGEST_PAGE = 50
 const LARGEST_GROUP_PAGE = 100
@@ -55,7 +53,11 @@ export function createOffer(host) {
     if (known.has(id)) return
     const { partners, hidden } = await host.request('partners/list')
     for (const partner of [...partners, ...hidden]) known.add(partner.id)
-    if (!known.has(id)) throw new ApiError('access-denied')
+    if (known.has(id)) return
+    // Of the other conversations only those a group had a partner do something in, which its rows and the partner's list open.
+    const { task } = await host.request('partners/chat', { chatId: id, limit: 1 }).catch(() => ({}))
+    if (!task?.errand) throw new ApiError('access-denied')
+    known.add(id)
   }
 
   /** Waits for the Host to run; `timeoutMs` null waits as long as `signal` lets it. */
@@ -85,7 +87,7 @@ export function createOffer(host) {
   async function workOf({ groupId, workId }) {
     const work = (await groupPage({ groupId, limit: 1 })).work.find(row => row.id === workId)
     if (!work?.sessionId) throw new ApiError('not-found')
-    return { ...work, chatId: work.sessionId === work.id ? work.id : work.partnerId }
+    return { ...work, chatId: work.sessionId }
   }
 
   async function readMessage(chatId, seq) {
@@ -144,23 +146,10 @@ export function createOffer(host) {
   }
 
   // The Host names what it waits for by id alone, so each answer below first looks whether it stands in the conversation the phone means.
-  const chatNow = async chatId => {
-    await assertPartner(chatId)
-    return host.request('partners/chat', { chatId, limit: 1 })
-  }
-
   /** The user's say on what a partner asked for. A folder is given at the computer alone. */
   async function decide(requests, { requestId, decision }) {
     if (!requests?.some(row => row.id === requestId)) throw new ApiError('not-found')
     await host.request('partners/request/answer', { requestId, decision })
-    return {}
-  }
-
-  /** The user's say on a task that came back; `text` is what is wrong with it. */
-  async function settle(task, { taskId, verdict, text }) {
-    if (!task?.ask || task.ask.taskId !== taskId) throw new ApiError('not-found')
-    if (!Object.hasOwn(VERDICTS, verdict)) throw new ApiError('invalid-argument')
-    await host.request(VERDICTS[verdict], { taskId, ...(verdict === 'return' && { text }) })
     return {}
   }
 
@@ -226,19 +215,8 @@ export function createOffer(host) {
     },
     'partners/decide': async params => {
       const { chatId, ...answer } = record(params)
-      return decide((await chatNow(chatId)).requests, answer)
-    },
-    'partners/settle': async params => {
-      const { chatId, ...answer } = record(params)
-      return settle((await chatNow(chatId)).boardTask, answer)
-    },
-    /** Begins what is ticked of the tasks a partner put before the user; without `rows` they are put away. */
-    'partners/tasks': async params => {
-      const { chatId, planId, rows } = record(params)
-      if ((await chatNow(chatId)).taskPlan?.id !== planId) throw new ApiError('not-found')
-      if (!rows) return host.request('board/plan/dismiss', { planId })
-      const { started, failed } = await host.request('board/plan/start', { planId, rows })
-      return { started: started.length, failed: failed.length }
+      await assertPartner(chatId)
+      return decide((await host.request('partners/chat', { chatId, limit: 1 })).requests, answer)
     },
 
     ...Object.fromEntries(inGroup.map(operation => [operation, params => host.request(operation, params)])),
@@ -273,22 +251,8 @@ export function createOffer(host) {
       if (!attention?.interactions.some(row => row.id === interactionId)) throw new ApiError('not-found')
       return respond({ chatId: attention.chatId, interactionId, answer }, phone)
     },
-    'groups/decide': async params => {
-      const { groupId, workId, ...answer } = record(params)
-      return decide((await workOf({ groupId, workId })).attention?.requests, answer)
-    },
-    'groups/settle': async params => {
-      const { groupId, ...answer } = record(params)
-      return settle((await groupPage({ groupId, limit: 1 })).task, answer)
-    },
-    /** The whole of a plan; the group brings its beginning alone. */
-    'groups/plan': async params => {
-      const { chatId, plan } = await plannedBy(record(params))
-      const { messages } = await host.request('partners/chat', { chatId, limit: LARGEST_PAGE })
-      const row = messages.find(message => message.id === plan.id)
-      if (!row) throw new ApiError('not-found')
-      return { text: row.content.text }
-    },
+    /** For phones from before a group brought its plans whole. */
+    'groups/plan': async params => ({ text: (await plannedBy(record(params))).plan.text }),
     'groups/plan/start': async params => {
       const { chatId, plan } = await plannedBy(record(params))
       await host.request('partners/plan/start', { chatId, planId: plan.id })
@@ -304,7 +268,7 @@ export function createOffer(host) {
     'groups/work': async params => {
       const { id, chatId } = await workOf(record(params))
       const newest = await host.request('partners/chat', { chatId, limit: LARGEST_PAGE })
-      const found = rows => workSteps(rows, { id, own: chatId === id, tasks: newest.work })
+      const found = rows => workSteps(rows, id)
       let rows = newest.messages
       let page = newest
       for (let n = 1; n < WORK_PAGES && page.hasMore && page.messages.length && !found(rows).whole; n++) {

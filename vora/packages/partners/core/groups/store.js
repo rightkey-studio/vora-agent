@@ -5,10 +5,10 @@
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { BoardStore } from '../board/store.js'
 import { PartnerAttachments } from '../partners/attachments.js'
 import { PartnerAvatars } from '../partners/avatars.js'
 import { PartnerError } from '../partners/errors.js'
+import { GOAL_MAX } from '../system/limits.js'
 import { GROUP_ANSWERS, GROUP_NAME_MAX, GROUP_SPEAKERS_MAX, GROUP_WAIT_MINUTES, OPEN_READS, OPEN_WORK, READ_STATES, WORK_STATES } from '../partners/schema.js'
 import { freshAvatar, lastingAvatar, readAvatar } from './avatar.js'
 import { MESSAGE_KINDS, folded, groupContent, mentionsIn } from './content.js'
@@ -33,16 +33,12 @@ function groupName(value) {
   return name
 }
 
-// Every go at the task ?1: those that name it, and for a fault those that mend or look at several at once.
-const GOES = `(SELECT *, rowid AS nth FROM group_work WHERE task_id = ?1
-  UNION ALL SELECT w.*, w.rowid AS nth FROM board_tasks t JOIN group_work w ON instr(w.request_json, '"also":[') > 0 AND EXISTS (SELECT 1 FROM json_each(w.request_json, '$.also') WHERE value = t.id) WHERE t.id = ?1 AND t.kind = 'bug')`
-
 const toRead = row => ({ messageId: row.message_id, partnerId: row.partner_id, state: row.state, verdict: row.verdict, reason: row.reason, late: row.late === 1, wrong: row.wrong_at !== null, updatedAt: row.updated_at })
 const toWork = row => ({
   id: row.id, groupId: row.group_id, partnerId: row.partner_id, messageId: row.message_id, assignedBy: row.assigned_by, sessionId: row.session_id,
   title: row.title, request: JSON.parse(row.request_json), state: row.state, done: row.steps_done, total: row.steps_total, now: row.now_text,
   waitingFor: row.waiting_for, result: row.result_json === null ? null : JSON.parse(row.result_json), reportId: row.report_id,
-  createdAt: row.created_at, updatedAt: row.updated_at, endedAt: row.ended_at, taskId: row.task_id,
+  createdAt: row.created_at, updatedAt: row.updated_at, endedAt: row.ended_at,
 })
 
 /**
@@ -59,9 +55,9 @@ const toWork = row => ({
  *   to go on; `stopped`: the user said no, and they wait for a word of the user's.
  * @property {{ id: string, name: string, joinedAt: number, resting: boolean }[]} members - in the order they were chosen;
  *   `resting` ones (paused) answer nothing.
- * @property {{ taskId: string, text: string, done: number, total: number } | null} goal - what the group was opened for: what it is to come to,
- *   and how many of its parts are done; null in a group for talk of any kind.
+ * @property {string | null} goal - what it is to come to, which only the user changes once it is there; null in a group for talk of any kind.
  * @property {string | null} openedBy - the partner that opened it; null when the user did.
+ * @property {string | null} leadId - who leads it: the partner that opened it, while it is a member.
  * @property {number} createdAt
  * @property {number} updatedAt
  */
@@ -87,7 +83,6 @@ export class GroupStore {
   constructor(registry) {
     this.registry = registry
     this.db = registry.db
-    this.board = new BoardStore(registry)
     this.root = join(registry.root, GROUPS_DIRECTORY)
   }
 
@@ -113,15 +108,11 @@ export class GroupStore {
     const appointed = row.answers === 'one' && !members.some(member => member.id === row.answerer_id)
     const projectIds = this.db.all(`SELECT g.project_id FROM group_projects g JOIN projects p ON p.id = g.project_id
       WHERE g.group_id = ? AND p.archived_at IS NULL ORDER BY g.position`, id).map(project => project.project_id)
+    const openedBy = this.openedBy(id)
     return {
       id: row.id, name: row.name, avatar: row.avatar || lastingAvatar(row.id), answers: appointed ? 'all' : row.answers, answererId: appointed ? null : row.answerer_id,
-      waitMinutes: row.wait_minutes, maxSpeakers: row.max_speakers, projectIds, halt: row.halt, members, goal: this.goal(id), openedBy: this.openedBy(id), createdAt: row.created_at, updatedAt: row.updated_at,
+      waitMinutes: row.wait_minutes, maxSpeakers: row.max_speakers, projectIds, halt: row.halt, members, goal: row.goal || null, openedBy, leadId: members.some(member => member.id === openedBy) ? openedBy : null, createdAt: row.created_at, updatedAt: row.updated_at,
     }
-  }
-
-  goal(id) {
-    const task = this.board.ofGroup(id)
-    return task && { taskId: task.id, text: task.goal, ...this.board.progress(task.id) }
   }
 
   openedBy(id) {
@@ -129,15 +120,20 @@ export class GroupStore {
   }
 
   /**
-   * What the group is for, as its members are told: the task's title and goal, who leads it, and the user's own words of it.
-   * @returns {{ title: string, text: string, done: number, total: number, leadId: string | null, said: string[] } | null}
+   * What the group is for, as its members are told: who leads it, and the user's own words of it.
+   * @returns {{ title: string, text: string, leadId: string | null, said: string[] } | null}
    */
   purpose(id) {
-    const task = this.board.ofGroup(id)
-    if (!task) return null
+    const { name, goal, leadId } = this.get(id)
+    if (!goal) return null
     const said = this.db.all("SELECT content_json FROM group_messages WHERE group_id = ? AND origin = 'host' AND json_extract(content_json, '$.kind') = 'brief' ORDER BY seq", id)
       .flatMap(row => JSON.parse(row.content_json).said.map(({ text }) => text))
-    return { title: task.title, text: task.goal, ...this.board.progress(task.id), leadId: task.ownerId, said }
+    return { title: name, text: goal, leadId, said }
+  }
+
+  /** The groups a partner opened and still leads, the newest first; those the user asked for in one session when it is named. */
+  led(partnerId, sessionId = null) {
+    return this.db.all('SELECT id FROM groups WHERE COALESCE(?1, opened_in) IS opened_in ORDER BY created_at DESC, id', sessionId).map(({ id }) => this.get(id)).filter(group => group.leadId === partnerId)
   }
 
   /** Newest first, each with its last message for the sidebar. */
@@ -160,17 +156,17 @@ export class GroupStore {
   groupsOn(projectId) { return this.db.all('SELECT group_id FROM group_projects WHERE project_id = ? ORDER BY group_id', projectId).map(row => row.group_id) }
 
   /**
-   * @param {{ members: string[], name?: string, avatar?: string, answers?: string, answererId?: string | null, waitMinutes?: number, maxSpeakers?: number, projectIds?: string[] }} choices -
+   * @param {{ members: string[], name?: string, avatar?: string, answers?: string, answererId?: string | null, waitMinutes?: number, maxSpeakers?: number, projectIds?: string[], goal?: string, openedIn?: string | null }} choices -
    *   without a name it is called by its members', without a picture it gets the group glyph in a colour of its own.
    * @returns {Group}
    */
-  create({ name = '', members, avatar = freshAvatar(this.list().map(group => group.avatar)), ...settings }) {
+  create({ name = '', members, avatar = freshAvatar(this.list().map(group => group.avatar)), openedIn = null, ...settings }) {
     const chosen = this.memberIds(members)
     const id = randomUUID()
     const now = this.now()
     this.db.transaction(() => {
       const own = chosen.map(partnerId => this.registry.get(partnerId).name).join('、')
-      this.db.run('INSERT INTO groups (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)', id, groupName(name.trim() || cut(own, GROUP_NAME_MAX)), now, now)
+      this.db.run('INSERT INTO groups (id, name, opened_in, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', id, groupName(name.trim() || cut(own, GROUP_NAME_MAX)), openedIn, now, now)
       this.setMembers(id, chosen)
       this.change(id, { avatar, ...settings })
     })
@@ -218,7 +214,7 @@ export class GroupStore {
     ;[...chosen, ...resting].forEach((projectId, position) => this.db.run('INSERT INTO group_projects (group_id, project_id, position) VALUES (?, ?, ?)', id, projectId, position))
   }
 
-  change(id, { name, avatar, answers, answererId, waitMinutes, maxSpeakers, projectIds, ...unknown }) {
+  change(id, { name, avatar, answers, answererId, waitMinutes, maxSpeakers, projectIds, goal, ...unknown }) {
     const [stray] = Object.keys(unknown)
     if (stray) throw new PartnerError('invalid-group', `群聊没有这项设置：${stray}`)
     const next = {}
@@ -240,6 +236,10 @@ export class GroupStore {
     if (maxSpeakers !== undefined) {
       if (!Number.isInteger(maxSpeakers) || maxSpeakers < 1 || maxSpeakers > GROUP_SPEAKERS_MAX) throw new PartnerError('invalid-group', `同时回答只能是 1 到 ${GROUP_SPEAKERS_MAX} 位`)
       next.max_speakers = maxSpeakers
+    }
+    if (goal !== undefined) {
+      if (typeof goal !== 'string' || [...goal].length > GOAL_MAX) throw new PartnerError('invalid-group', `群目标不能超过 ${GOAL_MAX} 个字`)
+      next.goal = goal.trim()
     }
     if (projectIds !== undefined) this.setProjects(id, projectIds)
     const columns = Object.keys(next)
@@ -305,11 +305,10 @@ export class GroupStore {
    * Adds a message. The same `clientId` again yields the first one, unchanged.
    * @param {string} groupId
    * @param {{ clientId: string, authorId?: string | null, text?: string, images?: object[], files?: object[], note?: string | { kind: string },
-   *   answersId?: string | null, quoteId?: string | null, chained?: boolean, asks?: { question: string, options: string[] } | null }} message - `authorId` null is the user;
-   *   `asks` puts a question to the user, open until they say anything; `note` makes it a row of the host's saying what happened: its kind, or all it holds.
+   *   answersId?: string | null, quoteId?: string | null, chained?: boolean }} message - `authorId` null is the user; `note` makes it a row of the host's saying what happened: its kind, or all it holds.
    * @returns {{ message: GroupMessage, duplicate: boolean }}
    */
-  append(groupId, { clientId, authorId = null, text = '', images = [], files = [], note = null, answersId = null, quoteId = null, chained = false, asks = null }) {
+  append(groupId, { clientId, authorId = null, text = '', images = [], files = [], note = null, answersId = null, quoteId = null, chained = false }) {
     if (typeof clientId !== 'string' || !clientId) throw new PartnerError('invalid-input', '消息缺少 clientId')
     return this.db.transaction(() => {
       const group = this.get(groupId)
@@ -319,7 +318,6 @@ export class GroupStore {
       for (const id of [answersId, quoteId]) if (id !== null && this.message(id)?.groupId !== groupId) throw new PartnerError('not-found', '引用的消息不在这个群里')
       const { content, kinds, searchText } = note ? { content: typeof note === 'string' ? { kind: note } : note, kinds: [], searchText: '' }
         : groupContent({ text, images, files }, { attachments: () => this.attachments(groupId), paths: authorId !== null })
-      if (asks) content.asks = asks
       const mentions = note ? [] : mentionsIn(content.text, group.members.filter(member => member.id !== authorId))
       const [id, now] = [randomUUID(), this.now()]
       const seq = this.latestSeq(groupId) + 1
@@ -456,7 +454,7 @@ export class GroupStore {
 
   /** In a group with a goal, something came of the talk: the count begins again. Any other group counts on. */
   progressed(groupId) {
-    this.db.run('UPDATE groups SET counted_from = ? WHERE id = ? AND EXISTS (SELECT 1 FROM board_tasks WHERE group_id = groups.id)', this.latestSeq(groupId), groupId)
+    this.db.run("UPDATE groups SET counted_from = ? WHERE id = ? AND goal != ''", this.latestSeq(groupId), groupId)
   }
 
   // ── work handed out in the group ──
@@ -471,6 +469,24 @@ export class GroupStore {
     return this.db.all(`SELECT * FROM group_work WHERE group_id = ? AND state IN (${marks(states)}) AND (? IS NULL OR partner_id = ?) ORDER BY created_at, rowid`, groupId, ...states, partnerId, partnerId).map(toWork)
   }
 
+  /** Whether a partner is at a piece of work now, for whatever group. */
+  atWork(partnerId) { return Boolean(this.db.one("SELECT 1 FROM group_work WHERE partner_id = ? AND state = 'running' LIMIT 1", partnerId)) }
+
+  /** The work a partner is to begin next, of whatever group: what has waited longest. */
+  nextWork(partnerId) {
+    const row = this.db.one("SELECT * FROM group_work WHERE partner_id = ? AND state = 'pending' ORDER BY updated_at, rowid LIMIT 1", partnerId)
+    return row ? toWork(row) : null
+  }
+
+  /** Who has work that did not begin yet. */
+  waitingToWork() { return this.db.all("SELECT DISTINCT partner_id FROM group_work WHERE state = 'pending'").map(row => row.partner_id) }
+
+  /** The last piece of work done in a session, over or not; null once its group is gone. */
+  lastWorkIn(sessionId) {
+    const row = this.db.one('SELECT * FROM group_work WHERE session_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1', sessionId)
+    return row ? toWork(row) : null
+  }
+
   /** The work done in a session that is not over, for passing on what the session reports. */
   workOfSession(sessionId) {
     return this.db.all(`SELECT * FROM group_work WHERE session_id = ? AND state IN (${marks(OPEN_WORK)}) ORDER BY created_at, rowid`, sessionId, ...OPEN_WORK).map(toWork)
@@ -482,139 +498,31 @@ export class GroupStore {
   }
 
   /**
-   * Every piece of work is one go at a task of the board: at a new one, a part of what the group is for, unless `taskIds` names it. Several are faults mended or
-   * looked at in one go: `request.also` keeps all but the first.
-   * @param {{ groupId: string, partnerId: string, messageId: string, assignedBy: string | null, title: string,
-   *   request: { brief: string, messageIds: string[], projectId?: string, checks?: boolean, returned?: number }, taskIds?: string[], sessionId?: string | null, own?: boolean }} work - `messageIds`: what
-   *   asked for it; `checks`: it looks at what another partner did for the task; `returned`: the task came back, for the how manieth time (0: the user's word),
-   *   and goes on in `sessionId`; `own`: the partner that leads kept it for itself, so nobody is to look at it; `bug`: it mends what somebody found wrong, null being the user.
+   * @param {{ groupId: string, partnerId: string, messageId: string, assignedBy: string | null, title: string, sessionId?: string | null,
+   *   request: { brief: string, messageIds: string[], projectId?: string, continues?: string } }} work - `messageIds`: what asked for it; `continues`: the piece
+   *   of its own work the partner goes on with, in `sessionId`.
    */
-  addWork({ groupId, partnerId, messageId, assignedBy, title, request, taskIds: [taskId = null, ...also] = [], sessionId = null, own = false, bug = null }) {
+  addWork({ groupId, partnerId, messageId, assignedBy, title, request, sessionId = null }) {
     const [id, now] = [randomUUID(), this.now()]
-    const name = cut(title.replace(/\s+/g, ' ').trim(), WORK_TITLE_MAX)
-    return this.db.transaction(() => {
-      const whole = this.board.ofGroup(groupId)
-      const parentId = whole?.closed === null ? whole.id : null
-      // There is more to do than what the lead concluded from.
-      if (parentId) this.board.takenBack(parentId)
-      const task = taskId ?? (bug && this.reported(parentId, partnerId, name, bug.raisedBy)) ?? this.board.add({ parentId, title: name || '新的工作', goal: request.brief, ownerId: partnerId,
-        assignedBy: own ? partnerId : assignedBy, projectId: request.projectId ?? this.onlyProject(groupId), ...(bug && { kind: 'bug', raisedBy: bug.raisedBy, steps: bug.steps }) }).id
-      this.db.run(`INSERT INTO group_work (id, group_id, partner_id, message_id, assigned_by, session_id, title, request_json, task_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        id, groupId, partnerId, messageId, assignedBy, sessionId, name, JSON.stringify({ ...request, ...(also.length && { also }) }), task, now, now)
-      return this.getWork(id)
-    })
+    const name = cut(title.replace(/\s+/g, ' ').trim(), WORK_TITLE_MAX) || '新的工作'
+    this.db.run(`INSERT INTO group_work (id, group_id, partner_id, message_id, assigned_by, session_id, title, request_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id, groupId, partnerId, messageId, assignedBy, sessionId, name, JSON.stringify(request), now, now)
+    return this.getWork(id)
   }
 
-  // A fault of that name that is on the board already and nobody works on.
-  reported(parentId, partnerId, title, raisedBy) {
-    const packed = text => text.replace(/\s+/g, '')
-    const task = this.faults(parentId).find(row => row.raisedBy === raisedBy && [null, partnerId].includes(row.ownerId) && packed(row.title) === packed(title))
-    return task && this.take(task, partnerId)
+  /** The last go at each piece of work, by itself or by whoever went on with it. */
+  latest(groupId, partnerId = null) {
+    const pieces = new Map()
+    for (const work of this.work(groupId, { partnerId })) {
+      const piece = pieces.get(work.request.continues)?.piece ?? work.id
+      pieces.set(work.id, { piece, work })
+    }
+    return [...new Map([...pieces.values()].map(({ piece, work }) => [piece, work])).values()]
   }
 
-  // Whoever begins on it has it.
-  take(task, partnerId) { return this.board.update(task.id, { owner: { kind: 'partner', id: partnerId } }).id }
-
-  // The faults written down as parts of a task that nobody began on, the oldest first.
-  faults(parentId) {
-    return parentId ? this.board.parts(parentId).filter(task => task.kind === 'bug' && task.closed === null && !this.lastRun(task.id)) : []
-  }
-
-  /** Those of what a group is for that a partner may begin on, whomever they were meant for: the group may have agreed on somebody else. The user's own are not. */
-  openFaults(groupId) { return this.faults(this.board.ofGroup(groupId)?.id).filter(task => task.ownerKind !== 'user') }
-
-  /** @returns {string[]} those of the faults `ids` that still wait for somebody; they are the partner's now. */
-  takeFaults(groupId, partnerId, ids) {
-    return this.openFaults(groupId).filter(task => ids.includes(task.id)).map(task => this.take(task, partnerId))
-  }
-
-  /** The last thing somebody said in a group, null being the user; for how a fault shows. */
-  lastWordOf(groupId, authorId) {
-    return this.select('m.group_id = ? AND m.origin = ? AND m.author_id IS ? ORDER BY m.seq DESC LIMIT 1', groupId, authorId === null ? 'user' : 'partner', authorId)[0] ?? null
-  }
-
-  /**
-   * What the lead put to the user last. Whatever the user says next in the group answers it.
-   * @returns {{ message: GroupMessage, question: string, options: string[], answeredSeq: number | null } | null} `answeredSeq` null: it is open.
-   */
-  lastQuestion(groupId) {
-    const [message] = this.select("m.group_id = ? AND m.origin = 'partner' AND json_extract(m.content_json, '$.asks') IS NOT NULL ORDER BY m.seq DESC LIMIT 1", groupId)
-    if (!message) return null
-    const { seq } = this.db.one("SELECT MIN(seq) AS seq FROM group_messages WHERE group_id = ? AND origin = 'user' AND seq > ?", groupId, message.seq)
-    return { message, ...message.content.asks, answeredSeq: seq === null ? null : Number(seq) }
-  }
-
-  /** The question the user has not answered yet, or null. */
-  openQuestion(groupId) {
-    const question = this.lastQuestion(groupId)
-    return question?.answeredSeq === null ? question : null
-  }
-
-  onlyProject(groupId) {
-    const { projectIds } = this.get(groupId)
-    return projectIds.length === 1 ? projectIds[0] : null
-  }
-
-  /** @returns {import('../board/store.js').BoardRow[]} the tasks a piece of work is a go at, without those deleted since. */
-  tasksOf({ taskId, request }) { return [taskId, ...request.also ?? []].map(id => this.board.find(id)).filter(Boolean) }
-
-  /** What goes on along with a task: all its last go was at and did not bring to an end. What was handed in is looked at one by one. */
-  unfinishedWith(task, run) {
-    return task.deliveredAt !== null ? [task] : this.tasksOf(run).filter(row => row.id === task.id || row.closed === null && row.deliveredAt === null && this.lastRun(row.id).id === run.id)
-  }
-
-  /** The last go at a task by whoever does it. */
-  lastRun(taskId) {
-    const row = this.db.one(`SELECT * FROM ${GOES} WHERE json_extract(request_json, '$.checks') IS NULL ORDER BY created_at DESC, nth DESC LIMIT 1`, taskId)
-    return row ? toWork(row) : null
-  }
-
-  /** The open work of whoever looks at what was handed in for a task. */
-  checkRun(taskId) {
-    const row = this.db.one(`SELECT * FROM ${GOES} WHERE json_extract(request_json, '$.checks') = 1 AND state IN (${marks(OPEN_WORK)}) ORDER BY created_at DESC LIMIT 1`, taskId, ...OPEN_WORK)
-    return row ? toWork(row) : null
-  }
-
-  checking(taskId) { return this.checkRun(taskId) !== null }
-
-  /** The last message another partner named this one in, after the message `sinceId`. */
-  lastWordTo(groupId, partnerId, sinceId) {
-    return this.select(`m.group_id = ? AND m.origin = 'partner' AND m.author_id != ? AND EXISTS (SELECT 1 FROM json_each(m.mentions_json) WHERE value = ?)
-      AND m.seq > COALESCE((SELECT seq FROM group_messages WHERE id = ?), 0) ORDER BY m.seq DESC LIMIT 1`, groupId, partnerId, partnerId, sinceId)[0] ?? null
-  }
-
-  // The last go at each part of what the group is for, the oldest part first.
-  parts(groupId) {
-    return this.db.all('SELECT t.id FROM board_tasks t JOIN board_tasks p ON p.id = t.parent_id WHERE p.group_id = ? ORDER BY t.created_at, t.rowid', groupId)
-      .map(({ id }) => ({ task: this.board.get(id), work: this.lastRun(id) })).filter(({ work }) => work)
-  }
-
-  // What was done in one go is one row: `tasks` are all of them, `task` the first.
-  together(rows) {
-    const goes = new Map()
-    for (const { task, work } of rows) goes.has(work.id) ? goes.get(work.id).tasks.push(task) : goes.set(work.id, { task, tasks: [task], work })
-    return [...goes.values()]
-  }
-
-  /** What a partner did for the goal of the group and is not at now: it goes on with it when it comes back. The newest last. */
+  /** What a partner did for the group and is not at now, the newest last: it may go on with it. */
   finished(groupId, partnerId) {
-    return this.together(this.parts(groupId).filter(({ task, work }) => work.partnerId === partnerId && !OPEN_WORK.includes(work.state) && task.closed !== 'dropped')).slice(-FINISHED_MAX)
-  }
-
-  /**
-   * Who looks at what was handed in for a task: whoever found the fault, else whoever gave the work out; the lead for somebody who is gone. Nobody looks at their own work.
-   * @returns {string | null} a member of the group; null is the user.
-   */
-  reviewer(groupId, task, work) {
-    const asked = task.kind === 'bug' ? task.raisedBy : task.assignedBy
-    if (asked === null) return null
-    const present = new Set(this.get(groupId).members.filter(member => !member.resting && member.id !== work.partnerId).map(member => member.id))
-    return [asked, this.board.ofGroup(groupId)?.ownerId].find(id => present.has(id)) ?? null
-  }
-
-  /** What others handed in and this partner is to look at. */
-  toReview(groupId, partnerId) {
-    return this.together(this.parts(groupId).filter(({ task, work }) => task.closed === null && task.deliveredAt !== null && work.partnerId !== partnerId && this.reviewer(groupId, task, work) === partnerId))
+    return this.latest(groupId, partnerId).filter(work => !OPEN_WORK.includes(work.state)).sort((a, b) => a.createdAt - b.createdAt).slice(-FINISHED_MAX)
   }
 
   /**
@@ -629,29 +537,38 @@ export class GroupStore {
     if (!OPEN_WORK.includes(current.state)) return null
     const next = state ?? current.state
     const at = this.now()
-    return this.db.transaction(() => {
-      this.db.run(`UPDATE group_work SET state = ?, session_id = ?, steps_done = ?, steps_total = ?, now_text = ?, waiting_for = ?, result_json = ?, request_json = ?, report_id = ?, updated_at = ?, ended_at = ? WHERE id = ?`,
-        next, sessionId ?? current.sessionId, done === undefined ? current.done : done, total === undefined ? current.total : total, now ?? current.now,
-        next === 'waiting' ? waitingFor ?? current.waitingFor : null, result === undefined ? current.result && JSON.stringify(current.result) : JSON.stringify(result),
-        JSON.stringify(request ?? current.request), untold ? null : current.reportId, at, OPEN_WORK.includes(next) ? null : at, id)
-      for (const task of current.request.checks ? [] : this.tasksOf(current)) {
-        if (sessionId && sessionId !== current.sessionId) this.board.inSession(task.id, sessionId)
-        if (next === 'done') {
-          this.board.delivered(task.id, result ?? current.result)
-          // Where nobody leads, whoever asked has the answer in the group, and that is the end of it.
-          if (task.assignedBy !== null && !this.board.ofGroup(current.groupId)) this.board.close(task.id)
-        }
-      }
-      return this.getWork(id)
-    })
+    this.db.run(`UPDATE group_work SET state = ?, session_id = ?, steps_done = ?, steps_total = ?, now_text = ?, waiting_for = ?, result_json = ?, request_json = ?, report_id = ?, updated_at = ?, ended_at = ? WHERE id = ?`,
+      next, sessionId ?? current.sessionId, done === undefined ? current.done : done, total === undefined ? current.total : total, now ?? current.now,
+      next === 'waiting' ? waitingFor ?? current.waitingFor : null, result === undefined ? current.result && JSON.stringify(current.result) : JSON.stringify(result),
+      JSON.stringify(request ?? current.request), untold ? null : current.reportId, at, OPEN_WORK.includes(next) ? null : at, id)
+    return this.getWork(id)
+  }
+
+  /** The last message of the user's in a group; 0 without one. */
+  userSeq(groupId) { return Number(this.db.one("SELECT COALESCE(MAX(seq), 0) AS seq FROM group_messages WHERE group_id = ? AND origin = 'user'", groupId).seq) }
+
+  /** Work that is stuck and that the user has said nothing since: nobody is to go on with it. */
+  held(groupId) {
+    const spoke = this.userSeq(groupId)
+    return this.latest(groupId).filter(work => work.state === 'failed' && work.result?.stuck && work.result.seq >= spoke)
+  }
+
+  /** The work whose end a message told, null for any other message. */
+  toldIn(messageId) {
+    const row = this.db.one("SELECT * FROM group_work WHERE report_id = ? AND state IN ('done', 'failed') LIMIT 1", messageId)
+    return row ? toWork(row) : null
+  }
+
+  /** Work of a partner's under this name that is not over: the same piece, not another one. */
+  underWay(groupId, partnerId, title) {
+    const key = text => text.replace(/\s+/g, '')
+    return this.work(groupId, { states: OPEN_WORK, partnerId }).find(work => key(work.title) === key(title)) ?? null
   }
 
   /** The session of work that was over before its start was confirmed. */
   keepSession(workId, sessionId) {
     this.db.run('UPDATE group_work SET session_id = ? WHERE id = ?', sessionId, workId)
-    const work = this.getWork(workId)
-    if (sessionId && !work.request.checks) for (const task of this.tasksOf(work)) this.board.inSession(task.id, sessionId)
-    return work
+    return this.getWork(workId)
   }
 
   setReported(workId, messageId) {

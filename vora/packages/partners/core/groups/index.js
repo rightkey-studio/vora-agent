@@ -1,7 +1,6 @@
 // The groups of a partner system, put together: the store, the four ports the
 // coordinator speaks through, the count of requests they share with the
-// partners' own chats, what the partners ask the user for, and the board that
-// shows what all of them do.
+// partners' own chats, and what the partners ask the user for.
 import { GroupJudging } from './asking.js'
 import { GroupCoordinator } from './coordinator.js'
 import { AccountLimiter, systemClock } from './limiter.js'
@@ -14,7 +13,6 @@ import { GroupStore } from './store.js'
 import { SystemRequests } from '../system/requests.js'
 import { Schedules } from '../schedules/schedules.js'
 import { ScheduleSetting } from '../schedules/setting.js'
-import { TaskBoard } from '../board/board.js'
 import { GroupVoices } from './voice.js'
 import { GroupWork } from './work.js'
 
@@ -38,14 +36,13 @@ export function createGroups({ registry, conductor, clock = systemClock, report 
   // What the partners do with the system abilities: each says here what its own does.
   const requests = new SystemRequests({ conductor, report })
   new GroupOpening({ store, conductor, coordinator, requests })
-  new ConversationOpening({ store, conductor, requests })
+  new ConversationOpening({ conductor, requests })
   new ProjectMaking({ conductor, requests })
   new PartnerMaking({ conductor, requests })
   const schedules = new Schedules({ conductor, clock, report })
   new ScheduleSetting({ schedules, requests })
   requests.begin()
   work.attach(coordinator, requests)
-  const board = new TaskBoard({ groups: { store, coordinator, work, requests }, conductor, clock, report })
   // Whoever is no longer in a group keeps no session of it.
   coordinator.observe((groupId, event) => {
     if (['deleted', 'work'].includes(event.type)) requests.lookSoon()
@@ -59,7 +56,7 @@ export function createGroups({ registry, conductor, clock = systemClock, report 
   // Without a group nobody counts, and the partners' own chats go as they always did.
   conductor.attachLimits({ active: () => !coordinator.closed && Boolean(registry.db.one('SELECT 1 FROM groups LIMIT 1')), acquire: request => limiter.acquire(request) })
   return {
-    store, coordinator, work, requests, board, schedules, limiter, feed,
+    store, coordinator, work, requests, schedules, limiter, feed,
     /** Goes on where the app stopped; once, when the engines are there and before anything new is said. */
     recover() {
       coordinator.recover()
@@ -71,7 +68,6 @@ export function createGroups({ registry, conductor, clock = systemClock, report 
     async close() {
       stopObserving()
       feed.close()
-      board.close()
       requests.close()
       schedules.close()
       work.close()

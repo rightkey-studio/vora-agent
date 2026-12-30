@@ -13,7 +13,6 @@ import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { isFile, markAlone, mediaAlone, presented, producedImages, replyAddress, sameFile, shownIn } from './files.mjs'
 import { taskSession, mergePage, readGrant } from './session.mjs'
-import { setBegins } from '../board/begin.mjs'
 
 const row = (seq, role, content, toolUseId) => ({ id: 'm' + seq, seq, role, content, toolUseId })
 const snapshot = messages => ({
@@ -224,47 +223,6 @@ test('words after /plan are sent with plan mode on', async t => {
   assert.equal(view.text, '')
   await session.planFor('改标题')
   assert.deepEqual(done.slice(2), ['改标题'], 'plan mode is on already')
-})
-
-test('words written for a task begin it once: sending names the task, a failure keeps it, taking it off sends plain words', async t => {
-  const page = sessionPage(t), sent = []
-  let fail = true
-  page.vora = { subscribe: () => () => {}, async request(op, value) {
-    validate(op, value)
-    switch (op) {
-      case 'host/status': return { state: 'ready' }
-      case 'workspaces/list': return { workspaces: [] }
-      case 'projects/list': return { projects: [] }
-      case 'tasks/draft': return { id: 'a' }
-      case 'draft/get': return { revision: 0, text: '' }
-      case 'draft/save': return { revision: 1 }
-      case 'partners/chat': return snapshot([])
-      case 'partners/send':
-        sent.push(value.taskId ?? null)
-        if (fail) throw Object.assign(new Error('refused'), { code: 'model-unavailable' })
-        return { clientId: value.clientId, duplicate: false }
-      default: throw new Error('unexpected operation ' + op)
-    }
-  } }
-  let view
-  const session = taskSession(value => { view = value }, () => {}, () => true)
-  t.after(() => session.dispose())
-  await new Promise(resolve => setImmediate(resolve))
-  await session.change('a')
-  setBegins('a', { taskId: 't1', title: '测登录', text: '做这件任务' })
-  await session.save('做这件任务')
-  await session.send()
-  assert.equal(view.begins?.taskId, 't1', 'refused, so it is still to begin')
-  fail = false
-  await session.send()
-  assert.equal(view.begins, null)
-  await session.save('再说一句')
-  await session.send()
-  setBegins('a', { taskId: 't2', title: '测支付', text: '做这件任务' })
-  await session.save('做这件任务')
-  await session.detach()
-  assert.deepEqual([view.begins, view.text], [null, ''])
-  assert.deepEqual(sent, ['t1', 't1', null])
 })
 
 test('editing a queued message holds the input, preserves stored attachments and restores the earlier draft', async () => {

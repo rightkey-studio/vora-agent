@@ -10,7 +10,7 @@ import { fakeClock, settled, temporary } from './test-kit.mjs'
 
 const [from, to = from] = (process.env.GROUP_FUZZ ?? '1-12').split('-').map(Number)
 const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWNgAAIAAAUAAY27m/MAAAAASUVORK5CYII='
-const EXPECTED = new Set(['busy', 'not-found', 'no-turn', 'already-begun', 'not-now', 'no-work', 'not-member', 'resting', 'user-only', 'partner-unavailable', 'default-partner', 'nothing-queued', 'compacting', 'compaction-failed', 'group-work'])
+const EXPECTED = new Set(['stuck', 'busy', 'not-found', 'no-turn', 'already-begun', 'not-now', 'no-work', 'not-member', 'resting', 'user-only', 'partner-unavailable', 'default-partner', 'nothing-queued', 'compacting', 'compaction-failed', 'group-work'])
 
 function randomly(seed) {
   let state = seed * 2654435761 >>> 0
@@ -70,7 +70,7 @@ async function run(t, seed) {
     handle.emit({ type: 'status', running: false })
   }
   const speak = async handle => {
-    if (chance(0.6)) await use(handle, 'start_work', { title: `活${count += 1}`, brief: '' })
+    if (chance(0.6)) await use(handle, 'start_work', { title: chance(0.3) ? '同一件' : `活${count += 1}`, brief: '' })
     else if (chance(0.2)) await use(handle, 'stay_silent', { reason: '没有' })
     if (!handle.running) return
     if (chance(0.1)) { fail(handle, one([{ code: 'QUOTA', message: 'quota' }, { code: 'RATE_LIMIT', message: '429' }, { message: 'boom' }])); return }
@@ -81,6 +81,8 @@ async function run(t, seed) {
     if (chance(0.25)) await use(handle, 'group_wait', { partner: one(names), reason: '要结果' })
     if (!handle.running) return
     if (chance(0.15)) { fail(handle, one([{ code: 'QUOTA', message: 'quota' }, { code: 'RATE_LIMIT', message: '429' }, { message: 'boom' }])); return }
+    if (chance(0.7)) await use(handle, 'group_result', one([{ outcome: 'done' }, { outcome: 'failed' }, { outcome: 'stuck', why: 'blocked' }]))
+    if (!handle.running) return
     word(handle, '做完了')
     handle.finish()
   }
@@ -115,7 +117,13 @@ async function run(t, seed) {
     resume: () => attempt('resume', () => conductor.resumeQueue(one(chats()))),
     unqueue: () => attempt('unqueue', () => { const chatId = chats().find(id => conductor.queue(id).inputs.length); const input = chatId && one(conductor.queue(chatId).inputs); if (input) conductor.removeQueued(chatId, input.id) }),
     stopWork: () => attempt('stopWork', async () => { const [work] = groups.store.work(one(made), { states: ['pending', 'running', 'waiting'] }); if (work) await groups.work.stop(work.id) }),
-    stopGroup: () => attempt('stopGroup', () => groups.coordinator.stop(one(made))),
+    stopGroup: () => attempt('stopGroup', async () => {
+      const id = one(made)
+      if (chance(0.5)) groups.coordinator.stop(id); else groups.coordinator.send(id, { clientId: `u${count += 1}`, text: '都停一停' })
+      await settled()
+      await settled()
+      if (groups.store.get(id).halt === 'stopped') assert.deepEqual(groups.store.work(id, { states: ['pending', 'running', 'waiting'] }).map(work => work.state), [], 'a stopped group works on nothing')
+    }),
     carryOn: () => attempt('carryOn', () => groups.coordinator.carryOn(one(made))),
     pause: () => attempt('pause', async () => {
       const resting = ids.find(id => registry.get(id).status === 'paused')
