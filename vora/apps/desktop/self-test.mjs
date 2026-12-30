@@ -5,6 +5,18 @@ import { mkdirSync, mkdtempSync, truncateSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { entry } from './security.mjs'
 
+/**
+ * @param {Electron.BrowserWindow} window Main window while the engine starts.
+ * @returns {Promise<void>} Resolves when the window has a local status and no business API.
+ */
+export async function checkStartup(window) {
+  assert(window.isVisible())
+  assert(await window.webContents.executeJavaScript(`!window.vora &&
+    document.querySelector('.app-shell .startup-panel .vora-loader svg')?.getBoundingClientRect().width > 0 &&
+    document.querySelector('.startup-status #vora-stage-title')?.textContent.trim().length > 0 &&
+    !document.querySelector('.vora-stage-portrait, button, input')`))
+}
+
 function wave() {
   const buffer = Buffer.alloc(8044)
   buffer.write('RIFF')
@@ -205,9 +217,9 @@ export async function run({ window, tray, root, report, openLink, bridge, saveSt
     })
     try {
       await other.loadURL('data:text/html,<title>Test</title>')
-      assert(await other.webContents.executeJavaScript(
-        "window.vora.request('host/status',{}).then(() => false, () => true)"))
+      assert(await other.webContents.executeJavaScript("typeof window.vora === 'undefined'"))
       const outside = { sender: other.webContents, senderFrame: other.webContents.mainFrame }
+      assert.equal((await bridge.request(outside, 'host/status', {})).ok, false)
       assert.equal(bridge.drop(outside, []).ok, false)
     } finally {
       other.destroy()

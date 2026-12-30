@@ -402,6 +402,10 @@ function verifyAppPayload(resourcesDir, runtimeIdentity) {
   assert.equal(protocol.engine, runtimeIdentity.upstream.commit, 'Protocol engine commit mismatch with runtime.json')
   assert.equal(protocol.digest, runtimeIdentity.sha256, 'Protocol runtime digest mismatch with runtime.json')
 
+  for (const ext of ['html', 'css', 'mjs']) {
+    const name = 'apps/client/startup.' + ext
+    assert.ok(files.get(name)?.size > 0, 'Missing startup resource: ' + name)
+  }
   for (const license of CLIENT_LICENSES) {
     const entry = files.get(license)
     assert.ok(entry && entry.size > 0, `Missing required client license/notice: ${license}`)

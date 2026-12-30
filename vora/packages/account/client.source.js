@@ -263,7 +263,7 @@ function Dismiss({ store }) {
       h(HugeiconsIcon, { icon: Cancel01Icon, size: 20, strokeWidth: 1.5, absoluteStrokeWidth: true, 'aria-hidden': true })))
 }
 
-function Stage({ store, state, entering, closing, onClosed }) {
+function Stage({ store, state, entering, closing, onClosed, renderConnecting }) {
   const ref = useRef(null)
   const dismissible = state.prompting && !closing
   useKeepInside(ref, !closing, dismissible ? store.dismissSignIn : null)
@@ -289,7 +289,7 @@ function Stage({ store, state, entering, closing, onClosed }) {
     'data-closing': closing ? '' : undefined,
     onAnimationEnd: (event) => { if (closing && event.target === ref.current) onClosed() },
   },
-    h('div', { className: 'vora-stage-column' },
+    current === 'boot' && renderConnecting ? renderConnecting() : h('div', { className: 'vora-stage-column' },
       h(StageBrand, { live: asking }),
       h('div', { className: 'vora-stage-panel' },
         leaving && view(leaving, { 'data-leaving': '', 'aria-hidden': 'true', onAnimationEnd: (event) => { if (event.target === event.currentTarget) settle() } }),
@@ -301,7 +301,7 @@ function Stage({ store, state, entering, closing, onClosed }) {
 
 // still: in place (the first frame handed over, or a close was called off) · open: shown again after signing out, fading
 // in · closing: fading out for a signed-in user · gone.
-function Gate({ store, lang = 'zh' }) {
+function Gate({ store, lang = 'zh', minimumMs = BOOT_MIN_MS, renderConnecting }) {
   const state = useSession(store)
   const out = admitted(state)
   const [phase, setPhase] = useState(out ? 'gone' : 'still')
@@ -320,11 +320,11 @@ function Gate({ store, lang = 'zh' }) {
   }, [phase === 'gone'])
   useEffect(() => {
     if (!out) { setPhase((now) => (now === 'gone' ? 'open' : now === 'closing' ? 'still' : now)); return undefined }
-    const timer = setTimeout(() => setPhase((now) => (now === 'gone' ? now : 'closing')), Math.max(0, BOOT_MIN_MS - performance.now()))
+    const timer = setTimeout(() => setPhase((now) => (now === 'gone' ? now : 'closing')), Math.max(0, minimumMs - performance.now()))
     return () => clearTimeout(timer)
-  }, [out])
+  }, [out, minimumMs])
   if (phase === 'gone') return null
-  return createPortal(h(Words.Provider, { value: WORDS[lang] }, h(Stage, { store, state: out ? { ...state, ...asked.current } : state, entering: phase === 'open', closing: phase === 'closing', onClosed: () => setPhase('gone') })), document.body)
+  return createPortal(h(Words.Provider, { value: WORDS[lang] }, h(Stage, { store, renderConnecting, state: out ? { ...state, ...asked.current } : state, entering: phase === 'open', closing: phase === 'closing', onClosed: () => setPhase('gone') })), document.body)
 }
 
 const icon = (glyph, size) => h(HugeiconsIcon, { icon: glyph, size, strokeWidth: 1.5, absoluteStrokeWidth: true, 'aria-hidden': true })

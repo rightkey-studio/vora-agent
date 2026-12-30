@@ -1,14 +1,14 @@
 /** Width of the navigation rail, dragged at its right edge and kept across launches. */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { watchResizeIntent } from './resize-intent.mjs'
+import { rail, savedRailWidth } from './rail.mjs'
 
-const [MIN, MAX, DEFAULT] = [220, 420, 280]
+const { min: MIN, max: MAX, initial: DEFAULT } = rail
 
 /** @param {object} props Interface language. @returns {React.ReactElement} Keyboard and pointer resize handle. */
 export function RailDivider({ lang }) {
   const handle = useRef(null)
-  const [width, setWidth] = useState(() => Number(localStorage.navWidth) || DEFAULT)
-  const actual = Math.max(MIN, Math.min(MAX, width))
+  const [actual, setWidth] = useState(savedRailWidth)
   useLayoutEffect(() => {
     handle.current.parentElement.style.setProperty('--nav-width', actual + 'px')
   }, [actual])

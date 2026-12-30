@@ -51,7 +51,7 @@ export function bounds(state, displays) {
 }
 
 /** The documents of the app: the main window, the desktop companion and its menu. */
-const pages = new Set(['index.html', 'companion.html', 'companion-menu.html'])
+const pages = new Set(['index.html', 'startup.html', 'companion.html', 'companion-menu.html'])
 const types = new Map(Object.entries({
   html: 'text/html', css: 'text/css', mjs: 'text/javascript', js: 'text/javascript', json: 'application/json',
   png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', svg: 'image/svg+xml',

@@ -45,7 +45,9 @@ const testMode = testDirectory !== undefined
 const independentHomeOverride = !testMode && process.env.VORA_INDEPENDENT_HOME?.trim()
   ? resolve(process.env.VORA_INDEPENDENT_HOME.trim())
   : undefined
-const report = { ok: false, phase: 'initializing', checks: [] }
+const report = { ok: false, phase: 'initializing', checks: [], startupMs: {} }
+const mark = phase => { report.startupMs[phase] ??= Math.round(process.uptime() * 1000) }
+const startupPage = new URL('startup.html', entry).href
 const appRoot = resolve(import.meta.dirname, '../..')
 const client = resolve(import.meta.dirname, '../client')
 const icon = resolve(import.meta.dirname, '../../icon.png')
@@ -64,6 +66,8 @@ let finished = false
 // How long quitting waits for the page to save what was typed last.
 const LAST_WORDS = 2000
 let linkPending = process.argv.find(isOpenLink)
+let clientReady = false
+let foregroundRequested = false
 
 function resolvePaths() {
   if (testMode) {
@@ -199,7 +203,9 @@ function send(event) {
 }
 
 function show() {
-  if (!window || window.isDestroyed()) return
+  if (stopping) return
+  if (!window) { foregroundRequested = true; return }
+  if (window.isDestroyed()) return
   if (window.isMinimized()) window.restore()
   window.show()
   window.focus()
@@ -207,9 +213,10 @@ function show() {
 
 function openLink(value) {
   if (!isOpenLink(value)) return false
-  if (!window || window.webContents.isLoadingMainFrame()) linkPending = value
-  else {
-    show()
+  show()
+  if (!clientReady || window.webContents.isLoadingMainFrame()) {
+    linkPending = value
+  } else {
     const conversation = linkedConversation(value)
     send({ type: 'desktop.link', action: 'open', ...(conversation && { conversation }) })
   }
@@ -245,7 +252,7 @@ async function quit() {
 
 /** What was typed into a field and not left yet is saved by the page itself (packages/ui/saving.jsx), while the Host still answers. */
 async function lastWords() {
-  if (!window || window.isDestroyed()) return
+  if (!clientReady || window.isDestroyed()) return
   let timer
   await Promise.race([
     window.webContents.executeJavaScript('globalThis.voraLeave?.()').catch(() => {}),
@@ -298,6 +305,7 @@ async function shutdown(code) {
 }
 
 function startupFailure(error) {
+  if (stopping || finished) return
   console.error('desktop: startup failed', error)
   report.error = failure(error).code
   if (!testMode) {
@@ -411,7 +419,14 @@ function createWindow() {
       devTools: false, navigateOnDragDrop: false,
     },
   })
-  if (process.platform === 'win32') primary.setMenuBarVisibility(false)
+  if (process.platform === 'win32') {
+    primary.setMenuBarVisibility(false)
+    ipcMain.on('vora:win-theme', (event, dark) => {
+      if (primary.isDestroyed() || event.senderFrame !== primary.webContents.mainFrame || typeof dark !== 'boolean') return
+      primary.setTitleBarOverlay(windowsOverlay(dark))
+      primary.setBackgroundColor(windowsBackground(dark))
+    })
+  }
   // macOS hides the traffic lights in full screen, so the renderer drops their clearance.
   if (process.platform === 'win32' || process.platform === 'darwin') {
     primary.on('enter-full-screen', () => send({ type: 'desktop.fullscreen', fullscreen: true }))
@@ -438,7 +453,7 @@ function createWindow() {
     } catch (error) {
       console.warn('Renderer diagnostic unavailable', error.code)
     }
-    if (recovered) return startupFailure(new Error('Renderer exited'))
+    if (!clientReady || recovered) return startupFailure(new Error('Renderer exited'))
     recovered = true
     void primary.loadURL(entry).catch(startupFailure)
   })
@@ -447,15 +462,37 @@ function createWindow() {
     event.preventDefault()
     primary.hide()
   })
-  if (state?.maximized === true) primary.maximize()
+  if (state?.maximized === true) primary.once('show', () => primary.maximize())
   return primary
 }
 
+async function showStartup(background) {
+  await window.loadURL(startupPage)
+  if (stopping || finished) return
+  if (!background || foregroundRequested || linkPending) show()
+  mark('feedback')
+  if (report.startupMs.verified !== undefined) window.webContents.send('vora:verified')
+  if (testMode) {
+    const { checkStartup } = await import('./self-test.mjs')
+    await checkStartup(window)
+    report.checks.push('startup-feedback')
+  }
+}
+
 async function start() {
+  mark('electron')
+  checkStartupMigration()
+  const loginItem = createLoginItem(app)
+  const background = !testMode && loginItem.startedByIt()
+  workspace = createWorkspace()
+  window = createWindow()
+  const [, test] = await Promise.all([showStartup(background), startServices(loginItem)])
+  if (stopping || finished) return
+  await openClient(test)
+}
+
+async function startServices(loginItem) {
   if (!testMode) {
-    report.phase = 'migration'
-    checkStartupMigration()
-    if (stopping) return
     report.phase = 'updates'
     if (await prepareUpdates()) return exit(0)
     if (stopping) return
@@ -464,14 +501,13 @@ async function start() {
   mkdirSync(home, { recursive: true, mode: 0o700 })
   const dataHome = findData()
   mkdirSync(dataHome, { recursive: true, mode: 0o700 })
-  const loginItem = createLoginItem(app)
-  const background = !testMode && loginItem.startedByIt()
   const keychain = createKeychain({
     cipher: safeStorage, file: join(userData, 'keychain.json'), emit: send,
     seen: process.platform === 'darwin' && !app.commandLine.hasSwitch('use-mock-keychain')
       ? await inspectKeychain({ service: app.getName() + ' Safe Storage', executable: process.execPath }) : null,
     onOpen() { token.keep(); remote?.unlocked() },
   })
+  if (stopping) return
   // The interface token can spend and delete: it stays in this process, and only 画布 and the phone connection use it.
   const token = createInterfaceToken({
     file: join(userData, 'interface-token.json'), cipher: keychain, refresh: createVoraProvider({ origin: voraOrigin() }).refreshInterface,
@@ -489,18 +525,21 @@ async function start() {
   })
   supervisor = createSupervisor({ runtime, home, dataHome, testMode,
     emit(event) { send(event); remote?.hostEvent(event); companion?.hostEvent(event) },
+    onVerified() {
+      if (clientReady || stopping) return
+      mark('verified')
+      if (window.webContents.getURL() === startupPage) window.webContents.send('vora:verified')
+    },
     onInterface(change) { token.accept(change); canvas.accountChanged(change); remote?.accountChanged(change) },
-    // Host is up before the window that shows the pages it asks for.
     desktop: async (operation, payload) => {
       if (operation === 'folder/downloads') return app.getPath('downloads')
       if (!sites) throw Object.assign(new Error('site-closed'), { code: 'site-closed' })
       return sites.host(operation, payload)
     } })
+  mark('hostStart')
   await supervisor.start()
+  mark('hostReady')
   if (stopping) return
-  report.phase = 'window'
-  workspace = createWorkspace()
-  window = createWindow()
   sites = createSites({ window })
   const command = id => () => { show(); send({ type: 'desktop.command', command: id }) }
   companion = createCompanion({
@@ -528,18 +567,15 @@ async function start() {
     saveAs: test ? async (_window, { defaultPath }) => ({ canceled: false, filePath: join(root, 'saved-' + defaultPath) }) : dialog.showSaveDialog })
   ipcMain.handle('vora:request', bridge.request)
   ipcMain.handle('vora:drop', bridge.drop)
-  if (process.platform === 'win32') {
-    ipcMain.on('vora:win-theme', (event, dark) => {
-      if (!window || window.isDestroyed() || event.senderFrame !== window.webContents.mainFrame) return
-      if (typeof dark !== 'boolean') return
-      window.setTitleBarOverlay(windowsOverlay(dark))
-      window.setBackgroundColor(windowsBackground(dark))
-    })
-  }
+  return test
+}
+
+async function openClient(test) {
   report.phase = 'page'
   await window.loadURL(entry)
-  // Opened by the system at sign-in to the computer, the app stays out of the way until the user asks for it.
-  if (!background) show()
+  if (stopping) return
+  clientReady = true
+  mark('client')
   companion.start()
   if (macApp && !testMode) {
     try {

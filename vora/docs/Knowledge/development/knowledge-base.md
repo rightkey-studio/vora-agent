@@ -3943,3 +3943,7 @@ Windows Chrome 加载[独立客户端](../../../independent/client.mjs)，窗口
 Windows 的 Node 没有 `O_NOFOLLOW`，直接与其他打开标志按位或会丢失这个限制。[伙伴文件读取](../../../packages/partners/core/partners/files.js)打开前用 `lstat` 拒绝末级链接，读取前比对打开句柄和原文件的设备号、文件编号。目录联接保存绝对目标，[升级复制](../../../scripts/upgrade/prepare-fresh-data.mjs)先验证暂存区内的目标，再按发布目录创建联接。[回归检查](../../../scripts/check-fresh-data.mjs)验证发布后能读到副本中的文件，并拒绝外部目录和排除项。
 
 在 Windows 上把 Unix 脚本当成本地引擎启动，可能只看到首轮请求超时。[引擎测试工具](../../../scripts/program-stub.mjs)用固定版本 Node 在临时目录生成可执行程序，覆盖程序发现、标准输入输出和退出。Pi 的 npm 安装用真实的 `node.exe` 加模拟入口，保留版本选择和参数检查。
+
+## KB-423：桌面首次启动的文件校验与首窗显示
+
+Windows 上用相同引擎分别复制到新目录执行[桌面自检](../../../independent/desktop-test.mjs)，原版等 Host 就绪、业务页加载完才显示窗口，约 46 秒。排除开发文件、按目录批量读取文件类型后，32 个异步校验任务在默认线程池中仍花约 25 秒才完成校验和服务定义加载。让 Windows Host 的文件系统线程池匹配任务并发数后，这段时间约 9 秒。复用同一目录再启动只有约 0.6 秒。冷启动验收要用新复制的目录，避免在测量前遍历并读取副本，且要单独记录首窗和业务页的时间。Windows 数据不能推算 macOS 耗时。

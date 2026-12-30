@@ -46,7 +46,7 @@ macOS 交叉构建 Windows 目录时，在 build.mjs 之前运行 `node vora/ind
 1. [Profile](profile/README.md)声明基础包和 Vora Host，目前不预装插件（[构建方式](plugins/README.md)）。安装清单是上游解析依赖的起点。Host 在独立的 `profiles/vora-desktop` 目录写入根配置。旧版 Profile 保留原样。
 2. [启动入口](boot.mjs)的 `start({ home, port })` 每个进程调用一次。home 必须是独立的绝对路径。默认端口为零，系统分配回环端口。生产入口没有客户端页面。测试在验证页面缺失后注册临时认证入口。
 3. Node 构建使用上游四个混合包的 Host 配置。只复制 CLI 的 Profile 启动文件。保留协议、预设、Host 子路径和原生依赖。移除浏览器导出、前端模板及空的消息引用注册。消息引用交互归 M4。
-4. `runtime.json` 记录上游来源、依赖版本和许可证、平台、锁文件与文件摘要。构建失败时保留错误并停止。重新构建须使用新目录。
+4. `runtime.json` 记录上游来源、依赖版本和许可证、平台、锁文件与文件摘要。[文件筛选](runtime-files.mjs)排除第三方包的 TypeScript 文件、源码映射和 Domino 测试资源。复用已有运行时时先验证原摘要，再对裁剪后的新副本计算摘要。macOS 在签名后重新计算摘要。构建失败时保留错误并停止。重新构建须使用新目录。
 5. [产物检查](verify.mjs)检查模块声明、入口、官方前端副本、原生文件和协议资源。[运行检查](tests/smoke.mjs)拒绝从运行时外部加载模块。两个进程使用同一临时数据目录并验证续聊。macOS 使用系统沙箱限制写入。Windows CI 使用一次性运行器和临时用户目录。
 
 ## 桌面目录验证

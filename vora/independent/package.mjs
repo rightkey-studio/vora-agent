@@ -13,7 +13,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire, findPackageJSON } from 'node:module'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -37,6 +37,7 @@ import { buildClient } from './client.mjs'
 import { copyLockedPackage } from './locked-package.mjs'
 import { notaryCredentials } from './notarize.mjs'
 import { signRuntime } from './sign-runtime.mjs'
+import { copyDesktopRuntime } from './runtime-files.mjs'
 import { verify } from './verify.mjs'
 import { parseRelease } from '../scripts/release-rules.mjs'
 import { updateManifestName } from '../apps/desktop/update-manifest.mjs'
@@ -444,7 +445,9 @@ export async function packageTarget(options) {
   const finalOut = providedOutput ? resolve(providedOutput) : join(BUILD_ROOT, 'artifacts', target)
   mkdirSync(workDir, { recursive: true })
 
-  const builtRuntime = providedRuntime ? resolve(providedRuntime) : assembleRuntime(target, workDir)
+  using compact = providedRuntime ? mkdtempDisposableSync(join(workDir, 'compact-')) : null
+  const builtRuntime = compact ? join(compact.path, 'runtime') : assembleRuntime(target, workDir)
+  if (compact) await copyDesktopRuntime(resolve(providedRuntime), builtRuntime)
   let runtimeDir = builtRuntime
   if (parsed.os === 'darwin') {
     const signedRuntime = signRuntime({

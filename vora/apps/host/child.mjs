@@ -6,7 +6,6 @@ import { pathToFileURL } from 'node:url'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { ApiError, operations, validate } from '../../packages/client-api/index.mjs'
 import { verifyRuntimeAsync } from './runtime-check.mjs'
-import { createService } from './service.mjs'
 
 const active = new Map()
 const asked = new Map()
@@ -29,7 +28,7 @@ async function close() {
 }
 process.once('disconnect', () => { if (!closing) void close() })
 
-process.once('message', async ({ type, nonce, protocol, runtime, home, testMode, withInterface, withDesktop }) => {
+process.once('message', async ({ type, nonce, protocol, runtime, home, testMode, hostPool, withInterface, withDesktop }) => {
   const reply = message => send({ nonce, ...message })
   if (type !== 'init' || !nonce || home !== process.env.DSH_HOME || protocol !== 1) {
     reply({ type: 'failure', code: 'protocol-mismatch' })
@@ -55,7 +54,15 @@ process.once('message', async ({ type, nonce, protocol, runtime, home, testMode,
     lock = new DatabaseSync(join(home, 'vora-host-lock.sqlite'))
     lock.exec('BEGIN EXCLUSIVE')
     stage = 'runtime-integrity'
-    await verifyRuntimeAsync(runtime, manifest.sha256)
+    // The service definitions ship with the desktop. Only the engine needs the verified runtime.
+    const [, { createService }] = await Promise.all([
+      verifyRuntimeAsync(runtime, manifest.sha256),
+      import('./service.mjs').catch(error => { stage = 'host-startup'; throw error }),
+    ])
+    if (closing) return
+    // The pool is initialized. Programs launched by the engine inherit the user's settings.
+    if (hostPool) delete process.env.UV_THREADPOOL_SIZE
+    reply({ type: 'verified' })
     stage = 'host-startup'
     mkdirSync(process.env.VORA_DATA_HOME, { recursive: true })
     const { start } = await import(pathToFileURL(join(runtime, 'boot.mjs')))

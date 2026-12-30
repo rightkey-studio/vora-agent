@@ -43,13 +43,13 @@ function canvasLicenses(inputs) {
 export async function buildClient(directory) {
   const result = await build({
     plugins: [appearanceClientPlugin, contentClientPlugin, accountClientPlugin].map(plugin => plugin(checkSource)),
-    absWorkingDir: root, entryPoints: { app: 'apps/client/main.jsx', companion: 'apps/client/companion/page/main.jsx', 'companion-menu': 'apps/client/companion/menu/main.jsx' }, outdir: directory ?? 'output/client',
+    absWorkingDir: root, entryPoints: { app: 'apps/client/main.jsx', startup: 'apps/client/startup.jsx', companion: 'apps/client/companion/page/main.jsx', 'companion-menu': 'apps/client/companion/menu/main.jsx' }, outdir: directory ?? 'output/client',
     outExtension: { '.js': '.mjs' }, format: 'esm', bundle: true, platform: 'browser',
     jsx: 'automatic', target: 'chrome140', minify: true, metafile: true, write: false,
     assetNames: 'assets/[hash]', legalComments: 'external',
     loader: { '.woff2': 'file', '.ttf': 'file', '.svg': 'file', '.png': 'file', '.webp': 'file', '.mp4': 'file' },
   })
-  const pages = ['apps/client/index.html', 'apps/client/companion/page/companion.html', 'apps/client/companion/menu/companion-menu.html'].map(file => join(root, file))
+  const pages = ['apps/client/index.html', 'apps/client/startup.html', 'apps/client/companion/page/companion.html', 'apps/client/companion/menu/companion-menu.html'].map(file => join(root, file))
   for (const page of pages) checkSource(basename(page), readFileSync(page, 'utf8'))
   for (const path of Object.keys(result.metafile.inputs)) {
     // Each virtual source is checked by its loader after adaptation.

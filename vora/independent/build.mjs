@@ -6,6 +6,7 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { generate, presets } from './profile/generate.mjs'
+import { shipsInRuntime } from './runtime-files.mjs'
 import { loadApprovedUpstream } from './upgrade/lock.mjs'
 
 function parseArgs(argv) {
@@ -151,6 +152,7 @@ function install(name, from, owner) {
   fs.mkdirSync(dest, { recursive: true })
   if (workspace.has(name)) hostPackage(dir, dest, pkg)
   else fs.cpSync(dir, dest, { recursive: true, filter(path) {
+    if (!shipsInRuntime(relative(root, join(dest, relative(dir, path))).split(sep).join('/'))) return false
     if (basename(path) === 'node_modules' || path.endsWith('.pdb')) return false
     if (name === 'node-pty' && basename(dirname(path)) === 'conpty' && platform !== 'win32-x64') return false
     if (name === 'node-pty' && basename(path) === 'win10-arm64') return false
