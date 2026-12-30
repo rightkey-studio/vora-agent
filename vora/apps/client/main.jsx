@@ -70,6 +70,9 @@ registry.register({ id: 'remote', icon: 'phone', Page: RemotePage, companion: tr
 registry.register({ id: 'schedules', placement: 'more', icon: 'schedule', Page: SchedulesPage, companion: true })
 const content = { companion: true, id: 'dsh-content', placement: 'more', icon: 'link', Page: Content }
 const winAigc = { companion: true, id: 'win-aigc', placement: 'more', icon: 'sparkles', Page: WinAigc }
+const pageBadge = page => page.id === winAigc.id
+  ? <span className="we-nav-tags"><i className="vora-badge">ComfyUI</i><i className="vora-badge">Tela</i></span>
+  : <Beta of={page.id} />
 const skillMap = { companion: true, id: 'dsh-skill-map', placement: 'more', icon: 'maps', Page: SkillMap }
 const narrow = matchMedia('(max-width: 880px)')
 const request = window.vora.request
@@ -311,13 +314,13 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
         : <nav className="nav-rows" aria-label={t.navigation}>
           <span ref={glide} className="vora-highlight" aria-hidden="true" />
           {apps.filter(page => page.placement === 'top').map(page =>
-            row('nav-' + page.id, t[page.id], page.icon, active === page.id, () => visit(page.id), undefined, { badge: <Beta of={page.id} />, note: page.id === 'schedules' && due ? <Tooltip label={scheduleCopy[lang].upcoming(due.title)}><small className="nav-note">{daysTo(due.nextAt, Date.now()) === 0 ? clockOf(due.nextAt) : whenText(due.nextAt, lang)}</small></Tooltip> : undefined }))}
+            row('nav-' + page.id, t[page.id], page.icon, active === page.id, () => visit(page.id), undefined, { badge: pageBadge(page), note: page.id === 'schedules' && due ? <Tooltip label={scheduleCopy[lang].upcoming(due.title)}><small className="nav-note">{daysTo(due.nextAt, Date.now()) === 0 ? clockOf(due.nextAt) : whenText(due.nextAt, lang)}</small></Tooltip> : undefined }))}
           <Menu side="right" align="start"
             trigger={<Button id="nav-more" variant="ghost" className="nav-row" data-menu-row="" aria-label={t.more}
               aria-current={more.some(item => item.id === active) ? 'page' : undefined}>
               <Icon name="more" size={16} absoluteStrokeWidth={false} /><span>{t.more}</span>
             </Button>}
-            items={[...more.map(page => ({ id: 'nav-' + page.id, label: t[page.id], badge: <Beta of={page.id} />, icon: page.icon, onSelect: () => visit(page.id) })),
+            items={[...more.map(page => ({ id: 'nav-' + page.id, label: t[page.id], badge: pageBadge(page), icon: page.icon, onSelect: () => visit(page.id) })),
               ...(more.length ? [{ separator: true }] : []),
               { label: t.navigation, icon: 'settings', disabled: !prefs || !apps.length,
                 onSelect: () => { setEdit(true) } }]} />

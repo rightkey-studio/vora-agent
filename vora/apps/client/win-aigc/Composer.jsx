@@ -143,7 +143,7 @@ export function Composer({ flows, flow, draft, setDraft, loras, pictures, focus,
     if (sending) return
     if (why) {
       shake(go.current)
-      if (blocked) act.recheck()
+      if (blocked) act.remedy(flow).run()
       else act.notify(why)
       return
     }

@@ -87,7 +87,7 @@ export function Create({ history, paused, hint, ...props }) {
   const reason = issueOf(flow) || blocked
   const composer = <div className="wn-dock">
     {hint || (away && !empty && <Button className="wn-pill" onClick={() => bottom(true)}><Icon name="chevronDown" size={14} />回到最新</Button>)}
-    {reason && <Notice quiet words={reason} action={blocked && !issueOf(flow) ? { label: '重新检查', run: act.recheck } : undefined} />}
+    {reason && <Notice quiet words={reason} action={blocked && !issueOf(flow) ? act.remedy(flow) : undefined} />}
     <Composer {...props} />
   </div>
   if (empty) return <div className="wn-start"><h2>想做什么画面？</h2>{composer}

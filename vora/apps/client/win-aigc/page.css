@@ -1,8 +1,7 @@
 /* The shell supplies the window insets. The heading and state chip share the title bar. */
 .wn-band { position:relative; z-index:3; container:wn-band/inline-size }
 .wn-band > .wn-views { flex:none }
-@container wn-band (width < 320px) { .wn-band > h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) } }
-@container wn-band (width < 270px) { .wn-end .wn-state > span { display:none } }
+@container wn-band (width < 165px) { .wn-end .wn-state > span { display:none } }
 .app-stage[data-lead=board]:has(> .wn-page:not([hidden])) { grid-template-columns:clamp(260px,var(--chat-width,66%),100% - 340px) 0 minmax(0,1fr) }
 .wn-end { display:flex; align-items:center; gap:4px; margin-left:auto }
 .app-shell .content-band > .wn-end { padding:0; background:none }
@@ -42,9 +41,6 @@
 .wn-prepare { display:grid; gap:16px; width:min(480px,100%) } .wn-prepare > h2 { text-align:center }
 .wn-prepare ol { display:grid; gap:4px; margin:0; padding:0; list-style:none }
 .wn-prepare li { display:flex; align-items:center; gap:12px; min-height:60px; padding:10px 14px; border-radius:var(--vora-radius-card); color:var(--vora-muted) }
-.wn-prepare li[data-now] { background:var(--vora-raised); box-shadow:inset 0 0 0 1px var(--vora-edge-card),var(--vora-shadow); color:var(--vora-ink) }
-.wn-prepare li > i { flex:none; display:grid; place-items:center; width:24px; height:24px; border-radius:50%; background:var(--vora-hover); font-size:var(--vora-caption); font-style:normal }
-.wn-prepare li[data-done] > i { background:color-mix(in srgb,var(--vora-success) 16%,transparent); color:var(--vora-success) }
 .wn-prepare li > div { flex:1; display:grid; gap:2px; min-width:0 } .wn-prepare li b { font-weight:500 } .wn-prepare li small { color:var(--vora-muted); font-size:var(--vora-caption) }
 .wn-load { margin-top:6px } .wn-share { font-variant-numeric:tabular-nums }
 .wn-aside { margin:0; color:var(--vora-muted); font-size:var(--vora-caption); text-align:center } .wn-aside button { padding:0; border:0; background:none; color:var(--vora-ink); font:inherit; text-decoration:underline; text-underline-offset:3px; cursor:pointer }
@@ -224,10 +220,7 @@
 .wn-weights .setting-slider { max-width:55% }
 .wn-used li span:nth-child(2) { min-width:0 }
 .wn-lora-chip { max-width:160px }
-.wn-settings .setting-control { flex:1; width:auto }
-.wn-settings .setting-control .vora-input { width:100% }
 .wn-end .wn-state { height:28px; font:inherit }
-.wn-end .wn-computer { max-width:calc(100vw - 180px) }
 .wn-end .board-sheet button { font-family:inherit }
 .wn-inputs .board-reference-add { max-width:120px; overflow:hidden }
 .wn-inputs .board-list-host { font-size:var(--vora-text) }

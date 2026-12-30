@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import threading
 import time
 import uuid
@@ -304,6 +305,28 @@ class JobQueue:
             else:
                 self.store.discard_trials(owner)
 
+    def _opening(self, engine: Engine) -> bool:
+        """Only the current desktop host can defer ComfyUI checks, including across a core restart."""
+        host = os.getenv("WIN_AIGC_HOST_ID")
+        if engine.engine_id != "comfyui" or not host:
+            return False
+        try:
+            state = json.loads((self.store.db_path.parent / "comfy-start.json").read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return False
+        except (OSError, ValueError) as exc:
+            raise CoreError("launch_failed", "无法读取 ComfyUI 启动状态，请重新打开") from exc
+        if not isinstance(state, dict) or state.get("host") != host:
+            return False
+        until = state.get("until")
+        if isinstance(until, int):
+            if time.time() * 1000 < until <= time.time() * 1000 + 240_000:
+                return True
+            raise CoreError("launch_failed", "打开 ComfyUI 超时，请查看启动日志后重试")
+        if state.get("error") and state.get("url") == os.getenv("WIN_AIGC_COMFY_URL"):
+            raise CoreError("launch_failed", str(state["error"]))
+        return False
+
     def _enqueue(self, request_id: str, template: WorkflowTemplate, prompt: str, params: dict[str, Any],
                  inputs: dict[str, str], source: dict[str, Any] | None, *, single: bool = False,
                  trial: str | None = None) -> dict[str, Any]:
@@ -314,10 +337,16 @@ class JobQueue:
         engine = next((e for e in self.engines.values() if e.simulates_all or e.engine_id == template.engine), None)
         if engine is None:
             raise CoreError("engine_not_found", f"找不到工作流需要的引擎：{template.engine}")
-        validation = engine.validate(GenerateRequest(template, prompt, self.store.temp_dir, values, paths))
-        if not validation.ok:
-            raise validation.error
-        batch = [validation.resolved_params] if single else split_batch(template.spec, validation.resolved_params)
+        request = GenerateRequest(template, prompt, self.store.temp_dir, values, paths)
+        if self._opening(engine):
+            # ComfyUIEngine.submit repeats dependency and LoRA validation before uploading any input.
+            resolved = request.resolved()
+        else:
+            validation = engine.validate(request)
+            if not validation.ok:
+                raise validation.error
+            resolved = validation.resolved_params
+        batch = [resolved] if single else split_batch(template.spec, resolved)
         items = [
             {"kind": template.kind, "engine": engine.engine_id, "workflow_id": template.id,
              "params": item, "prompt": prompt, "inputs": inputs, "source": source}
@@ -466,6 +495,9 @@ class JobQueue:
             return 0.0
 
         try:
+            if self._opening(engine):
+                self._set_queue_reason_if_changed(job, "正在打开 ComfyUI")
+                return self._poll_interval_s
             template = self.store.job_template(job)
             paths = self.store.input_paths(template, job["inputs"],
                                            trial=job["batch_id"] if job_id.startswith("trial_") else None)

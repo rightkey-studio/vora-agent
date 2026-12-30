@@ -27,9 +27,10 @@ export function useComputer({ visible, notify }) {
         const settings = await call('settings/get', {}, signal)
         if (settings.supported === false) return patch({ checking: false, unsupported: true })
         patch({ settings })
-        const doctor = await call('doctor/run', {}, signal)
         const options = await call('options/get', {}, signal)
-        patch({ doctor, options, status: null, waiting: null, checking: false, error: null, failed: false })
+        patch({ options })
+        const doctor = await call('doctor/run', {}, signal)
+        patch({ doctor, checkedAt: Date.now(), checking: false, error: null, failed: false })
       } catch (error) {
         if (!isAbort(error)) patch({ checking: false, failed: true, error: error.message, unsupported: error.code === 'unsupported_platform' })
       }
@@ -37,7 +38,7 @@ export function useComputer({ visible, notify }) {
     void inspect()
     return () => abort.abort()
   }, [visible, check])
-  const active = visible && !pc.checking && Boolean(pc.doctor) && !pc.unsupported && !pc.failed
+  const active = visible && Boolean(pc.settings?.supported) && !pc.unsupported && !pc.failed
   useEffect(() => {
     if (!active) return
     const abort = new AbortController(), { signal } = abort

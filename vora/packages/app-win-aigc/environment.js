@@ -178,8 +178,11 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
     const picked = selections(items)
     const pending = active() ? state.tasks.filter(t => t.state !== 'done')
       : picked.filter(id => !items[id].installed && !items[id].manual).map(id => ({ id }))
-    const firstRoot = pending.length && products[pending[0].id].engine
-      ? target(products[pending[0].id].engine, config) : state.directory
+    const engine = pending.length && products[pending[0].id].engine
+    const firstRoot = engine ? target(engine, config) : state.directory
+    const fixedDestination = !!engine && !selected(engine, config) &&
+      !!(engine === 'comfy' ? config.comfyuiDir : config.telaModelsDir)
+    const needsComfyDir = items.comfy.installed && !config.comfyuiDir && pending.some(t => products[t.id].engine === 'comfy')
     const free = space(firstRoot)
     const revision = createHash('sha256').update(JSON.stringify([
       state.revision, state.directory, config, picked, picked.map(id => [id, items[id].path, items[id].installed, items[id].version]),
@@ -194,11 +197,11 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
       bytes += cost.bytes
     }
     const connected = candidates.some(c => c.url && c.url === config.comfyuiUrl)
-    const comfy = opening ? 'starting' : connected || current ? 'running' : launchError ? 'failed'
+    const comfy = opening ? 'starting' : connected || current?.url === config.comfyuiUrl ? 'running' : launchError ? 'failed'
       : items.comfy.installed ? 'stopped' : 'missing'
     return {
       items, ids: [...picked], directory: state.directory, destination: firstRoot, free, peak, remaining: free - installed, bytes,
-      status: state.status, autoStart: state.autoStart, revision, error: state.error || launchError,
+      status: state.status, autoStart: state.autoStart, revision, error: state.error || launchError, fixedDestination, needsComfyDir,
       candidates, drives: volumes, comfy, log, runtime: core.runtime,
       tasks: state.tasks.map(({ id, state, bytes, done, error }) => ({ id, state, bytes, done, error })),
     }
@@ -250,7 +253,10 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
       const previous = current
       current = next
       next.child.once('exit', () => {
-        if (current === next) current = null
+        if (current === next) {
+          current = null
+          candidates = candidates.filter(c => c.url !== next.url)
+        }
       })
       item.modelRoot = modelRoot
       item.url = next.url
@@ -269,8 +275,28 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
     if (current || closed) return Promise.resolve()
     const item = state.owned.comfy
     if (!item || !get().items.comfy.owned) throw new WinAigcError('external', '请先自行打开已有的 ComfyUI')
-    release('comfy', item)
-    startup = activate(item, item.modelRoot, lifetime.signal).then(save).finally(() => { startup = null })
+    // The core may restart with a different port. Hold its FIFO across discovery and that restart.
+    const signal = join(dataDir, 'comfy-start.json')
+    const host = core.hostId
+    const url = item.url
+    opening = true
+    launchError = ''
+    startup = (async () => {
+      try {
+        saveJson(signal, { host, url, until: Date.now() + 240_000 })
+        await refresh()
+        if (closed || !selected('comfy', values()) || candidates.some(c => c.url === url)) return
+        release('comfy', item)
+        await activate(item, item.modelRoot, lifetime.signal)
+        save()
+      } catch (error) {
+        launchError = message(error, 'starting')
+        throw new WinAigcError('launch_failed', launchError)
+      } finally {
+        opening = false
+        saveJson(signal, { host, url, error: launchError })
+      }
+    })().finally(() => { startup = null })
     return startup
   }
 
@@ -399,7 +425,9 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
     }
     state.status = 'completed'
     state.configured = true
-    state.ids = get().items.tela.installed && !get().items.minimax_h3.installed ? ['minimax_h3'] : []
+    const { items } = get()
+    state.ids = items.tela.installed && !items.minimax_h3.installed ? ['minimax_h3']
+      : items.comfy.installed && !items.krea2_turbo.installed && !items.z_image_turbo.installed ? ['krea2_turbo'] : []
     save()
   }
 
@@ -501,7 +529,12 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
     if (action === 'get') return get()
     if (action === 'refresh') {
       await refresh()
-      return get()
+      const snapshot = get()
+      if (!closed && snapshot.autoStart && snapshot.items.comfy.owned && snapshot.comfy === 'stopped' && !worker) {
+        void ensureComfy().catch(error => { launchError = message(error, 'starting') })
+        return get()
+      }
+      return snapshot
     }
     if (action === 'folder') {
       await folder(payload.id)
@@ -514,8 +547,9 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
         plan(payload)
         break
       case 'start': {
-        const { items, ids, revision } = get()
+        const { items, ids, revision, needsComfyDir } = get()
         if (revision !== payload.revision) throw new WinAigcError('stale_plan', '安装内容或位置已改变，请重新确认')
+        if (needsComfyDir) throw new WinAigcError('missing_directory', '请先在环境中填写现有 ComfyUI 的安装目录')
         begin(ids.filter(id => !items[id].installed && !items[id].manual))
         break
       }
@@ -545,7 +579,8 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
         await remove(id)
         break
       case 'launch':
-        await ensureComfy()
+        if (opening && !startup) throw busy()
+        void ensureComfy().catch(error => { launchError = message(error, 'starting') })
         break
       case 'use': {
         if (active()) throw busy()
@@ -565,10 +600,8 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
   try {
     load()
     if (supported && env.WIN_AIGC_ENGINE !== 'mock') {
-      void refresh().then(async () => {
-        if (closed) return
-        if (state.autoStart && get().items.comfy.owned && get().comfy === 'stopped') await ensureComfy()
-      }).catch(error => { launchError = message(error, 'starting') })
+      const check = state.autoStart && state.owned.comfy && get().items.comfy.owned ? ensureComfy() : refresh()
+      void check.catch(error => { launchError = message(error, 'starting') })
       if (state.status === 'running') resume()
     }
   } catch (error) {

@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 import { compileFunction } from 'node:vm'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
+import { catalog } from '../packages/app-win-aigc/catalog.js'
 import { emptyDraft, restore, savedOf, submission } from '../apps/client/win-aigc/flows.mjs'
 import { checkSource } from '../independent/client.mjs'
 
@@ -78,7 +79,7 @@ const bundled = await build({
 for (const file of Object.keys(bundled.metafile.inputs)) if (file.startsWith('apps/client/win-aigc/') && /\.(mjs|jsx|css)$/.test(file)) {
   checkSource(file, readFileSync(new URL('../' + file, import.meta.url), 'utf8'))
 }
-const pageCss = readFileSync(new URL('../apps/client/win-aigc/page.css', import.meta.url), 'utf8')
+const pageCss = ['page', 'environment'].map(name => readFileSync(new URL('../apps/client/win-aigc/' + name + '.css', import.meta.url), 'utf8')).join('\n')
 const pageCode = bundled.outputFiles.find((file) => file.path.endsWith('.js')).text
 assert.match(pageCss, /\.wn-box \{/)
 assert.doesNotMatch(pageCss, /--(?:dsw|dsh|sdsh)-/, 'the page reads only Vora tokens')
@@ -154,6 +155,14 @@ function makeFakeBackend() {
     unsupportedPlatform: false,
     settings: { comfyuiUrl: 'http://127.0.0.1:8000', comfyuiDir: '', telaBin: '', telaModelsDir: '', assetsDir: '' },
     doctorOk: true,
+    env: {
+      runtime: { state: 'ready' }, directory: 'D:\\Vora', destination: 'D:\\Vora', revision: 'v1', comfy: 'running',
+      bytes: 20.6e9, peak: 24e9, remaining: 20e9, free: 44e9, candidates: [], drives: [{ directory: 'E:\\Vora', free: 200e9 }],
+      items: Object.fromEntries(Object.entries(catalog).map(([id, { files, ...meta }]) => [id, {
+        ...meta, installed: false, owned: false, bytes: files.reduce((sum, file) => sum + file.bytes, 0),
+      }])),
+      ids: ['comfy', 'krea2_turbo'], status: 'idle', tasks: [],
+    },
     videoAvailable: true,
     paused: false,
     calls: [],
@@ -312,6 +321,19 @@ function makeFakeBackend() {
       }
 
       switch (endpoint) {
+        case 'environment/get':
+        case 'environment/refresh':
+          return { ok: true, value: state.env }
+        case 'environment/plan':
+          Object.assign(state.env, payload, { revision: 'v2' })
+          if (payload.directory) Object.assign(state.env, { destination: payload.directory, remaining: 176e9, free: 200e9 })
+          return { ok: true, value: state.env }
+        case 'environment/start':
+        case 'environment/resume':
+        case 'environment/pause':
+          state.env.status = endpoint === 'environment/pause' ? 'paused' : 'running'
+          state.env.tasks = state.env.ids.map((id, i) => ({ id, state: i ? 'waiting' : state.env.status === 'paused' ? 'paused' : 'downloading', bytes: 100, done: 45 }))
+          return { ok: true, value: state.env }
         case 'workflows/inspect':
           return { ok: true, value: { id: 'trial_1', flow: {
             id: 'imported_1', name: payload.name, engine: 'comfyui', kind: 'image', own: true, prompt: null,
@@ -559,10 +581,10 @@ function makeFakeBackend() {
         case 'settings/get':
           return { ok: true, value: { supported: !state.unsupportedPlatform, values: { ...state.settings }, defaultAssetsDir: 'C:\\Vora\\win-aigc\\assets' } }
         case 'settings/update':
-          if (!/^https?:\/\//.test(payload.values.comfyuiUrl)) {
+          if (payload.values.comfyuiUrl && !/^https?:\/\//.test(payload.values.comfyuiUrl)) {
             return { ok: false, error: { code: 'invalid_params', message: '请填写以 http:// 开头的 ComfyUI 地址', details: { domainCode: 'invalid_params', issues: [], field: 'comfyuiUrl' } } }
           }
-          state.settings = { ...payload.values }
+          Object.assign(state.settings, payload.values)
           return { ok: true, value: { values: { ...state.settings }, defaultAssetsDir: 'C:\\Vora\\win-aigc\\assets' } }
         case 'assets/reveal':
           return { ok: true, value: { ok: true, asset_id: payload.id } }
@@ -583,6 +605,7 @@ const press = (name, scope) => pointerClick(find('button', name, scope))
 async function mount(config = {}) {
   const backend = makeFakeBackend()
   Object.assign(backend.state, config)
+  config.prepare?.(backend.state.env)
   const pending = new Map()
   window.vora = { async request(method, payload, id) {
     if (method === 'desktop/cancel') return pending.get(payload.id)?.abort()
@@ -611,35 +634,84 @@ async function esc(node) {
   assert.deepEqual(state.calls.map(row => row.endpoint), ['settings/get'])
 }
 {
-  const state = await mount({ doctorOk: false, jobs: [] })
-  assert.match(textOf(document.body), /先把这台电脑准备好/)
+  const state = await mount({ doctorOk: false, jobs: [], prepare(env) {
+    Object.assign(env, { comfy: 'missing', free: 8e9, remaining: -16e9 })
+  } })
+  assert.match(textOf(document.body), /选好要装的/)
+  assert.equal(byLabel('图片模型').getAttribute('aria-checked'), 'mixed')
+  await click(byLabel('展开图片模型'))
+  assert.ok(!document.querySelector('[role=checkbox][aria-label="Real-ESRGAN"]'))
+  await click(byLabel('Z-Image Turbo'))
+  assert.deepEqual(state.env.ids, ['comfy', 'krea2_turbo', 'z_image_turbo'])
+  await click(byLabel('ComfyUI'))
+  assert.deepEqual(state.env.ids, [])
+  await click(byLabel('Tela'))
+  assert.deepEqual(state.env.ids, ['tela', 'minimax_h3'])
+  await click(byLabel('视频模型'))
+  assert.deepEqual(state.env.ids, ['tela'])
+  await click(byLabel('Krea-2 Turbo'))
+  assert.ok(state.env.ids.includes('comfy'))
+  await press('换到 E 盘')
+  assert.equal(state.env.directory, 'E:\\Vora')
+  await press(/^安装，/)
+  assert.match(textOf(find('.we-card')), /Krea 2 社区许可/)
+  assert.equal(last(state, 'environment/start'), undefined)
+  await press(/^同意并安装/)
+  assert.deepEqual(last(state, 'environment/start'), { revision: 'v2' })
+  assert.match(textOf(find('.wn-state')), /正在下载 45%/)
+  await press('暂停')
+  assert.equal(state.env.status, 'paused')
+  await press('继续')
+  assert.equal(state.env.status, 'running')
+  state.doctorOk = true
+  Object.assign(state.env.items.comfy, { installed: true, owned: true })
+  Object.assign(state.env.items.krea2_turbo, { installed: true })
+  await settle(1, 750)
+  await press('开始生成')
+  assert.equal(all('.wn-examples button').length, 4)
+}
+{
+  const state = await mount({ doctorOk: false, jobs: [], prepare(env) {
+    env.items.tela.installed = true
+    env.ids = ['minimax_h3']
+  } })
+  assert.match(textOf(document.body), /还差视频模型/)
+  assert.equal(byLabel('视频模型').getAttribute('aria-checked'), 'true')
+  await press('用已有的')
   assert.match(textOf(document.body), /krea2_turbo_fp8_scaled\.safetensors/)
   assert.match(textOf(document.body), /models\/diffusion_models/)
-  await press('打开文件夹')
+  await press('打开文件夹', find('.wn-files'))
   assert.deepEqual(last(state, 'models/folder'), { engine: 'comfyui', category: 'diffusion_models' })
-  assert.ok(!document.querySelector('.wn-box'))
-  await press('引擎设置')
-  const dialog = find('.wn-settings')
-  assert.match(textOf(dialog), /引擎设置/)
-  const input = byLabel('ComfyUI 地址', dialog)
+  const input = byLabel('ComfyUI 地址')
   assert.equal(input.value, 'http://127.0.0.1:8000')
-  assert.match(byLabel('成品目录', dialog).placeholder, /^默认：C:/)
   await typeInto(input, 'bad')
-  await press('保存', dialog)
+  await press('保存')
   assert.equal(input.getAttribute('aria-invalid'), 'true')
-  assert.match(textOf(dialog), /请填写/)
+  assert.match(textOf(document.body), /请填写/)
   await typeInto(input, 'http://127.0.0.1:8188')
-  await typeInto(byLabel('Tela 程序', dialog), 'D:\\Tela\\tela.exe')
-  await press('保存', dialog)
+  await press('保存')
+  await click(find('.setting-item-toggle', undefined, all('.we-item')[1]))
+  await typeInto(byLabel('Tela 程序'), 'D:\\Tela\\tela.exe')
+  await press('保存')
   assert.deepEqual(state.settings, { comfyuiUrl: 'http://127.0.0.1:8188', comfyuiDir: '', telaBin: 'D:\\Tela\\tela.exe', telaModelsDir: '', assetsDir: '' })
-  assert.equal(state.calls.filter(row => row.endpoint === 'doctor/run').length, 2)
-  assert.ok(!document.querySelector('.wn-settings'))
+  await press('更改', all('.we-place .setting-group').at(-1).querySelector('.setting-row:last-child'))
+  assert.match(byLabel('成品目录').placeholder, /^默认：C:/)
   assert.match(textOf(document.body), /设置已保存/)
   state.doctorOk = true
   await press('重新检查')
-  assert.equal(all('.wn-examples button').length, 4)
+  await click(find('[data-value=make]'))
+  await press('开始生成')
   await click(find('.wn-examples button'))
   assert.equal(last(state, 'jobs/submit').params.ratio, '9:16')
+}
+{
+  const state = await mount({ doctorOk: false, prepare(env) {
+    env.comfy = 'starting'
+    Object.assign(env.items.comfy, { installed: true, owned: true })
+  } })
+  await typeInto(byLabel('提示词'), '打开时排队')
+  await click(find('.wn-go'))
+  assert.equal(last(state, 'jobs/submit').prompt, '打开时排队')
 }
 {
   const state = await mount({ videoAvailable: false })
@@ -678,12 +750,13 @@ async function esc(node) {
   assert.match(textOf(failed), /生成中断/)
   await press('重新生成', failed)
   assert.equal(last(state, 'jobs/retry').id, 'job_failed_1')
-  await pointerClick(chip('这台电脑'))
+  await pointerClick(chip('环境'))
   await press('暂停队列')
   assert.ok(last(state, 'queue/pause'))
   await press('继续')
   assert.ok(last(state, 'queue/resume'))
   state.jobs.forEach(job => { if (job.status === 'queued') job.status = 'canceled' })
+  await press('管理环境')
   await press('重新检查')
   await press('释放显存')
   assert.equal(last(state, 'engines/release').id, 'comfyui')

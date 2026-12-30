@@ -98,6 +98,7 @@ export class CoreProcess {
     this.settingsQueue = Promise.resolve()
     this.disposed = false
     this.runtime = { state: 'idle' }
+    this.hostId = randomBytes(16).toString('hex')
   }
 
   engineMode() {
@@ -166,6 +167,7 @@ export class CoreProcess {
       UV_PROJECT_ENVIRONMENT: venvDir,
       PYTHONUTF8: '1',
       WIN_AIGC_TOKEN: token,
+      WIN_AIGC_HOST_ID: this.hostId,
       WIN_AIGC_DATA_DIR: this.dataDir,
       WIN_AIGC_COMFY_URL: settings.comfyuiUrl,
       WIN_AIGC_ENGINE: this.engineMode(),

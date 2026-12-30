@@ -95,6 +95,19 @@ test('只接受固定步骤，拒绝 URL、命令、未知模型和手动权重�
   assert.equal(fs.existsSync(path), true)
 })
 
+test('仅发现 ComfyUI 地址时，安装模型前必须明确目录', async t => {
+  const url = 'http://127.0.0.1:8000'
+  const { service, values } = fixture(t, 'url-only', { scan: async () => [{ id: 'comfy', path: url, url }] })
+  const initial = await service.request('refresh')
+  assert.equal(initial.needsComfyDir, true)
+  await assert.rejects(start(service), /安装目录/u)
+  values.comfyuiDir = scratch
+  const current = await service.request('get')
+  assert.equal(current.needsComfyDir, false)
+  assert.equal(current.fixedDestination, true)
+  assert.equal(current.destination, scratch)
+})
+
 test('断网、暂停、重开、空间不足和换盘从已写入位置继续，校验失败重试，删除保留已有模型', async t => {
   const bytes = Buffer.alloc(1024 * 32, 0x5a)
   const offsets = []
@@ -226,6 +239,43 @@ test('Tela 更新启动失败保留旧版，成功后保留用户新增的文件
   assert.notEqual(values.telaBin, original)
   assert.equal(fs.existsSync(original), false)
   assert.equal(fs.readFileSync(userFile, 'utf8'), 'mine')
+})
+
+test('受管 ComfyUI 重开时先通知核心等待，失败明确结束等待，重试切换端口后恢复，关闭自动打开后不启动', async t => {
+  const folder = join(scratch, 'comfy-bin')
+  fs.mkdirSync(folder)
+  fs.writeFileSync(join(folder, 'python.exe'), 'portable')
+  const archive = join(scratch, 'portable.tar')
+  execFileSync(tar, ['-cf', archive, '-C', folder, 'python.exe'], { windowsHide: true })
+  const bytes = fs.readFileSync(archive)
+  const url = await listen(t, (req, res) => res.end(bytes))
+  const products = { ...catalog, comfy: { ...catalog.comfy, executable: 'python.exe', files: [{ url, bytes: bytes.length, sha256: hash(bytes) }] } }
+  let launches = 0
+  const launch = async () => {
+    if (++launches === 2) throw new Error('driver')
+    return { url: 'http://127.0.0.1:' + (8187 + launches), child: new EventEmitter() }
+  }
+  const { service, open, dataDir, values } = fixture(t, 'comfy-start', { products, launch, core: { hostId: 'desktop' } })
+  const signal = () => JSON.parse(fs.readFileSync(join(dataDir, 'comfy-start.json'), 'utf8'))
+  await service.request('plan', { ids: ['comfy'] })
+  await start(service)
+  const first = await wait(service, s => s.status === 'completed')
+  assert.deepEqual(first.ids, ['krea2_turbo'])
+  await service.close()
+  const second = open()
+  assert.equal(signal().host, 'desktop')
+  assert.ok(signal().until > Date.now())
+  await wait(second, s => s.comfy === 'failed')
+  assert.match(signal().error, /启动/u)
+  await second.request('launch')
+  await wait(second, s => s.comfy === 'running')
+  assert.equal(values.comfyuiUrl, 'http://127.0.0.1:8190')
+  assert.equal(signal().error, '')
+  await second.request('plan', { autoStart: false })
+  await second.close()
+  const third = open()
+  assert.equal((await third.request('refresh')).comfy, 'stopped')
+  assert.equal(launches, 3)
 })
 
 test('只停止自己持有且队列已确认为空的子进程', async t => {

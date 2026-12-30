@@ -180,6 +180,54 @@ def _wait_until(predicate: Any, timeout_s: float = 5.0) -> None:
     raise AssertionError("Condition did not become true before timeout")
 
 
+def test_managed_start_queues_before_probe_and_survives_core_restart(tmp_path, monkeypatch):
+    backend = StatefulFakeComfy()
+    backend.complete_on_submit = True
+    url = "http://127.0.0.1:8188"
+    monkeypatch.setenv("WIN_AIGC_HOST_ID", "owner")
+    monkeypatch.setenv("WIN_AIGC_COMFY_URL", url)
+    marker = tmp_path / "comfy-start.json"
+
+    def opening(**state):
+        marker.write_text(json.dumps({"host": "owner", "url": url, **state}), encoding="utf-8")
+
+    opening(until=int(time.time() * 1000) + 60000)
+    engine = ComfyUIEngine(url, transport=httpx.MockTransport(lambda req: pytest.fail(str(req))))
+    db = tmp_path / "win-aigc.sqlite"
+    store = CoreStore(db, tmp_path / "assets")
+    queue = JobQueue(store, {"comfyui": engine}, gpu_query_fn=_gpu)
+    request = dict(request_id="waiting", workflow_id="krea2_turbo", prompt="test")
+    with pytest.raises(CoreError):
+        queue.submit_jobs(**request, params={"unknown": True})
+    job = queue.submit_jobs(**request)["jobs"][0]
+    assert queue.submit_jobs(**request)["deduplicated"]
+    assert queue._attempt_start_job(job) > 0
+    assert store.get_job(job["id"])["queue_reason"] == "正在打开 ComfyUI"
+    store.close()
+    store = CoreStore(db, tmp_path / "assets")
+    engine = ComfyUIEngine(url, transport=httpx.MockTransport(backend.handler), gpu_query_fn=_gpu)
+    queue = JobQueue(store, {"comfyui": engine}, gpu_query_fn=_gpu, poll_interval_s=0.01)
+    try:
+        opening(error="驱动出错")
+        queue._attempt_start_job(store.get_next_queued_job())
+        assert store.get_job(job["id"])["error_detail"] == "驱动出错"
+        opening(until=0)
+        with pytest.raises(CoreError, match="超时"):
+            queue.retry_job(job["id"])
+        opening(until=int(time.time() * 1000) + 60000)
+        retry = queue.retry_job(job["id"])["job"]
+        assert queue._attempt_start_job(retry) > 0
+        opening(error="")
+        queue._attempt_start_job(retry)
+        assert store.get_job(retry["id"])["status"] == "succeeded"
+        assert backend.submit_count == 1
+        opening(error="旧记录")
+        monkeypatch.setenv("WIN_AIGC_HOST_ID", "new")
+        assert queue.retry_job(job["id"])["job"]["status"] == "queued"
+    finally:
+        store.close()
+
+
 def test_crash_recovery_reattach_running_ingest_completed_and_mark_lost(tmp_path: pathlib.Path) -> None:
     backend = StatefulFakeComfy()
     db_path = tmp_path / "win-aigc.sqlite"

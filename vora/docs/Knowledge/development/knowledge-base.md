@@ -3866,3 +3866,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 ## KB-408：Tela 的媒体库不能替代 FFmpeg 命令行程序
 
 核对 [Tela 0.6.3 的 Windows x64 发布包](https://github.com/sfumato-ai/tela/releases/tag/v0.6.3)发现，压缩目录含 `avcodec-59.dll` 等动态库，缺少 `ffmpeg.exe` 与 `ffprobe.exe`。[doctor](https://github.com/sfumato-ai/tela/blob/v0.6.3/native/apps/tela/doctor.h) 另外调用这两个程序检测版本，未安装视频模型时即使能返回 JSON，退出码也可能非零。[安装检查](../../../packages/app-win-aigc/engine-runtime.js)与生成核心使用相同的 `TELA_FFMPEG`、`TELA_FFPROBE` 绝对路径，独立检查 JSON 中的 `media.ffmpeg` 和 `media.ffprobe`。
+
+## KB-409：窄窗口顶栏浮层的左右位置要看真实窗口边缘
+
+在 Windows 上用 Chrome 以 410 像素宽度加载「本地 AI 创作」页面和窗口按钮预留区，发现[环境浮层](../../../apps/client/win-aigc/environment.css)的左半边被裁掉。浮层按触发按钮右对齐，按钮右边还留着窗口控件的宽度。即使浮层宽度小于视口，且所有元素的 `scrollWidth` 与 `clientWidth` 一致，也会越界。窄屏时改为相对于整条顶栏定位。回归时打开浮层，检查两侧实际位置和第一列的可见性。
