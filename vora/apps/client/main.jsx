@@ -567,6 +567,20 @@ function Shell() {
     else if (!workspaceOpen && !beside) visit('workspace')
     setWorkspacePage({ action: 'show', page })
   }
+  /** The settings something is changed in, from the place that shows it. The page behind them stays. */
+  function openPlace({ to, tab, id, page }) {
+    if (to === 'settings') {
+      setSettingsTab(tab)
+      setSettings(true)
+    } else if (to === 'partner') setTarget({ managePartner: id, page })
+    else {
+      openGroup(id)
+      // Its page opens them for a request that comes once it stands.
+      setTimeout(askGroupSettings)
+    }
+  }
+  // What shows a setting elsewhere reads it again.
+  useEffect(() => settings ? () => window.dispatchEvent(new Event('vora:settings-close')) : undefined, [settings])
   function enterChat(chatId) {
     if (groupId) setCameFrom(stage.current.cameFrom = { id: groupId, chatId })
     targetChat(chatId, true)
@@ -864,7 +878,7 @@ function Shell() {
     return () => window.removeEventListener('keydown', key)
   }, [settings, collapsed, panel, edit, back, workspaceOpen, canvasId])
   const boardProps = { lang: preferences.lang, notify, chat: place.groupId ? GROUP + place.groupId : place.chatId, openChat: openFromBoard, layout: `${canSplit} ${compact && spot} ${collapsed}` }
-  return <GeneralProvider {...{ preferences, notify, update }} onCommand={command} onPage={showPage}>
+  return <GeneralProvider {...{ preferences, notify, update }} onCommand={command} onPage={showPage} onSettings={openPlace}>
     <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
     <Login lang={preferences.lang} />
     <div className="rail-top"><Tool id="collapse" icon="panelLeft" label={collapsed ? t.expand : t.collapse} action={() => update({ collapsed: !collapsed })} /></div>

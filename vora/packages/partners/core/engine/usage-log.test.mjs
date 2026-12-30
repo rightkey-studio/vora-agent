@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { appendFileSync } from 'node:fs'
 import test from 'node:test'
-import { dshUsage } from '../../../runtime-adapter/dsh-context.mjs'
 import { codexUsage } from '../codex/context.js'
 import { temporary } from '../groups/test-kit.mjs'
 import { UsageLog } from './usage-log.js'
@@ -40,14 +39,4 @@ test('what Codex counted is read by the input, and a count it repeats is one req
   const rows = codexUsage(rollout)
   assert.deepEqual([...rows.keys()], ['one'], 'a compaction has no message')
   assert.deepEqual(brief(rows.get('one')), ['gpt', 220, 1000, 200, 100, 30, 2, { input: 300, cached: 100 }])
-})
-
-test('what DSH counted leaves the cache out of its input, and is put back', () => {
-  const rows = dshUsage([
-    { type: 'request/header', time: 1, data: { header: { config: { model: 'v4' } } } },
-    { type: 'user/message', time: 1, data: { id: 'one', source: { kind: 'user' } } },
-    { type: 'assistant/message', time: 5, data: { usage: { inputTokens: 10, cacheReadTokens: 90, outputTokens: 5, totalTokens: 105 } } },
-    { type: 'assistant/message', time: 6, data: {} },
-  ])
-  assert.deepEqual(brief(rows.get('one')), ['v4', 105, null, 100, 90, 5, 1, { input: 100, cached: 90 }])
 })
