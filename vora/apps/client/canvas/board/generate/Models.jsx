@@ -1,7 +1,7 @@
 /** Choosing the model of a node: a search over what is on offer. One that asks for a membership is listed and says so. */
 import React, { useEffect, useRef, useState } from 'react'
 import { Icon } from '../../../../../packages/icons/index.jsx'
-import { Tooltip } from '../../../../../packages/ui/index.jsx'
+import { MenuHighlight, Tooltip } from '../../../../../packages/ui/index.jsx'
 import { useBoard } from '../context.jsx'
 import { modelAccess, unavailable } from '../model/models.mjs'
 import { modelDiscountRate, modelTags } from '../model/params.mjs'
@@ -42,7 +42,8 @@ function List({ models, value, onPick, close }) {
   }
   return <div ref={root} className="board-list" onKeyDown={key}>
     <label className="board-search"><Icon name="search" size={16} /><input ref={search} value={query} placeholder={say('modelSearch')} aria-label={say('modelSearch')} onChange={event => setQuery(event.target.value)} /></label>
-    <div role="radiogroup" aria-label={say('model')}>
+    <div className="board-sheet-scroll" role="radiogroup" aria-label={say('model')}>
+      <MenuHighlight />
       {shown.map(entry => {
         const out = unavailable(entry)
         const access = modelAccess(entry)
@@ -75,7 +76,7 @@ export function ModelChip({ models, entry, model, reading, none, onPick }) {
   const access = entry && modelAccess(entry)
   const off = offOf(say, entry)
   const name = reading ? model || say('modelsReading') : models.length ? entry?.display_name || model || say('pickModel') : none
-  return <Popup label={say('model')} value={name} disabled={!models.length} rows sheet="board-models"
+  return <Popup label={say('model')} value={name} disabled={!models.length} sheet="board-models"
     face={<><Icon name="model" size={14} /><span className="board-summary"><span>{name}</span></span>{access && <span className="board-member"><Icon name="star" size={12} /></span>}{off && <em>{off}</em>}<Icon name="chevronDown" size={14} /></>}>
     {close => <List {...{ models, onPick, close }} value={model} />}</Popup>
 }

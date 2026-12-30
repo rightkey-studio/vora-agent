@@ -32,6 +32,7 @@ import { PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/ava
 import { plain } from './groups/state.mjs'
 import { Splitter } from './workspace/Splitter.jsx'
 import { RailDivider } from './RailDivider.jsx'
+import { rail } from './rail.mjs'
 import { Workspace } from './workspace/Workspace.jsx'
 import { RemotePage } from './remote/Intro.jsx'
 import { Beside, Page as SchedulesPage } from './schedules/List.jsx'
@@ -74,7 +75,7 @@ const pageBadge = page => page.id === winAigc.id
   ? <span className="we-nav-tags"><i className="vora-badge">ComfyUI</i><i className="vora-badge">Tela</i></span>
   : <Beta of={page.id} />
 const developer = { companion: true, id: 'developer-tools', placement: 'more', icon: 'code', Page: DeveloperTools }
-const narrow = matchMedia('(max-width: 880px)')
+const narrow = matchMedia(rail.narrow)
 const request = window.vora.request
 const setupStart = beginSetup(firstRun, session)
 const storageKey = 'vora.shell.v1'
@@ -923,7 +924,7 @@ function Shell() {
   }, [settings, collapsed, panel, edit, back, workspaceOpen, canvasId])
   return <GeneralProvider {...{ preferences, notify, update }} onCommand={command} onPage={showPage} onSettings={openPlace}>
     <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
-    <Login lang={preferences.lang} />
+    <Login lang={preferences.lang} collapsed={collapsed} />
     <div className="rail-top"><Tool id="collapse" icon="panelLeft" label={collapsed ? t.expand : t.collapse} action={() => update({ collapsed: !collapsed })} /></div>
     <Sidebar {...{ t, search, setSearch, pages, prefs, save, visit, manage, showSettings, showVoice, showLog, restart: () => setSetupRound(round => round + 1), update, setPortal, edit, setEdit, groupId, openGroup }} active={active !== 'partners' && !(workspaceOpen && split) ? active : groupId ? 'group' : 'partners'}
       desk={{ ...desk, place: active === 'canvas' ? desk.place : null }}

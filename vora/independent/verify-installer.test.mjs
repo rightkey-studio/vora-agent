@@ -186,6 +186,9 @@ function createSyntheticApp(t, { target = 'mac-arm64', useAsar = false, extraApp
       digest: sha256,
     }, null, 2) + '\n',
     'apps/client/index.html': '<!doctype html><html><body><div id="root"></div></body></html>\n',
+    'apps/client/startup.html': '<!doctype html><main role="status"></main>\n',
+    'apps/client/startup.css': 'main { display:grid }\n',
+    'apps/client/startup.mjs': 'export {}\n',
     'apps/client/app.mjs': 'console.log("Vora Agent")\n',
     'apps/client/NOTICE': 'Vora Agent NOTICE\n',
     'apps/client/Apache-2.0.txt': 'Apache License 2.0\n',
@@ -426,6 +429,16 @@ test('verifyInstaller rejects tampered runtime digest and protocol digest mismat
     },
   })
   assert.throws(() => verifyInstaller(fx2.appRoot), /Protocol runtime digest mismatch/)
+})
+
+test('the first window has its local resources in the Windows archive and Mac directory', t => {
+  for (const ext of ['html', 'css', 'mjs']) {
+    for (const target of ['win-x64', 'mac-arm64']) {
+      const extraAppFiles = { ['apps/client/startup.' + ext]: '' }
+      const fx = createSyntheticApp(t, { target, useAsar: target === 'win-x64', extraAppFiles })
+      assert.throws(() => verifyInstaller(fx.appRoot), /Missing startup resource/)
+    }
+  }
 })
 
 test('verifyInstaller rejects missing native binary, missing license, and platform pruning violations', t => {

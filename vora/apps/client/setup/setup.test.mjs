@@ -341,10 +341,25 @@ async function answer({ press, text }, ...answers) {
   }
 }
 
+test('a returning guest sees the loading shell until the account answers, without a login portrait', async t => {
+  const { window, document, state, stage } = await open(t, { storage: { navWidth: '312' } })
+  const pending = Promise.withResolvers()
+  state.answers['account/session/get'] = () => pending.promise
+  window.show({ first: false })
+  await until(() => document.querySelector('.startup-shell .vora-loader'))
+  assert.equal(stage().querySelector('.startup-shell').style.getPropertyValue('--nav-width'), '312px')
+  assert.match(stage().textContent, /加载中/)
+  assert.equal(stage().querySelector('.vora-stage-portrait'), null)
+  pending.resolve({ ok: true, value: { status: 'signed-out', guest: true } })
+  await until(() => !stage())
+  assert.equal(document.querySelector('.vora-stage-portrait'), null)
+  assert.deepEqual(window.failures, [])
+})
+
 test('Whoever used the app before is left alone', async t => {
   const { window, document, stage } = await open(t)
   window.show({ first: false })
-  await until(() => stage())
+  await until(() => stage()?.querySelector('input'))
   assert.equal(document.querySelector('.setup'), null)
   assert.deepEqual(window.failures, [])
 })

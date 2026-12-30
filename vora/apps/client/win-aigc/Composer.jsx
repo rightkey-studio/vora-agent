@@ -29,7 +29,7 @@ function Flows({ shelves, flow, onPick, bring }) {
     <Icon name={glyph(flow.icon)} size={14} />
     <span className="board-summary">{model && !alone && <span className="wn-model-name">{model.name}</span>}<span>{alone ? model.name : flow.name}</span></span>
     <Icon name="chevronDown" size={14} /></>}>
-    {close => <><div role="radiogroup" aria-label="工作流">{groups.map(({ key, name, rows }) => <section key={key}><p className="vora-menu-label">{name}</p>{rows.map(row => { const off = issueOf(row)
+    {close => <><div className="board-sheet-scroll" role="radiogroup" aria-label="工作流">{groups.map(({ key, name, rows }) => <section key={key}><p className="vora-menu-label">{name}</p>{rows.map(row => { const off = issueOf(row)
       return <div key={row.id} className="wn-flow"><button type="button" role="radio" className="board-model" data-menu-row="" aria-checked={row.id === flow.id} aria-disabled={off ? true : undefined} data-disabled={off ? true : undefined} onClick={() => { if (!off) { close(); onPick(row) } }}>
         <Icon name={glyph(row.icon)} size={18} /><span><b><span>{row.name}</span></b><small>{off || row.about}</small></span>{row.id === flow.id && <Icon name="check" size={14} />}</button>
         {row.editable && <Small icon="edit" size={14} label="编辑" onClick={() => { close(); bring(row) }} />}</div> })}</section>)}</div>
@@ -124,7 +124,7 @@ export function Composer({ flows, flow, draft, setDraft, loras, pictures, focus,
   }
   const editor = lora && <Loras prompt={draft.prompt} addWords={flow.prompt && addWords} loras={loras} model={flow.model} act={act} most={lora.max} chosen={chosen} onChange={next => param(lora.key, next)} />
   const accepts = event => flow.inputs.length && !issue && event.dataTransfer.types.includes('Files')
-  return <div className="wn-box" data-over={over || undefined}
+  return <div className="wn-box vora-composer-surface" data-over={over || undefined}
     onDragOver={event => { if (accepts(event)) { event.preventDefault(); setOver(true) } }}
     onDragLeave={() => setOver(false)} onDropCapture={() => setOver(false)}
     onDrop={event => {

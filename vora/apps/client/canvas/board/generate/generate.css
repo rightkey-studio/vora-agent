@@ -1,5 +1,5 @@
 /* The panel under a picture node. It keeps its size while the canvas zooms. */
-.board-editor { display:flex; flex-direction:column; gap:10px; box-sizing:border-box; width:max-content; min-width:500px; max-width:min(860px,100vw - 32px); padding:12px; border-radius:var(--vora-radius-composer); background:var(--vora-raised); box-shadow:inset 0 0 0 1px var(--vora-edge-card),var(--vora-shadow); color:var(--vora-ink); font-size:var(--vora-text); cursor:default; animation:vora-fade .16s }
+.board-editor { display:flex; flex-direction:column; gap:10px; box-sizing:border-box; width:max-content; min-width:500px; max-width:min(860px,100vw - 32px); padding:12px; color:var(--vora-ink); font-size:var(--vora-text); cursor:default; animation:vora-fade .16s }
 /* Only the foot sizes the panel: the rest wraps in the width that gives. */
 .board-editor > :not(footer) { contain:inline-size }
 .board-editor button { font:inherit }
@@ -34,7 +34,7 @@
 /* Leaves the tag its line under a mark that is no picture. */
 .board-reference[data-tagged] > svg { translate:0 -7px }
 .board-editor-size { align-self:flex-start; margin-left:auto }
-:is(.board-look,.board-issue) { position:absolute; left:0; z-index:5; box-sizing:border-box; visibility:hidden; opacity:0; border-radius:var(--vora-radius-card); background:var(--vora-raised); box-shadow:inset 0 0 0 1px var(--vora-edge-card),var(--vora-shadow); color:var(--vora-ink); cursor:default; transition:opacity .15s,visibility .15s }
+:is(.board-look,.board-issue) { position:absolute; left:0; z-index:5; box-sizing:border-box; visibility:hidden; opacity:0; cursor:default; transition:opacity .15s,visibility .15s }
 .board-look { bottom:calc(100% + 8px); display:grid; place-items:center; width:280px; height:240px; padding:8px }
 .board-look[data-kind=text] { place-content:start stretch; gap:6px; height:auto; max-height:240px; padding:12px 44px 12px 12px; overflow:hidden }
 .board-look[data-kind=audio] { height:auto; padding:12px 44px 12px 12px }
@@ -89,7 +89,15 @@
 .board-send-word { padding-right:2px; color:var(--vora-muted); font-size:var(--vora-caption); white-space:nowrap }
 
 /* Cards the chips open */
-.board-sheet { --most:640px; position:absolute; max-height:min(var(--most),var(--room,640px)); left:0; z-index:10; box-sizing:border-box; overflow-y:auto; scrollbar-width:none; border-radius:var(--vora-radius-card); background:var(--vora-raised); box-shadow:inset 0 0 0 1px var(--vora-edge-card),var(--vora-shadow); color:var(--vora-ink); text-align:left; animation:vora-fade .12s }
+.board-sheet, .board-look, .board-issue {
+  border-radius:var(--vora-radius-card);
+  background:var(--vora-glass-panel);
+  -webkit-backdrop-filter:var(--vora-glass-panel-filter);
+  backdrop-filter:var(--vora-glass-panel-filter);
+  box-shadow:var(--vora-glass-shadow);
+  color:var(--vora-ink);
+}
+.board-sheet { --most:640px; position:absolute; max-height:min(var(--most),var(--room,640px)); left:0; z-index:10; box-sizing:border-box; overflow-y:auto; scrollbar-width:none; text-align:left; animation:vora-fade .12s }
 .board-sheet[data-end] { right:0; left:auto }
 .board-sheet[data-side=top] { bottom:calc(100% + 8px) }
 .board-sheet[data-side=bottom] { top:calc(100% + 8px) }
@@ -114,7 +122,10 @@
 .board-ratios > button[aria-expanded=true] > svg { rotate:180deg }
 .board-models { --most:420px; width:380px; padding:4px }
 .board-reference-list { --most:320px; width:280px; padding:4px }
-.board-search { position:sticky; top:-4px; z-index:1; display:flex; align-items:center; gap:8px; height:36px; margin:-4px -4px 4px; padding:0 14px; border-bottom:1px solid var(--vora-edge-inner); background:var(--vora-raised); color:var(--vora-muted) }
+.board-models, .board-reference-list { display:flex; flex-direction:column; overflow:hidden }
+.board-models > .board-list { display:contents }
+.board-sheet-scroll { position:relative; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none }
+.board-search { flex:none; display:flex; align-items:center; gap:8px; height:36px; margin:-4px -4px 4px; padding:0 14px; border-bottom:1px solid var(--vora-edge-inner); color:var(--vora-muted) }
 .board-search > input { flex:1; min-width:0; padding:0; border:0; outline:0; background:none; color:var(--vora-ink); font:inherit }
 .board-search > input::placeholder { color:var(--vora-faint) }
 :is(.board-model,.board-row) { position:relative; display:flex; align-items:center; gap:10px; width:100%; padding:8px 10px; border:0; border-radius:var(--vora-radius-button); outline:0; background:none; color:var(--vora-ink); text-align:left }

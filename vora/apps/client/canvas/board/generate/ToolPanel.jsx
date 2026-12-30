@@ -81,7 +81,7 @@ export const ToolPanel = memo(function ToolPanel({ id, type }) {
     : tools && refusal && !quiet.has(refusal.reason) ? { ...noticeOf(refusal, { ...board, id }), quiet: refusal.reason === 'toolOff' } : null
   const size = source?.width > 0 && source.height > 0 ? source.width + '×' + source.height : ''
   const run = say(`tool.${type}.${result ? 'again' : 'run'}`)
-  return <section className="board-editor board-tool nodrag nopan" aria-label={say(type)} onDoubleClick={event => event.stopPropagation()}>
+  return <section className="board-editor vora-composer-surface board-tool nodrag nopan" aria-label={say(type)} onDoubleClick={event => event.stopPropagation()}>
     {notice && <Notice closeLabel={say('close')} {...notice} />}
     {shown.filter(parameter => isMain(type, parameter.name)).map(setting)}
     <div className="board-tool-row"><span>{say('resultSize')}</span><output>{size && quote?.width > 0 ? <>{size}<Icon name="arrowRight" size={12} />{quote.width}×{quote.height}</> : size || '--'}</output></div>

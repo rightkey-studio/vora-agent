@@ -14,7 +14,7 @@ window.vora -> main frame check -> supervisor -> child
                              terminal + session
 ```
 
-1. 子进程校验 [protocol.json](protocol.json)、目标平台、引擎提交及安装文件摘要。它使用独占 SQLite 事务持有数据目录。在同一目录中启动另一个 Host 会收到 `home-in-use`。
+1. 子进程校验 [protocol.json](protocol.json)、目标平台、引擎提交及安装文件摘要。读取桌面包内的服务定义与[逐文件校验](runtime-check.mjs)并行，校验通过后才导入引擎。Windows 上未指定 `UV_THREADPOOL_SIZE` 时，Host 让文件系统线程池匹配校验并发数，启动的外部程序保留用户原有环境。Host 使用独占 SQLite 事务持有数据目录。在同一目录中启动另一个 Host 会收到 `home-in-use`。
 2. [入口](child.mjs)检查预装插件状态。主进程收到匹配的启动标识和协议版本后发布就绪事件。每次重新启动产生新的实例标识。
 3. [业务服务](service.mjs)使用伙伴服务、DSH 控制器和经认证的回环请求。认证信息只存在于 Host 子进程。进程间错误只传递公开错误码。终端要求当前任务和工作区同时匹配。[文件授权](../../packages/runtime-adapter/README.md)归桌面窗口管理。
 4. [持久化模块](state.mjs)把草稿版本和发送请求摘要写入 `vora-client-v1.sqlite`。每次发送先登记会话与请求 ID。重复 ID 的内容须一致。结果未知时调用 `partners/status` 读取原消息或队列；仍在途中的发送先等它结束再回答，所以返回 `unknown` 就表示这条消息没有进入对话。恢复连接后重新读取快照。客户端禁止自动重发。

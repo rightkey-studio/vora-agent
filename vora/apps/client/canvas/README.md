@@ -40,6 +40,7 @@ Board.jsx（页面、画布名、询问） -> Flow.jsx（React Flow：拖动、�
 - 裁剪和切分：[cut.mjs](board/cut.mjs) 在页面里切图，再走上传；存储放不下时一块都不保存。来源记在节点的 `origin` 里，虚线由它画出，不是连线。正在裁剪时在 `.board-frame` 上标 `data-cutting`。
 - 余额由外层 `index.jsx` 从账号会话读（`session.refreshCredits`），不走画布的接口：界面令牌读余额会被拒绝。
 - 提示词编辑器 [generate/prompt.mjs](board/generate/prompt.mjs) 直接读写 `contenteditable`；引用是不可编辑的小块，对应一条连线，删掉连线后显示「已断开的引用」。
+- 生成节点和本地 AI 创作共用 [generate/Popup.jsx](board/generate/Popup.jsx) 的厚档玻璃弹层。弹层跟随输入面板，按实际定位容器上下的空间选边，搜索栏和导入按钮留在滚动列表外。
 - 生成记录 [generate/Records.jsx](board/generate/Records.jsx) 画在画布里、随画布缩放，和输入面板不同时出现。
 - 本机文件：[uploads.mjs](board/uploads.mjs) 先放节点再上传，同时传 3 个。上传中的节点只在这台电脑上（`data.upload`），不会存出去，传完换成 `data.asset` 才保存。最后一步没有回应时，重试只再问一次，不重传。
 - 离开画布时，还在上传或生成的那张留在 [Board.jsx](board/Board.jsx) 的 `left` 里继续，回来接着显示；全部结束后才真正关闭。退出应用不等上传，由主进程先问用户。

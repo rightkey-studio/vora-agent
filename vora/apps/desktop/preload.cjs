@@ -2,6 +2,11 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron')
 
 if (process.isMainFrame) {
+  if (location.href === 'vora-ui://app/startup.html') {
+    ipcRenderer.once('vora:verified', () => {
+      document.documentElement?.setAttribute('data-verified', '')
+    })
+  }
   if (process.platform === 'darwin') {
     window.addEventListener('DOMContentLoaded', () => {
       document.documentElement.setAttribute('data-mac-desktop', '')
@@ -16,6 +21,9 @@ if (process.isMainFrame) {
       new MutationObserver(syncTheme).observe(root, { attributes: true, attributeFilter: ['data-theme'] })
     }, { once: true })
   }
+}
+
+if (process.isMainFrame && location.href.split('#')[0] === 'vora-ui://app/index.html') {
   const listeners = new Set()
   function publish(value) {
     if (value.type === 'desktop.fullscreen') {

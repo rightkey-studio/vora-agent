@@ -1,0 +1,23 @@
+/* The rail and panel use the same window and title bar geometry as the client. */
+.startup-shell.app-shell { position:fixed; inset:0; background:var(--vora-shell); transition:none }
+.startup-shell .app-stage { padding-top:var(--vora-band) }
+.startup-shell .side-rail { padding-top:var(--vora-band); overflow:hidden }
+.startup-panel {
+  display:grid; place-items:center; background:var(--vora-stage);
+  border-radius:var(--vora-radius-card); box-shadow:0 0 0 1px var(--vora-edge-inner);
+}
+.startup-status { position:relative; display:grid; justify-items:center; gap:12px; color:var(--vora-muted); font-size:var(--vora-body) }
+.startup-status .vora-loader { animation:none }
+.startup-detail {
+  position:absolute; top:calc(100% + 6px); white-space:nowrap; font-size:var(--vora-caption);
+  animation:startup-detail-in 180ms ease-out 2s backwards;
+}
+@keyframes startup-detail-in { from { opacity:0 } }
+:root[data-verified] .startup-check, :root:not([data-verified]) .startup-engine { display:none }
+.startup-row { display:flex; align-items:center; gap:10px; height:36px; padding:0 10px }
+.startup-action { height:32px; background:var(--vora-raised); box-shadow:var(--vora-raised-shadow); border-radius:var(--vora-radius-sm); margin-bottom:6px }
+.startup-row > * { background:color-mix(in srgb,var(--vora-ink) 7%,transparent); border-radius:5px }
+.startup-row i { width:16px; height:16px }
+.startup-row span { height:8px; width:68px }
+.startup-user { margin-top:auto }
+.startup-user i { width:26px; height:26px; border-radius:50% }

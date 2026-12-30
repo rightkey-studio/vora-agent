@@ -6,6 +6,7 @@ import { copyFileSync, cpSync, mkdirSync, readFileSync, renameSync, writeFileSyn
 import { dirname, join, resolve } from 'node:path'
 import { verify } from './verify.mjs'
 import { copyAppSources } from './package.mjs'
+import { copyDesktopRuntime } from './runtime-files.mjs'
 import release from '../release.json' with { type: 'json' }
 
 const root = resolve(import.meta.dirname, '..')
@@ -45,9 +46,9 @@ mkdirSync(join(app, 'independent'), { recursive: true })
 copyFileSync(join(import.meta.dirname, 'brand.mjs'), join(app, 'independent/brand.mjs'))
 const contract = JSON.parse(readFileSync(join(root, 'apps/host/protocol.json')))
 assert.equal(identity.upstream.commit, contract.engine)
-write('apps/host/protocol.json', { ...contract, digest: identity.sha256 })
+const installed = await copyDesktopRuntime(source, join(resources, 'runtime'))
+write('apps/host/protocol.json', { ...contract, digest: installed.sha256 })
 copyFileSync(join(root, 'brand/icon-1024.png'), join(app, 'icon.png'))
-cpSync(source, join(resources, 'runtime'), { recursive: true })
 if (mac) {
   const headers = resolve(dirname(process.execPath), '../include/node')
   execFileSync('clang', ['-fobjc-arc', '-bundle', '-undefined', 'dynamic_lookup', '-framework', 'AppKit',

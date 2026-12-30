@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import test from 'node:test'
-import { verifyRuntime } from '../apps/host/runtime-check.mjs'
+import { verifyRuntime, verifyRuntimeAsync } from '../apps/host/runtime-check.mjs'
 import { isMachO, signingPlan, signRuntime } from './sign-runtime.mjs'
 import { computeRuntimeDigest } from './verify-installer.mjs'
 
@@ -46,14 +46,14 @@ test('signingPlan signs files before bundles and nested bundles before their par
   const { root, runtime } = fixture()
   try {
     const plan = signingPlan(runtime)
-    assert.deepEqual(plan.files.map(file => file.split('/').pop()).sort(), ['Inner', 'addon.node', 'tool'])
-    assert.deepEqual(plan.bundles.map(bundle => bundle.split('/').pop()), ['Inner.framework', 'Kit.app'])
+    assert.deepEqual(plan.files.map(file => basename(file)).sort(), ['Inner', 'addon.node', 'tool'])
+    assert.deepEqual(plan.bundles.map(bundle => basename(bundle)), ['Inner.framework', 'Kit.app'])
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
 })
 
-test('signRuntime signs a copy and records a digest the Host accepts after signing', () => {
+test('signRuntime signs a copy and records a digest the Host accepts after signing', async () => {
   const { root, runtime } = fixture()
   try {
     const before = computeRuntimeDigest(runtime)
@@ -78,6 +78,7 @@ test('signRuntime signs a copy and records a digest the Host accepts after signi
     assert.notEqual(result.sha256, before)
     assert.equal(result.sha256, computeRuntimeDigest(result.runtimeDir))
     assert.doesNotThrow(() => verifyRuntime(result.runtimeDir, result.sha256))
+    await verifyRuntimeAsync(result.runtimeDir, result.sha256)
     assert.equal(JSON.parse(readFileSync(join(result.runtimeDir, 'runtime.json'), 'utf8')).codeSignature.identity, 'developer-id')
     assert.equal(computeRuntimeDigest(runtime), before, 'source runtime stays unchanged')
   } finally {

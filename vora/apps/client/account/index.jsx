@@ -1,6 +1,7 @@
 /** Share the Vora session across the gate, sidebar, settings and new conversation. */
 import React, { useEffect, useState } from 'react'
 import { modelAccount } from '../models/account.mjs'
+import { StartupShell } from '../StartupShell.jsx'
 import { AccountRow, Gate, Suggestions, hiddenPreference, createCall, createSessionStore, ensureStyles } from 'vora-account:entry'
 
 export const session = createSessionStore(createCall({
@@ -9,7 +10,7 @@ export const session = createSessionStore(createCall({
 
 export const modelSession = modelAccount({ request: (operation, payload) => window.vora.request(operation, payload) })
 
-export function Login({ lang }) {
+export function Login({ lang, collapsed }) {
   useEffect(() => {
     const release = ensureStyles()
     const refresh = () => { if (document.visibilityState === 'visible') void session.refresh() }
@@ -28,7 +29,8 @@ export function Login({ lang }) {
       document.removeEventListener('visibilitychange', refresh)
     }
   }, [])
-  return <Gate store={session} lang={lang} />
+  return <Gate store={session} lang={lang} minimumMs={0}
+    renderConnecting={() => <StartupShell lang={lang} collapsed={collapsed} />} />
 }
 
 export function AccountSettings({ close, lang }) {

@@ -240,17 +240,19 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
 @media (prefers-reduced-motion: reduce) { .vora-segmented-thumb { transition: none; } }
 
 /* Existing Assistant input and timeline geometry, with the shared Vora palette. */
-.pc-composer {
+.pc-composer, .vora-composer-surface {
   position: relative;
   isolation: isolate;
+  border-radius: var(--vora-radius-composer);
+}
+.pc-composer {
   display: flex;
   flex-direction: column;
   min-width: 0;
   border: 1px solid var(--vora-edge-float);
-  border-radius: var(--vora-radius-composer);
 }
 /* The glass sits on a layer of its own, so panels opened from the composer still blur what is behind them. */
-.pc-composer::before {
+.pc-composer::before, .vora-composer-surface::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -261,6 +263,7 @@ textarea.vora-input { min-height: 56px; resize: vertical; }
   backdrop-filter: var(--vora-glass-thin-filter);
   pointer-events: none;
 }
+.vora-composer-surface::after { box-shadow: inset 0 0 0 1px var(--vora-edge-float); }
 .pc-composer-field { --field-top: 14px; position: relative; display: flex; flex-direction: column; min-height: 0; padding: var(--field-top) 44px 4px 16px; transition: min-height var(--vora-panel-in); }
 .pc-composer[data-large="true"] .pc-composer-field { min-height: min(56vh, 560px); }
 .pc-composer[data-large="true"] .pc-input { flex: 1; max-height: none; }

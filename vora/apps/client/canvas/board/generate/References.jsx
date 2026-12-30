@@ -1,7 +1,7 @@
 /** What a node is given to read: the row of its references, and the list of what the canvas has to add. */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from '../../../../../packages/icons/index.jsx'
-import { Button, Tooltip } from '../../../../../packages/ui/index.jsx'
+import { Button, MenuHighlight, Tooltip } from '../../../../../packages/ui/index.jsx'
 import { still } from '../../../../../packages/ui/motion.mjs'
 import { Picture } from '../../Picture.jsx'
 import { useBoard } from '../context.jsx'
@@ -211,9 +211,10 @@ function ReferencePicker({ references, others, onPick, onUpload, close, label, n
   }
   const row = (item, number) => <button key={item.id} type="button" className="board-row" data-menu-row="" onClick={() => onPick(item)}>
     <span className="board-row-still"><Preview item={item} /></span><span>{item.label}</span>{number && <small>{item.tag ?? number}</small>}</button>
-  return <span ref={root} className="board-list-host" onKeyDown={key}><Sheet label={label} className="board-reference-list" rows>
+  return <span ref={root} className="board-list-host" onKeyDown={key}><Sheet label={label} className="board-reference-list">
     <label className="board-search"><Icon name="search" size={16} /><input ref={search} value={query} placeholder={say(references.length ? 'pickReference' : 'searchNodes')} aria-label={say('searchNodes')} onChange={event => setQuery(event.target.value)} /></label>
-    <div className="board-list">
+    <div className="board-sheet-scroll">
+      <MenuHighlight />
       {onUpload && !words && <button type="button" className="board-row" data-menu-row="" onClick={onUpload}><span className="board-row-still"><Icon name="upload" size={16} /></span><span>{say('upload')}</span></button>}
       {linked.length > 0 && <p className="vora-menu-label">{say('linkedReferences')}</p>}{linked.map(({ item, number }) => row(item, number))}
       {free.length > 0 && <p className="vora-menu-label">{say('onCanvas')}</p>}{free.map(item => row(item))}

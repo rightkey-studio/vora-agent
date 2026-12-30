@@ -2,6 +2,8 @@
 
 Windows 原生窗口底色和标题栏符号使用当前明暗模式的默认 shell 与 ink。页面加载后由主窗口通知主进程切换模式。自定义配色保留在客户端。
 
+旧数据迁移仍在 Electron 就绪前完成。主窗口的[启动页](../client/startup.html)与更新恢复、钥匙串检查和 Host 初始化并行。手动启动在启动页加载完成时显示窗口，系统登录启动保持隐藏。重复打开可唤起窗口，打开会话的链接等业务页面加载完再交付。只有业务页面的主框架能取得 `window.vora`，启动页只接收校验完成通知。
+
 Electron 从 `resources/app/apps/desktop/main.mjs` 启动。客户端目录为 `resources/app/apps/client`。主进程读取 `resources/app/icon.png` 和 `resources/runtime`。普通验证模式使用 `~/.vora-agent-independent`。测试模式要求 `VORA_DESKTOP_TEST` 指向空目录的绝对路径。复测可以使用同一个带有测试标记的目录。
 
 ```text
@@ -74,7 +76,7 @@ xterm.js 解析完上一批数据再请求下一批。积压达到 262144 个 UT
 1. 从仓库根目录运行 `node --test vora/apps/desktop/*.test.mjs`。
 2. macOS 在签名前编译测试专用模块。将下方的 `NODE_HEADERS` 指向 Node 的头文件目录，`APP` 指向已打包应用的 `Contents/Resources/app`。Windows 通过独立 Node 进程加载运行时自带的 Koffi。启动脚本须把 Node 可执行文件的绝对路径传入 `VORA_NODE_BINARY`。
 3. 使用 `VORA_NATIVE_CI=1 node vora/independent/desktop-test.mjs <安装目录>` 启动隔离验收。Windows 在启动前设置同名环境变量。
-4. 检查退出码和脚本输出。应用将已通过的检查与最后阶段写入测试目录中的 `desktop.json`。启动脚本读取报告后清理临时目录。应用自检超时为 90 秒，关闭流程最多额外等待 8 秒。
+4. 检查退出码和脚本输出。测试目录中的 `desktop.json` 记录通过的检查、最后阶段和 `startupMs`。各时间从进程启动起算，单位毫秒。`feedback` 是显示启动页，`verified` 是 Host 完成校验并加载服务定义，`hostReady` 是可接受请求，`client` 是业务页面加载完成。启动脚本读取报告后清理临时目录。应用自检超时为 90 秒，关闭流程最多额外等待 8 秒。
 
 ```sh
 clang -fobjc-arc -bundle -undefined dynamic_lookup -framework AppKit -I "$NODE_HEADERS" vora/apps/desktop/native-test.m -o "$APP/apps/desktop/native-test.node"
