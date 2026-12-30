@@ -80,7 +80,8 @@ and miniaudio (packages/speech/speech.cpp-LICENSE.txt):
   Licensed under the MIT License
 
 The model it uses is not part of this product; the user downloads it. The voice
-samples in apps/client/voice/samples were made with it:
+samples in apps/client/voice/samples and the recordings in
+apps/host/voice/recorded were made with it:
 
   Qwen3-TTS 0.6B CustomVoice, by the Qwen team of Alibaba Cloud
   https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice

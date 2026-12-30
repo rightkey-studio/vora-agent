@@ -201,7 +201,7 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/permission/set': [Chat & { mode: string }, Detail]
   'partners/folders': [Chat, { folders: Detail[] }]
   'partners/steer': [Chat & { clientId: string; text: string }, Detail],
-  'partners/suggestion': [Chat, { revision: number | null; text: string | null; more?: string[] }],
+  'partners/suggestion': [Chat, { revision: number | null; text: string | null }],
   /** With an engine instead of a chat: the skills a new partner on it would have. */
   'partners/skills': [Chat | { engine: Engine }, Detail],
   'partners/folders/files': [Chat, Detail],

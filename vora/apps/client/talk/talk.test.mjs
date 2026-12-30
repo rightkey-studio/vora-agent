@@ -66,7 +66,7 @@ async function page(t, { messages = [], running = false, send, clear, status = '
       case 'partners/model': return { catalog: { sources: [{ engine: 'dsh', id: 'p', models: [{ id: 'm', name: 'M' }] }] }, picks: { favorites: [], recent: [] }, route: { engine: 'dsh', provider: 'p', model },
         permissionModes: { current: 'ask', options: [{ id: 'ask', name: '请求批准' }, { id: 'full', name: '完全访问' }] } }
       case 'partners/model/describe': return {}
-      case 'partners/suggestion': return host.chat.first?.step === 'call' ? { revision: 2, text: '叫我 Castle' } : { revision: null, text: null }
+      case 'partners/suggestion': return host.chat.first?.step === 'call' ? { revision: 3, text: '叫我 Castle' } : { revision: null, text: null }
       default: throw Error(method)
     }
   } }
@@ -275,22 +275,24 @@ test('a wish to open a group, its answer and a plan stand in the talk after what
 
 const WAITING = { step: 'waiting' }
 const HELLO = { id: 'h', seq: 1, clientId: 'first-talk:hello', role: 'assistant', content: { text: '你好，我是 Vora。', quick: 1 }, createdAt: 1 }
-const WHO = { ...HELLO, id: 'w', seq: 2, clientId: 'first-talk:who', content: { text: '先认识一下，我该怎么称呼你？', quick: 1 } }
+const ALOUD = { ...HELLO, id: 'v', seq: 2, clientId: 'first-talk:voice', content: { text: '终于见面啦。', quick: 1, spoken: { speaker: 'serena', language: 'zh', recorded: 'hello' } }, voice: { phase: 'ready', seconds: 12.4, levels: Array(36).fill(.5), heard: false } }
+const WHO = { ...HELLO, id: 'w', seq: 3, clientId: 'first-talk:who', content: { text: '先认识一下，我该怎么称呼你？', quick: 1 } }
 const said = document => [...document.querySelectorAll('.gc-bubble')].filter(node => !node.querySelector('.gc-typing')).map(node => node.textContent)
 const asked = (host, name) => host.calls.filter(([method]) => method === name).map(([, payload]) => ({ ...payload }))
 
-test('a new user is spoken to first: one line after the other, then what to answer is suggested in the composer', async t => {
+test('a new user is spoken to first: a line, a voice message and a question, one after the other, then what to answer is suggested in the composer', async t => {
   const { document, host, change, field, mine } = await page(t, { first: WAITING, moves: true, send: () => new Promise(() => {}) })
   await until(() => asked(host, 'partners/first-talk/begin').length)
   assert.deepEqual(asked(host, 'partners/first-talk/begin'), [{ chatId: 'clara', lang: 'zh', want: '' }])
-  change({ messages: [HELLO, WHO], first: { step: 'call' } })
+  change({ messages: [HELLO, ALOUD, WHO], first: { step: 'call' } })
   await until(() => document.querySelector('.gc-typing'))
   assert.ok(!document.querySelector('.pc-composer-suggestion'))
-  await until(() => said(document).length === 1 && document.querySelector('.gc-typing'))
-  await until(() => said(document).length === 2)
+  await until(() => said(document).length === 1 && /正在讲话/u.test(document.querySelector('.gc-typing')?.textContent))
+  await until(() => document.querySelector('.pt-voice') && /正在输入/u.test(document.querySelector('.gc-typing')?.textContent))
+  await until(() => said(document).length === 3)
   const shown = () => document.querySelector('.pc-composer-suggestion > span')?.textContent
   await until(() => shown() === '叫我 Castle')
-  assert.deepEqual(said(document), [HELLO.content.text, WHO.content.text])
+  assert.deepEqual([said(document)[0], said(document)[2]], [HELLO.content.text, WHO.content.text])
   document.querySelector('.pc-composer-suggestion > kbd').click()
   await until(() => field().value === '叫我 Castle' && !shown())
   assert.equal(asked(host, 'partners/first-talk/begin').length, 1)

@@ -272,7 +272,7 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
   // What the user may say next, once the last round is answered and nothing is in the composer.
   const answered = chat?.messages.at(-1)?.seq
   const suggestible = Boolean(preferences.suggestions && visible && answered && empty && !quote && !edit && !live && !tasks.length && !asks.length && !first.writing && !planning && !locked && !paused && !engineOff)
-  const suggestion = suggestible && view.suggestion?.revision === answered ? view.suggestion.texts : null
+  const suggestion = suggestible && view.suggestion?.revision === answered ? view.suggestion.text : null
   useEffect(() => {
     if (suggestible) void commands.current.suggest().catch(() => { /* No suggestion then. */ })
   }, [suggestible, id, answered])

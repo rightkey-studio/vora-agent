@@ -16,10 +16,9 @@ const copy = {
 }
 // Lengths as the Host takes them.
 const MOST = { call: 40, style: 60, name: 40 }
-// The moments she writes before each of the two lines that are the product's own.
-const WRITING = [700, 950]
-const COMES = 2000
-const OPENING = ['first-talk:hello', 'first-talk:who']
+// What the product itself has her say, with the moment she takes before each: the second she says aloud.
+const OPENING = [['first-talk:hello', 700], ['first-talk:voice', 1600], ['first-talk:who', 1100]]
+const ALOUD = 1, COMES = 4000
 const WANT = 'vora.first.want', COMPANION = 'vora.first.companion'
 
 /**
@@ -47,8 +46,8 @@ function comeOut() {
  * @param {boolean | null} props.ready Whether a model can answer; null until that is known.
  * @param {string} props.waiting What she says until one can (setup/engines.mjs).
  * @param {(error: Error) => void} props.report
- * @returns {{ chat: object, writing: boolean, greeting: string[] | null }} The chat with the lines she has not come to left out;
- *   `greeting` is what she says while there is no model.
+ * @returns {{ chat: object, writing: 'typing' | 'speaking' | null, greeting: string[] | null }} The chat with the lines she has not come to left out;
+ *   `writing` is what she is at before the next, `greeting` what she says while there is no model.
  */
 export function useFirstTalk({ chat, here, ready, waiting, lang, report }) {
   const touring = useSyncExternalStore(tour.subscribe, tour.isAhead)
@@ -75,12 +74,12 @@ export function useFirstTalk({ chat, here, ready, waiting, lang, report }) {
   useEffect(() => {
     if (said === null) return
     if (cut) return setSaid(null)
-    const timer = setTimeout(() => setSaid(said + 1 < OPENING.length ? said + 1 : null), WRITING[said])
+    const timer = setTimeout(() => setSaid(said + 1 < OPENING.length ? said + 1 : null), OPENING[said][1])
     return () => clearTimeout(timer)
   }, [said, cut])
-  const writing = said !== null && !cut
+  const writing = said === null || cut ? null : said === ALOUD ? 'speaking' : 'typing'
   return {
-    chat: writing ? { ...chat, messages: chat.messages.filter(row => OPENING.indexOf(row.clientId) < said) } : chat,
+    chat: writing ? { ...chat, messages: chat.messages.filter(row => OPENING.findIndex(([line]) => line === row.clientId) < said) } : chat,
     writing, greeting,
   }
 }

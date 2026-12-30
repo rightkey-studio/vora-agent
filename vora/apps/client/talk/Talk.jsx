@@ -177,7 +177,7 @@ function Said({ row, latest, last, name, parts, act, lang }) {
  * @param {{ view: object, dock: object, sent: object }} props.refs What scrolls, what lies over its end, and the key of the message just sent.
  * @param {object} props.on What the page does: everything in ACTIONS.
  * @param {{ key: string, node: object }[]} props.cards What else waits for the user, after everything said.
- * @param {boolean} props.writing Whether the partner writes of its own accord (first.jsx).
+ * @param {'typing' | 'speaking' | null} props.writing What the partner is at of its own accord (first.jsx).
  * @param {string[] | null} props.greeting What it says in an empty chat while nothing can be answered.
  */
 export function Talk({ canvas, chat: given, chatId, partners, store, sending, live: busy, visible, ready, loadingOlder, refs, on, cards, writing, greeting, own, t, lang }) {
@@ -206,7 +206,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
   const over = useStood(replies && !goesOn && newest?.side === 'partner' ? newest.key : null, DONE_MS)
   // Older parts of the chat are being summed up while the user waits: that is not writing.
   const recalls = Boolean(chat.compacting)
-  const typing = writing || replies && read && over
+  const typing = Boolean(writing) || replies && read && over
   // What it does while it talks goes on in the same bubble whenever it says nothing itself, from the moment it waits for its turn.
   const tasks = given.work ?? [], task = tasks.find(row => row.startedAt) ?? tasks[0]
   const works = Boolean(task) && !task.waiting && !interactions.length
@@ -217,7 +217,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
   const step = useSteady(recalls || coming ? null : typing ? use : works ? toolAtWork(doing, lang) : null)
   const [keys] = useState(talkKeys)
   // One bubble says what it is at, whichever of its models is at it.
-  const state = recalls ? 'recalling' : coming ? 'speaking' : typing ? did && !writes ? 'thinking' : 'typing' : works ? 'thinking' : null
+  const state = recalls ? 'recalling' : coming || writing === 'speaking' ? 'speaking' : typing ? did && !writes ? 'thinking' : 'typing' : works ? 'thinking' : null
   const rows = useMemo(() => keys.name(said, state && { words: copy[lang][state], use: ['typing', 'thinking'].includes(state) ? step : null, recalls,
     work: task ? doing : coming?.work ?? work, task, next: tasks.filter(row => row !== task) }), [said, state, recalls, step, doing, work, coming, given.work, lang])
   useLayoutEffect(() => { keys.placed(rows) }, [rows])

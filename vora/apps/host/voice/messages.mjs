@@ -1,6 +1,7 @@
 /**
  * The sound of the partners' voice messages. A message holds its words and who says them (packages/partners/core/engine/voice-message.js);
- * the sound is made from them on this computer, one at a time, and kept beside the partner's other files as long as the chat is.
+ * the sound is made from them on this computer, one at a time, and kept beside the partner's other files as long as the chat is. What
+ * the product itself has a partner say was recorded before and comes with the app, so it is heard without the model.
  */
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -23,6 +24,8 @@ const VOICES = {
 /** How many steps the loudness of a message is told in. */
 export const LEVELS = 36
 const DIRECTORY = 'voice'
+/** What was recorded, one file for each language, as `wave` writes them. */
+const RECORDED = join(import.meta.dirname, 'recorded'), HEAD = 44
 
 /** Whether `createVoiceMessages` answers an operation. */
 export const isVoiceMessage = operation => /^voice\/(?:speech|message)(?:\/|$)/u.test(operation)
@@ -73,7 +76,7 @@ export function createVoiceMessages({ home, emit, line, port, program = speakerP
   } })
   if (program) speaker ??= createSpeaker({ program, model: join(model.directory, source.files[0].name) })
   // By message: those shown while the model is missing, those being made, and those that could not be, until the Host starts again.
-  const waiting = new Map(), making = new Map(), failed = new Set()
+  const waiting = new Map(), making = new Map(), failed = new Set(), placing = new Map()
   let last = Promise.resolve(), closed = false, removing = false
   const ready = () => model.ready() && !removing
   // Until the model is there, and again when it is gone.
@@ -96,6 +99,20 @@ export function createVoiceMessages({ home, emit, line, port, program = speakerP
   async function write(path, data) {
     await writeFile(path + '.part', data, { mode: 0o600 })
     renameWithRetry(path + '.part', path)
+  }
+  async function keep(chatId, id, sound, samples) {
+    const known = { seconds: samples.length / SPEAKER_RATE, levels: levelsOf(samples), heard: false }
+    await mkdir(join(port.folder(chatId), DIRECTORY), { mode: 0o700 }).catch(error => { if (error.code !== 'EEXIST') throw error })
+    await write(fileOf(chatId, id, 'wav'), sound)
+    await write(fileOf(chatId, id, 'json'), JSON.stringify(known))
+    return known
+  }
+  // Several windows may ask for the same one at once.
+  function place(chatId, id, { recorded, language }) {
+    if (!placing.has(id)) placing.set(id, readFile(join(RECORDED, `${recorded}-${language}.wav`))
+      .then(sound => keep(chatId, id, sound, new Int16Array(new Uint8Array(sound.subarray(HEAD)).buffer)))
+      .finally(() => placing.delete(id)))
+    return placing.get(id)
   }
   const spokenOf = (chatId, id) => {
     const row = port.message(chatId, id)
@@ -128,10 +145,7 @@ export function createVoiceMessages({ home, emit, line, port, program = speakerP
         const samples = await speaker.speak({ text, ...spoken })
         // The chat may have been cleared, or its partner deleted, while it was made.
         if (!wanted() || !port.message(chatId, id)) return
-        const known = { seconds: samples.length / SPEAKER_RATE, levels: levelsOf(samples), heard: false }
-        await mkdir(join(port.folder(chatId), DIRECTORY), { mode: 0o700 }).catch(error => { if (error.code !== 'EEXIST') throw error })
-        await write(fileOf(chatId, id, 'wav'), wave(samples))
-        await write(fileOf(chatId, id, 'json'), JSON.stringify(known))
+        const known = await keep(chatId, id, wave(samples), samples)
         if (!wanted()) return void await erase(chatId, id)
         making.delete(id)
         tell(chatId, id, { phase: 'ready', ...known })
@@ -157,6 +171,10 @@ export function createVoiceMessages({ home, emit, line, port, program = speakerP
     const known = await saved(chatId, id)
     if (known) return { phase: 'ready', ...known }
     // Without its sound the message is read.
+    if (spoken.recorded) return place(chatId, id, spoken).then(placed => ({ phase: 'ready', ...placed }), error => {
+      console.error('voice: a recording was not there:', error.message)
+      return { phase: 'failed' }
+    })
     if (failed.has(id) || !program || !SPEAKERS.includes(spoken.speaker)) return { phase: 'failed' }
     if (!ready()) {
       waiting.set(id, { chatId })
@@ -183,7 +201,7 @@ export function createVoiceMessages({ home, emit, line, port, program = speakerP
     model: () => model.view(),
     shown,
     coming: chatId => [...making].flatMap(([id, job]) => job.chatId === chatId && !job.offered ? [id] : []),
-    saw(chatId, { id, content }) { if (content.spoken && ready()) make(chatId, id) },
+    saw(chatId, { id, content }) { if (content.spoken && !content.spoken.recorded && ready()) make(chatId, id) },
     async forget(chatId) {
       for (const jobs of [waiting, making]) for (const [id, job] of jobs) if (job.chatId === chatId) jobs.delete(id)
       await rm(join(port.folder(chatId), DIRECTORY), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })

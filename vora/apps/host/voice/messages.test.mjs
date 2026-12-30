@@ -8,6 +8,7 @@ import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createVoiceMessages, LEVELS, levelsOf, wave } from './messages.mjs'
 import { makeSmall } from './small.mjs'
+import { WORDS } from '../../../packages/partners/core/first-talk/words.js'
 
 const SOUND = Int16Array.from({ length: 24_000 }, (_, index) => index < 12_000 ? 1000 : -2000)
 
@@ -48,6 +49,30 @@ test('a message is made as it comes and kept: its sound, how long and how loud i
   assert.deepEqual([mediaType, Buffer.from(audio)], ['audio/wav', wave(SOUND)])
   await messages.request('voice/message/heard', { chatId: 'p', id: 'a' })
   assert.equal((await view('a')).heard, true)
+})
+
+test('what was recorded comes with the app: it is heard without the model or the program', async t => {
+  for (const [language, seconds] of [['zh', 12.4], ['en', 13.9]]) {
+    const { messages, rows, add, asked, home, view } = setUp(t, { ready: false, program: null })
+    add('p', 'a').content = { text: WORDS[language].voice, spoken: { speaker: 'serena', language, recorded: 'hello' } }
+    messages.saw('p', rows.get('pa'))
+    const [known, same] = await Promise.all([view('a'), view('a')])
+    assert.deepEqual(same, known)
+    assert.deepEqual([known.phase, Math.round(known.seconds * 10) / 10, known.levels.length, known.heard], ['ready', seconds, LEVELS, false])
+    const { audio } = await messages.request('voice/message/audio', { chatId: 'p', id: 'a' }), sound = Buffer.from(audio)
+    assert.deepEqual(sound, wave(new Int16Array(new Uint8Array(sound.subarray(44)).buffer)), 'a plain file of the rate the others have')
+    await messages.request('voice/message/heard', { chatId: 'p', id: 'a' })
+    assert.equal((await view('a')).heard, true)
+    assert.deepEqual(asked, [])
+    assert.ok(existsSync(join(home, 'p', 'voice', 'a.wav')))
+  }
+})
+
+test('a recording that is not there is read', async t => {
+  t.mock.method(console, 'error', () => {})
+  const { add, view } = setUp(t)
+  add('p', 'a').content.spoken.recorded = 'nothing'
+  assert.deepEqual(await view('a'), { phase: 'failed' })
 })
 
 test('a phone gets a smaller sound, and the whole one where none can be made', async t => {

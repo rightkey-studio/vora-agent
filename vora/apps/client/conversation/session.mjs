@@ -175,8 +175,8 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     if (!revision || asked === key) return
     asked = key
     const turn = generation
-    const { text, more = [], revision: answered } = await request('partners/suggestion', { chatId })
-    if (current(turn) && text && answered === revision) update({ suggestion: { texts: [text, ...more], revision } })
+    const { text, revision: answered } = await request('partners/suggestion', { chatId })
+    if (current(turn) && text && answered === revision) update({ suggestion: { text, revision } })
   }
   function scheduleRefresh() {
     if (queuedRefresh) return

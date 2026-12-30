@@ -215,33 +215,6 @@ test('the model is offered where it is missing, fetched only when asked for, and
   assert.equal(asked.some(op => op.startsWith('voice/dictation')), false, 'it does not start listening by itself')
 })
 
-test('several suggestions are written one after the other, and Tab takes the one that stands there', { timeout: 20_000 }, async t => {
-  const window = await page(t, `
-    import { Composer } from '../../../packages/ui/index.jsx'
-    window.taken = []
-    function App() {
-      const [lines, setLines] = React.useState(['演戏', '拉群'])
-      Object.assign(window, { setLines })
-      return <Composer value="" onChange={() => {}} onSend={() => {}} sendLabel="发送" placeholder="发消息" suggestion={lines} onTakeSuggestion={words => window.taken.push(words)} />
-    }
-    createRoot(document.getElementById('root')).render(<TooltipProvider><App /></TooltipProvider>)
-  `)
-  const { document } = window, field = document.querySelector('textarea')
-  const shown = () => document.querySelector('.pc-composer-suggestion > span')?.textContent
-  const until = async check => { for (let left = 500; !check(); left--) { assert.ok(left, `it stands at ${shown()}`); await delay(10) } }
-  const tab = () => field.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
-  await until(() => shown() === '演')
-  tab()
-  await until(() => shown() === '拉')
-  assert.equal(field.getAttribute('aria-description'), '拉群 (Tab)')
-  tab()
-  assert.deepEqual([...window.taken], ['演戏', '拉群'], 'whole, however much of it is written')
-  window.setLines(['只有一条'])
-  await until(() => shown() === '只有一条')
-  window.setLines([])
-  await until(() => shown() === undefined && field.placeholder === '发消息')
-})
-
 test('models that could not be read are told of in words, and not at all when the app called it off by quitting', { timeout: 20_000 }, async t => {
   const told = async error => (await page(t, `
     import { ModelControls } from '../../../packages/partners/ui/composer-tools.js'

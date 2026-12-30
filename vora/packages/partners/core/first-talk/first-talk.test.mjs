@@ -1,7 +1,7 @@
 // The first talk of an installation: who begins it and when, what is asked, where the answers are kept, and when it stops.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { scriptedEngine } from '../../../../scripts/partner-scripted-engine.mjs'
 import { ensureDefaultPartner } from '../../runtime.mjs'
@@ -15,6 +15,7 @@ import { settled, temporary } from '../groups/test-kit.mjs'
 import { PartnerRegistry } from '../partners/registry.js'
 import { FirstTalk } from './first-talk.js'
 import { styleOf, withStyle } from './style.js'
+import { WORDS } from './words.js'
 
 const route = { engine: 'hx-scripted', provider: 'hx-source', model: 'hx-model-b' }
 
@@ -45,91 +46,126 @@ function open(t, { root = temporary(t) } = {}) {
     async done(text = '好') { handle().emit({ type: 'message', clientId: `a${++count}`, role: 'assistant', content: { text } }); handle().finish(); await settled() },
   }
 }
-const suggested = async ({ rpc, vora }) => { const { text, more = [] } = await rpc('partners/suggestion', { chatId: vora }); return text === null ? [] : [text, ...more] }
-const OFFERS = ['帮我组一支团队', '拉个群聊一件事', '陪我演一场戏', '每天早上给我讲一件事']
+const suggested = async ({ rpc, vora }) => (await rpc('partners/suggestion', { chatId: vora })).text
 
-test('she speaks first, asks three things, keeps the answers and then shows what she can do', async t => {
+test('she speaks first, asks two things, keeps the answers and then says what she can do', async t => {
   const room = open(t), { registry, vora } = room
+  room.conductor.attachSpeaker({ model: () => ({ phase: 'missing', loaded: 0, total: 1 }) })
   assert.equal((await room.chat()).first.step, 'waiting')
+  assert.equal(await suggested(room), null)
   await room.begin({ want: '做图、做视频' })
   await room.begin()
   let chat = await room.chat()
-  assert.deepEqual(chat.messages.map(row => [row.role, row.content.text]), [['assistant', '你好，我是 Vora。'], ['assistant', '先认识一下，我该怎么称呼你？']])
-  assert.deepEqual(await suggested(room), ['叫我 Castle'])
+  assert.deepEqual(chat.messages.map(row => [row.role, row.clientId, row.content.text]), [
+    ['assistant', 'first-talk:hello', WORDS.zh.hello], ['assistant', 'first-talk:voice', WORDS.zh.voice], ['assistant', 'first-talk:who', WORDS.zh.who]])
+  assert.deepEqual(chat.messages.map(row => row.content.spoken ?? null), [null, { speaker: 'serena', language: 'zh', recorded: 'hello' }, null])
+  assert.equal(await suggested(room), '叫我 Castle')
 
   // The model hears what the product said in its place, and which question stands.
   assert.deepEqual(room.engine.handles.map(row => [row.spec.chatOnly, row.sent.length]), [[true, 0]], 'the quick model is ready before the user answers')
   const heard = await room.say('叫我老康吧')
   assert.equal(room.quick(), true)
-  assert.match(room.handle().primed.join(''), /先认识一下，我该怎么称呼你？/u)
+  assert.match(room.handle().primed.join(''), /终于见面啦[\s\S]*先认识一下，我该怎么称呼你？/u)
   assert.match(heard, /first_talk_answer[\s\S]*叫我老康吧$/u)
   await assert.rejects(async () => room.use('first_talk_answer', { answer: '康总' }), { code: 'user-only' })
+  await assert.rejects(async () => room.use('first_talk_show', { what: 'team' }), { code: 'nothing-offered' })
   await room.use('first_talk_answer', { answer: '老康' })
   assert.equal(registry.user.read().name, '老康')
   await room.done()
-  room.guess('1. 直接说重点\n2. 温柔耐心一点\n\n- 温柔耐心一点\n「多开玩笑」\n第四条')
-  assert.deepEqual(await suggested(room), ['直接说重点', '温柔耐心一点', '多开玩笑'], 'what she asks is answered in several ways')
-  assert.match(room.guessed.prompt, /Return 3 clearly different/u)
-
-  assert.doesNotMatch(await room.say('温柔耐心'), /先认识一下/u)
-  assert.match((await room.use('first_talk_answer', { answer: '温柔耐心' })).next, /从这一句起/u)
-  await room.done()
-  assert.equal(styleOf(registry.home(vora).readSoul()), '温柔耐心')
+  room.guess('温柔耐心一点')
+  assert.equal(await suggested(room), '温柔耐心一点', 'one, as a model guesses it from her words')
 
   await room.say('帮我想几个')
   assert.match((await room.use('first_talk_answer', { answer: '', undecided: true })).next, /三个/u)
-  await room.done('阿沃、薇拉、小满，喜欢哪个？')
-  assert.equal((await room.chat()).first.step, 'name')
-  await room.say('小满')
-  await room.use('first_talk_answer', { answer: '小满' })
+  await room.done('直接、温柔，还是爱开玩笑？')
+  assert.equal((await room.chat()).first.step, 'style')
+  assert.doesNotMatch(await room.say('温柔耐心'), /先认识一下/u)
+  const { next } = await room.use('first_talk_answer', { answer: '温柔耐心' })
+  assert.match(next, /从这一句起[\s\S]*组一支团队[\s\S]*演一场戏[\s\S]*每天早上[\s\S]*发语音（要先下载一次/u)
+  assert.doesNotMatch(next, /拉进一个群/u, 'no group without anybody to be in it')
   await room.done('都记下了')
+  assert.equal(styleOf(registry.home(vora).readSoul()), '温柔耐心')
   chat = await room.chat()
-  assert.equal(chat.partner.name, '小满')
-  assert.match(registry.home(vora).readSoul(), /^你叫 小满，女性，是用户的/u)
   assert.deepEqual(chat.messages.slice(-2).map(row => row.content.text ?? row.content.kind), ['都记下了', 'first-talk-noted'])
-  assert.deepEqual(chat.noted, { call: '老康', style: '温柔耐心', name: '小满' })
-  assert.deepEqual(await suggested(room), OFFERS.filter(text => text !== OFFERS[1]), 'no group without anybody to be in it')
+  assert.deepEqual(chat.noted, { call: '老康', style: '温柔耐心', name: 'Vora' })
+  assert.equal(chat.first.step, 'offers')
+  room.guess('先组一支团队')
+  assert.equal(await suggested(room), '先组一支团队', 'the card after her words does not take it away')
   await assert.rejects(async () => room.use('first_talk_answer', { answer: 'x' }), { code: 'nothing-asked' })
+})
 
-  assert.match(await room.say('帮我组一支团队'), /做图、做视频[\s\S]*partner_create/u)
-  await room.done()
-  registry.create({ name: '林舟' })
-  const allowed = { content: { text: '', answered: { ability: 'partners', made: { kind: 'partner', id: 'x' } } } }
-  assert.match(room.firstTalk.lead(vora, allowed), /第二位也请来/u, 'with the first there, the user is asked about the second')
-  await room.done('要把第二位也请来吗？')
-  room.guess('好，把第二位也请来')
-  assert.deepEqual(await suggested(room), ['好，把第二位也请来'])
-  assert.match(await room.say('好，把第二位也请来'), /partner_create[\s\S]*第二位也请来$/u)
-  await room.done()
-  assert.equal(room.firstTalk.lead(vora, { content: { text: '', answered: { ability: 'partners', made: null } } }), '', 'not after a no')
-  registry.create({ name: '周远' })
-  assert.deepEqual(await suggested(room), OFFERS.slice(1), 'the team is complete')
+/** Both questions passed over. */
+async function met(t) {
+  const room = open(t)
+  await room.begin({ want: '做图、做视频' })
+  for (const words of ['先跳过', '先跳过']) { await room.say(words); await room.use('first_talk_answer', { answer: '' }); await room.done() }
+  return room
+}
 
-  // A scene goes on in the user's own words until they stop it.
-  await room.say('陪我演一场戏')
-  await room.done()
-  room.guess('深夜小酒馆\n被困空间站')
-  assert.deepEqual(await suggested(room), ['深夜小酒馆', '被困空间站'])
-  assert.equal(room.quick(), false, 'what she shows takes the tools of the primary model')
-  for (const words of ['深夜小酒馆', '来杯热的', '外面还在下雨']) { assert.match(await room.say(words), new RegExp(`接着演[\\s\\S]*${words}$`, 'u')); assert.equal(room.quick(), true); await room.done() }
-  assert.match(await room.say('停。'), /出戏/u)
-  await room.done()
-  assert.deepEqual(await suggested(room), [OFFERS[1], OFFERS[3]])
+test('skipping keeps everything as it is', async t => {
+  const room = await met(t), { registry, vora } = room
+  const { noted, first } = await room.chat()
+  assert.deepEqual([noted, first.step, registry.user.read().name], [{ call: 'Castle', style: '', name: 'Vora' }, 'offers', ''])
+  assert.doesNotMatch(registry.home(vora).readSoul(), /跟用户说话的方式/u)
+})
 
-  // Something of the user's own ends it for good.
+test('asked what she can do, the quick model has it at hand; four turns without trying anything end the talk', async t => {
+  const room = await met(t)
+  for (let count = 0; count < 3; count++) {
+    const heard = await room.say('你都能干啥？')
+    assert.match(heard, /做图、做视频[\s\S]*组一支团队[\s\S]*你都能干啥？$/u)
+    assert.doesNotMatch(heard, /语音/u, 'a computer that cannot speak promises nothing')
+    assert.equal(room.quick(), true)
+    await room.done()
+  }
+  assert.match((await room.use('first_talk_show', { what: 'group' })).next, /先有伙伴/u)
+  assert.equal((await room.chat()).first.step, 'offers')
   await room.say('帮我整理桌面')
   await room.done()
   assert.equal((await room.chat()).first, null)
-  assert.ok(!room.handle().spec.tools().some(tool => tool.name === 'first_talk_answer'))
+  assert.ok(!room.handle().spec.tools().some(tool => tool.name.startsWith('first_talk_')))
 })
 
-test('skipping keeps everything as it is', async t => {
-  const room = open(t), { registry, vora } = room, soul = registry.home(vora).readSoul()
+test('a team is begun as work by the primary model, which asks about the second when the first is there', async t => {
+  const room = await met(t), { registry, vora } = room
+  await room.say('帮我组一支团队')
+  assert.equal(room.quick(), true)
+  assert.match((await room.use('first_talk_show', { what: 'team' })).next, /已经开始办了/u)
+  await room.done('好，我来张罗')
+  const work = room.engine.handles.findLast(row => row.running && !row.spec.chatOnly)
+  assert.match(work.sent.at(-1).text, /做图、做视频[\s\S]*partner_create[\s\S]*帮我组一支团队$/u)
+  registry.create({ name: '林舟' })
+  const allowed = made => ({ content: { text: '', answered: { ability: 'partners', made } } })
+  assert.match(room.firstTalk.lead(vora, allowed({ kind: 'partner', id: 'x' })), /第二位也请来/u)
+  assert.equal(room.firstTalk.light(vora), false, 'the answer takes the tools of the primary model')
+  work.finish()
+  await settled()
+  assert.match(await room.say('好，把第二位也请来'), /partner_create[\s\S]*第二位也请来$/u)
+  assert.equal(room.quick(), false)
+  await room.done()
+  assert.equal(room.firstTalk.lead(vora, allowed(null)), '', 'not after a no')
+  assert.equal(room.firstTalk.light(vora), true)
+  const heard = await room.say('还能做什么')
+  assert.match(heard, /拉进一个群/u)
+  assert.doesNotMatch(heard, /组一支团队/u, 'what was tried is not offered again')
+})
+
+test('a scene is played by the quick model until the user stops it', async t => {
+  const room = await met(t)
+  await room.say('陪我演一场戏')
+  assert.match((await room.use('first_talk_show', { what: 'play' })).next, /三个很不一样的场景/u)
+  await room.done()
+  for (const words of ['深夜小酒馆', '来杯热的', '外面还在下雨']) { assert.match(await room.say(words), new RegExp(`接着演[\\s\\S]*${words}$`, 'u')); assert.equal(room.quick(), true); await room.done() }
+  assert.match(await room.say('停。'), /出戏[\s\S]*组一支团队/u)
+  await room.done()
+  assert.match(await room.say('那每天早上给我讲点新鲜事'), /first_talk_show/u)
+})
+
+test('a talk left at the question that is not asked any more goes on after it', async t => {
+  const room = open(t)
   await room.begin()
-  for (const words of ['先跳过', '先跳过', '就叫 Vora']) { await room.say(words); await room.use('first_talk_answer', { answer: '' }); await room.done() }
-  const { noted, first } = await room.chat()
-  assert.deepEqual([noted, first.step, registry.user.read().name], [{ call: 'Castle', style: '', name: 'Vora' }, 'offers', ''])
-  assert.equal(registry.home(vora).readSoul(), soul)
+  writeFileSync(join(room.root, 'first-talk.json'), JSON.stringify({ step: 'name', lang: 'zh', used: [] }))
+  assert.equal((await room.chat()).first.step, 'offers')
 })
 
 test('whoever speaks first is not asked, and somebody with other things to do is left alone', async t => {
@@ -142,7 +178,7 @@ test('whoever speaks first is not asked, and somebody with other things to do is
   await room.begin()
   await room.say('先帮我查天气')
   await room.done()
-  assert.deepEqual([(await room.chat()).first, await suggested(room)], [{ step: 'call' }, []], 'nothing is suggested, the question may still be answered')
+  assert.deepEqual([(await room.chat()).first, await suggested(room)], [{ step: 'call' }, null], 'nothing is suggested, the question may still be answered')
   await room.say('再查明天的')
   await room.done()
   assert.equal((await room.chat()).first, null)
@@ -176,7 +212,7 @@ test('it goes on after a restart, and an older or a cleared installation never b
   await again.begin()
   const chat = await again.chat()
   assert.equal(chat.first.step, 'style')
-  assert.equal(chat.messages.filter(row => row.role === 'assistant').length, 3)
+  assert.equal(chat.messages.filter(row => row.role === 'assistant').length, 4)
   await again.rpc('partners/clear', { chatId: again.vora })
   assert.equal((await again.chat()).first, null)
 

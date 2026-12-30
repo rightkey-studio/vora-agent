@@ -249,7 +249,6 @@ export class QuickLane {
       if (turn.handed) return
       if (end.outcome !== 'completed') throw new PartnerError('quick-failed', end.error?.message || `这一轮没有完成（${end.outcome}）`)
       if (!turn.said) throw new PartnerError('quick-silent', '快速模型没有给出回复')
-      this.conductor.quickAnswered(this.partnerId)
     } catch (error) {
       // What was begun goes on; only the words about it are missing.
       if (!turn.handed) {
@@ -263,6 +262,8 @@ export class QuickLane {
       this.turn = null
       slot?.release()
       conductor.firstTalk?.ended({ chatId: partnerId, sessionId: conductor.sessionIdOf(partnerId) }, { outcome }, { quick: true })
+      // What the first talk adds belongs to the turn.
+      if (outcome === 'completed' && !turn.handed) conductor.quickAnswered(partnerId)
     }
   }
 
@@ -391,7 +392,7 @@ export class QuickLane {
       tool('start_work', '开始做用户这条消息里要做的事。用户的原话和附件会原样带过去，不用复述。同时只做一件，其余排队。做完后结果会自动发给用户。', {}, [], once(batch => conductor.startWork(partnerId, batch))),
       tool('add_to_work', '把用户这条消息补充给正在做的那件事，做事时会马上看到。用户的原话和附件会原样带过去。', {}, [], once(batch => conductor.addToWork(partnerId, batch))),
       tool('stop_work', '停下正在做的事，或取消一件排着的事。只在用户要求停下或取消时用。', { task: { type: 'integer', description: '停哪一件：0 是正在做的（默认），1 起是「排着的事」里的序号' } }, [], ({ task = 0 }) => conductor.stopWorkAt(partnerId, task)),
-      ...(conductor.firstTalk?.tools({ chatId: partnerId }) ?? []),
+      ...(conductor.firstTalk?.tools({ chatId: partnerId }, once(batch => conductor.startWork(partnerId, batch))) ?? []),
       ...(conductor.speaks ? [voiceTool(() => conductor.speakerOf(partnerId), () => conductor.voiceModel(), content => this.speak(content))] : []),
       ...own,
     ]

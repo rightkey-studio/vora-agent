@@ -3,7 +3,6 @@ import React, { createContext, forwardRef, useCallback, useContext, useEffect, u
 import { ContextMenu as Context, Dialog as Modal, DropdownMenu as Dropdown, ScrollArea as Scroll, Select as Choice, Toast as Notice, Tooltip as Hint } from 'radix-ui'
 import { Icon } from '../icons/index.jsx'
 import { attachMenuHighlight } from './menu-highlight.mjs'
-import { still } from './motion.mjs'
 import { Tip, isClipped } from './tip.mjs'
 import '../design-tokens/index.css'
 import './controls.css'
@@ -282,31 +281,10 @@ function Heard({ value, heard: { text, start, end } }) {
   </div>
 }
 
-/** Milliseconds a character takes to be written and to be taken back, a line stands, and the field is empty between two. */
-const WRITE = 55, ERASE = 18, STAND = 2600, GAP = 260
+/** What the user may say next, where the placeholder would be. The keyboard takes it with Tab and a screen reader hears it with the field; the keycap is for the pointer. */
+const Suggestion = ({ text, onTake }) => <div className="pc-composer-suggestion" aria-hidden="true"><span>{text}</span><kbd onMouseDown={event => event.preventDefault()} onClick={onTake}>Tab</kbd></div>
 
-/** What the user may say next, where the placeholder would be. Several are written one after the other, over and over; `onTurn` hears which one Tab takes. */
-function Suggestion({ lines, onTurn, onTake }) {
-  const [{ at, count, back }, set] = useState({ at: 0, count: 0, back: false })
-  const [held, setHeld] = useState(false)
-  const line = [...lines[at]], several = lines.length > 1, quiet = still()
-  const shown = several && !quiet ? count : line.length
-  useEffect(() => onTurn(at), [at])
-  useEffect(() => {
-    if (!several || held) return
-    const next = { at: (at + 1) % lines.length, count: 0, back: false }
-    const [wait, then] = quiet ? [STAND, next]
-      : back ? count ? [ERASE, { at, count: count - 1, back }] : [GAP, next]
-      : count < line.length ? [WRITE, { at, count: count + 1, back }] : [STAND, { at, count, back: true }]
-    const timer = setTimeout(set, wait, then)
-    return () => clearTimeout(timer)
-  }, [at, count, back, held])
-  // The keyboard takes it with Tab and a screen reader hears it with the field; the keycap is for the pointer, which it does not run away from.
-  return <div className="pc-composer-suggestion" aria-hidden="true"><span>{line.slice(0, shown).join('')}</span>
-    <kbd onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onMouseDown={event => event.preventDefault()} onClick={onTake}>Tab</kbd></div>
-}
-
-/** `suggestion` lists what the user may say next; `onTakeSuggestion` hears the one that is taken. */
+/** `suggestion` is what the user may say next; `onTakeSuggestion` hears it when it is taken. */
 export const Composer = forwardRef(function Composer({
   id, value, onChange, onSend, InputComponent, chatId, lang, onNotice, onMention, sendId, sendLabel = '发送', sendDisabled, placeholder, disabled,
   leading, attachments, children, mainAction, className, suggestion, onTakeSuggestion, token, onRemoveToken, expandLabel = '展开输入框', shrinkLabel = '收起输入框', ...props
@@ -315,9 +293,7 @@ export const Composer = forwardRef(function Composer({
   const [heard, setHeard] = useState(null)
   const frame = useRef(null)
   const stop = sendId === 'stop'
-  const lines = heard ? [] : suggestion ?? [], list = lines.join('\n')
-  const [turn, setTurn] = useState({ list: '', at: 0 })
-  const offered = lines[turn.list === list ? turn.at : 0]
+  const offered = heard ? null : suggestion
   // The first line starts after the token, however wide its words are; the token scrolls with that line.
   useLayoutEffect(() => {
     if (!token) return
@@ -361,7 +337,7 @@ export const Composer = forwardRef(function Composer({
             onText={onChange} onMention={onMention} readOnly={disabled || Boolean(heard)} />
         : <textarea ref={ref} {...field} onInput={event => onChange(event.currentTarget.value)} onChange={() => {}} />}
       {heard?.text && <Heard {...{ value, heard }} />}
-      {offered && <Suggestion key={list} lines={lines} onTurn={at => setTurn({ list, at })} onTake={() => onTakeSuggestion(offered)} />}
+      {offered && <Suggestion text={offered} onTake={() => onTakeSuggestion(offered)} />}
     </div>
     <div className="pc-composer-tools">
       {leading && <div className="pc-composer-add">{leading}</div>}
