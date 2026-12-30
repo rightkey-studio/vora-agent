@@ -412,7 +412,12 @@ ${SYSTEM_REQUESTS}`
 
 // The task board of versions 9 to 11 is gone: its tables stay where they were made, and nothing reads them. What a group
 // was opened for is the group's own from now on. And what a group gives a partner to do gets a conversation of its own.
+// A partner made from now on greets the user once; those there before do not. `origin_json` is where one that another partner made comes from.
+const GREETS = 'greets INTEGER NOT NULL DEFAULT 0 CHECK (greets IN (0, 1))'
+const ORIGIN = `origin_json TEXT ${OPTIONAL_JSON_OBJECT('origin_json')}`
 const GOALS_OF_GROUPS = String.raw`
+ALTER TABLE partner_profiles ADD COLUMN ${GREETS};
+ALTER TABLE partner_profiles ADD COLUMN ${ORIGIN};
 ALTER TABLE groups ADD COLUMN ${GROUP_GOAL};
 ALTER TABLE groups ADD COLUMN ${GROUP_OPENED_IN};
 ALTER TABLE tasks ADD COLUMN ${ERRAND_OF_TASK};
@@ -519,7 +524,9 @@ CREATE TABLE partner_profiles (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   job_title TEXT NOT NULL DEFAULT '',
-  ${SYSTEM_LEAVES}
+  ${SYSTEM_LEAVES},
+  ${GREETS},
+  ${ORIGIN}
 );
 CREATE UNIQUE INDEX uniq_partner_profiles_name ON partner_profiles(name_key) WHERE status != 'deleting';
 CREATE UNIQUE INDEX uniq_partner_profiles_default ON partner_profiles(kind) WHERE kind = 'default';

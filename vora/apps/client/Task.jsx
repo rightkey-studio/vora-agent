@@ -50,6 +50,7 @@ import { SetupNotice } from './setup/Notice.jsx'
 import { waitingLine } from './setup/engines.mjs'
 import { engineSetup } from './setup/session.mjs'
 import { useFirstTalk } from './talk/first.jsx'
+import { useGreeting } from './talk/greet.mjs'
 import { onScreen, useScreenStart } from './talk/screen.mjs'
 import { tour } from './tour/state.mjs'
 import './task.css'
@@ -267,12 +268,14 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
   const touring = useSyncExternalStore(tour.subscribe, tour.isAhead), alive = uncovered && !touring
   useSight(id, visible && ready && uncovered && !settingsOpen)
   const waiting = useSyncExternalStore(engineSetup.subscribe, () => waitingLine(engineSetup.getSnapshot(), lang))
-  const first = useFirstTalk({ chat, here: visible && uncovered && ready && !preview && !settingsOpen, ready: modelReady, waiting, lang, report: error => commands.current.report(error) })
+  const here = visible && uncovered && ready && !preview && !settingsOpen
+  const greets = useGreeting({ chat, here, lang, report: error => commands.current.report(error) })
+  const first = useFirstTalk({ chat, here, ready: modelReady, waiting, lang, report: error => commands.current.report(error) })
   const start = useScreenStart(id)
   const seenChat = useMemo(() => talk ? onScreen(first.chat, start) : first.chat, [talk, first.chat, start])
   // What the user may say next, once the last round is answered and nothing is in the composer.
   const answered = chat?.messages.at(-1)?.seq
-  const suggestible = Boolean(preferences.suggestions && visible && answered && empty && !quote && !edit && !live && !tasks.length && !asks.length && !first.writing && !planning && !locked && !paused && !engineOff)
+  const suggestible = Boolean(preferences.suggestions && visible && answered && empty && !quote && !edit && !live && !tasks.length && !asks.length && !first.writing && !greets && !planning && !locked && !paused && !engineOff)
   const suggestion = suggestible && view.suggestion?.revision === answered ? view.suggestion.texts : null
   useEffect(() => {
     if (suggestible) void commands.current.suggest().catch(() => { /* No suggestion then. */ })
@@ -465,7 +468,7 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
             const node = event.currentTarget
             pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80
           }}>
-          {talk ? <Talk key={id} {...{ canvas, store, live, visible, ready, own, t, lang }} chat={seenChat} writing={first.writing} greeting={first.greeting} chatId={id} partners={roster.partners} sending={view.outbox} loadingOlder={view.loadingOlder}
+          {talk ? <Talk key={id} {...{ canvas, store, live, visible, ready, own, t, lang }} chat={seenChat} writing={first.writing || greets} greeting={first.greeting} chatId={id} partners={roster.partners} sending={view.outbox} loadingOlder={view.loadingOlder}
             refs={{ view: scroll, dock, sent }} on={talkDoes} requests={requests} /> : <div className="task-column">
             {chat?.hasMore && <Button variant="ghost" className="pc-older" disabled={view.loadingOlder} onClick={() => {
               before.current = scroll.current.scrollHeight - scroll.current.scrollTop

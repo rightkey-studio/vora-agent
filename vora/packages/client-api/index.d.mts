@@ -107,7 +107,7 @@ type SystemRequest = { id: string; partnerId: string; chatId: string; name: stri
   | { ability: 'groups'; goal: string; groupId: string | null; projectName: string | null; members: { id: string; name: string; duty: string }[] }
   | { ability: 'conversations'; goal: string; projectName: string }
   | { ability: 'projects'; members: { id: string; name: string }[] }
-  | { ability: 'partners'; jobTitle: string; description: string; personality: string; projectName: string }
+  | { ability: 'partners'; jobTitle: string; description: string; personality: string; first: string; projectName: string }
   | { ability: 'schedules'; change: 'create' | 'update' | 'pause' | 'resume' | 'delete'; rule: ScheduleRule | null; words: string | null })
 /** When a scheduled task is due, on the clock of the computer. `days` counts from Monday, 1; `monthDay` is the last day in a shorter month; `every` counts from `from`. */
 export type ScheduleRule =
@@ -170,6 +170,7 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/status': [Chat & { clientId: string }, Chat & { clientId: string; status: 'accepted' | 'queued' | 'unknown' }]
   'partners/send': [Chat & Message & { clientId: string; timeZone?: string }, Detail]
   'partners/request/answer': [{ requestId: string; decision: 'once' | 'always' | 'refuse'; folders?: string[] }, { state: 'granted' | 'refused' | 'void'; made: { kind: 'group' | 'conversation' | 'project' | 'partner' | 'schedule'; id: string } | null }]
+  'partners/greet': [Chat & { lang: 'zh' | 'en' }, Empty]
   'partners/first-talk/begin': [Chat & { lang: 'zh' | 'en'; want?: string }, Empty]
   'partners/first-talk/set': [Chat & { call?: string; style?: string; name?: string }, { noted: { call: string; style: string; name: string } | null }]
   'partners/respond': [Chat & { interactionId: string; answer: Answer; by?: string }, Empty]

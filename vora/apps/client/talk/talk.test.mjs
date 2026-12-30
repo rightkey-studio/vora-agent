@@ -33,7 +33,7 @@ async function until(check) {
 }
 
 /** A page with one partner, whose Host does with a message what `send` says. */
-async function page(t, { messages = [], running = false, send, clear, status = 'unknown', kept, first = null, noted = null, model = 'm', armed, moves, voice }) {
+async function page(t, { messages = [], running = false, send, clear, status = 'unknown', kept, first = null, greeting = null, noted = null, model = 'm', armed, moves, voice }) {
   const { window } = new JSDOM('<div id="root"></div>', { url: 'https://fixture.invalid/', pretendToBeVisual: true, runScripts: 'outside-only' })
   const { document } = window
   t.after(() => { window.dispose?.(); window.close() })
@@ -44,7 +44,7 @@ async function page(t, { messages = [], running = false, send, clear, status = '
   if (armed) window.localStorage.setItem('vora.tour.v1', JSON.stringify(armed))
   const told = new Set(), tell = event => { for (const fn of told) fn(event) }
   const host = { calls: [], chat: { partner: { id: 'clara', name: '知夏', jobTitle: '内容策划', running, status: 'active' }, messages, hasMore: false, interactions: [], work: [],
-    first, noted, cleared: 0, queue: { inputs: [], paused: false }, streaming: { text: '', reasoning: '' }, cursor: { epoch: 'e', seq: 0 } } }
+    first, greeting, noted, cleared: 0, queue: { inputs: [], paused: false }, streaming: { text: '', reasoning: '' }, cursor: { epoch: 'e', seq: 0 } } }
   window.vora = { subscribe: fn => { told.add(fn); return () => told.delete(fn) }, async request(method, payload) {
     host.calls.push([method, payload])
     switch (method) {
@@ -58,7 +58,7 @@ async function page(t, { messages = [], running = false, send, clear, status = '
       case 'partners/status': return { status }
       case 'partners/send': return send(payload)
       case 'partners/clear': return clear()
-      case 'partners/respond': case 'partners/first-talk/begin': case 'partners/first-talk/set': case 'desktop/companion/set': case 'desktop/companion/sight': return {}
+      case 'partners/respond': case 'partners/greet': case 'partners/first-talk/begin': case 'partners/first-talk/set': case 'desktop/companion/set': case 'desktop/companion/sight': return {}
       case 'workspaces/list': return { workspaces: [] }
       case 'projects/list': return { projects: [] }
       case 'partners/list': return { partners: [] }
@@ -277,6 +277,17 @@ test('a new user is spoken to first: one line after the other, then what to answ
   assert.equal(asked(host, 'partners/first-talk/begin').length, 1)
   await until(() => asked(host, 'desktop/companion/set').length)
   assert.deepEqual(asked(host, 'desktop/companion/set'), [{ enabled: true }], 'she comes out on the desktop')
+})
+
+test('a new partner is asked for its greeting once, and is seen writing until it came', async t => {
+  const { document, host, change } = await page(t, { greeting: 'due' })
+  await until(() => asked(host, 'partners/greet').length && document.querySelector('.gc-typing'))
+  change({ greeting: 'writing' })
+  await delay(50)
+  assert.deepEqual([asked(host, 'partners/greet'), said(document)], [[{ chatId: 'clara', lang: 'zh' }], []])
+  change({ greeting: null, messages: [{ ...HELLO, clientId: 'greeting', content: { text: '你好，我是林一。', quick: 1 } }] })
+  await until(() => said(document).length === 1 && !document.querySelector('.gc-typing'))
+  assert.deepEqual(said(document), ['你好，我是林一。'])
 })
 
 test('she waits for the tour, and without a model says only what is missing', async t => {

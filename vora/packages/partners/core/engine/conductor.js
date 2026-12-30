@@ -121,6 +121,7 @@ export class PartnerConductor {
     this.schedules = null
     // The first talk with a new user (first-talk/first-talk.js), attached once it exists.
     this.firstTalk = null
+    this.greetings = null
     // Whether the partners can say something aloud, which takes a program this computer may have none of (attachSpeaker).
     this.speaks = false
     this.coming = () => []
@@ -178,6 +179,8 @@ export class PartnerConductor {
 
   /** @param {import('../first-talk/first-talk.js').FirstTalk} firstTalk - what the default partner asks a new user; it says what a turn must know of it. */
   attachFirstTalk(firstTalk) { this.firstTalk = firstTalk }
+
+  attachGreetings(greetings) { this.greetings = greetings }
 
   /**
    * @param {{ active(): boolean, acquire(request: object): Promise<import('../groups/limiter.js').Slot> }} limits - while `active`, a turn takes its

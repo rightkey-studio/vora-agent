@@ -247,7 +247,7 @@ export class PartnerRegistry {
 
   // A new partner is born with version 1, its home and its one canonical
   // session; the canonical session is never replaced afterwards.
-  create({ name, jobTitle = '', description = '', avatar = '', soul = DEFAULT_SOUL, capabilities = {}, projects = [], kind = 'custom' }) {
+  create({ name, jobTitle = '', description = '', avatar = '', soul = DEFAULT_SOUL, capabilities = {}, projects = [], kind = 'custom', origin = null }) {
     const { displayName, nameKey } = validatePartnerName(name)
     const profile = {
       jobTitle: jobTitleText(jobTitle),
@@ -263,8 +263,8 @@ export class PartnerRegistry {
     const now = this.now()
     try {
       this.db.transaction(() => {
-        this.db.run(`INSERT INTO partner_profiles (id, kind, display_name, name_key, job_title, description, avatar, status, current_version, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, 'active', 1, ?, ?)`, home.id, kind, displayName, nameKey, profile.jobTitle, profile.description, profile.avatar, now, now)
+        this.db.run(`INSERT INTO partner_profiles (id, kind, display_name, name_key, job_title, description, avatar, status, current_version, created_at, updated_at, greets, origin_json)
+          VALUES (?, ?, ?, ?, ?, ?, ?, 'active', 1, ?, ?, ?, ?)`, home.id, kind, displayName, nameKey, profile.jobTitle, profile.description, profile.avatar, now, now, kind === 'custom' ? 1 : 0, origin && JSON.stringify({ ...origin, at: now }))
         this.insertVersion(home.id, 1, { displayName, ...profile, soul, systemPrompt: '' }, now)
         const sessionId = randomUUID()
         this.db.run('INSERT INTO sessions (id, title, created_at, updated_at) VALUES (?, ?, ?, ?)', sessionId, displayName, now, now)
@@ -362,6 +362,33 @@ export class PartnerRegistry {
    * choice: it is no part of the profile's versions, and no tool of the partner's makes it.
    */
   setSystem(id, changes) { return this.touch(id, 'system_json = ?', JSON.stringify({ ...this.get(id).system, ...assertLeaves(changes) })) }
+
+  /** Whether a partner has yet to greet the user (core/greeting). */
+  greets(id) { return this.require(id).greets === 1 }
+
+  /** It greets the user, once and for all. @returns {object} the message. */
+  greeted(id, message) {
+    return this.db.transaction(() => {
+      this.db.run('UPDATE partner_profiles SET greets = 0 WHERE id = ?', id)
+      return this.appendMessage(this.get(id).canonicalSessionId, message)
+    })
+  }
+
+  /**
+   * @typedef {object} PartnerOrigin
+   * @property {{ id: string, name: string }} by - the partner that made it.
+   * @property {number} at
+   * @property {string} reason
+   * @property {string[]} said - what the user said of it then.
+   * @property {string} first - what it is to do first; empty where nobody said so.
+   */
+  /** @returns {PartnerOrigin | null} null for one the user made. */
+  originOf(id) {
+    const origin = JSON.parse(this.require(id).origin_json ?? 'null')
+    if (!origin) return null
+    const maker = this.db.one('SELECT display_name FROM partner_profiles WHERE id = ?', origin.by.id)
+    return { ...origin, by: { id: origin.by.id, name: maker?.display_name ?? origin.by.name } }
+  }
 
   touch(id, assignment, value) {
     this.require(id)

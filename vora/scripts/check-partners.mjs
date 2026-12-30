@@ -420,7 +420,7 @@ try {
   assert.deepEqual(readFileSync(join(newerRoot, DATABASE_FILE)), newerBytes)
 
   // What the versions after 5 added, taken away for the older files.
-  const TO_V5 = 'DROP TABLE scheduled_runs; DROP TABLE scheduled_tasks; DROP TRIGGER system_request_partner_rests; DROP TRIGGER system_request_group_deleted; DROP TRIGGER system_request_work_over; DROP TABLE system_requests; ALTER TABLE partner_profiles DROP COLUMN system_json; ALTER TABLE partner_profiles DROP COLUMN job_title; ALTER TABLE partner_profile_versions DROP COLUMN job_title; DROP TRIGGER group_partner_deleted; DROP TABLE group_projects; DROP TABLE group_work; DROP TABLE group_reads; DROP TABLE group_messages; DROP TABLE group_members; DROP TABLE groups;'
+  const TO_V5 = 'DROP TABLE scheduled_runs; DROP TABLE scheduled_tasks; DROP TRIGGER system_request_partner_rests; DROP TRIGGER system_request_group_deleted; DROP TRIGGER system_request_work_over; DROP TABLE system_requests; ALTER TABLE partner_profiles DROP COLUMN system_json; ALTER TABLE partner_profiles DROP COLUMN greets; ALTER TABLE partner_profiles DROP COLUMN origin_json; ALTER TABLE partner_profiles DROP COLUMN job_title; ALTER TABLE partner_profile_versions DROP COLUMN job_title; DROP TRIGGER group_partner_deleted; DROP TABLE group_projects; DROP TABLE group_work; DROP TABLE group_reads; DROP TABLE group_messages; DROP TABLE group_members; DROP TABLE groups;'
 
   // A version 1 file (before Codex sessions) gains the tasks on open and keeps its partners and timeline.
   const olderRoot = join(workRoot, 'older')

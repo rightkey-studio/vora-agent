@@ -21,6 +21,7 @@ import { VoicePort } from './core/engine/voice-port.js'
 import { PartnerError } from './core/partners/errors.js'
 import { PartnerRegistry } from './core/partners/registry.js'
 import { ASSISTANT_ROOT, cachedAssistantSettings } from './config.js'
+import { Greetings } from './core/greeting/greeting.js'
 import { FirstTalk, armFirstTalk } from './core/first-talk/first-talk.js'
 import { assistantSlot, readAssistantRules } from './context.js'
 import { RESTORE_ACTION, programAccess, programLink } from './program-access.js'
@@ -266,6 +267,7 @@ export function createPartnersRuntime({
   const voice = new VoicePort({ registry, conductor })
   const groups = createGroups({ registry, conductor, report: (error, context) => logger.warn?.(context, error) })
   const firstTalk = new FirstTalk({ conductor })
+  const greetings = new Greetings({ conductor, groups })
   codex.find()
   for (const link of links.values()) link.find()
 
@@ -277,6 +279,7 @@ export function createPartnersRuntime({
     study.close()
     voice.close()
     firstTalk.close()
+    greetings.close()
     // What the groups' sessions do ends as the user's own does: with the engines.
     await groups.close()
     await Promise.all([...Object.values(programs).map(program => program.close()), codex.close()])
