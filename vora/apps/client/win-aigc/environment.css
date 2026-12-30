@@ -1,4 +1,4 @@
-.wn-state small { color:var(--vora-muted); font-size:inherit }
+.wn-state small { overflow:hidden; text-overflow:ellipsis; color:var(--vora-muted); font-size:inherit }
 .we-nav-tags, .nav-row > .we-nav-tags { display:flex; flex:none; gap:4px; margin-left:auto; overflow:visible } .we-nav-tags > .vora-badge { margin:0 }
 
 /* 环境: one line of work, wherever it shows */
@@ -52,11 +52,11 @@
 .we-prepare, .we-place, .we-place > * > div > div > header { min-width:0 }
 .wn-end .wn-computer { max-width:calc(100vw - 24px) }
 @container wn-band (width < 510px) {
-  .wn-state > small { display:none }
   .wn-end .board-anchor { position:static }
   .wn-end .wn-computer[data-end] { right:8px; top:100%; max-width:calc(100% - 16px) }
 }
 @container wn-band (width < 320px) {
+  .wn-state > small { display:none }
   .wn-views > button { padding-inline:6px }
   .wn-end .wn-state { gap:4px; padding-inline:4px }
 }

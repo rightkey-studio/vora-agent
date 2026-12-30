@@ -26,7 +26,7 @@ import './lora.css'
 const views = [{ value: 'make', label: '生成' }, { value: 'works', label: '作品' }, { value: 'loras', label: 'LoRA' }]
 const requestId = () => 'ui_' + crypto.randomUUID()
 
-/** @param {object} props The shell mounts this page once and pauses its reads while hidden. */
+/** @param {object} props The shell offers `talk` only while the partner panel is closed. */
 export function WinAigc({ visible = true, talk, guide, canvas }) {
   const notify = useToast()
   const { pc, history, refresh, recheck, revision, changeAsset, changeLoras, rescan } = useComputer({ visible, notify })
@@ -119,7 +119,7 @@ export function WinAigc({ visible = true, talk, guide, canvas }) {
   })
   const place = id => { expand(id); setView('env') }
   const act = {
-    shelves, send, again, notify, release, loraInfo, revision, setup, canvas, guide, place,
+    shelves, send, again, notify, release, loraInfo, revision, setup, canvas, guide: talk && guide, place,
     recheck() { void setup.change('refresh'); recheck() },
     confirm: update => ask({ update }),
     make() {

@@ -692,6 +692,15 @@ async function esc(node) {
   assert.match(textOf(find('.we-card')), /还差视频模型/)
   await receipt('older')
   assert.equal(all('.we-steps,button').length, 0)
+  state.jobs = []
+  state.doctorOk = false
+  Object.assign(state.env, { comfy: 'missing', tasks: [], status: 'idle' })
+  const guide = () => assert.fail('opening the page cannot send a message')
+  await render(h(WinAigc, { guide, talk() {} }))
+  assert.ok(find('button', '让 Vora 带我装'))
+  await render(h(WinAigc, { guide, talk: null }))
+  assert.doesNotMatch(textOf(find('.we-ways')), /让 Vora/)
+  assert.match(textOf(find('.we-ways')), /^安装，/)
 }
 {
   const state = await mount({ unsupportedPlatform: true })
