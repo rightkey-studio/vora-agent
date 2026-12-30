@@ -15,7 +15,7 @@ Vora Agent 使用整包更新。macOS 和 Windows 安装版在后台下载，校
 
 - 发布前 `node vora/scripts/changelog.mjs check` 必须通过：当前产品版本有条目，格式正确，版本号比已有条目都大。打包与发布脚本都先跑它。GitHub 发布说明的正文也用当前版本这一条。
 - 每一版可以配一段亮点动画 `changelog/media/<版本>.mp4`（或 `.webp`），显示在更新卡片顶部，要求见 changelog/README.md。最近 5 条日志和动画随更新清单下发，用户在更新前就能看到。动画不打进安装包。
-- 独立客户端的更新公告、更新卡片和设置里的「更新日志」在 `apps/client/updates/` 与 `apps/client/preferences/`，读 Host 的 `preferences/changes`（`apps/host/preferences.mjs`）。首次打开新版本时弹一次更新公告，已读版本记在页面存储里。
+- 独立客户端的更新公告、更新卡片和设置里的「更新日志」在 `apps/client/updates/` 与 `apps/client/preferences/`，读 Host 的 `preferences/changes`（`apps/host/preferences.mjs`）。首次打开新版本时弹一次更新公告，已读版本记在页面存储里；带[更新后的引导](../whats-new/README.md)的版本不弹公告，由引导讲。
 
 ## 3. 历史
 

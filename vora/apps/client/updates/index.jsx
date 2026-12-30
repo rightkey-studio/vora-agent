@@ -12,13 +12,13 @@ import { Button, Dialog, Select } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { useGateClear } from '../gate.mjs'
 import { tour } from '../tour/state.mjs'
+import { SEEN_KEY, guide } from '../whats-new/state.mjs'
 import './updates.css'
 
 // The Hub stylesheets define their colour variables on these classes, so every surface here carries one of them.
 const STYLES = SETTINGS_CSS + UPDATES_CSS
 const MEDIA_URL = '/update/highlight'
 const DISMISSED_KEY = 'vora-agent.update-card.dismissed'
-const SEEN_KEY = 'vora-agent.whats-new.seen'
 
 const labels = {
   zh: {
@@ -361,17 +361,21 @@ function Announcement({ title, entries, t, footer, onClose }) {
 
 /**
  * The 更新公告 once after the running version moved past the last one shown; a first install records the version
- * without showing it, and entries already read from the update card are not shown again.
+ * without showing it, and entries already read from the update card are not shown again. A version with a guide of its own
+ * (whats-new) has none: the guide shows the same, and leads to the changelog.
  */
 export function WhatsNew({ lang }) {
   const t = labels[lang]
   // A release may send everybody through the first-run pages and the tour again; they come first.
   const gateClear = useGateClear(), touring = useSyncExternalStore(tour.subscribe, tour.isAhead)
+  const { due: guided, ended } = useSyncExternalStore(guide.subscribe, guide.getSnapshot)
   const [entries, setEntries] = useState(null)
   useEffect(() => {
+    if (guided) return
     const seen = readStorage(SEEN_KEY)
     if (seen === null) return void writeStorage(SEEN_KEY, running)
     if (compareVersions(seen, running) >= 0) return
+    if (ended) return void writeStorage(SEEN_KEY, running)
     let live = true
     window.vora.request('preferences/changes', {}).then(all => {
       const unseen = all.filter(entry => compareVersions(entry.version, seen) > 0 && compareVersions(entry.version, running) <= 0)
@@ -380,7 +384,7 @@ export function WhatsNew({ lang }) {
       setEntries(unseen)
     }, error => console.error('[updates] changelog:', error))
     return () => { live = false }
-  }, [])
+  }, [guided])
   if (!entries || !gateClear || touring) return null
   const close = () => {
     writeStorage(SEEN_KEY, running)

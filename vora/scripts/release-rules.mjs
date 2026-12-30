@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compareVersions } from '../apps/desktop/update-manifest.mjs'
+import { VERSION as GUIDE } from '../apps/client/whats-new/steps.mjs'
 import { PRODUCT_UPDATE_PUBLIC_KEY } from '../independent/brand.mjs'
 import { parseEntry } from '../packages/changelog/index.mjs'
 
@@ -73,6 +74,15 @@ export function checkOnboardingVersion(release, previous) {
   throw Error(`release.json: onboardingVersion ${release.onboardingVersion} must stay ${previous}, or be ${release.version} to send everybody through the first-run pages again`)
 }
 
+/**
+ * Check the version the guide after an update is about (apps/client/whats-new/steps.mjs): one that is not out yet would never show it.
+ * @param {{ version: string }} release This release.
+ * @param {string} guide The guide's version.
+ */
+export function checkGuideVersion(release, guide) {
+  if (!VERSION.test(guide) || compareVersions(guide, release.version) > 0) throw Error(`apps/client/whats-new/steps.mjs: VERSION ${guide} must be x.y.z and no newer than ${release.version}, or the guide never comes`)
+}
+
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
 
 /** release.json at the latest `v*` tag below `version`, or {} when there is none; it may predate a field. */
@@ -99,6 +109,7 @@ export function checkedRelease() {
   const previous = previousRelease(release.version)
   checkMinimumVersion(release, { previous: previous.minimumVersion, reason })
   checkOnboardingVersion(release, previous.onboardingVersion)
+  checkGuideVersion(release, GUIDE)
   return { ...release, minimumVersionReason: reason }
 }
 

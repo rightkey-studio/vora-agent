@@ -5,21 +5,25 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import { checkSource } from '../../../independent/client.mjs'
+import { VERSION as GUIDE } from '../whats-new/steps.mjs'
 
-/** Bundle `jsx` with the update components and run it in a window whose desktop answers with `initial`. */
-async function open(t, jsx, initial, storage = {}, entries = null) {
+/** Bundle `jsx` with the update components and run it in a window whose desktop answers with `initial`; `version` runs instead of this one. */
+async function open(t, jsx, initial, storage = {}, entries = null, version = null) {
   const result = await build({
     stdin: { contents: `
       import React from 'react'
       import { createRoot } from 'react-dom/client'
       import { RequiredBanner, RequiredPage, UpdateCard, UpdateRow, WhatsNew } from './index.jsx'
       import { tour } from '../tour/state.mjs'
+      import { guide } from '../whats-new/state.mjs'
       window.tour = tour
+      window.guide = guide
       const root = createRoot(document.getElementById('root'))
       window.closePage = () => root.unmount()
       root.render(<>${jsx}</>)
     `, resolveDir: import.meta.dirname, loader: 'jsx' },
     write: false, bundle: true, outdir: 'out',
+    plugins: version ? [{ name: 'version', setup: build => build.onLoad({ filter: /[\\/]release\.json$/ }, () => ({ contents: JSON.stringify({ version }), loader: 'json' })) }] : [],
     platform: 'browser', format: 'iife', minify: true, loader: { '.ttf': 'file', '.woff2': 'file' },
   })
   const script = result.outputFiles.find(file => file.path.endsWith('.js')).text
@@ -111,6 +115,23 @@ test('the changelog opens from the card, and the entry read there does not come 
   await page.click('更新日志')
   assert.deepEqual([...page.document.querySelectorAll('.update-whats-new .dshp-log-body li')].map(item => item.textContent), ['画布进了客户端第一点', '画布进了客户端第二点'])
   assert.equal(page.window.localStorage.getItem('vora-agent.whats-new.seen'), '0.1.9')
+})
+
+test('a version with a guide has no 更新公告, and the entries count as read once the guide is over', async t => {
+  const page = await open(t, '<WhatsNew lang="zh" />', base, { 'vora-agent.whats-new.seen': '0.1.8' }, changes, GUIDE)
+  assert.equal(page.window.guide.getSnapshot().due, true)
+  page.window.guide.begin()
+  page.window.guide.end()
+  await delay(50)
+  assert.equal(page.document.querySelector('.update-whats-new'), null)
+  assert.equal(page.window.localStorage.getItem('vora-agent.whats-new.seen'), GUIDE)
+})
+
+test('whoever is spared the guide reads the 更新公告', async t => {
+  const page = await open(t, '<WhatsNew lang="zh" />', base, { 'vora-agent.whats-new.seen': '0.1.8' }, changes, GUIDE)
+  page.window.guide.spare()
+  await delay(50)
+  assert.match(page.document.querySelector('.update-whats-new').textContent, /画布进了客户端/)
 })
 
 test('the 更新公告 waits until the tour is through', async t => {

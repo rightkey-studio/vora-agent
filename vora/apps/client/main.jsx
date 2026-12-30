@@ -13,6 +13,8 @@ import { CallDetails } from './call/CallDetails.jsx'
 import { Keychain } from './keychain/index.jsx'
 import { Setup, beginSetup } from './setup/index.jsx'
 import { Tours } from './tour/index.jsx'
+import { MoreShown, UpdateGuide } from './whats-new/index.jsx'
+import { guide as updateGuide } from './whats-new/state.mjs'
 import { VoiceKey } from './voice/KeyDialog.jsx'
 import { playForCompanion } from './companion/sound.mjs'
 import { Fetching } from './voice/Fetching.jsx'
@@ -80,6 +82,10 @@ const storageKey = 'vora.shell.v1'
 const GROUP = 'group:'
 // Room for 资产, a canvas and a conversation side by side.
 const THREE = 1280
+/** Waits for what the shell was asked to show; after `most` milliseconds it goes on without. */
+async function until(there, most = 3000) {
+  for (const end = Date.now() + most; !there() && Date.now() < end;) await new Promise(resolve => setTimeout(resolve, 40))
+}
 const focus = id => requestAnimationFrame(() => document.getElementById(id)?.focus({ preventScroll: true }))
 
 function readPreferences() {
@@ -432,7 +438,9 @@ function Shell() {
   const pages = React.useMemo(() => arrange(entries, prefs), [entries, prefs])
   const t = strings[preferences.lang]
   const notify = useToast()
-  const collapsed = !edit && (preferences.collapsed || small)
+  // The step of the guide after an update that points into the sidebar, folded or not.
+  const [pointing, setPointing] = useState(null)
+  const collapsed = !edit && !pointing && (preferences.collapsed || small)
   const [mounted, setMounted] = useState([])
   const inContent = pages.some(page => page.companion && !page.alone && page.id === active)
   const [canSplit, setCanSplit] = useState(innerWidth >= 1120)
@@ -505,7 +513,7 @@ function Shell() {
   }, [])
   const split = workspaceOpen && !full && canSplit
   const taskVisible = active === 'partners' || compact && (!beside || chatInFront) || split
-  Object.assign(stage.current, { active, groupId, seen: taskVisible })
+  Object.assign(stage.current, { active, groupId, mode: desk.mode, chatId: context.chatId, seen: taskVisible })
   /** @param {string} [view] The part of the page to open at, where it has several. */
   function visit(id, view) {
     if (view) setPart({ view })
@@ -652,6 +660,49 @@ function Shell() {
     if (prefs?.collapsed.partners) void save({ ...prefs, collapsed: { ...prefs.collapsed, partners: false } })
     if (mode === 'canvas') desk.go({ kind: 'home' })
     else void enterVora()
+  }
+  // The guide after an update: where the user was before it brought something forward.
+  const { shown: guiding } = useSyncExternalStore(updateGuide.subscribe, updateGuide.getSnapshot)
+  const toolsAt = pages.find(page => page.id === developer.id)?.placement ?? 'hidden'
+  const wasAt = useRef(null)
+  /** Opens what a step of that guide lights. For 上下文 it answers whether the `panel` shows one or only the `button` that opens it is there. */
+  async function prepareGuide(id) {
+    const was = wasAt.current ??= { mode: desk.mode, active }
+    setPointing(id === 'canvas' ? id : null)
+    if (id === 'canvas') return until(() => document.querySelector('.mode-switch')?.getBoundingClientRect().left > 0)
+    if (id !== 'context' && id !== 'tools') return
+    // A conversation is on the page, the one that was there or Vora's.
+    if (desk.mode === 'canvas' || !['partners', 'workspace'].includes(active)) {
+      const chatId = await voraChat()
+      enterGroup(null)
+      targetChat(chatId, true)
+      await until(() => stage.current.mode === 'work' && stage.current.active === 'partners' && stage.current.chatId === chatId)
+    }
+    if (id === 'tools') {
+      if (stage.current.active === 'workspace' && was.active !== 'workspace') openTask()
+      setEdit(false)
+      setPointing(id)
+      await until(() => document.getElementById(toolsAt === 'more' ? 'nav-more' : 'nav-developer-tools')?.getBoundingClientRect().width)
+      return document.getElementById('nav-developer-tools')?.scrollIntoView({ block: 'nearest' })
+    }
+    const { chatId, groupId } = stage.current
+    const lanes = await (groupId ? request('groups/context/lanes', { groupId }).then(({ members }) => members.flatMap(member => member.lanes)) : request('partners/context/lanes', { chatId }).then(value => value.lanes)).catch(() => [])
+    if (stage.current.active !== 'workspace' && !lanes.some(lane => lane.messages.length)) return 'button'
+    // The last step may have been asked for meanwhile.
+    if (!updateGuide.getSnapshot().shown) return
+    showPage({ type: 'context' })
+    await until(() => document.querySelector('.workspace-panel .ci-view'), 1500)
+    return 'panel'
+  }
+  /** Puts back what the guide moved. */
+  function leaveGuide(how) {
+    const was = wasAt.current
+    wasAt.current = null
+    setPointing(null)
+    if (was.mode === 'canvas') { if (desk.mode !== 'canvas') desk.change('canvas') }
+    else if (was.active !== active) was.active === 'partners' ? openTask() : visit(was.active)
+    if (how === 'log') { setSettingsTab('changes'); showSettings() }
+    else if (was.mode === 'work' && was.active === 'partners') focus(composer)
   }
   /** Leaves the user at the end of these words in the composer of a conversation; without one, of Vora's. */
   async function compose(chatId, words) {
@@ -921,14 +972,16 @@ function Shell() {
       openProviders={() => { setSettingsTab('providers'); setSettings(true) }} visible={visible} notify={notify} onVisit={visit} onOpenGroup={openGroup} onWatch={watchErrand}
       onOpen={destination => typeof destination === 'string' ? enterChat(destination) : close()}
       preview={{ chatId, place, close, enter: enterChat, dock: canDock ? page => openBeside(chatId, page) : null, float: () => setFloating({ chatId }) }} /></Recover>} />
-    <Tours mode={desk.mode} lang={preferences.lang} preferences={preferences} covered={settings} prepare={prepareTour} done={mode => { if (mode === 'work') focus('draft') }} />
+    <Tours mode={desk.mode} lang={preferences.lang} preferences={preferences} covered={settings || guiding} prepare={prepareTour} done={mode => { if (mode === 'work') focus('draft') }} />
+    <UpdateGuide mode={desk.mode} lang={preferences.lang} preferences={preferences} covered={settings} tools={toolsAt} prepare={prepareGuide} done={leaveGuide} />
+    {pointing === 'tools' && toolsAt === 'more' && <MoreShown look={developer.id} items={pages.filter(page => page.placement === 'more').map(page => ({ id: page.id, icon: page.icon, label: t[page.id], badge: pageBadge(page) }))} />}
     <Setup start={setupStart} lang={preferences.lang} desk={desk} preferences={preferences} onLang={lang => update({ lang })} />
     <Settings {...{ t, preferences, update, notify, refreshPlugins }} open={settings} setOpen={setSettings}
       tab={settingsTab} setTab={setSettingsTab} />
     <RequiredPage lang={preferences.lang} notify={notify} />
     <CallCard lang={preferences.lang} />
     <CallDetails lang={preferences.lang} />
-    <Keychain lang={preferences.lang} />
+    <Keychain lang={preferences.lang} held={guiding} />
     <VoiceKey lang={preferences.lang} />
     <VoiceModel lang={preferences.lang} railed={!collapsed} />
     <UpdateCard lang={preferences.lang} notify={notify} />

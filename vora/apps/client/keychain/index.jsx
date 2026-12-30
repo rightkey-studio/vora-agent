@@ -16,8 +16,8 @@ const labels = {
   },
 }
 
-/** Mounted once, over the app. */
-export function Keychain({ lang }) {
+/** Mounted once, over the app. It waits while `held`: another guide has the window. */
+export function Keychain({ lang, held }) {
   const t = labels[lang], notify = useToast()
   const { reason } = useKeychain()
   const [busy, setBusy] = useState(false)
@@ -34,7 +34,7 @@ export function Keychain({ lang }) {
     try { await allow() } catch { notify(t.failed) }
     setBusy(false)
   }
-  return <Dialog open={Boolean(reason)} className="keychain" title={t.title[last.current]} closeLabel={t.later} onOpenChange={open => { if (!open && !busy) postpone() }} footer={<>
+  return <Dialog open={Boolean(reason) && !held} className="keychain" title={t.title[last.current]} closeLabel={t.later} onOpenChange={open => { if (!open && !busy) postpone() }} footer={<>
     <Button disabled={busy} onClick={postpone}>{t.later}</Button>
     <Button id="keychain-continue" variant="primary" data-autofocus="" busy={busy} onClick={proceed}>{t.next}</Button>
   </>}>

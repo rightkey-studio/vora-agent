@@ -30,6 +30,9 @@
 .tour-card > footer { position:absolute; left:16px; right:14px; bottom:12px; display:flex; align-items:center; gap:4px; height:28px }
 .tour-card .setup-steps { margin-right:auto }
 .tour-card .setup-steps i { width:14px }
+/* Six steps and two buttons share the foot. */
+.tour-card .setup-steps:has(i:nth-child(6)) { gap:4px }
+.tour-card .setup-steps i:is(:nth-child(1):nth-last-child(n+6),:nth-child(1):nth-last-child(n+6) ~ i) { width:10px }
 .tour-arrow { position:absolute; width:20px; height:10px; overflow:visible; transition:opacity 160ms ease-out }
 .tour[data-moving] .tour-arrow { opacity:0; transition-duration:80ms }
 .tour-arrow path { fill:var(--vora-elevate) }

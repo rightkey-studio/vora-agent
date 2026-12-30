@@ -1,0 +1,36 @@
+/* The guide after an update (docs/whats-new): the tour of a new installation (tour/tour.css) with a stage over the dark. */
+/* The stage: opaque, over the dark, where the light would be. */
+.news-stage { position:absolute; display:grid; box-sizing:border-box; overflow:hidden; border-radius:var(--vora-radius-card); background:var(--vora-stage); box-shadow:0 0 0 1px var(--vora-edge-float),var(--vora-shadow); font-size:var(--vora-body); pointer-events:auto; animation:news-up 360ms var(--vora-ease-enter) 120ms backwards; transition:opacity 180ms ease-out,scale 180ms ease-out }
+:is(.tour[data-leaving] .news-stage,.news-stage[data-leaving]) { opacity:0; scale:.985; pointer-events:none }
+@keyframes news-up { from { opacity:0; translate:0 12px } }
+.news-scene { display:grid; grid-template-rows:52px minmax(0,1fr); min-width:0; min-height:0; animation:setup-appear 220ms ease-out backwards }
+.news-band { display:flex; align-items:center; gap:10px; min-width:0; padding:0 14px 0 16px; border-bottom:1px solid var(--vora-line) } .news-band .gc-tile { --size:28px }
+.news-band h2 { min-width:0; margin:0; overflow:hidden; font-size:var(--vora-body); font-weight:600; text-overflow:ellipsis; white-space:nowrap }
+.news-tag { margin-left:auto; padding:0 9px; border-radius:var(--vora-radius-full); background:var(--vora-control); color:var(--vora-muted); font-size:var(--vora-caption); line-height:22px }
+.news-room { display:grid; grid-template-columns:minmax(0,1fr) 0px; min-width:0; min-height:0; overflow:hidden; transition:grid-template-columns 320ms var(--vora-ease-enter) } .news-room > * { min-width:0; min-height:0; height:100% }
+.news-room[data-side] { grid-template-columns:minmax(0,1fr) 48% } .news-room > .news-work { border-left:1px solid var(--vora-line) }
+/* No room for two: the work covers the chat, as it does in the product. */
+.news-scene { container-type:inline-size } @container (max-width:520px) { .news-room[data-side] { grid-template-columns:0px minmax(0,1fr) } .news-room[data-side] > .news-work { border-left:0 } .news-room[data-side] > :first-child { overflow:hidden; visibility:hidden } }
+.news-room .task-stage { flex:1; min-height:0 } .news-room .pt-scroll { width:100%; height:100% }
+.news-room .task-dock { box-sizing:border-box; display:grid; width:100%; max-width:calc(760px + 2 * var(--task-gutter)); margin:0 auto; padding:0 var(--task-gutter) 16px }
+.news-band > .dshp-assistant-avatar { flex:none; display:grid; place-items:center; width:28px; height:28px; border-radius:50%; overflow:hidden }
+.news-row { display:grid; min-width:0 }
+.news-log { gap:14px } .news-step { display:flex; flex-direction:column; gap:8px; min-width:0 } .news-stage .news-step > :is(.pc-row,.pc-divider) { margin:0 }
+.news-steps { display:grid; gap:6px; margin:0; padding:0; color:var(--vora-muted); font-size:var(--vora-text); list-style:none } .news-steps li { display:flex; align-items:center; gap:8px } .news-steps svg { flex:none }
+
+/* Where the user is to press. */
+.news-row[data-call] .pc-card-actions .vora-button:last-child { position:relative } .news-row[data-call] .pc-card-actions .vora-button:last-child::after { content:""; position:absolute; inset:-3px; border-radius:inherit; box-shadow:0 0 0 2px var(--vora-brand); animation:news-call 1600ms ease-out infinite }
+@keyframes news-call { from { opacity:.9; transform:scale(1) } 70%,to { opacity:0; transform:scale(1.18,1.4) } }
+
+.news-pointer { position:absolute; left:0; top:0; z-index:5; opacity:0; transform:translate(430px,480px); pointer-events:none; transition:transform 620ms cubic-bezier(.4,0,.2,1),opacity 200ms ease-out }
+.news-pointer[data-on] { opacity:1 } .news-pointer svg { display:block; fill:var(--vora-ink); stroke:var(--vora-stage); stroke-width:1.6; stroke-linejoin:round; filter:drop-shadow(0 2px 4px rgb(0 0 0/.3)); transform-origin:5px 3px; transition:scale 120ms ease-out }
+.news-pointer i { position:absolute; left:-9px; top:-11px; width:28px; height:28px; border-radius:50%; background:color-mix(in srgb,var(--vora-brand) 38%,transparent); opacity:0; scale:.4 }
+.news-pointer[data-press] svg { scale:.86 } .news-pointer[data-press] i { animation:news-press 420ms ease-out }
+@keyframes news-press { from { opacity:1; scale:.4 } to { opacity:0; scale:1.5 } }
+:root[data-motion=reduced] :is(.news-stage,.news-stage *) { animation:none !important; transition:none !important }
+@media (prefers-reduced-motion:reduce) { .news-stage,.news-stage * { animation:none !important; transition:none !important } .news-pointer { display:none } }
+
+/* 更多 as it looks open. A real menu would take the focus from the guide. */
+.news-more { position:fixed; z-index:2; width:max-content; animation:none }
+.news-more > [data-look] { border-radius:var(--vora-radius-sm); background:var(--vora-hover) }
+#nav-more[data-shown] { background:var(--vora-hover) }
