@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-// Quick replies on the DSH the app ships. The other partner checks run on the older Web runtime (runtime/), and the two
+// Quick replies and a question on the DSH the app ships. The other partner checks run on the older Web runtime (runtime/), and the two
 // lines assemble a session differently. A stub model answers; the runtime is the one packaging builds:
 //   node scripts/check-shipped-engine.mjs [runtime directory]
 // Without a directory it takes this checkout's own build, and is skipped where nothing was packaged.
@@ -30,9 +30,10 @@ const { createPartnersHost } = await import('../packages/runtime-adapter/partner
 const flat = message => (message.content ?? []).map(block => block.text ?? '').join('')
 const requests = []
 const said = text => [{ type: 'block-start', index: 0, blockType: 'text' }, { type: 'text-delta', index: 0, text }, { type: 'block-end', index: 0, block: { type: 'text', text } }, { type: 'finish', reason: { kind: 'stop' } }]
-const called = name => [{ type: 'block-start', index: 0, blockType: 'tool-call' }, { type: 'tool-call-delta', index: 0, id: 'call-1', name, argumentsDelta: '{}' }, { type: 'block-end', index: 0, block: { type: 'tool-call', id: 'call-1', name, arguments: '{}' } }, { type: 'finish', reason: { kind: 'tool-calls' } }]
+const called = (name, args = '{}') => [{ type: 'block-start', index: 0, blockType: 'tool-call' }, { type: 'tool-call-delta', index: 0, id: 'call-1', name, argumentsDelta: args }, { type: 'block-end', index: 0, block: { type: 'tool-call', id: 'call-1', name, arguments: args } }, { type: 'finish', reason: { kind: 'tool-calls' } }]
+const asks = [{ id: 'layout', question: 'hx-哪种布局？', options: [{ label: 'hx-左右 (Recommended)', description: '两栏', preview: '┌──┬──┐\n└──┴──┘' }, { label: 'hx-上下' }] }, { id: 'name', question: 'hx-叫什么？' }]
 // What each model says next, in order.
-const script = { quick: [said('hx-你好'), called('start_work'), said('hx-好，我来做')], main: [said('hx-做完了')] }
+const script = { quick: [said('hx-你好'), called('start_work'), said('hx-好，我来做')], main: [called('ask_user_question', JSON.stringify({ questions: asks })), said('hx-做完了')] }
 class Stub extends LlmAdapter {
   resolveModel(provider, model) { return Promise.resolve({ provider, id: model, name: model, context: { contextWindow: 200_000 } }) }
   listModels(provider) { return Promise.resolve(['main', 'quick'].map(id => ({ provider, id, name: id }))) }
@@ -40,7 +41,7 @@ class Stub extends LlmAdapter {
     const own = [system, ...messages.filter(message => message.role === 'system').map(flat)].filter(Boolean).join('\n')
     // Other requests of the Host, such as a session title, name no partner.
     const partner = own.includes('hx-伙伴')
-    if (partner) requests.push({ model, system: own, tools: tools.map(tool => tool.name).sort() })
+    if (partner) requests.push({ model, system: own, tools: tools.map(tool => tool.name).sort(), ask: tools.find(tool => tool.name === 'ask_user_question'), messages })
     yield* (partner && script[model]?.shift()) || said('hx-没有安排')
   }
 }
@@ -60,6 +61,9 @@ const settled = () => !conductor.replying(partner.id) && !conductor.work(partner
 await conductor.converse(partner.id, { text: 'hx-在吗', clientId: 'one' })
 await until(() => rows().some(row => row.role === 'assistant') && settled(), 'a reply')
 await conductor.converse(partner.id, { text: 'hx-查一下日志', clientId: 'two' })
+await until(() => conductor.pendingInteractions(partner.id).length, 'the question')
+const [question] = conductor.pendingInteractions(partner.id)
+conductor.respond(partner.id, question.id, { answers: [{ id: 'layout', selected: ['hx-左右 (Recommended)'] }, { id: 'name', selected: [] }] })
 await until(() => rows().some(row => row.content.kind === 'work-end') && settled(), 'the task')
 
 assert.deepEqual(rows().filter(row => ['quick-unavailable', 'relay'].includes(row.content.kind)), [], 'the quick model answered every message itself')
@@ -73,6 +77,13 @@ for (const { tools, system } of quick) {
   assert.doesNotMatch(system.replace('不自称 DeepSeek Harness', ''), /DeepSeek Harness|`?present`? to publish/i, 'and reads nothing about the tools it lacks')
 }
 const main = requests.find(request => request.model === 'main')
+// An option may bring an example. What was skipped reaches the model as nothing chosen, and the tool says what that means.
+assert.equal(main.ask.parameters.properties.questions.items.properties.options.items.properties.preview.type, 'string')
+assert.equal(main.tools.filter(name => name === 'ask_user_question').length, 1)
+assert.match(main.ask.description, /empty selected and no custom means the user skipped that question/)
+assert.deepEqual(question.questions.map(({ options }) => options), [asks[0].options, []])
+const answer = requests.findLast(request => request.model === 'main').messages.findLast(message => message.role === 'tool')
+assert.deepEqual(JSON.parse(flat(answer)), { answers: [{ id: 'layout', selected: ['hx-左右 (Recommended)'] }, { id: 'name', selected: [] }] })
 const shell = process.platform === 'win32' ? 'pwsh' : 'bash'
 assert(main.tools.includes(shell), `the primary model keeps its work mode: ${main.tools.join(', ')}`)
 assert.deepEqual(main.tools.filter(name => /schedule/.test(name)), ['scheduled_task_change', 'scheduled_task_create', 'scheduled_task_list', 'scheduled_task_result'], 'Vora keeps the scheduled tasks, not the engine')
@@ -90,7 +101,7 @@ for (const [index, context] of contexts.entries()) {
   assert(context.rows.some(row => row.section === 'after'), 'what the turn added is told apart')
 }
 assert(contexts.at(-1).rows.some(row => row.section === 'before' && row.kind === 'input' && row.text === asked[0].content.text), 'the history is there')
-console.log('shipped engine: quick replies passed')
+console.log('shipped engine: quick replies and a question passed')
 await partners.close?.()
 fs.rmSync(home, { recursive: true, force: true, maxRetries: 3 })
 process.exit(0)

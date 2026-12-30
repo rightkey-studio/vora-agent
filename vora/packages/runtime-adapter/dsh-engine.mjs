@@ -128,6 +128,10 @@ function raiseFailures(failures, message) {
 // stays in plan mode (dsh-plan-mode). DSH knows the error by its name and code (dsh-user-questions).
 const dismissedReview = () => Object.assign(new Error('The plan is shown to the user, who decides on it later.'), { name: 'UserQuestionError', code: 'ASK_CANCELLED' })
 
+// What DSH's own question tool does not know: an example beside a choice, which its options let through (`additionalProperties`).
+const ASK_TOOL = 'ask_user_question'
+const PREVIEW = { type: 'string', description: 'Optional example of what this option gives, in monospaced text with line breaks, such as a layout sketch or a short code sample; shown beside the options. At most 14 lines of 60 columns, a CJK character taking 2 columns. Use it only when seeing the options side by side helps the user choose, and then give one to every option of the question.' }
+
 // DSH questions in the partner system's own shape.
 function toPartnerQuestion(question) {
   return {
@@ -135,7 +139,7 @@ function toPartnerQuestion(question) {
     question: question.question,
     ...(question.header ? { header: question.header } : {}),
     ...(question.detail ? { detail: question.detail } : {}),
-    options: (question.options ?? []).map(option => ({ label: option.label, ...(option.description ? { description: option.description } : {}) })),
+    options: (question.options ?? []).map(option => ({ label: option.label, ...(option.description ? { description: option.description } : {}), ...(typeof option.preview === 'string' && option.preview.trim() ? { preview: option.preview } : {}) })),
     multiSelect: question.multiSelect === true,
   }
 }
@@ -219,6 +223,7 @@ class DshEngineHandle {
     if (this.spec.partnerId) this.composePartner(agentCtx)
     else this.composeUser(agentCtx)
     this.composeProject(agentCtx)
+    if (!this.spec.chatOnly) this.offerPreviews(agentCtx, agent)
     const policy = agentCtx.get('sandboxPolicy')
     // DSH before 0.2 has no such grant: there the session asks before it writes in those folders.
     if (policy?.registerWritableRoot) this.sandbox = { policy, session: agent.session }
@@ -320,6 +325,17 @@ class DshEngineHandle {
       const baseOrder = prompts.getSectionOrder('DEPLOYMENT_PERSONA_PREFIX')
       prompts.section({ name: PROJECT_FOLDERS_SECTION, order: baseOrder + 2, text: () => this.spec.prompt().project || '' })
     }
+  }
+
+  // The question tool of the work mode, whose options may carry an example. It is the same definition in the session's own
+  // scope, where it stands before the one above; DSH before 0.2 registers its tools here itself, and asks without examples.
+  offerPreviews(agentCtx, agent) {
+    const tools = agentCtx.get('tools')
+    const ask = tools?.get(ASK_TOOL, agent)
+    if (!ask) return
+    const parameters = structuredClone(ask.parameters)
+    parameters.properties.questions.items.properties.options.items.properties.preview = PREVIEW
+    try { tools.register({ ...ask, parameters }) } catch { /* This line has it in the session's own scope. */ }
   }
 
   // The folders the session may write in beyond its working directory, as the

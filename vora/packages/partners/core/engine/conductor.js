@@ -1820,7 +1820,7 @@ export class PartnerConductor {
         return
       case 'interaction':
         state.interactions.set(event.interaction.id, event.interaction)
-        // While the turn waits for the user it asks the model nothing, so its place is for others.
+        // While the turn waits for the user it asks the model little or nothing, so its place is for others.
         if (state.slot) {
           state.asking.add(event.interaction.id)
           state.slot.stepOut()

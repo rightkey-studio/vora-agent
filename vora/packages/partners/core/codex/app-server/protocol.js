@@ -150,6 +150,13 @@ export const ServerRequest = Object.freeze({
  */
 
 /**
+ * One question of an `agentMessage` item with `delivery: 'async'`, which the model asked without waiting.
+ * @typedef {object} AsyncQuestion
+ * @property {string} title
+ * @property {string[] | null} [options]
+ */
+
+/**
  * The error of a failed turn, of an `error` notification and of `turn/completed`.
  * `codexErrorInfo` is a tag (`contextWindowExceeded`, `usageLimitExceeded`, …)
  * or an object with one tag key (`{ httpConnectionFailed: { httpStatusCode } }`).

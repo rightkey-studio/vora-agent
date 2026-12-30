@@ -4,7 +4,7 @@
 // ported from TypeScript to JavaScript; the limits and the normalization are
 // Cindy's, the mapping targets the partner InteractionQuestion and
 // InteractionAnswer instead of Cindy's AskUserQuestion, and the dynamic-tool
-// fallback is not ported.
+// fallback is not ported. The questions a model asks without waiting are Vora's own part.
 
 export const MAX_REQUEST_USER_INPUT_QUESTIONS = 3
 export const MAX_REQUEST_USER_INPUT_OPTIONS = 10
@@ -62,10 +62,54 @@ export function toPartnerQuestions(questions) {
  */
 export function responseFromPartnerAnswer(questions, answer) {
   const answers = {}
-  for (const question of questions) {
-    const given = answer.answers.find(row => row.id === question.id)
-    const values = [...(given?.selected ?? []), ...(given?.custom?.trim() ? [given.custom] : [])]
-    answers[question.id] = { answers: values.filter(value => typeof value === 'string' && value).map(value => clip(value, MAX_REQUEST_USER_INPUT_ANSWER_CHARS)) }
-  }
+  for (const question of questions) answers[question.id] = { answers: valuesOf(question, answer) }
   return { answers }
+}
+
+/** The chosen labels as Codex wrote them, then the user's own words; none for a question that was skipped. */
+function valuesOf(question, answer) {
+  const given = answer.answers.find(row => row.id === question.id)
+  const values = [...(given?.selected ?? []), ...(given?.custom?.trim() ? [given.custom] : [])]
+  return values.filter(value => typeof value === 'string' && value).map(value => clip(value, MAX_REQUEST_USER_INPUT_ANSWER_CHARS))
+}
+
+// ── questions the model does not wait for ────────────────────────────────────
+// Some models are given `request_user_input_async` instead: the call returns
+// at once, the questions arrive as an `agentMessage` item that carries them
+// beside their words, and no server request follows (KB-408). The answer goes
+// back as a user message in the form Codex's own app writes, which the model
+// is told to read.
+
+const REPLY_TAG = 'send_user_message_question_reply'
+const SKIPPED = '（用户跳过了这个问题，没有给出答案。这不代表同意，不要再问同一个问题。）'
+
+/** Whether an item of the thread asks the user something. */
+export const asksAlong = item => item?.type === 'agentMessage' && Array.isArray(item.questions) && item.questions.some(question => question?.title)
+
+/**
+ * @param {readonly import('./app-server/protocol.js').AsyncQuestion[]} questions
+ * @returns {import('../engine/interface.js').InteractionQuestion[]}
+ */
+export function alongQuestions(questions) {
+  return questions.flatMap(({ title, options }, index) => title ? [{
+    id: `question-${index + 1}`,
+    question: clip(title, MAX_REQUEST_USER_INPUT_TEXT_CHARS),
+    options: (options ?? []).filter(label => typeof label === 'string' && label.trim()).slice(0, MAX_REQUEST_USER_INPUT_OPTIONS).map(label => ({ label })),
+    multiSelect: false,
+  }] : [])
+}
+
+/**
+ * @param {string} itemId - the item that asked.
+ * @param {readonly import('../engine/interface.js').InteractionQuestion[]} questions - of `alongQuestions`.
+ * @param {import('../engine/interface.js').InteractionAnswer} answer
+ * @returns {string} The user message that answers them.
+ */
+export function alongReply(itemId, questions, answer) {
+  const rows = questions.map(question => ({
+    questionItemId: JSON.stringify(['request_user_input_async', itemId, Number(question.id.slice('question-'.length)) - 1]),
+    question: question.question,
+    answer: valuesOf(question, answer).join('\n') || SKIPPED,
+  }))
+  return `<${REPLY_TAG}>\n${JSON.stringify(rows)}\n</${REPLY_TAG}>`
 }

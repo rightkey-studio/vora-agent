@@ -177,6 +177,53 @@ try {
   assert.deepEqual(items[3].decisions, [], 'granted, it leaves no line of its own')
   assert.deepEqual(items[5].steps.map(step => [step.use.content.name, Boolean(step.result)]), [['mcp:docs:search', true], ['file_change', true], ['update_plan', true]])
 
+  // A question the model does not wait for is asked like any other, never told as words. The answer reaches it as the
+  // message Codex's own app writes, with the label as Codex wrote it and a skipped question named as such.
+  const alongAnswers = asked => [
+    { questionItemId: JSON.stringify(['request_user_input_async', `ask-${asked}`, 0]), question: '用哪种颜色？', answer: '红（推荐）' },
+    { questionItemId: JSON.stringify(['request_user_input_async', `ask-${asked}`, 1]), question: '写给谁？', answer: '（用户跳过了这个问题，没有给出答案。这不代表同意，不要再问同一个问题。）' },
+  ]
+  const alongItem = asked => ({ type: 'text', text: `<send_user_message_question_reply>\n${JSON.stringify(alongAnswers(asked))}\n</send_user_message_question_reply>`, text_elements: [] })
+  const askedAlong = async () => {
+    await until(() => conductor.pendingInteractions(partner.id).length === 1, 'the question asked along')
+    const [asked] = conductor.pendingInteractions(partner.id)
+    assert.deepEqual(asked.questions, [{ id: 'question-1', question: '用哪种颜色？', options: [{ label: '红（推荐）' }, { label: '蓝' }], multiSelect: false }, { id: 'question-2', question: '写给谁？', options: [], multiSelect: false }])
+    return asked
+  }
+  const alongAnswer = { answers: [{ id: 'question-1', selected: ['红（推荐）'] }, { id: 'question-2', selected: [] }] }
+  const alongRows = from => rows().slice(from).map(row => row.role === 'ask_user' ? [row.role, row.content.outcome] : [row.role, row.content.text])
+  let alongFrom = rows().length
+  const alongEnded = await send('[ask-along] 选颜色')
+  const alongAsk = await askedAlong()
+  const nativeTurn = `turn-${requests('turn/start').length}`
+  conductor.respond(partner.id, alongAsk.id, alongAnswer)
+  await until(alongEnded, 'the turn that went on with the answer')
+  assert.deepEqual(requests('turn/steer').at(-1).params, { threadId, expectedTurnId: nativeTurn, input: [alongItem(nativeTurn)] })
+  assert.deepEqual(alongRows(alongFrom), [['user', '[ask-along] 选颜色'], ['assistant', '我先做别的。'], ['ask_user', 'answered'], ['assistant', '知道了']])
+  assert.deepEqual(rows().at(-2).content.answer, alongAnswer)
+  // Done before anyone answered, the partner's turn waits, and the answer opens Codex's next one.
+  alongFrom = rows().length
+  const answerEnded = await send('[ask-along-late] 选颜色')
+  const lateAsk = await askedAlong()
+  const lateTurn = `turn-${requests('turn/start').length}`
+  await until(() => rows().at(-1).content.text === '等你选。', 'what the partner says before it is done')
+  assert.ok(conductor.activity(partner.id).running && !answerEnded(), 'the question keeps the turn')
+  conductor.respond(partner.id, lateAsk.id, alongAnswer)
+  await until(answerEnded, 'the turn the answer opened')
+  assert.equal(turnEnds().at(-1).outcome, 'completed')
+  const opened = requests('turn/start').at(-1).params
+  assert.deepEqual([opened.threadId, opened.input, opened.clientUserMessageId, opened.model], [threadId, [alongItem(lateTurn)], undefined, 'gpt-5.5-codex'])
+  assert.deepEqual(alongRows(alongFrom).map(([role]) => role), ['user', 'assistant', 'ask_user', 'assistant'])
+  // A stop takes it back.
+  const droppedEnded = await send('[ask-along-late] 不选了')
+  await askedAlong()
+  await until(() => rows().at(-1).content.text === '等你选。', 'the partner is done')
+  const startsBefore = requests('turn/start').length
+  await conductor.interrupt(partner.id)
+  await until(droppedEnded, 'the stopped question')
+  assert.deepEqual([turnEnds().at(-1).outcome, rows().findLast(row => row.role === 'ask_user').content.outcome, requests('turn/start').length], ['interrupted', 'cancelled', startsBefore])
+  await conductor.resumeQueue(partner.id)
+
   // Generated images: a tool call whose result keeps the image in the
   // partner's own attachments, shown with the folded work; a saved file is read
   // when no bytes came inline; a spent quota and bytes that are no image are

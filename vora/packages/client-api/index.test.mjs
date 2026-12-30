@@ -206,6 +206,7 @@ test('conversation input keeps stored references separate from raw attachment by
   assert.throws(() => validate('partners/memory/remove', { ...memoryEntry, filename: '../another.md' }))
   const payload = { ...chat, interactionId: 'question', answer: { answers: [{ id: 'q', selected: ['Label'], custom: 'Notes' }] } }
   validate('partners/respond', payload)
+  validate('partners/respond', { ...payload, answer: { answers: [{ id: 'skipped', selected: [] }] } })
   assert.throws(() => validate('partners/respond', { ...payload, answer: { answers: [{ id: 'q', custom: {} }] } }))
 })
 

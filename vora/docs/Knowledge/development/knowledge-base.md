@@ -3862,3 +3862,13 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 现象：模型写「标题、换行、图片、换行、文件链接」时，桌面和手机都把图显示成文字链接。原来的三处判断都要求图片独占一段，而且各写一份：桌面读 react-markdown 的树，气泡拆分用正则读文字，手机读 marked 的 token。
 - 做法：[pictures.mjs](../../../apps/client/conversation/pictures.mjs) 的 `showMedia` 只认「文字、换行、链接、图片、包着别的内容」这几种节点，由调用方说明怎么读自己的树。手机原样复制这个文件。测试同时核对网页的树和纯文字两种读法，结论必须一致。
 - 远程连接一条消息要么完整到达要么没有，中途没有进度。需要进度的大内容要在应用层分段：每段长度是 3 的倍数，各段的 base64 可以直接相连；每段带文件的版本标记，前后不同就作废重读。断网时进行中的一段会等连上后继续，已读到的不用重来。见 [pictures.mjs](../../../apps/desktop/remote/pictures.mjs)。
+
+## KB-408：Codex 边做边问的问题只写在消息里，DSH 的提问示例从 Vora 这边加
+
+- 现象：换成新的 Codex 模型后，伙伴有时把问题当成一段话说出来，没有可以点的卡片。
+- 根因：模型目录里部分模型（本机 Codex 0.180 实测有 gpt-6.1-sol、gpt-6.2-sol、gpt-6.2-astra、gpt-6.3-astra）带 `request_user_input_async`。它立刻返回 `{"accepted":true}`，不发服务器请求；问题只出现在 `agentMessage` 的 `questions: [{ title, options }]` 里，只读 `text` 就只剩文字。用 `tools.experimental_request_user_input` 关掉它，模型会改用只能发文字的 `send_message_to_user_async`，所以要接，不能关。
+- 做法：[request-user-input.js](../../../packages/partners/core/codex/request-user-input.js) 把它转成普通提问。用户答完时那一轮还在做就用 `turn/steer` 送回，已经做完就用新的一轮送回；内容用 Codex 认得的 `<send_user_message_question_reply>`。
+- 跳过的问题：DSH 收到 `selected: []`，工具说明写明这表示用户跳过；Codex 的阻塞提问收空答案，边做边问的要写一句话说明；ACP 不带这一题。
+- 引擎按选项原文认答案。「(Recommended)」只在显示时去掉，发回去的必须是原文。
+- 正式版的 DSH 由锁定的上游版本组装，改本仓库根目录的 `packages/` 不会进产品。选项的 `preview` 由 [dsh-engine.mjs](../../../packages/runtime-adapter/dsh-engine.mjs) 在会话范围里重新登记 `ask_user_question` 时加上，上游代码不用动。
+- 回归验证：`scripts/check-partner-codex-engine.mjs`，以及对着打包后的运行时跑 `scripts/check-shipped-engine.mjs`。

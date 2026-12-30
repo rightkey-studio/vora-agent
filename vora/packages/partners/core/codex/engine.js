@@ -22,7 +22,9 @@
 // Cindy offers no manual compaction for Codex and leaves it to Codex's
 // automatic one, which works here unchanged. Plan mode is Codex's own: a turn's
 // collaboration mode, which the thread keeps until a turn names another; the
-// plan comes as an item (translator.js).
+// plan comes as an item (translator.js). Models that ask without waiting
+// (request_user_input_async) report the questions as an item too: the user
+// answers them like any other, and Codex reads the answers as a message.
 
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -39,7 +41,7 @@ import { Method, Notification, ServerRequest } from './app-server/protocol.js'
 import { codexContext } from './context.js'
 import { CODEX_CLIENT_INFO, codexSignIn } from './discovery.js'
 import { resolveCodexProxyEnv } from './proxy.js'
-import { emptyUserInputResponse, normalizeRequestUserInputQuestions, responseFromPartnerAnswer, toPartnerQuestions } from './request-user-input.js'
+import { alongQuestions, alongReply, asksAlong, emptyUserInputResponse, normalizeRequestUserInputQuestions, responseFromPartnerAnswer, toPartnerQuestions } from './request-user-input.js'
 import { CodexSubAgents } from './sub-agents.js'
 import { CodexTranslator, classifyCodexError, isCodexRateLimit } from './translator.js'
 
@@ -258,11 +260,11 @@ class CodexEngineHandle {
     this.agents = new CodexSubAgents({
       subscribe: (id, subscriber) => this.host.subscribeThread(id, subscriber),
       emit: event => this.emit(event),
-      admits: rootTurnId => Boolean(this.turn?.id) && !this.turn.interruptRequested && (!rootTurnId || rootTurnId === this.turn.id),
+      admits: rootTurnId => Boolean(this.turn) && !this.turn.interruptRequested && (rootTurnId ? this.owns(rootTurnId) : Boolean(this.turn.id)),
       answer: (method, params, run) => this.answer(method, params, run),
       ended: run => {
         this.cancelInteractions(run)
-        if (this.turn?.replied && !this.turn.interruptRequested && !this.agents.running) this.endTurn(this.turn, 'completed')
+        if (this.turn && !this.turn.interruptRequested) this.endReplied(this.turn)
       },
       interrupt: (id, turnId) => this.interruptNative(id, turnId),
     })
@@ -427,10 +429,12 @@ class CodexEngineHandle {
   newTurn(kind, input = null) {
     // `inputs` are the words the conductor handed in (EngineTurn.inputs): those that opened the turn and those steered in.
     // `unread` holds, by client id, the inputs handed to the turn that Codex has not recorded as read.
-    // `replied` says the partner is done and the turn goes on for its sub-agents (completed).
+    // `replied` says the partner is done and the turn goes on for its sub-agents or for what it asked (completed).
+    // `asked` holds the items that asked without waiting until Codex has their answers, `answers` those it does not have yet,
+    // and `earlier` the Codex turns this one had before an answer opened another (goOn).
     // `plan` says whether it plans, whatever the user switches while it runs.
     // `policy` is the approval policy and sandbox the turn runs with, `policyChange` the last change asked of it.
-    const turn = { id: null, kind, key: randomUUID(), inputs: input ? inputsOf(input) : [], limited: false, interruptRequested: false, steers: [], unread: new Map(), error: null, compacted: false, replied: false, plan: false, policy: null, policyChange: Promise.resolve() }
+    const turn = { id: null, kind, key: randomUUID(), inputs: input ? inputsOf(input) : [], limited: false, interruptRequested: false, steers: [], unread: new Map(), error: null, compacted: false, replied: false, asked: new Set(), answers: [], delivering: false, earlier: new Set(), plan: false, policy: null, policyChange: Promise.resolve() }
     turn.done = new Promise(resolve => { turn.settle = resolve })
     turn.identified = new Promise(resolve => { turn.identify = resolve })
     this.turn = turn
@@ -459,24 +463,34 @@ class CodexEngineHandle {
     if (this.stoppedBeforeStart(turn)) return
     const words = await this.userItems(input.text)
     if (this.stoppedBeforeStart(turn)) return
-    const { plan } = this.spec.currentRoute()
-    turn.plan = Boolean(plan)
+    turn.plan = Boolean(this.spec.currentRoute().plan)
+    const context = this.context
+    const items = [...(context ? [text(context)] : []), text(clockText(input.timeZone)), ...withFiles(words, input.staged?.files ?? []), ...(input.staged?.images ?? [])]
+    await this.startNative(turn, items, {
+      clientId: input.clientId,
+      // The handoff went with an accepted turn; priming it again is ignored.
+      accepted: () => { if (this.context === context) this.context = null },
+    })
+  }
+
+  // Has Codex start a turn with these items for the running one, with the model, mode and policy it has now.
+  async startNative(turn, items, { clientId, accepted } = {}) {
+    const switches = this.spec.currentRoute().plan !== undefined
     const route = await this.engine.runningRoute(this.spec.currentRoute())
     // A thread that never had a turn cannot be loaded again (load), so a mode or folder chosen since it opened goes with the turn.
     const policy = await this.engine.policyFor(this.spec, turn.plan)
+    if (this.stoppedBeforeStart(turn)) return
     turn.policy = policy
     const roots = this.spec.writableRoots()
-    const context = this.context
-    const items = [...(context ? [text(context)] : []), text(clockText(input.timeZone)), ...withFiles(words, input.staged?.files ?? []), ...(input.staged?.images ?? [])]
     // Codex may write a rollout from here on, even when no answer comes.
     this.history = true
     const named = !samePolicy(policy, this.policy) || !sameConfig(roots, this.roots)
     await this.host.request(Method.TurnStart, {
       threadId: this.id,
-      clientUserMessageId: input.clientId,
+      ...(clientId ? { clientUserMessageId: clientId } : {}),
       input: items,
       ...route,
-      ...(plan === undefined ? {} : { collaborationMode: { mode: plan ? 'plan' : 'default', settings: { model: route.model, reasoning_effort: route.effort ?? null, developer_instructions: null } } }),
+      ...(switches ? { collaborationMode: { mode: turn.plan ? 'plan' : 'default', settings: { model: route.model, reasoning_effort: route.effort ?? null, developer_instructions: null } } } : {}),
       ...(named ? turnPolicy(policy, roots) : {}),
     }, {
       timeoutMs: this.timeouts.turn,
@@ -484,8 +498,7 @@ class CodexEngineHandle {
       onResult: response => {
         // Codex goes on with a policy a turn named; the thread is loaded again with its own before the next one.
         if (named) this.settingsChanged()
-        // The handoff went with an accepted turn; priming it again is ignored.
-        if (this.context === context) this.context = null
+        accepted?.()
         this.started(turn, response.turn.id)
       },
     })
@@ -493,9 +506,13 @@ class CodexEngineHandle {
 
   // Whether a turn on a thread nobody knows was started for the running one: a sub-agent's, ahead of its name.
   adopt(threadId, { rootTurnId }) {
-    if (!rootTurnId || this.turn?.id !== rootTurnId) return false
+    if (!rootTurnId || !this.owns(rootTurnId)) return false
     this.agents.hold(threadId, rootTurnId)
     return true
+  }
+
+  owns(turnId) {
+    return this.turn?.id === turnId || Boolean(this.turn?.earlier.has(turnId))
   }
 
   stoppedBeforeStart(turn) {
@@ -558,6 +575,7 @@ class CodexEngineHandle {
       return
     }
     for (const steer of turn.steers.splice(0)) this.deliverSteer(turn, steer.input).then(steer.resolve, steer.reject)
+    void this.deliverAnswers(turn)
   }
 
   // Whom an event is for (Cindy's orphan-turn quarantine; a failed turn/start
@@ -748,6 +766,7 @@ class CodexEngineHandle {
         }
         this.translator.notify(method, params)
         this.agents.item(method, params.item)
+        if (method === Notification.ItemCompleted && asksAlong(params.item)) void this.askAlong(turn, params.item)
         if (method === Notification.ItemCompleted && params.item?.type === 'userMessage' && params.item.clientId) this.steerRead(turn, params.item.clientId)
     }
   }
@@ -770,16 +789,67 @@ class CodexEngineHandle {
 
   // Sub-agents may outlive the partner's reply; the turn goes on until they
   // end, so their work and what they ask stay in sight and can be stopped.
+  // So does what the partner asked without waiting: the answer goes on with
+  // the work, and a stop or a skip ends it.
   completed(turn, nativeTurn) {
     if (nativeTurn?.status === 'interrupted') this.endTurn(turn, 'interrupted')
     else if (nativeTurn?.status === 'failed') {
       const { fault, ...error } = classifyCodexError(nativeTurn.error ?? turn.error)
       this.endTurn(turn, 'error', error, fault)
-    } else if (this.agents.running) {
+    } else if (this.agents.running || turn.asked.size) {
       turn.replied = true
       this.translator.finish()
       this.steersRead(turn)
+      void this.deliverAnswers(turn)
     } else this.endTurn(turn, 'completed')
+  }
+
+  // The partner is done, and nothing keeps its turn open any more.
+  endReplied(turn) {
+    if (turn.replied && !this.agents.running && !turn.asked.size) this.endTurn(turn, 'completed')
+  }
+
+  // The model asked and works on; the answer is handed over whenever it comes.
+  async askAlong(turn, item) {
+    if (turn.asked.has(item.id)) return
+    turn.asked.add(item.id)
+    const questions = alongQuestions(item.questions)
+    const answer = await this.ask({ kind: 'question', questions })
+    if (answer === CANCELLED || this.turn !== turn) return
+    turn.answers.push({ itemId: item.id, text: alongReply(item.id, questions, answer) })
+    await this.deliverAnswers(turn)
+  }
+
+  // Codex takes such an answer as a message: into the turn it runs, or, once that is over, as one that opens the next.
+  async deliverAnswers(turn) {
+    if (this.turn !== turn || turn.interruptRequested || !turn.id || turn.delivering || !turn.answers.length) return
+    const answers = turn.answers.splice(0)
+    const items = answers.map(answer => text(answer.text))
+    const delivered = () => { for (const { itemId } of answers) turn.asked.delete(itemId) }
+    if (turn.replied) {
+      this.settledTurns.add(turn.id)
+      turn.earlier.add(turn.id)
+      Object.assign(turn, { id: null, replied: false })
+      this.translator.begin()
+      await this.startNative(turn, items, { accepted: delivered })
+        .catch(error => this.endTurn(turn, 'error', { code: typeof error?.code === 'string' ? error.code : 'codex-turn-start-failed', message: error?.message ?? String(error) }))
+      return
+    }
+    turn.delivering = true
+    let refused = false
+    try {
+      await this.host.request(Method.TurnSteer, { threadId: this.id, expectedTurnId: turn.id, input: items }, { timeoutMs: this.timeouts.control })
+      delivered()
+    } catch (error) {
+      // The turn just ended, most likely; its end hands them over again.
+      this.engine.logger.warn('Codex refused an answer', { turnId: turn.id, message: error?.message })
+      turn.answers.unshift(...answers)
+      refused = true
+    }
+    turn.delivering = false
+    if (this.turn !== turn) return
+    this.endReplied(turn)
+    if (!refused || turn.replied) await this.deliverAnswers(turn)
   }
 
   // Codex completes a turn only after the inputs it accepted were read, also a version that does not name them.
@@ -875,6 +945,8 @@ class CodexEngineHandle {
     return new Promise(resolve => {
       const settle = (outcome, answer) => {
         this.pending.delete(id)
+        // What the partner said since, having asked along, reads before the answer.
+        if (!run) this.translator.flushReply()
         this.emit({ type: 'interaction-settled', id, kind: interaction.kind, outcome, ...(answer ? { answer } : {}) })
       }
       this.pending.set(id, {
