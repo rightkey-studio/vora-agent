@@ -1,6 +1,6 @@
 /**
- * What a phone may do here: read and use the conversations with partners and with groups of them. Everything a phone can ask for is named in this
- * file. Installing engines, plugins, connectors, keys, terminals, project files, the account and settings are not.
+ * What a phone may do here: read and use the conversations with partners and with groups of them, and see whose they are. Everything a phone can
+ * ask for is named in this file. Installing engines, plugins, connectors, keys, terminals, project files, settings and the rest of the account are not.
  */
 import { createHash } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -172,6 +172,13 @@ export function createOffer(host) {
   }
 
   const methods = {
+    /** The user's own name and picture: a phone's sign-in connects it and reads nothing at Vora. `picture` is null without one, and left out when it cannot be read now. */
+    'account/me': async () => {
+      const { status, account } = await host.request('dsh-vora/session/get')
+      if (status !== 'signed-in') throw new ApiError('not-found')
+      const picture = account.avatar && await host.request('account/avatar', { ticket: account.avatar })
+      return { name: account.name, ...((picture || !account.avatar) && { picture }) }
+    },
     ...Object.fromEntries(conversation.map(operation => [operation, async params => {
       await assertPartner(record(params).chatId)
       return host.request(operation, params)

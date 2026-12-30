@@ -40,12 +40,14 @@ function computer() {
   let feed = new PartnerFeed(conductor, { holdMs: 50, capacity: 40 })
   const rpc = () => createPartnerRpc({ registry, conductor, feed })
   const host = {
-    asked: [], down: false, voices: new Map(),
+    asked: [], down: false, voices: new Map(), session: { status: 'signed-out' }, pictures: new Map(),
     async request(operation, payload = {}, signal) {
       validate(operation, payload)
       if (operation === 'host/status') return { state: host.down ? 'disconnected' : 'ready' }
       if (host.down) throw new ApiError('host-closed')
       host.asked.push(operation)
+      if (operation === 'dsh-vora/session/get') return host.session
+      if (operation === 'account/avatar') return host.pictures.get(payload.ticket) ?? null
       if (operation === 'voice/message/audio') return { audio: new Uint8Array(host.sound), mediaType: payload.small ? 'audio/mp4' : 'audio/wav' }
       if (operation === 'voice/message/heard') { host.voices.get(payload.id).heard = true; return {} }
       try {
@@ -171,6 +173,20 @@ test('Only what is named may be asked for, and only of partners', async t => {
   const chat = watch(desk, 'chat', { chatId: 'someone-else' })
   await until(() => chat.ended?.code === 'access-denied', 'the refusal')
   await assert.rejects(desk.call('partners/chat', { chatId: id, limit: 0 }), { code: 'invalid-argument' })
+})
+
+test('A phone sees whose computer it is, name and picture alone', async t => {
+  const world = await setup(t)
+  const { desk } = await world.phone()
+  const { host } = world
+  await assert.rejects(desk.call('account/me'), { code: 'not-found' })
+  const ticket = '11111111-1111-4111-8111-111111111111'
+  host.session = { status: 'signed-in', provider: 'vora', credits: 900, account: { id: 'u1', name: '小夏', email: 'me@example.com', avatar: null } }
+  assert.deepEqual(await desk.call('account/me'), { name: '小夏', picture: null })
+  host.session.account.avatar = ticket
+  assert.deepEqual(await desk.call('account/me'), { name: '小夏' }, 'one that cannot be read now is not said to be none')
+  host.pictures.set(ticket, 'data:image/png;base64,AA')
+  assert.deepEqual(await desk.call('account/me'), { name: '小夏', picture: 'data:image/png;base64,AA' })
 })
 
 test('What tools return is cut short, and one message can be read whole', async t => {
