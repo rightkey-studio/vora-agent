@@ -268,7 +268,7 @@ body:has(.canvas-page:not([hidden]) .board-bar) .vora-toast-stack { bottom:84px 
 .board-cut-bar .board-chip { height:36px; font:inherit }
 .board-cut-bar > span { min-width:88px; padding:0 8px 0 4px; font-variant-numeric:tabular-nums; text-align:center }
 .board-cut-dock > .board-notice { box-sizing:border-box; width:340px; background:var(--vora-raised); box-shadow:inset 0 0 0 1px var(--vora-edge-card),var(--vora-shadow) }
-.board-ratios { width:176px; padding:4px }
+.board-crop-ratios { width:176px; padding:4px }
 .board-grids { width:216px; padding:4px }
 .board-cut-mark { flex:none!important; width:14px }
 .board-picker { display:grid; gap:8px; margin-top:4px; padding:10px 8px 8px; border-top:1px solid var(--vora-line) }

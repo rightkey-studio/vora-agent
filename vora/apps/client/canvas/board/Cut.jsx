@@ -110,7 +110,7 @@ export function CutBar({ onDone }) {
   return <NodeToolbar nodeId={mode.id} isVisible position={Position.Bottom} offset={12}>
     <div className="board-cut-dock nodrag nopan">
       <div className="board-actions board-cut-bar" role="toolbar" aria-label={say(mode.op)}>
-        {crop ? <Popup label={say('cropRatio')} value={ratioName(ratio)} rows sheet="board-ratios" face={<><RatioIcon value={shape(ratio)} /><span>{ratioName(ratio)}</span><Icon name="chevronDown" size={14} /></>}>
+        {crop ? <Popup label={say('cropRatio')} value={ratioName(ratio)} rows sheet="board-crop-ratios" face={<><RatioIcon value={shape(ratio)} /><span>{ratioName(ratio)}</span><Icon name="chevronDown" size={14} /></>}>
           {close => <div role="radiogroup" aria-label={say('cropRatio')}>{CROP_RATIOS.map(value => <button key={value} type="button" role="radio" className="board-row" data-menu-row="" aria-checked={value === ratio} onClick={() => { close(); cut.setRatio(value) }}>
             <RatioIcon value={shape(value)} /><span>{ratioName(value)}</span>{value === ratio && <Icon name="check" size={14} />}</button>)}</div>}</Popup>
           : <Popup label={say('splitBy')} value={say('gridLong', grid)} rows sheet="board-grids" face={<><Icon name="split" size={14} /><span>{say('gridShort', grid)}</span><Icon name="chevronDown" size={14} /></>}>{close => <Grids value={grid} close={close} />}</Popup>}

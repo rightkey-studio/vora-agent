@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { createCut } from './cut.mjs'
 
@@ -64,4 +65,10 @@ test('Confirming twice cuts once, and a cut given up or changed under the frame 
   changed.node.data.asset = { kind: 'upload', id: 'other' }
   assert.equal(await changed.cut.finish(), null)
   assert.deepEqual([given.sent.length, changed.sent.length, changed.cut.get().mode], [0, 0, null])
+})
+
+test('The ratio menu of a crop and the ratio tiles of a generation are styled apart', () => {
+  const [board, generate] = ['board.css', 'generate/generate.css'].map(file => readFileSync(new URL(file, import.meta.url), 'utf8'))
+  assert.match(generate, /\.board-ratios\b/)
+  assert.doesNotMatch(board, /\.board-ratios\b/)
 })
