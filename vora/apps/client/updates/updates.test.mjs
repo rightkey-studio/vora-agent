@@ -135,7 +135,8 @@ test('whoever is spared the guide reads the 更新公告', async t => {
 })
 
 test('the 更新公告 waits until the tour is through', async t => {
-  const page = await open(t, '<WhatsNew lang="zh" />', base, { 'vora-agent.whats-new.seen': '0.1.8', 'vora.tour.v1': '{"seen":[]}' }, changes)
+  // A version without a guide of its own, which would take the place of the 更新公告.
+  const page = await open(t, '<WhatsNew lang="zh" />', base, { 'vora-agent.whats-new.seen': '0.1.8', 'vora.tour.v1': '{"seen":[]}' }, changes, '0.1.9')
   assert.equal(page.document.querySelector('.update-whats-new'), null)
   page.window.tour.begin()
   page.window.tour.end('work')
