@@ -110,6 +110,23 @@ test('what was made is led to at once, allowed or asked for, and told as it stan
   assert.deepEqual([cards()[1].name, cards()[1].gone], ['新官网', true])
 })
 
+test('a yes carries what the user asked for on to the next one; a no does not', async t => {
+  const { requests, lin, handle, use } = await setup(t)
+  const answered = async decision => {
+    handle().finish()
+    await settled()
+    requests.answer(requests.requestsOf(lin)[0].id, decision)
+    await settled()
+    return handle().sent.at(-1)
+  }
+  await use('partner_create', PARTNER)
+  const yes = await answered('once')
+  assert.match(yes.text, /「程骁」已经建好。[^]*还有没做完的，现在接着做/u)
+  assert.equal((await use('partner_create', { ...PARTNER, name: '周礼' }, yes.inputs[0].grants)).waiting, true)
+  const no = await answered('refuse')
+  await assert.rejects(async () => use('project_create', PROJECT, no.inputs[0].grants), { code: 'user-only' })
+})
+
 test('neither goes ahead on the host’s word, after a no, or once the name is taken', async t => {
   const { registry, requests, lin, main, handle, use } = await setup(t)
   await assert.rejects(async () => use('project_create', PROJECT, NOBODY), { code: 'user-only' })

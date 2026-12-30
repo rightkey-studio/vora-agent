@@ -551,7 +551,8 @@ test('only what the partner says is done is done; what it was not let do is stuc
   assert.deepEqual(await after(() => use('group_result', { outcome: 'done' })), ['done', null, false])
   assert.deepEqual(await after(() => use('group_result', { outcome: 'failed' })), ['failed', null, false])
   assert.deepEqual(await after(() => use('group_result', { outcome: 'stuck', why: 'tool' })), ['failed', 'tool', false])
-  assert.deepEqual(await after(refused), ['failed', 'blocked', false])
+  assert.deepEqual(await after(refused), ['failed', 'alone', false])
+  assert.deepEqual(await after(async () => { await refused(); assert.match((await use('group_result', { outcome: 'stuck', why: 'leave' })).note, /打开和你的单聊[^]*在群里同意没有用/u) }), ['failed', 'alone', false], 'the host knows better what helps')
   assert.deepEqual(await after(async () => { await refused(); await use('group_result', { outcome: 'done' }) }), ['done', null, false], 'it found another way')
   assert.deepEqual(await after(() => assert.rejects(use('memory_write', { type: 'user', name: 'x', title: 'x', body: 'x' }, NOBODY), { code: 'user-only' })), ['done', null, true], 'its work is no worse without')
   assert.deepEqual(await after(async id => {

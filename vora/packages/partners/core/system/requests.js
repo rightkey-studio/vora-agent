@@ -220,9 +220,10 @@ export class SystemRequests {
     const answered = { requestId: id, ability, state, made, name, ...(fresh && { carded: true }) }
     // Where a quick model answers the user, the primary one goes on with it as with any task it was given.
     const beside = !this.registry.isTask(sessionId) && quickModel(this.registry.capabilities(partnerId)).enabled
+    // What the user asked for goes on with their yes, and only with it: the next partner of three, or the group they are for.
     const input = {
       clientId: `system-request:${id}`, timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
-      content: { text: `<host-notice>\n${text}\n</host-notice>`, answered, inputs: [{ text, grants: { userTask: false, todo: false }, source: { kind: 'host' } }], ...(beside ? { handed: { messageIds: (said ?? []).map(row => row.id), text: labelOf(answered) } } : {}) },
+      content: { text: `<host-notice>\n${text}\n</host-notice>`, answered, inputs: [{ text, grants: { userTask: state === 'granted', todo: false }, source: { kind: 'host' } }], ...(beside ? { handed: { messageIds: (said ?? []).map(row => row.id), text: labelOf(answered) } } : {}) },
     }
     this.registry.enqueueInput(sessionId, input)
     return { state, made, input }

@@ -6,7 +6,6 @@
 // No tool names a folder: a partner reads and writes in the folders of its projects, so only the user opens one to it, on
 // the card or in the project's settings. A new partner begins like any other, asking first for every ability.
 import { REASON_MAX } from '../system/limits.js'
-import { conversationLink } from '../conversations/link.js'
 import { quoteReference } from '../engine/suggestion.js'
 import { tool } from '../engine/tool.js'
 import { alike, named, saidOf } from '../system/matter.js'
@@ -178,5 +177,7 @@ export class PartnerMaking extends Making {
   }
 }
 
-const projectText = ({ name, folders }) => `项目「${quoteReference(name)}」已经建好，你已经关联它。${folders.length ? `用户给它选了文件夹：${folders.map(quoteReference).join('、')}。` : '它还没有文件夹，用户可以在项目设置里添加。'}现在用一句话告诉用户，然后结束这一轮。要在里面做什么，等用户说。`
-const partnerText = ({ id, name }) => `伙伴「${quoteReference(name)}」已经建好：[${quoteReference(name).replace(/[[\]]/g, '')}](${conversationLink(id)})。现在用一句话告诉用户，附上这个链接（照抄，用户能点开），然后结束这一轮。不要替用户给 TA 派活。`
+// The host shows a card that leads there, so nothing of it has to be told.
+const ONWARDS = '用户已经看到一张能点开的卡片，不用再写链接。用户交代的事里还有没做完的，现在接着做；都做完了，就用一句话告诉用户，然后结束这一轮。'
+const projectText = ({ name, folders }) => `项目「${quoteReference(name)}」已经建好，你已经关联它。${folders.length ? `用户给它选了文件夹：${folders.map(quoteReference).join('、')}。` : '它还没有文件夹，用户可以在项目设置里添加。'}${ONWARDS}用户没说要在里面做什么，就等用户说。`
+const partnerText = ({ name }) => `伙伴「${quoteReference(name)}」已经建好。${ONWARDS}用户没说要 TA 做什么，就不要替用户派活。`

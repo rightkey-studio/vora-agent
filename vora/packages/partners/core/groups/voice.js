@@ -103,7 +103,7 @@ function resultsText(results, group) {
   const stuck = results.filter(work => work.result?.stuck), others = results.filter(work => !work.result?.stuck)
   return [
     others.length && '（这是伙伴把结果告诉你，不是问你。还有下一步就 @ 该做的那位，说清做什么；没做成的，换个办法有可能成才让 TA 再试一次，最多一次；全部做完了就给用户结论。都不是，就用 stay_silent。）',
-    stuck.length && `（下面的活卡住了，再试也没有用：\n${stuck.map(line).join('\n')}\n现在由你向用户说一条：分别卡在哪里，试过什么，原因一样的合起来说；要用户做什么才能解决，在群里点同意有没有用。只说消息里写着的，不知道的就说还不清楚。不要 @ 伙伴让 TA 再试，也不要自己接过来做。用户说话之前，叫 TA 们也不会回应，TA 们还有别的活没做的也在这一条里说。说完就等用户回应。）`,
+    stuck.length && `（下面的活卡住了，再试也没有用：\n${stuck.map(line).join('\n')}\n现在由你向用户说一条：分别卡在哪里，试过什么，原因一样的合起来说；要用户做什么才能接着做，具体到去哪里、说什么。只说上面和消息里写着的，没写的不用提。不要 @ 伙伴让 TA 再试，也不要自己接过来做。用户说话之前，叫 TA 们也不会回应；你知道 TA 们手上还有别的活没做的，也在这一条里说。说完就等用户回应。）`,
   ].filter(Boolean).join('\n\n')
 }
 

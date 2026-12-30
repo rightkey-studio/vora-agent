@@ -10,7 +10,6 @@ import { createGroups } from './index.js'
 import { fakeClock, settled, temporary } from './test-kit.mjs'
 
 const route = { engine: 'hx-scripted', provider: 'hx-source', model: 'hx-model-b' }
-const NOBODY = { userTask: false, todo: false }
 const VOID = { state: 'void', made: null }
 
 function open(t, root = temporary(t)) {
@@ -97,7 +96,7 @@ test('once: the group is opened with the goal, who does what and only what the u
   // The result goes to the same session, as nobody's words.
   const sent = of(main).sent.at(-1)
   assert.match(sent.text, /用户同意了。群「登录今天测完」已经拉好/)
-  assert.deepEqual(sent.inputs.map(row => [row.grants, row.source.kind]), [[NOBODY, 'host']])
+  assert.deepEqual(sent.inputs.map(row => [row.grants, row.source.kind]), [[{ userTask: true, todo: false }, 'host']], 'what was asked for goes on with the yes')
   assert.deepEqual(answered(registry, main).map(({ role, source, content }) => [role, source, content.state, content.made]), [['notice', 'host', 'granted', { kind: 'group', id: groupId }]])
   assert.deepEqual(told(), [[lin, 1], [lin, 0]])
   assert.deepEqual([registry.get(lin).system.groups, reports], ['ask', []], 'once is once')

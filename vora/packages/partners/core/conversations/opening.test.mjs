@@ -64,8 +64,9 @@ test('where it is to ask first nothing is opened, and a yes opens it in the proj
   assert.ok(sent.text.includes(conversationLink(lin)) && sent.text.includes(WANTED.goal))
   assert.doesNotMatch(sent.text, /体检/)
   assert.equal(names(made.id).includes('conversation_open'), false, 'it opens no other')
-  // The partner is told where it was asked, with a link it can hand on.
-  assert.ok(of(main).sent.at(-1).text.includes(conversationLink(made.id)))
+  // The partner is told where it was asked; the way there is the host's card.
+  assert.ok(of(main).sent.at(-1).text.includes(WANTED.title))
+  assert.equal(of(main).sent.at(-1).text.includes(conversationLink(made.id)), false)
   assert.deepEqual(registry.messages(main).filter(line => line.content.kind === 'request-answer').map(({ content }) => [content.ability, content.state, content.made]), [['conversations', 'granted', made]])
   await end()
   await end(made.id)
@@ -83,7 +84,7 @@ test('where the user always allows it, it is opened at once, for what the user a
   assert.equal(result.opened, true)
   await settled()
   const [task] = conversations(registry)
-  assert.ok(result.note.includes(conversationLink(task.id)))
+  assert.equal(result.note.includes(conversationLink(task.id)), false, 'the card leads there')
   await assert.rejects(async () => ask({ title: '登录页 回归测试' }), { code: 'conversation-exists' })
   // Put away it is over, and the same may begin anew.
   registry.setTaskArchived(task.id, true)

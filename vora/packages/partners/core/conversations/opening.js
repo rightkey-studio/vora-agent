@@ -103,12 +103,12 @@ export class ConversationOpening {
       projectId: place.id, said: saidOf(registry, sessionId, quotes),
     })
     if (!done) return { opened: false, waiting: true, note: '还没有开：要用户先点「允许」，请求卡片已经放在这段对话里。现在用一句话告诉用户你想单独开什么、为什么，等 TA 点「允许」，然后结束这一轮。有了结果你会收到。' }
-    return { opened: true, title: name, note: grantedNote({ id: done.made.id, title: name }) }
+    return { opened: true, title: name, note: GRANTED }
   }
 }
 
-const grantedNote = made => `你会在新对话里自动开始做，不要在这里再做一遍。现在用一句话告诉用户，附上链接 ${linkTo(made)}（照抄，用户能点开），然后结束这一轮。`
-const grantedText = made => `用户同意了，对话「${quoteReference(made.title)}」已经开好。${grantedNote({ ...made, title: quoteReference(made.title) })}`
+const GRANTED = '你会在新对话里自动开始做，不要在这里再做一遍。用户已经看到一张能点开的卡片，不用再写链接。现在用一句话告诉用户，然后结束这一轮。'
+const grantedText = made => `用户同意了，对话「${quoteReference(made.title)}」已经开好。${GRANTED}`
 
 // What the partner reads first in the new conversation: the host's words, with the user's own quoted.
 function openedText({ name, goal, said, from }) {

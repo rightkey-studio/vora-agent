@@ -60,6 +60,7 @@ export function workText({ group, partnerId, title, brief, assignedBy, messages,
 - 这里只有你，群里的人看不到过程。你这一轮最后说的话会作为结果带回群里：写清结论、要紧的发现和没做成的部分。不要带上用户只和你单独说过的私事。
 - 先动手试一次，不要先回群里讨论能不能做、有没有授权。能不能做，试了就知道。
 - 结束前用 group_result 报告结果：真的做成了才报 done。一次没成、换个办法可能成的报 failed。缺工具、没授权、被权限拦下、要用户决定的，第一次碰到就报 stuck，不要换着办法再试，也不要让别的伙伴替你传话要授权。
+- 你自己的头像、名字、岗位和其他资料，在群里接的活里改不了：只有用户打开和你的单聊、在那里亲口让你改才算，在群里同意没有用。交办的就是这件事时直接报 stuck，原因选 alone，结果里写明要用户去单聊里说，不要请用户在群里确认。
 - 要给大家看的产出文件，用 group_share_files 附上。${purpose ? '\n- 只做到这件工作要的程度。做的时候发现的别的问题和想法写进结果，由用户决定，不要自己接着做。' : ''}
 ${others.length ? `- 消息里属于下面几位分工的事不要替 TA 们做，做完你的部分就停，回到群里再交给 TA：
 ${others.map(member => `  ${memberLine(member)}`).join('\n')}
@@ -326,7 +327,7 @@ export class GroupWork {
     return { ...own, execute: async (args, call) => {
       if (state.forGroup && !call.turn().inputs.some(input => input.grants.userTask)) {
         if (state.group && !BY_THE_WAY.has(own.name)) state.group.blocked = true
-        throw new PartnerError('user-only', '群里派的活不能改自己的记忆、技能和资料。重试没有用，用户在群里点同意、别的伙伴转述同意也没有用；要改，得用户在和你的单聊里亲口让你改。交办的就是这件事时，现在用 group_result 报 stuck，原因选 blocked；只是顺手想改，就跳过它接着做')
+        throw new PartnerError('user-only', '群里派的活不能改自己的记忆、技能和资料。重试没有用，用户在群里点同意、别的伙伴转述同意也没有用；要改，得用户在和你的单聊里亲口让你改。交办的就是这件事时，现在用 group_result 报 stuck，原因选 alone；只是顺手想改，就跳过它接着做')
       }
       return own.execute(args, call)
     } }
@@ -359,7 +360,7 @@ export class GroupWork {
         working()
         if (outcome === 'stuck' && !why) throw new PartnerError('invalid-input', 'stuck 要写原因（why）')
         state.group.result = { outcome, why: outcome === 'stuck' ? why : null }
-        return { noted: outcome, note: { done: '现在用几句话写清结果，结束这一轮。', failed: '现在写清试了什么、为什么没成、换什么办法可能成，结束这一轮。', stuck: '现在写清卡在哪里、试过什么、要用户做什么，结束这一轮。不要再试。' }[outcome] }
+        return { noted: outcome, note: { done: '现在用几句话写清结果，结束这一轮。', failed: '现在写清试了什么、为什么没成、换什么办法可能成，结束这一轮。', stuck: '现在写清卡在哪里、试过什么、要用户做什么，结束这一轮。不要再试。' }[outcome] + (state.group.blocked && outcome !== 'done' ? '要用户做的是：打开和你的单聊，在那里亲口让你做。在群里同意没有用，不要请用户在群里确认。' : '') }
       }),
       tool('group_share_files', `把这件工作产出的文件附在带回群里的结果上，最多 ${FILES_MAX} 个。`, {
         paths: { type: 'array', items: { type: 'string' }, description: '文件的绝对路径' },
@@ -485,10 +486,11 @@ export class GroupWork {
 }
 
 // How a turn that ran to its end went. Only what the partner says it did is done; what the user or the host did not let it do is stuck, whatever it says of it.
+// Why the host did not is the host's to say: what helps is known here.
 function outcomeOf({ result, blocked }, rows) {
   if (result?.outcome === 'done') return { outcome: 'done', sure: true }
   const refused = rows.some(row => row.role === 'approval' && row.content.outcome === 'rejected')
-  const stuck = result?.why ?? (blocked ? 'blocked' : refused ? 'leave' : null)
+  const stuck = blocked ? 'alone' : result?.why ?? (refused ? 'leave' : null)
   return stuck ? { outcome: 'failed', stuck } : { outcome: result ? 'failed' : 'done' }
 }
 
