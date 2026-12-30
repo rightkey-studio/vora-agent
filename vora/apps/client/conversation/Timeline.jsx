@@ -13,7 +13,7 @@ import { Feedback } from '../tools/Feedback.jsx'
 import { Failed, Fired, useRetry, useTasksOf } from '../schedules/Told.jsx'
 import { failedAt } from '../schedules/words.mjs'
 import { DecisionLine, Doing, HostNote, Images, MessageActions, PartnerSide, QuoteBlock, WorkItem, WorkspaceChangesCard } from './Cards.mjs'
-import { Answered, Handed, Opened } from '../groups/Handed.jsx'
+import { Answered, Handed, Opened, Reported } from '../groups/Handed.jsx'
 import { presented, sameFile, shownIn } from './files.mjs'
 import { Gallery, ReplyContext, ReplyFile } from './ReplyFile.jsx'
 import { MarkdownText, SentText } from './Text.jsx'
@@ -209,6 +209,7 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
           break
         default:
           if (content.kind === 'group-work') row = <Handed {...{ message, partners, lang, onOpenGroup }} />
+          else if (content.kind === 'result-sent') row = <Reported {...{ message, lang, onOpenGroup }} />
           else if (content.kind === 'request-answer') row = <Answered {...{ message, lang, onOpenGroup }} />
           else if (content.kind === 'conversation-opened') row = <Opened {...{ message, partners, lang }} />
           else if (['schedule-fired', 'schedule-missed'].includes(content.kind)) row = <div id={'pc-message-' + message.id} className="pc-row sc-row-time" data-seq={message.seq}><Fired message={message} lang={lang} /></div>

@@ -28,6 +28,7 @@ function excerpt(text, term) {
  * @property {string} id - what clients open it by: the ID of the partner, the task or the group.
  * @property {'partner' | 'task' | 'group'} kind
  * @property {string} title
+ * @property {boolean} [errand] - a task a group gave the partner to do: it is in no list of the user's, so it is looked at beside the page.
  * @property {string | null} project
  * @property {{ id: string, name: string, avatar: string } | null} partner - who the user talks with there; null for the plain Agent and for a group.
  * @property {boolean} archived
@@ -57,7 +58,7 @@ export class Conversations {
     if (registry.isTask(id)) {
       const task = registry.session(id)
       const partner = task.partnerId ? registry.get(task.partnerId) : null
-      return { id, kind: 'task', title: task.title || UNTITLED, project: task.projectId ? registry.project(task.projectId).name : null, partner: partner && { id: partner.id, name: partner.name, avatar: partner.avatar }, archived: task.archivedAt !== null, updatedAt: task.updatedAt }
+      return { id, kind: 'task', title: task.title || UNTITLED, errand: task.errand !== null, project: task.projectId ? registry.project(task.projectId).name : null, partner: partner && { id: partner.id, name: partner.name, avatar: partner.avatar }, archived: task.archivedAt !== null, updatedAt: task.updatedAt }
     }
     const row = this.db.one("SELECT p.id, p.display_name AS name, p.avatar, s.updated_at FROM partner_profiles p JOIN sessions s ON s.id = p.canonical_session_id WHERE p.id = ? AND p.status != 'deleting'", id)
     if (row) return { id, kind: 'partner', title: row.name, project: null, partner: { id, name: row.name, avatar: row.avatar }, archived: false, updatedAt: row.updated_at }

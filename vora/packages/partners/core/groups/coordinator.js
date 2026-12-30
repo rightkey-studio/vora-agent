@@ -718,6 +718,7 @@ export class GroupCoordinator {
       })
       const settled = reads.map(read => this.store.moveRead(read.messageId, partnerId, DECIDED, { state: 'done' }))
       const told = turn.kind === 'answer' ? null : this.store.setReported(turn.work.id, message.id)
+      if (told) this.working.reported(told)
       const woken = this.name(group, message)
       const begun = this.handOver(groupId, partnerId, { message, reads, last, chained, begins })
       return { message, settled, woken, told, begun }

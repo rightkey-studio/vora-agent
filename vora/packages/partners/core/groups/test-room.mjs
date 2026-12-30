@@ -38,6 +38,7 @@ export function scriptedPorts() {
     work: {
       async start(request) { script.started.push(request); return { sessionId: await script.start(request) ?? null } },
       async resume(request) { script.resumed.push(request) },
+      reported() {},
       changed(work) { script.changed.push([work.id, work.state]) },
       async inspect(work) { script.inspected.push(work.id); return script.inspect(work) },
     },

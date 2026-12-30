@@ -10,6 +10,8 @@ import { sourcedInput } from './context.js'
 import { createGroups } from './index.js'
 import { fakeClock, settled, temporary } from './test-kit.mjs'
 import { workText } from './work.js'
+import { createPartnerRpc } from '../../partner-rpc.js'
+import { PartnerSettings } from '../engine/settings.js'
 
 const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWNgAAIAAAUAAY27m/MAAAAASUVORK5CYII='
 const USER = { userTask: true, todo: true }
@@ -91,7 +93,10 @@ test('without a project the work gets a conversation of its own all the same, an
   assert.deepEqual(order, [['group', ['running', 'done']]], 'the partner knows before the group does')
   assert.deepEqual([lists[0], lists.at(-1)], [[lin, ['running']], [lin, ['done']]])
   const [errand] = work.errandsOf(lin)
-  assert.deepEqual([errand.id, errand.title, errand.project, errand.group, errand.by, errand.asks], [id, '写登录用例', null, { id: group.id, name: '平台功能测试', gone: false }, null, false])
+  assert.deepEqual([errand.id, errand.title, errand.project, errand.group, errand.by, errand.asks], [id, '写登录用例', null, { id: group.id, name: '平台功能测试', avatar: group.avatar, gone: false }, null, null])
+  // Once the group was told, the conversation says where the result went.
+  work.reported(state(id))
+  assert.deepEqual(registry.messages(id).at(-1).content, { kind: 'result-sent', group: { groupId: group.id, groupName: '平台功能测试' } })
   coordinator.delete(group.id)
   assert.deepEqual(work.errandsOf(lin).map(row => [row.state, row.group.name, row.group.gone]), [[null, '平台功能测试', true]], 'the conversation outlives its group')
 })
@@ -275,6 +280,19 @@ test('it waits for another partner and goes on with the message that came, once'
   assert.equal(state(id).result.text, '都好了')
 })
 
+test('a conversation of a partner for a group that is renamed or deleted is told to the partner\'s own page', async t => {
+  const { say, begin, end, conductor, registry, groups, lin, work } = setup(t)
+  const rpc = createPartnerRpc({ registry, conductor, settings: new PartnerSettings({ registry, conductor }), groups })
+  const id = await begin([say('测一下')])
+  await end()
+  const lists = []
+  conductor.observe((chatId, event) => { if (event.type === 'errands') lists.push([chatId, event.errands.map(row => row.title)]) })
+  await rpc('tasks/rename', { sessionId: id, title: '登录页用例' })
+  await rpc('tasks/delete', { sessionId: id })
+  assert.deepEqual(lists, [[lin, ['登录页用例']], [lin, []]])
+  assert.deepEqual(work.errandsOf(lin), [])
+})
+
 test('what the user is asked shows in the group and is answered in the session', async t => {
   const { say, begin, state, last, end, asked, conductor, lin, work } = setup(t)
   const asks = () => work.errandsOf(lin)[0].asks
@@ -283,11 +301,11 @@ test('what the user is asked shows in the group and is answered in the session',
   last().emit({ type: 'message', role: 'tool_use', clientId: 'u1', toolUseId: 'u1', content: call })
   last().emit({ type: 'interaction', interaction: { id: 'i1', kind: 'approval', toolName: 'bash', reason: 'rm', toolUseId: 'u1' } })
   await settled()
-  assert.deepEqual([asked().at(-1).chatId, asked().at(-1).interactions.map(row => [row.id, row.call]), asks()], [id, [['i1', call]], true])
+  assert.deepEqual([asked().at(-1).chatId, asked().at(-1).interactions.map(row => [row.id, row.call]), asks()], [id, [['i1', call]], 'approval'])
   conductor.respond(id, 'i1', { decision: 'allow' })
   await settled()
   assert.equal(asked().at(-1), null)
-  assert.deepEqual([work.attentionOf(state(id)), asks()], [null, false])
+  assert.deepEqual([work.attentionOf(state(id)), asks()], [null, null])
   await end()
 })
 

@@ -10,7 +10,8 @@ import { AddPicker, ModelControls, SuggestingInput, TALK_COMMANDS, commandOf, en
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/partners/ui/avatars.js'
 import { PortalContainer, TooltipProvider } from '../../packages/partners/ui/controls.js'
 import { strings } from './locale.mjs'
-import { CrewProvider, FromGroup } from './groups/parts.jsx'
+import { CrewProvider } from './groups/parts.jsx'
+import { ErrandsButton, Whose } from './groups/Errands.jsx'
 import { requestsOf } from './groups/state.mjs'
 import { Waiting } from './groups/Waiting.jsx'
 import { taskSession, initial } from './conversation/session.mjs'
@@ -132,15 +133,15 @@ function TaskMenu({ label, items, icon, disabled }) {
 const wordsOf = text => readCanvas(text ?? '')?.text ?? text
 
 /** Whose conversation it is and how it stands, then what can be done with the view. */
-function PreviewHeading({ preview, partner, title, name, waits, live, lang, children }) {
+function PreviewHeading({ preview, partner, title, name, errand, waits, live, lang, children }) {
   const t = strings[lang]
   const state = [name, waits ? t.wantsYou : live ? t.group.work.running : ''].filter(Boolean).join(lang === 'en' ? ', ' : '，')
   const act = (icon, label, onClick) => <Tooltip label={label} side="bottom"><Button size="icon" variant="ghost" aria-label={label} onClick={onClick}><Icon name={icon} size={14} absoluteStrokeWidth={false} /></Button></Tooltip>
-  return <header className="task-heading preview-heading">
-    {/* A tab already wears the face and the title. */}
-    {preview.place === 'window' && partner && <PartnerAvatar partner={partner} />}
-    <span className="preview-title">{preview.place === 'window' && <ClippedText text={title} as="b" />}{state && <small>{state}</small>}</span>
-    {live && !waits && <WorkingLamp label={t.working} />}
+  return <header className="task-heading preview-heading" data-errand={errand || undefined}>
+    {/* A tab already wears the face and the title. What is done for a group says whose it is wherever it stands. */}
+    {(errand || preview.place === 'window') && partner && <PartnerAvatar partner={partner} />}
+    {errand ? <span className="preview-title"><b><Whose name={name} t={t.group} /></b><ClippedText text={title} as="small" /></span>
+      : <><span className="preview-title">{preview.place === 'window' && <ClippedText text={title} as="b" />}{state && <small>{state}</small>}</span>{live && !waits && <WorkingLamp label={t.working} />}</>}
     <span className="preview-acts">
       {children}
       {preview.place === 'window' && preview.dock && act('panelRight', t.group.openBeside, () => preview.dock({ name: title, partner }))}
@@ -155,9 +156,10 @@ function PreviewHeading({ preview, partner, title, name, waits, live, lang, chil
  * Keep one editor and one Host subscription while the shell changes its placement.
  * @param {object} props `preview` shows one conversation beside or over the page, with that place's own heading:
  *   `{ chatId, place, enter, dock, float, close }`, where `dock` is missing without room for it. The page itself has none.
+ *   `onWatch` shows what a partner does for a group, beside or over the page.
  *   `onCanvas` is the canvas it stands beside, `lead` what its heading starts with there, and `calm` leaves the focus where it is.
  */
-export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onContext, edits, lang, openProviders, settingsOpen, visible, compact, workspaceOpen, onOpen, onOpenGroup, group, target, notify, onVisit, roomy }) {
+export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onContext, edits, lang, openProviders, settingsOpen, visible, compact, workspaceOpen, onOpen, onOpenGroup, group, target, notify, onVisit, onWatch, roomy }) {
   const t = labels[lang]
   const { preferences, openPage } = useGeneral()
   const [view, render] = useState(initial)
@@ -250,6 +252,8 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
   const locked = disabled || unknown
   // The partner linked to a project task.
   const worker = chat?.task?.partner ?? null
+  // What the partner does here a group gave it to do.
+  const errand = Boolean(chat?.task?.errand && worker)
   const face = chat?.partner ?? worker
   const paused = (chat?.partner ?? worker)?.status === 'paused'
   const engineOff = subject?.engine?.available === false
@@ -377,7 +381,7 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
     if (talk && !edit) sent.current = commands.current.say()
     else run('send')
   }
-  const crew = chat?.task?.project && { lang, partners: roster.partners, current: worker, onChoose: partnerId => run('assign', partnerId),
+  const crew = chat?.task?.project && !errand && { lang, partners: roster.partners, current: worker, onChoose: partnerId => run('assign', partnerId),
     linked: roster.projects.find(item => item.id === chat.task.project.id)?.partners ?? [],
     onCreate: () => setDialog({ action: 'create', projectId: chat.task.project.id }) }
   const newChat = <Button id="new" className="task-new" variant="ghost" aria-label={t.create} disabled={disabled} onClick={() => run('change')}>
@@ -398,13 +402,13 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
     else if (action === 'continue') run('continueInNew')
     else if (action === 'setup' || action === 'engines') openProviders()
   }
-  // A conversation in which a group's work is done, and the group the user came from to see it.
-  const errand = Boolean(chat?.task) && chat.messages.some(row => row.content.kind === 'group-work')
+  // The group the user came from to see what is done for it.
   const from = group && group.chatId === (chat?.task?.id ?? chat?.partner?.id) ? group.id : null
   const actions = <Actions bare={Boolean(preview)} {...{ view, t, run, call, disabled, notify, dialog, setDialog, onVisit }} live={live || tasks.length > 0} crew={crew && !starting && crewMenu(crew)}
     copy={chat?.task && copyMenu({ id, folder: chat.task.project?.folders?.[0]?.path, t: strings[lang].references, notify })} />
   const partnerSettings = talk && <Tooltip label={t.manage} side="bottom"><Button id={own('partner-settings')} aria-label={t.manage} size="icon" variant="ghost" disabled={disabled}
     onClick={() => setDialog({ action: 'manage', partnerId: id })}><Icon name="settings" size={16} /></Button></Tooltip>
+  const errands = talk && <ErrandsButton partnerId={id} errands={chat.errands ?? []} lang={lang} onOpen={row => onWatch(row.id, { name: row.title, partner: chat.partner })} />
   const talkDoes = talk && {
     quote: onQuote, jump: key => run('jump', key), again: key => run('again', key), drop: key => run('drop', key), stop: () => act('partners/interrupt'), stopTask: workId => act('partners/work/stop', { workId }), answer,
     respond: (row, answer) => commands.current.respond(row, answer), older: () => run('older'), openChat: chatId => run('change', chatId), openGroup: onOpenGroup, fail: onFailure, retry: message => run('retry', message),
@@ -435,18 +439,18 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
         if (event.nativeEvent.isTrusted && event.dataTransfer.files.length && !locked) commands.current.beginDrop()
       }}
       data-task={chat?.task?.id} data-crew={Boolean(worker || chat?.task && chat.messages.some(row => row.content?.reason === 'partner-change'))} data-partner={chat?.partner?.id} aria-label={t.messages}>
-      {preview ? <PreviewHeading {...{ preview, title, lang }} partner={chat?.partner ?? worker} name={chat?.partner ? '' : worker?.name} waits={Boolean(chat?.interactions.length || asks.length)} live={!talk && (live || tasks.length > 0)}>{partnerSettings}</PreviewHeading> : <header className="task-heading">
+      {preview ? <PreviewHeading {...{ preview, title, lang, errand }} partner={chat?.partner ?? worker} name={chat?.partner ? '' : worker?.name} waits={Boolean(chat?.interactions.length || asks.length)} live={!talk && (live || tasks.length > 0)}>{errands}{partnerSettings}</PreviewHeading> : <header className="task-heading">
         {!starting && <>
           {from && <Tooltip label={strings[lang].group.back}><Button size="icon" variant="ghost" aria-label={strings[lang].group.back} onClick={() => onOpenGroup(from)}><Icon name="chevronLeft" size={16} /></Button></Tooltip>}
-          {lead ?? (chat?.partner ? <PartnerAvatar partner={chat.partner} /> : worker ? <CrewBadge partner={worker} /> : compact && <img className="task-avatar" src={avatar} alt="" />)}
+          {lead ?? (chat?.partner ? <PartnerAvatar partner={chat.partner} /> : errand ? <><Button variant="ghost" size="sm" className="task-whose" onClick={() => run('change', worker.id)}><PartnerAvatar partner={worker} /><Whose name={worker.name} t={strings[lang].group} /></Button><i>/</i></> : worker ? <CrewBadge partner={worker} /> : compact && <img className="task-avatar" src={avatar} alt="" />)}
           <span className="task-title">{title}</span>
-          {chat?.task?.group && <FromGroup name={chat.task.group.name} t={strings[lang].group} />}
           {!talk && (live || tasks.length > 0) && <WorkingLamp label={t.replying} />}
         </>}
         {!nav && newChat}
         <span id="connection" data-connected={ready}>{t[view.connection]}</span>
         {!starting && <TasksButton chatId={id} lang={lang} />}
         {actions}
+        {errands}
         {talk && <CallButton lang={lang} partner={chat.partner} />}
         {partnerSettings}
         {!compact && !workspaceOpen && onVisit && <Tooltip label={t.workspace}><Button id="open-workspace" size="icon" variant="ghost"

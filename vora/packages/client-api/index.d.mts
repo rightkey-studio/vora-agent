@@ -34,12 +34,12 @@ type Message = {
   files?: (({ name: string } & ({ data: string; mediaType?: string } | { id: string; conversation?: { id: string; title: string } })) | { conversation: string })[]
   quote?: { messageId: string } | null
 }
-type Conversation = { id: string; kind: 'partner' | 'task' | 'group'; title: string; project: string | null; partner: { id: string; name: string; avatar: string } | null; archived: boolean; updatedAt: number }
+type Conversation = { id: string; kind: 'partner' | 'task' | 'group'; title: string; errand?: boolean; project: string | null; partner: { id: string; name: string; avatar: string } | null; archived: boolean; updatedAt: number }
 type Answer = { decision: 'allow' | 'reject' } | { answers: { id: string; selected?: string[]; custom?: string }[] }
 type Draft = Chat & { text: string; revision: number }
 type Task = { id: string; kind: 'dialogue' | 'project'; title: string; project: null | { name: string; path: string } }
-/** A conversation a group had a partner do something in, as the partner's chat lists it (`errands` of `partners/chat`, and the event of that name). `state` is that of the last work in it, null once the group is gone; `asks` says that it waits for the user. */
-export type Errand = { id: string; title: string; project: string | null; group: { id: string; name: string; gone: boolean }; by: { id: string; name: string } | null; state: GroupWork['state'] | null; done: number | null; total: number | null; asks: boolean; updatedAt: number }
+/** A conversation a group had a partner do something in, as the partner's chat lists it (`errands` of `partners/chat`, and the event of that name). `state` is that of the last work in it, null once the group is gone; `asks` is what it waits for from the user. */
+export type Errand = { id: string; title: string; project: string | null; group: { id: string; name: string; avatar: string; gone: boolean }; by: { id: string; name: string } | null; state: GroupWork['state'] | null; done: number | null; total: number | null; asks: 'approval' | 'question' | 'plan' | 'held' | null; updatedAt: number }
 type Detail = Record<string, unknown>
 type GroupOf = { groupId: string }
 type GroupSettings = {

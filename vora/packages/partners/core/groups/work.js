@@ -211,22 +211,34 @@ export class GroupWork {
       registry.appendMessage(own, { clientId: `errand:${id}:${state}`, role: 'notice', source: 'host', quiet: true,
         content: errandContent({ workId: id, sessionId, title, groupName: this.store.get(groupId).name, state, text: result?.text }) })
     }
-    conductor.emit(partnerId, { type: 'errands', errands: this.errandsOf(partnerId) })
+    this.listed(partnerId)
   }
+
+  /** The list on the partner's own page is another one now. */
+  listed(partnerId) { this.conductor.emit(partnerId, { type: 'errands', errands: this.errandsOf(partnerId) }) }
 
   /**
    * The conversations in which a partner did what groups gave it, for its own page: how the last piece of work in each stands.
-   * @returns {{ id: string, title: string, project: string | null, group: { id: string, name: string, gone: boolean }, by: { id: string, name: string } | null,
-   *   state: string | null, done: number | null, total: number | null, asks: boolean, updatedAt: number }[]} the newest activity first; `state` is null once the group is gone.
+   * @returns {{ id: string, title: string, project: string | null, group: { id: string, name: string, avatar: string, gone: boolean }, by: { id: string, name: string } | null,
+   *   state: string | null, done: number | null, total: number | null, asks: 'approval' | 'question' | 'plan' | 'held' | null, updatedAt: number }[]} the newest activity first; `state` is null once the group is gone.
    */
   errandsOf(partnerId) {
     return this.registry.errands(partnerId, ERRANDS_MAX).map(({ id, title, projectId, errand, updatedAt }) => {
       const work = this.store.lastWorkIn(id)
+      const { name, avatar } = work ? this.store.get(errand.groupId) : { name: errand.groupName, avatar: '' }
       return {
-        id, title, project: projectId ? this.registry.project(projectId).name : null, group: { id: errand.groupId, name: work ? this.store.get(errand.groupId).name : errand.groupName, gone: !work }, by: errand.by,
-        state: work?.state ?? null, done: work?.done ?? null, total: work?.total ?? null, asks: Boolean(work && this.attentionOf(work)), updatedAt,
+        id, title, project: projectId ? this.registry.project(projectId).name : null, group: { id: errand.groupId, name, avatar, gone: !work }, by: errand.by,
+        state: work?.state ?? null, done: work?.done ?? null, total: work?.total ?? null, asks: work ? askOf(this.attentionOf(work)) : null, updatedAt,
       }
     })
+  }
+
+  /** The group was told what came of it: the conversation it was done in says so. */
+  reported({ id, partnerId, sessionId, state, groupId }) {
+    if (!['done', 'failed'].includes(state) || !this.ownConversation(sessionId, partnerId)) return
+    const { name } = this.store.get(groupId)
+    const message = this.registry.appendMessage(sessionId, { clientId: `reported:${id}`, role: 'notice', source: 'host', quiet: true, content: { kind: 'result-sent', group: { groupId, groupName: name } } })
+    this.conductor.emit(sessionId, { type: 'message', message })
   }
 
   /** What a partner is at for groups just now, as its quick model tells it. */
@@ -396,7 +408,7 @@ export class GroupWork {
     else this.asked.delete(workId)
     this.tells.emit(groupId, { type: 'attention', workId, attention })
     const { partnerId } = this.registry.session(sessionId)
-    if (partnerId) this.conductor.emit(partnerId, { type: 'errands', errands: this.errandsOf(partnerId) })
+    if (partnerId) this.listed(partnerId)
   }
 
   // ── where things stand ──
@@ -434,6 +446,9 @@ export class GroupWork {
     return this.store.workOfSession(sessionId).find(work => work.state === 'running' && !queued.has(work.id))?.id ?? null
   }
 }
+
+/** What the user is asked first, in a word. */
+const askOf = asks => asks && (asks.interactions[0]?.kind ?? (asks.plan ? 'plan' : 'held'))
 
 function isFile(path) {
   try { return statSync(path).isFile() } catch (error) { return false } // Whatever keeps it from being read, it cannot be shared.

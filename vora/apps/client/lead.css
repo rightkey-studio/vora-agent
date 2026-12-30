@@ -9,9 +9,9 @@
 .app-stage[data-lead] > .content-page { --vora-win-caption:0px }
 /* The heading is the one every conversation has beside a page: a tab already wears the face and the title. */
 :root .app-shell .task-holder[data-spot] .task-heading { gap:6px; height:44px; margin-left:0; padding:0 72px 0 14px }
-.task-holder[data-spot=tab] .task-heading :is(.task-avatar,.task-title,.gc-title > .gc-tile), .task-holder[data-spot=tab] .task-heading > :is(.dshp-assistant-avatar,.crew-badge) { display:none }
+.task-holder[data-spot=tab] .task-heading :is(.task-avatar,.task-title,.gc-title > .gc-tile), .task-holder[data-spot=tab] .task-heading > :is(.dshp-assistant-avatar,.crew-badge,i) { display:none }
 .task-holder[data-spot] > .panel-tools { right:8px; height:44px; gap:2px }
-.task-holder[data-spot] :is(.panel-tools,.task-heading) > .vora-button { color:var(--vora-muted) }
+.task-holder[data-spot] :is(.panel-tools,.task-heading) > .vora-button:not(.task-whose) { color:var(--vora-muted) }
 .task-holder[data-spot] :is(.panel-tools,.task-heading) > .vora-button:hover { color:var(--vora-ink) }
 
 /* The small window over a canvas is the same conversation, so it is moved by its own heading. */

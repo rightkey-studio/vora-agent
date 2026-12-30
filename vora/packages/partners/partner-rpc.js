@@ -361,7 +361,9 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     },
     'tasks/rename': payload => {
       const { sessionId, title } = taskOf('tasks/rename', payload, ['title'])
-      return taskSummary(registry.renameTask(text(sessionId, 'sessionId '), optionalText(title, '标题')))
+      const task = registry.renameTask(text(sessionId, 'sessionId '), optionalText(title, '标题'))
+      if (task.errand) groups?.work.listed(task.partnerId)
+      return taskSummary(task)
     },
     'tasks/archive': payload => {
       const { sessionId, archived } = taskOf('tasks/archive', payload, ['archived'])
@@ -379,9 +381,10 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     // Its live engine session ends first; each engine keeps its own copy of the native session.
     'tasks/delete': async payload => {
       const { sessionId } = taskOf('tasks/delete', payload)
-      registry.task(text(sessionId, 'sessionId '))
+      const { errand, partnerId } = registry.task(text(sessionId, 'sessionId '))
       await conductor.release(sessionId)
       registry.deleteTask(sessionId)
+      if (errand && partnerId) groups?.work.listed(partnerId)
       return {}
     },
     'partners/create': async payload => {

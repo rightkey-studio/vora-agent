@@ -90,6 +90,7 @@
  * @property {(request: { workId: string, sessionId: string, groupId: string, partnerId: string, brief: string, inputs: SourcedInput[] }) => Promise<void>} resume -
  *   hands messages to work that waited, in the session it was done in; the same message is handed over once.
  * @property {(work: object) => void} changed - work began, waits or is over; called before the group hears of it.
+ * @property {(work: object) => void} reported - the group was told what came of it.
  * @property {(work: object) => Promise<WorkStatus | null>} inspect - asked after a restart; null when the session no longer works on it.
  */
 
@@ -100,7 +101,7 @@
  * @property {(listener: (partnerId: string) => void) => () => void} onIdle - told when a partner's work is over; returns how to stop being told.
  */
 
-const PORTS = Object.freeze({ voice: ['account', 'speak'], judge: ['account', 'complete'], work: ['start', 'resume', 'inspect', 'changed'], presence: ['busy', 'onIdle'] })
+const PORTS = Object.freeze({ voice: ['account', 'speak'], judge: ['account', 'complete'], work: ['start', 'resume', 'inspect', 'changed', 'reported'], presence: ['busy', 'onIdle'] })
 
 /** @param {{ voice: GroupVoice, judge: GroupJudge, work: GroupWork, presence: GroupPresence }} ports */
 export function assertGroupPorts(ports) {

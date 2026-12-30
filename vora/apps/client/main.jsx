@@ -46,8 +46,8 @@ import { ProjectDialog } from './projects/ProjectDialog.jsx'
 import { CreateGroup } from './groups/GroupDialogs.jsx'
 import { GroupRows, lastOf, useGroups } from './groups/GroupList.jsx'
 import { GroupPage } from './groups/GroupPage.jsx'
-import { CrewProvider, FromGroup, GroupFaceOf } from './groups/parts.jsx'
-import { FaceStrip, Few, GroupedTasks, gathered } from './rail-rows.jsx'
+import { CrewProvider, GroupFaceOf } from './groups/parts.jsx'
+import { FaceStrip, Few } from './rail-rows.jsx'
 import { turnPage } from './page-turn.mjs'
 import { useRevealed } from './rail-reveal.mjs'
 import { CrewFace, CrewPicker, crewMenu, teamMenu } from './partners/crew.jsx'
@@ -266,11 +266,11 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
   ]
   const everyone = useMemo(() => [...rows.partners, ...rows.hidden], [rows])
   const standaloneDialogues = rows.dialogues.filter(item => !item.project)
-  function row(id, label, icon, selected, action, menu, { running, waiting, group, badge, note } = {}) {
+  function row(id, label, icon, selected, action, menu, { running, waiting, badge, note } = {}) {
     const mark = typeof icon === 'string' ? <Icon name={icon} size={16} absoluteStrokeWidth={false} /> : icon
     const button = <Button id={id} variant="ghost" className="nav-row" aria-label={waiting ? label + '，' + t.wantsYou : running ? label + '，' + t.working : label}
       aria-current={selected ? 'page' : undefined} data-menu-row="" onClick={action}>
-      {mark}<span>{label}</span>{badge}{group && <FromGroup name={group.name} t={t.group} />}{waiting ? <small className="row-wants">{t.wantsYou}</small> : running ? <WorkingLamp /> : note}
+      {mark}<span>{label}</span>{badge}{waiting ? <small className="row-wants">{t.wantsYou}</small> : running ? <WorkingLamp /> : note}
     </Button>
     if (!menu) return React.cloneElement(button, { key: id })
     return <div key={id} className="chat-item">
@@ -291,14 +291,8 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
     return true
   })
   const isKept = task => task.running || Boolean(task.waiting) || isOpen(task)
-  // `within` is a row under its group's own line, which says where it came from already.
-  const taskRow = (task, within) => row('task-' + task.id, task.title || t.untitled, task.partner ? <CrewFace partner={task.partner} /> : 'message', isOpen(task), () => target(task.id), taskMenu(task), within ? { ...task, group: null } : task)
-  const few = (tasks, within) => <Few t={t} rows={tasks.map(task => ({ kept: isKept(task), draw: () => taskRow(task, within) }))} />
-  const projectRows = tasks => <Few t={t} rows={gathered(tasks).map(({ task, group, tasks }) => task ? { kept: isKept(task), draw: () => taskRow(task) } : {
-    kept: tasks.some(isKept),
-    draw: () => <GroupedTasks key={group.id} group={groups.find(item => item.id === group.id) ?? { ...group, avatar: '', members: [] }} count={tasks.length} t={t}
-      wants={tasks.some(task => task.waiting)} running={tasks.some(task => task.running)} holdsCurrent={tasks.some(isOpen)}>{few(tasks, true)}</GroupedTasks>,
-  })} />
+  const taskRow = task => row('task-' + task.id, task.title || t.untitled, task.partner ? <CrewFace partner={task.partner} /> : 'message', isOpen(task), () => target(task.id), taskMenu(task), task)
+  const few = tasks => <Few t={t} rows={tasks.map(task => ({ kept: isKept(task), draw: () => taskRow(task) }))} />
   const drawing = desk.mode === 'canvas'
   return <CrewProvider {...{ avatars }} partners={everyone}><aside className="side-rail" inert={hidden ? '' : undefined}>
     <canvas.ModeSwitch lang={lang} mode={desk.mode} onChange={desk.change} />
@@ -366,7 +360,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
               </div>
             </div>
             {!folded && projectTasks.length > 0 && <div className="project-chats">
-              {projectRows(projectTasks)}
+              {few(projectTasks)}
             </div>}
           </div>
         })}
@@ -541,7 +535,8 @@ function Shell() {
   follow.current = async id => {
     try {
       const { conversation } = await window.vora.request('conversations/get', { chatId: id })
-      conversation.kind === 'group' ? openGroup(id) : targetChat(id, true)
+      const { kind, errand, title, partner } = conversation
+      kind === 'group' ? openGroup(id) : errand && taskVisible && id !== inSight ? watchErrand(id, { name: title, partner }) : targetChat(id, true)
     } catch (error) { notify(error.code === 'not-found' ? t.references.gone : t.unavailable) }
   }
   useEffect(() => {
@@ -661,6 +656,8 @@ function Shell() {
   }, [])
   const scheduleProps = { lang: preferences.lang, notify, compose, openChat: (chatId, messageId) => targetChat(chatId, true, messageId) }
   function openBeside(chatId, { name, partner }) { showPage({ type: 'chat', key: chatId, name, partner }) }
+  /** What a partner does for a group is looked at without leaving the page: beside it where there is room, over it where there is none. */
+  function watchErrand(chatId, page) { canDock ? openBeside(chatId, page) : setFloating({ chatId, name: page.name }) }
   function closeFloating() {
     setFloating(null)
     if (taskVisible) focus(composer)
@@ -864,7 +861,7 @@ function Shell() {
           openProviders={() => { setSettingsTab('providers'); setSettings(true) }} visible={taskVisible && !groupId} compact={compact}
           workspaceOpen={workspaceOpen}
           onVisit={groupId ? undefined : visit} roomy={canSplit}
-          notify={notify} onOpen={openConversation} onOpenGroup={openGroup} group={cameFrom} target={target} /></Recover>}
+          notify={notify} onOpen={openConversation} onOpenGroup={openGroup} onWatch={watchErrand} group={cameFrom} target={target} /></Recover>}
         {groupId && <Recover t={t}><GroupPage {...{ groupId, compact, workspaceOpen, notify }} lang={preferences.lang} visible={taskVisible} onVisit={visit} onContext={setGroupContext} roomy={canDock} onOpenChat={enterChat} onOpenBeside={openBeside} onOpenWindow={(chatId, name) => setFloating({ chatId, name })}
           onGone={() => enterGroup(null)} settingsRequest={groupSettings} /></Recover>}
         {compact && <div className="panel-tools">
@@ -891,7 +888,7 @@ function Shell() {
     </main></canvas.Area>
     {floating && <PreviewWindow chatId={floating.chatId} label={floating.name} close={closeFloating} />}
     <Previews draw={({ chatId, place, visible, close }) => <Recover t={t}><Task canvas={canvas} lang={preferences.lang} settingsOpen={settings} compact
-      openProviders={() => { setSettingsTab('providers'); setSettings(true) }} visible={visible} notify={notify} onVisit={visit} onOpenGroup={openGroup}
+      openProviders={() => { setSettingsTab('providers'); setSettings(true) }} visible={visible} notify={notify} onVisit={visit} onOpenGroup={openGroup} onWatch={watchErrand}
       onOpen={destination => typeof destination === 'string' ? enterChat(destination) : close()}
       preview={{ chatId, place, close, enter: enterChat, dock: canDock ? page => openBeside(chatId, page) : null, float: () => setFloating({ chatId }) }} /></Recover>} />
     <Tours mode={desk.mode} lang={preferences.lang} preferences={preferences} covered={settings} prepare={prepareTour} done={mode => { if (mode === 'work') focus('draft') }} />

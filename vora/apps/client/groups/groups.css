@@ -123,12 +123,47 @@
 .gc-hello h2 { margin:0; font-size:24px; font-weight:600; line-height:1.35 }
 .gc-hello .gc-tile { --size:72px }
 
+/* What a partner does for groups: a list behind a button of its heading, and whose each one is on top of it. */
+.gc-whose { display:flex; align-items:center; min-width:0; white-space:pre }
+.gc-whose > * { flex:none }
+.gc-whose > svg { margin-right:5px }
+.gc-whose > :nth-child(3) { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis }
+.gc-errands-open.vora-button { flex:none; gap:5px; height:32px; min-height:32px; font-weight:500; font-variant-numeric:tabular-nums }
+.gc-errands-open.vora-button[data-size=sm] { padding:0 9px }
+.gc-errands-open[aria-expanded=true] { background:var(--vora-hover) }
+.gc-errands { flex:1; min-width:0; min-height:0 }
+.gc-errands .vora-scroll-view > div { display:block !important; min-width:0 !important }
+.gc-errands .vora-scroll-view > div > div { padding:8px }
+.gc-errands section + section { margin-top:6px }
+.gc-errands h2 { margin:0; font:inherit }
+.gc-errands-part.vora-button, .gc-errands-more.vora-button { justify-content:flex-start; width:100%; min-height:32px; border-radius:var(--vora-radius-input); color:var(--vora-muted); font-size:var(--vora-caption) }
+.gc-errands-part.vora-button { gap:5px; padding:0 10px 0 8px; font-weight:500 }
+.gc-errands-more.vora-button { margin-top:2px; padding:0 10px 0 46px; font-weight:400 }
+:is(.gc-errands-part,.gc-errands-more).vora-button:not(:hover) { background:none }
+:is(.gc-errands-part,.gc-errands-more).vora-button:hover { color:var(--vora-ink) }
+.gc-errands-part small { font-weight:400; font-variant-numeric:tabular-nums }
+.gc-errands-part svg { flex:none; transition:rotate var(--vora-motion-caret) }
+.gc-errands-part[aria-expanded=false] svg { rotate:-90deg }
+.gc-errands-part em { margin-left:auto }
+.gc-errands ul { display:grid; gap:2px; margin:0; padding:0; list-style:none }
+.gc-errands li > button { display:flex; align-items:center; gap:10px; width:100%; min-height:52px; padding:6px 10px 6px 8px; border:0; border-radius:var(--vora-radius-input); background:none; color:inherit; font:inherit; text-align:left; cursor:pointer }
+.gc-errands li > button:hover { background:var(--vora-hover) }
+.gc-errands .gc-tile { --size:28px }
+.gc-errand { flex:1; display:grid; min-width:0; line-height:1.45 }
+.gc-errand > b { overflow:hidden; font-size:var(--vora-text); font-weight:500; text-overflow:ellipsis; white-space:nowrap }
+.gc-errand > small { display:flex; gap:8px; min-width:0; color:var(--vora-muted); font-size:var(--vora-caption) }
+.gc-errand > small > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.gc-errand > small > time { flex:none }
+.gc-errands em { flex:none; color:var(--vora-muted); font-size:var(--vora-caption); font-style:normal }
+.gc-errands em[data-wants] { color:var(--vora-ink); font-weight:500 }
+.gc-errands em[data-tone=error] { color:var(--vora-error) }
 /* What the group is there for: a button in the band, and all of it in what it opens. */
 .gc-goal { flex:none; gap:5px; color:var(--vora-muted) }
 .gc-goal:is(:hover,[aria-expanded=true]) { color:var(--vora-ink) }
 .gc-goal[aria-expanded=true] { background:var(--vora-hover) }
 /* Something to read, so nothing of the talk shows through. */
-.gc-goal-pop.vora-menu { display:flex; width:320px; max-width:calc(100vw - 24px); max-height:min(320px,var(--radix-popover-content-available-height)); padding:0; overflow:hidden; background:var(--vora-stage); -webkit-backdrop-filter:none; backdrop-filter:none; box-shadow:0 0 0 1px var(--vora-edge-float),var(--vora-shadow) }
+:is(.gc-goal-pop,.gc-errands-pop).vora-menu { display:flex; width:320px; max-width:calc(100vw - 24px); max-height:min(320px,var(--radix-popover-content-available-height)); padding:0; overflow:hidden; background:var(--vora-stage); -webkit-backdrop-filter:none; backdrop-filter:none; box-shadow:0 0 0 1px var(--vora-edge-float),var(--vora-shadow) }
+.gc-errands-pop.vora-menu { width:360px; max-height:min(480px,var(--radix-popover-content-available-height)) }
 .gc-goal-pop > * { flex:1; min-width:0; min-height:0 }
 .gc-goal-pop p { margin:0; padding:14px 16px; font-size:var(--vora-text); line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere }
 
@@ -245,4 +280,3 @@ span.gc-job:not([data-tone]):hover { color:var(--vora-muted) }
 .gc-line[data-flash=true] .gc-bubble .pc-assistant { box-shadow:none }
 .pc-divider > span:has(> .gc-from) { display:block; text-wrap:balance; overflow-wrap:anywhere }
 .gc-search input::-webkit-search-cancel-button { appearance:none }
-.from-group { flex:none; display:grid; place-items:center; color:var(--vora-muted) }

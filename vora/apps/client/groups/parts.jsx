@@ -73,9 +73,6 @@ function Letters({ words }) {
   return <b data-fit={narrow ? Math.ceil(words.length / 2) : words.length > 2 ? 3 : words.length}>{lines.map((line, index) => <span key={index}>{line.join('')}</span>)}</b>
 }
 
-/** Marks a conversation that a group handed out. */
-export const FromGroup = ({ name, t }) => <Tooltip label={t.from(name)}><span className="from-group" role="img" aria-label={t.from(name)}><Icon name="group" size={14} absoluteStrokeWidth={false} /></span></Tooltip>
-
 /** Names after an @, in the user's plain words. */
 export const Words = ({ text, names }) => mentionsIn(text, names).map((part, index) => part.named ? <b key={index} className="gc-at">{part.text}</b> : part.text)
 

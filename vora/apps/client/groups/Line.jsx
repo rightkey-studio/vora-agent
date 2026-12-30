@@ -83,24 +83,24 @@ export const Brief = memo(function Brief({ message, rowKey, names, lang, t }) {
       <Attached message={{ ...message, content: { images, files } }} /></article></div>)}</section>
 })
 
-/** The work a message set off: one quiet line that opens the conversation it is done in, on the page or beside the group. */
+/** The work a message set off: one quiet line that opens the conversation it is done in, beside the group or over it. */
 export function Job({ work, t, act }) {
   const { state, done, total, title, attention } = work
-  const held = Boolean(attention?.held)
-  const words = held ? t.work.held : state === 'waiting' ? t.waitingFor(act.nameOf(work.waitingFor)) : state === 'running' && total ? `${done}/${total}` : t.work[state]
-  const verb = work.sessionId && work.sessionId !== work.id ? t.sentToOwnChat : t.sentToNewChat
+  const asked = attention && (attention.interactions[0]?.kind ?? (attention.plan ? 'plan' : 'held')), held = asked === 'held'
+  const words = asked ? t.asksFor[asked] : state === 'waiting' ? t.waitingFor(act.nameOf(work.waitingFor)) : state === 'running' && total ? `${done}/${total}` : t.work[state]
+  const verb = work.request.continues ? t.sentAgain : t.sent
   const shown = usePreviewed(work.sessionId)
-  const inside = <><Icon name={state === 'done' ? 'check' : state === 'failed' || held ? 'alert' : 'message'} size={14} absoluteStrokeWidth={false} /><em>{verb}</em><span>{title}</span><small>{words}</small></>
+  const inside = <><Icon name={state === 'done' ? 'check' : state === 'failed' || held ? 'alert' : 'tidy'} size={14} absoluteStrokeWidth={false} /><em>{verb}</em><span>{title}</span><small>{words}</small></>
   const tone = state === 'failed' ? 'error' : held ? 'warning' : undefined
   if (!work.sessionId) return <span className="gc-job" data-tone={tone}>{inside}</span>
   const beside = () => act.openBeside(work), over = () => act.openWindow(work)
   return <ContextMenu items={[
-    { label: t.enterChat, icon: 'message', onSelect: () => act.openWork(work) },
     ...(act.roomy ? [{ label: t.openBeside, icon: 'panelRight', onSelect: beside }] : []),
     { label: t.openWindow, icon: 'pip', onSelect: over },
+    { label: t.enterChat, icon: 'expand', onSelect: () => act.enterWork(work) },
   ]}><div className="gc-work" data-shown={shown || undefined}>
     <button type="button" className="gc-job" data-tone={tone} aria-label={t.openWork(`${verb} ${title}，${words}`)} onClick={() => act.openWork(work)}>{inside}<Icon name="chevronRight" size={12} /></button>
-    <span className="gc-ways">{act.roomy && <Small icon="panelRight" label={t.openBeside} onClick={beside} />}<Small icon="pip" label={t.openWindow} onClick={over} /></span></div></ContextMenu>
+    {act.roomy && <span className="gc-ways"><Small icon="pip" label={t.openWindow} onClick={over} /></span>}</div></ContextMenu>
 }
 
 /** What a partner said, or the place where it is saying it. */
