@@ -2,6 +2,7 @@ import { PartnerError } from './core/partners/errors.js'
 import { assertLeaves } from './core/partners/abilities.js'
 import { DEFAULT_SOUL } from './core/partners/home.js'
 import { TASK_WRITTEN } from './core/partners/registry.js'
+import { speakerKey } from './core/engine/message-context.js'
 import { firstWords } from './core/engine/title.js'
 import { GROUP_ENDPOINTS, groupHandlers } from './group-rpc.js'
 import { SCHEDULE_ENDPOINTS, scheduleHandlers } from './schedules-rpc.js'
@@ -16,7 +17,7 @@ import { fields, flag, page, text, texts } from './rpc-fields.js'
 // rename and delete tasks; `conversations/*` find and hand on conversations of any
 // kind; `groups/*` are in group-rpc.js.
 const PAGE_SIZE = 200
-const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/clear', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/request/answer', 'partners/greet', 'partners/first-talk/begin', 'partners/first-talk/set', 'partners/attachment', 'partners/suggestion', 'partners/context', 'partners/compact', 'partners/continue', 'partners/plan/set', 'partners/plan/start']
+const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/clear', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/request/answer', 'partners/greet', 'partners/first-talk/begin', 'partners/first-talk/set', 'partners/attachment', 'partners/suggestion', 'partners/context', 'partners/context/lanes', 'partners/context/latest', 'partners/compact', 'partners/continue', 'partners/plan/set', 'partners/plan/start']
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/assign', 'tasks/rename', 'tasks/archive', 'tasks/delete']
 const CONVERSATION_ENDPOINTS = ['conversations/search', 'conversations/get', 'conversations/markdown']
 const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update', 'projects/delete']
@@ -24,7 +25,7 @@ const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update'
 const PROGRAMS = ['antigravity', 'opencode']
 // Pi runs on the user's API keys: there is no account to disconnect and no setup of the user's to take along.
 const PI_ENDPOINTS = ['', '/start', '/cancel'].map(path => `partners/engines/pi${path}`)
-const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/profile/update', 'partners/avatar', 'partners/avatar/upload', 'partners/memory', 'partners/memory/update', 'partners/memory/remove', 'partners/memory/enabled', 'partners/user', 'partners/user/set', 'partners/user/learned/enabled', 'partners/user/learned/set', 'partners/user/learned/remove',
+const SETTINGS_ENDPOINTS = ['partners/create', 'partners/profile', 'partners/profile/update', 'partners/avatar', 'partners/avatar/upload', 'partners/memory', 'partners/memory/update', 'partners/memory/remove', 'partners/memory/enabled', 'partners/user', 'partners/user/set', 'partners/user/learned/enabled', 'partners/user/learned/set', 'partners/user/learned/remove', 'partners/prompts', 'partners/prompts/set',
   'partners/model', 'partners/model/describe', 'partners/model/set', 'partners/model/favorite', 'partners/permission/set', 'partners/work-mode/set', 'partners/quick-model', 'partners/quick-model/set', 'partners/apps', 'partners/apps/set', 'partners/connectors', 'partners/connectors/set', 'partners/skills', 'partners/skills/set', 'partners/skills/remove', 'partners/projects/set', 'partners/folders', 'partners/folders/files',
   'partners/history/search', 'partners/folder', 'partners/folder/open',
   'partners/engines', 'partners/engines/codex/disconnect', 'partners/engines/codex/restore', 'partners/engines/codex/open-app', 'partners/engines/codex/own-config', ...PROGRAMS.flatMap(id => ['', '/start', '/cancel', '/disconnect', '/restore', '/own-config'].map(path => `partners/engines/${id}${path}`)), ...PI_ENDPOINTS,
@@ -51,7 +52,7 @@ function preview(message) {
   return { role: message.role, text: message.content.text ?? '', ...(message.content.spoken ? { spoken: true } : {}), images: message.content.images?.length ?? 0, files: message.content.files?.length ?? 0, createdAt: message.createdAt }
 }
 
-export function createPartnerRpc({ registry, conductor, feed, settings, suggestions, engines, groups = null }) {
+export function createPartnerRpc({ registry, conductor, feed, settings, prompts = null, suggestions, engines, groups = null }) {
   const { conversations } = conductor
   // What a chat waits for from the user, what it asks for with a system ability included.
   const waitingFor = chatId => conductor.waitingFor(chatId) ?? (groups?.requests.requestsOf(chatId).length ? 'approval' : null)
@@ -288,6 +289,18 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       const { chatId, messageId } = chatOf('partners/context', payload, ['messageId'])
       return conductor.contexts.read(chatId, text(messageId, 'messageId '))
     },
+    // The models of the chat, each with the messages it read and what they took.
+    'partners/context/lanes': async payload => ({ lanes: await conductor.contexts.lanes(chatOf('partners/context/lanes', payload).chatId) }),
+    // How full every chat is, and every partner that spoke in a group.
+    'partners/context/latest': payload => {
+      fields('partners/context/latest', payload, [])
+      const { contexts } = conductor
+      const chats = [...registry.list({ includeHidden: true }).filter(partner => partner.canonicalSessionId).map(partner => partner.id), ...registry.tasks({ errands: true }).map(task => task.id)]
+      return {
+        chats: Object.fromEntries(chats.map(chatId => [chatId, contexts.latest(chatId)])),
+        groups: (groups?.store.list() ?? []).flatMap(group => group.members.map(({ id }) => ({ groupId: group.id, partnerId: id, usage: contexts.latest(speakerKey(group.id, id)) }))).filter(row => row.usage),
+      }
+    },
     'projects/list': payload => {
       const { archived = false } = fields('projects/list', payload, [], ['archived'])
       if (typeof archived !== 'boolean') throw new PartnerError('bad-request', 'archived 必须是布尔值')
@@ -339,9 +352,9 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       return {}
     },
     'tasks/list': payload => {
-      const { archived = false } = fields('tasks/list', payload, [], ['archived'])
-      if (typeof archived !== 'boolean') throw new PartnerError('bad-request', 'archived 必须是布尔值')
-      return { tasks: registry.tasks({ archived }).map(taskSummary) }
+      const { archived = false, errands = false } = fields('tasks/list', payload, [], ['archived', 'errands'])
+      if (typeof archived !== 'boolean' || typeof errands !== 'boolean') throw new PartnerError('bad-request', 'archived 和 errands 必须是布尔值')
+      return { tasks: registry.tasks({ archived, errands }).map(taskSummary) }
     },
     // The new conversation's draft: a dialogue, or a task in one of the user's projects; the one already
     // there, else a new task on the default engine. It is listed once the user writes to it. `engine` moves the draft
@@ -446,6 +459,17 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     'partners/user/set': payload => {
       registry.user.update(fields('partners/user/set', payload, [], ['name', 'about']))
       return aboutUser()
+    },
+    // The prompts the app brought (prompts/shipped.js). A null text goes back to the app's own.
+    'partners/prompts': payload => {
+      fields('partners/prompts', payload, [])
+      return { prompts: prompts.list() }
+    },
+    'partners/prompts/set': payload => {
+      const { id, text: value } = fields('partners/prompts/set', payload, ['id', 'text'])
+      prompts.set(text(id, 'id '), value)
+      conductor.refreshPartners()
+      return { prompts: prompts.list() }
     },
     // What Vora understood of the user from their conversations (profile-study.js).
     'partners/user/learned/enabled': payload => {
@@ -568,7 +592,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     },
   }
 
-  if (groups) Object.assign(handlers, groupHandlers({ groups, settings, conversations }), scheduleHandlers({ schedules: groups.schedules }))
+  if (groups) Object.assign(handlers, groupHandlers({ groups, conductor, settings, conversations }), scheduleHandlers({ schedules: groups.schedules }))
 
   return async (endpoint, payload, signal) => {
     const result = await handlers[endpoint](payload, signal)

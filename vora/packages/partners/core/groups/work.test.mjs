@@ -163,7 +163,7 @@ test('with a project it gets a conversation of its own there; repeated, it is th
   assert.equal(conductor.queue(id).inputs.length, 0)
   await coordinator.launch(store.getWork(id))
   await settled()
-  assert.deepEqual([registry.tasks().length, registry.errands(lin, 9).length], [0, 1], 'in the partner\'s list, not in the sidebar')
+  assert.deepEqual([registry.tasks().length, registry.tasks({ errands: true }).length, registry.errands(lin, 9).length], [0, 1, 1], 'in the partner\'s list, not in the sidebar')
   assert.equal(last().sent.length, 1)
   assert.match(last().sent[0].text, /不要替 TA 们做[^\n]*\n  - 周明澈：审计用例\n/, 'whose part the rest is')
   word('好了')

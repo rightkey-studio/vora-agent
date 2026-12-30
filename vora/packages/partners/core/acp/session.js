@@ -36,9 +36,11 @@ export class AcpSession extends ProgramSession {
 
   update(update) {
     if (this.closed || !update) return
-    if (update.sessionUpdate === 'usage_update' && update.size > 0 && Number.isFinite(update.used)) this.contextUse = { used: update.used, window: update.size }
+    const counted = update.sessionUpdate === 'usage_update' && update.size > 0 && Number.isFinite(update.used)
+    if (counted) this.contextUse = { used: update.used, window: update.size }
     this.noted(update)
     if (this.turn?.kind === 'compaction') return
+    if (counted && update.used > 0) this.emit({ type: 'usage', ...this.contextUse })
     if (isWork(update)) {
       this.wake()
       this.handed(this.turn)

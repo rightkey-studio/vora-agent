@@ -11,7 +11,7 @@ import { createContent } from './content/index.mjs'
 import { createConnectors } from './connectors/index.mjs'
 import { loadMcp } from './connectors/connection.mjs'
 import { createWinAigc } from './win-aigc/index.mjs'
-import { createSkillMap } from './skill-map/index.mjs'
+import { createSkills } from './skills.mjs'
 import { createVoice } from './voice/index.mjs'
 import { createDictations, isDictation } from './voice/dictation.mjs'
 import { createLine } from './voice/line.mjs'
@@ -57,7 +57,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
   const capabilities = createAppCapabilities(partners)
   const content = createContent({ dataHome, desktop, capabilities })
   const winAigc = createWinAigc({ dataHome, capabilities })
-  const skillMap = createSkillMap({ dataHome, capabilities })
+  const skills = createSkills({ registry, conductor, capabilities })
   const voice = createVoice({ credentials: ctx.credentials, port: partners.voice, settings: openCallSettings(home), log: openCallLog(home), emit })
   const line = createLine()
   const dictations = createDictations({ home, emit, line })
@@ -236,7 +236,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
     if (operation.startsWith('connectors/')) return connectors.request(operation, payload)
     if (operation.startsWith('content/')) return content(operation, payload, signal)
     if (operation.startsWith('win-aigc/')) return winAigc(operation, payload, signal)
-    if (operation.startsWith('skill-map/')) return skillMap(operation, payload, signal)
+    if (operation.startsWith('skills/')) return skills.request(operation, payload)
     if (isDictation(operation)) return dictations.request(operation, payload)
     if (isVoiceMessage(operation)) return voiceMessages.request(operation, payload)
     if (operation.startsWith('voice/')) return voice.request(operation, payload, signal)
@@ -351,7 +351,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
       clearTimeout(rosterTimer)
       for (const unsubscribe of subscriptions.values()) unsubscribe()
       await Promise.allSettled([...pending])
-      try { await Promise.all([content.close(), dictations.close(), voiceMessages.close(), winAigc.close(), Promise.resolve().then(() => skillMap.close())]) } finally {
+      try { await Promise.all([content.close(), dictations.close(), voiceMessages.close(), winAigc.close(), Promise.resolve().then(() => skills.close())]) } finally {
         try { await automation.close() } finally {
           try { await terminal.close() } finally {
             try { await partners.close() } finally {

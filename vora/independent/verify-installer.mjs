@@ -53,7 +53,7 @@ const PROCESS_ENTRIES = [
   'apps/desktop/main.mjs',
   'apps/desktop/preload.cjs',
   'apps/host/child.mjs',
-  'packages/app-skill-map/scan-worker.js',
+  'packages/app-skills/scan-worker.js',
   'packages/migration/index.mjs',
 ]
 const TAR_BIN = process.platform === 'win32'

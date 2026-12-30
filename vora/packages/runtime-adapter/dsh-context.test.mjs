@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { dshContext } from './dsh-context.mjs'
+import { dshContext, dshUsage } from './dsh-context.mjs'
 
 test('a DSH log is read up to the first answer, with a compacted range replaced', () => {
   let seq = 0
@@ -21,4 +21,15 @@ test('a DSH log is read up to the first answer, with a compacted range replaced'
   ])
   assert.deepEqual([context.model, context.inputTokens], ['ds', 10])
   assert.equal(dshContext(events, 'gone', { handoff: '' }), null)
+})
+
+test('what DSH counted leaves the cache out of its input, and is put back', () => {
+  const rows = dshUsage([
+    { type: 'request/header', time: 1, data: { header: { config: { model: 'v4' } } } },
+    { type: 'user/message', time: 1, data: { id: 'one', source: { kind: 'user' } } },
+    { type: 'assistant/message', time: 5, data: { usage: { inputTokens: 10, cacheReadTokens: 90, outputTokens: 5, totalTokens: 105 } } },
+    { type: 'assistant/message', time: 6, data: {} },
+  ])
+  const { model, used, window, input, cached, output, requests, total } = rows.get('one')
+  assert.deepEqual([model, used, window, input, cached, output, requests, total], ['v4', 105, null, 100, 90, 5, 1, { input: 100, cached: 90 }])
 })

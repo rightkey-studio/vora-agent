@@ -96,6 +96,8 @@ export class GroupStore {
     return row
   }
 
+  has(id) { return Boolean(this.db.one('SELECT 1 FROM groups WHERE id = ?', id)) }
+
   exists(id) { return Boolean(this.db.one('SELECT 1 FROM groups WHERE id = ?', id)) }
 
   /** @returns {Group} */

@@ -9,7 +9,7 @@ import { PreviewSlot } from '../conversation/Preview.jsx'
 import { CrewFace } from '../partners/crew.jsx'
 import { GroupFaceOf } from '../groups/parts.jsx'
 import { Browser, webAddress } from './Browser.jsx'
-import { Context } from './Context.jsx'
+import { ConversationContext } from './Context.jsx'
 import { FilePage, Files } from './Files.jsx'
 import { Jobs } from './Jobs.jsx'
 import { Terminal } from './Terminal.jsx'
@@ -23,13 +23,13 @@ const Chat = ({ page, visible, close }) => <PreviewSlot chatId={page.key} place=
 const tools = {
   // Opened from the conversation only.
   file: { Panel: FilePage, icon: File01Icon, available: () => false },
-  context: { Panel: Context, icon: Layers01Icon, available: () => false },
   // Another conversation beside this one; the tab wears the face of whose it is.
   chat: { Panel: Chat, available: () => false },
   files: { Panel: Files, icon: Folder01Icon, project: true },
   terminal: { Panel: Terminal, icon: TerminalIcon },
   browser: { Panel: Browser, icon: Globe02Icon },
   schedules: { Panel: Schedules },
+  context: { Panel: ConversationContext, icon: Layers01Icon },
   jobs: { Panel: Jobs, icon: Wrench01Icon, available: data => Boolean(data?.jobs?.length || data?.history?.length) },
 }
 
@@ -133,13 +133,11 @@ function Tabs({ visible, schedules, project, projectId, chatId, title: name, fac
     activate(tab.id)
   }
   // A page or file that is open already is shown again, not twice; a file is read anew unless that would lose edits.
-  // The contexts of a chat's messages share one tab.
   function show(page) {
     const tab = tabs.find(item => item.type === page.type &&
       (page.url ? sameAddress(item.at ?? item.page?.url, page.url) : item.page?.key === page.key))
     if (!tab) return open(page.type, { ...page, read: 0, visit: 0 })
     if (page.file) patch(tab.id, { page: { ...page, read: tab.page.read + (tab.dirty || tab.saving ? 0 : 1), visit: tab.page.visit + 1 } })
-    if (page.type === 'context') patch(tab.id, { page })
     activate(tab.id)
   }
   function guard(tab, action) {
@@ -240,7 +238,7 @@ function Tabs({ visible, schedules, project, projectId, chatId, title: name, fac
         const Panel = tools[tab.type]?.Panel ?? Start
         return <div role="tabpanel" id={'page-' + tab.id} key={tab.id} aria-labelledby={'tab-' + tab.id} hidden={!shown}
           data-new={fresh?.id === tab.id ? '' : undefined}>
-          <Panel {...{ project, projectId, chatId, t, lang, notify, open, data, revision, refresh, schedules }} visible={shown} onRefresh={refreshJobs}
+          <Panel {...{ project, projectId, chatId, groupId, face, t, lang, notify, open, data, revision, refresh, schedules }} visible={shown} onRefresh={refreshJobs}
             page={tab.page} dirty={Boolean(tab.dirty)} saving={Boolean(tab.saving)} guard={action => guard(tab, action)} close={() => close(tab)}
             setDirty={dirty => patch(tab.id, { dirty })} onSaving={saving => patch(tab.id, { saving })}
             onTitle={title => patch(tab.id, { title })} onAddress={at => patch(tab.id, { at })} />

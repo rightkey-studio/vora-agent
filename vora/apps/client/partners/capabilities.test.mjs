@@ -32,7 +32,7 @@ const { ABILITIES } = await import('../../../packages/partners/core/partners/abi
 test('what the system lets a partner do is a kind of its own: off, after asking, or always', async t => {
   const place = document.querySelector('main').appendChild(document.createElement('div')), root = createRoot(place), changes = []
   t.after(() => { act(() => root.unmount()); place.remove() })
-  const apps = ['内容运营', '技能地图'].map(name => ({ id: name, name, enabled: true }))
+  const apps = ['内容运营', '技能'].map(name => ({ id: name, name, enabled: true }))
   const draw = groups => act(() => root.render(h(UIProvider, null, h(Capabilities, { apps, skills: [], connectors: [], system: { groups, conversations: 'ask', projects: 'ask', partners: 'ask', schedules: 'ask' }, onChange: (...args) => changes.push(args) }))))
   const button = label => [...place.querySelectorAll('button')].find(node => node.textContent === label)
   draw('ask')

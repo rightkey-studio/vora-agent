@@ -4,10 +4,11 @@ import { join } from 'node:path'
 import { conversationLink } from '../conversations/link.js'
 import { PartnerError } from '../partners/errors.js'
 import { errandLines, isErrand } from './errand.js'
+import { shippedPrompt } from '../prompts/shipped.js'
 import { failureOf } from './failure.js'
 import { buildHandoff } from './handoff.js'
 import { stamp } from './local-stamp.js'
-import { sentBlocks } from './message-context.js'
+import { saidRow, sentBlocks } from './message-context.js'
 import { composePartnerPrompt } from './prompt.js'
 import { partnerTools } from './tools.js'
 import { tool } from './tool.js'
@@ -79,23 +80,17 @@ export const stoppedWorkLead = text => `（这件事没做完就停下了：「$
 
 const names = rows => (rows.length > NAMES_MAX ? `${rows.slice(0, NAMES_MAX).join('、')} 等 ${rows.length} 个` : rows.join('、'))
 
-/**
- * What the quick model is told of its part. `abilities` is what the partner can do once it works on something.
- * @param {{ apps: string[], connectors: string[], skills: string[], speaks?: boolean }} abilities `speaks` is whether it can send voice messages.
- */
-export function quickRules({ apps, connectors, skills, speaks = false }) {
-  const more = [
-    apps.length ? `用这些应用（${names(apps)}）` : '',
-    connectors.length ? `用这些连接的服务（${names(connectors)}）` : '',
-    skills.length ? `用这些技能（${names(skills)}）` : '',
-  ].filter(Boolean).map(line => `；${line}`).join('')
-  return `<talking-while-working>
+const VOICE_RULE = '用户想听你说话时（「发条语音给我」「说给我听」）用 send_voice 直接发，这不算要做的事，不用 start_work；要先做事才知道说什么的，才用 start_work。'
+const talkingRules = shippedPrompt({
+  id: 'quick', group: 'chat', label: { zh: '快速回复规则', en: 'Quick reply rules' }, description: { zh: '开了快速回复的伙伴都用。快速模型先和你说话，要动手的事交给工作模型。', en: 'For every partner with quick replies on. The quick model talks to you and hands what needs doing to the working model.' },
+  slots: { voice: { zh: '能不能发语音', en: 'whether it can speak' }, voice_rule: { zh: '什么时候发语音', en: 'when it speaks' }, abilities: { zh: '能用的应用、服务和技能', en: 'the apps, services and skills it has' } },
+  text: `<talking-while-working>
 你可以一边和用户说话，一边做事。这里是你说话的地方：马上回应用户。要动手的事用 start_work 开始做，你会在说话的同时把它做完，结果由宿主作为一条新消息直接发给用户。
 
-在这里你只能说话${speaks ? '（打字或者发语音）' : ''}、查和写自己的记忆、查以前的对话。看不到文件、应用、网页和实时信息，也写不了任何东西。用 start_work 开始的事才能：读写电脑上的文件和项目、运行命令、上网查、改你自己的设置、写文档和方案${more}。
+在这里你只能说话{{voice}}、查和写自己的记忆、查以前的对话。看不到文件、应用、网页和实时信息，也写不了任何东西。用 start_work 开始的事才能：读写电脑上的文件和项目、运行命令、上网查、改你自己的设置、写文档和方案{{abilities}}。
 
 每条消息先判断属于哪一种：
-1. 你现在就能答：问候、闲聊、感谢、应一声（「嗯」「好」）、催促和抱怨（「你好慢啊」）、问你是谁、记忆和以前的对话里有的事、问事情做到哪了、对刚才内容的简短追问、不用查证的常识、改一句话。直接回答，简短自然，什么都不用开始。${speaks ? '用户想听你说话时（「发条语音给我」「说给我听」）用 send_voice 直接发，这不算要做的事，不用 start_work；要先做事才知道说什么的，才用 start_work。' : ''}
+1. 你现在就能答：问候、闲聊、感谢、应一声（「嗯」「好」）、催促和抱怨（「你好慢啊」）、问你是谁、记忆和以前的对话里有的事、问事情做到哪了、对刚才内容的简短追问、不用查证的常识、改一句话。直接回答，简短自然，什么都不用开始。{{voice_rule}}
 2. 要做事：查、看、找、读、写、改、建、删、发、跑、整理、比较分析、写一段像样的内容、需要多想几步才能答好的问题。记到应用里的也是：待办、日程、吃了什么、训练、体重。用 start_work。用户说了就是要做：缺细节、要联网、要改文件、要发出去或删东西，也先开始，不要先反问或先征求同意；做的时候该确认的会在对话里弹出卡片请用户批准。
 3. 在说正在做的那件事：给它加要求、改范围、给材料。用 add_to_work。只有离开那件事就说不通的话才算；能单独成立的事，哪怕说「顺便」「再帮我」，也是第 2 种，会排在后面做。
 4. 让你停下或取消：用 stop_work。
@@ -110,7 +105,20 @@ memory_write 只记以后长期用得上的、关于用户的事（偏好、背�
 - 用户问怎么看出你在聊天还是在做事：动手做事时，对话末尾会写着在做什么（「正在搜索网页」「正在思考」），点它能看过程，做完把结果发到对话里；没有出现就是直接回答的。
 - 每条消息前面的 <work-status> 是宿主写给你的当前情况，用户看不到，只在用户问起或者有关时才提。问进展时照它用自己的话说，没写的就说还不清楚，不要编。里面写着在等用户批准或回答时，请用户在对话里的卡片上操作；你不能替用户批准。
 - 结果已经发给用户了，不要重复一遍；用户追问时可以引用。
-</talking-while-working>`
+</talking-while-working>`,
+})
+
+/**
+ * What the quick model is told of its part. `abilities` is what the partner can do once it works on something.
+ * @param {{ apps: string[], connectors: string[], skills: string[], speaks?: boolean }} abilities `speaks` is whether it can send voice messages.
+ */
+export function quickRules({ apps, connectors, skills, speaks = false }) {
+  const more = [
+    apps.length ? `用这些应用（${names(apps)}）` : '',
+    connectors.length ? `用这些连接的服务（${names(connectors)}）` : '',
+    skills.length ? `用这些技能（${names(skills)}）` : '',
+  ].filter(Boolean).map(line => `；${line}`).join('')
+  return talkingRules({ voice: speaks ? '（打字或者发语音）' : '', voice_rule: speaks ? VOICE_RULE : '', abilities: more })
 }
 
 /**
@@ -234,7 +242,7 @@ export class QuickLane {
       slot?.release({ unused: true })
       return
     }
-    const turn = { batch, slot, said: false, handed: false, acknowledged: false, hidden: new Set() }
+    const turn = { batch, slot, rows: [], said: false, handed: false, acknowledged: false, hidden: new Set() }
     turn.ended = new Promise((resolve, reject) => Object.assign(turn, { resolve, reject }))
     turn.ended.catch(() => {})
     this.turn = turn
@@ -261,6 +269,9 @@ export class QuickLane {
     } finally {
       clearTimeout(this.silence)
       this.turn = null
+      // The session is kept nowhere else, so what it wrote is.
+      conductor.contexts.answered(partnerId, batch[0].message.clientId, turn.rows)
+      conductor.contexts.settle(partnerId)
       slot?.release()
       conductor.firstTalk?.ended({ chatId: partnerId, sessionId: conductor.sessionIdOf(partnerId) }, { outcome }, { quick: true })
       // What the first talk adds belongs to the turn.
@@ -416,9 +427,15 @@ export class QuickLane {
       case 'delta':
         if (event.block === 'text' && !turn.acknowledged) conductor.emit(partnerId, event)
         return
-      case 'message':
+      case 'usage':
+        conductor.contexts.count(partnerId, { clientId: turn.batch.at(-1).message.clientId, engine: this.route.engine, model: this.route.model, quick: true }, event)
+        return
+      case 'message': {
+        const row = saidRow(event)
+        if (row) turn.rows.push(row)
         this.keep(event, turn)
         return
+      }
       case 'interaction': {
         // It has nothing to ask permission for, and asks the user in words.
         const { id, kind, questions } = event.interaction

@@ -172,8 +172,8 @@ function createSyntheticApp(t, { target = 'mac-arm64', useAsar = false, extraApp
     'apps/desktop/main.mjs': 'export const ok = true\n',
     'apps/desktop/preload.cjs': "require('electron')\n",
     'apps/host/child.mjs': 'export const ok = true\n',
-    'packages/app-skill-map/package.json': '{ "type": "module" }\n',
-    'packages/app-skill-map/scan-worker.js': 'export const ok = true\n',
+    'packages/app-skills/package.json': '{ "type": "module" }\n',
+    'packages/app-skills/scan-worker.js': 'export const ok = true\n',
     'packages/migration/index.mjs': 'export const ok = true\n',
     ...speech,
     ...(mac ? {} : {
@@ -400,8 +400,8 @@ test('verifyInstaller rejects app modules whose imports the package cannot resol
   ]) assert.throws(() => verifyInstaller(fx.appRoot), expected, `should reject ${label}`)
 
   const missingEntry = createSyntheticApp(t, { useAsar: false })
-  rmSync(join(missingEntry.resourcesDir, 'app', 'packages', 'app-skill-map', 'scan-worker.js'))
-  assert.throws(() => verifyInstaller(missingEntry.appRoot), /process entry packages\/app-skill-map\/scan-worker\.js/)
+  rmSync(join(missingEntry.resourcesDir, 'app', 'packages', 'app-skills', 'scan-worker.js'))
+  assert.throws(() => verifyInstaller(missingEntry.appRoot), /process entry packages\/app-skills\/scan-worker\.js/)
 })
 
 test('verifyInstaller accepts official UI detection patterns in the migration inventory', t => {

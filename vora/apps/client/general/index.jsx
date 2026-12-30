@@ -38,8 +38,9 @@ export const useGeneral = () => useContext(GeneralContext)
 /**
  * @param {object} props Shell callbacks and persisted preferences.
  * @param {(page: { type: 'browser' | 'file', key: string }) => void} props.onPage Shows a page or file in the workspace beside the chat.
+ * @param {(place: { to: 'settings', tab: string } | { to: 'partner', id: string, page: string } | { to: 'group', id: string }) => void} props.onSettings Opens the settings something is changed in.
  */
-export function GeneralProvider({ preferences, update, onCommand, onPage, notify, children }) {
+export function GeneralProvider({ preferences, update, onCommand, onPage, onSettings, notify, children }) {
   const [reference, showReference] = useState(false)
   const composing = useRef(false)
   const t = translate(preferences.lang)
@@ -77,7 +78,7 @@ export function GeneralProvider({ preferences, update, onCommand, onPage, notify
     if (local || preferences.links !== 'browser' && publicAddress(url)) onPage({ type: 'browser', key: url, url })
     else openOutside(url)
   }
-  return <GeneralContext.Provider value={{ preferences, openLink, openOutside, openPage: onPage, showShortcuts: () => showReference(true) }}>
+  return <GeneralContext.Provider value={{ preferences, openLink, openOutside, openPage: onPage, openSettings: onSettings, showShortcuts: () => showReference(true) }}>
     {children}
     <Shortcuts open={reference} onOpenChange={showReference} {...{ preferences, update, composing }} />
   </GeneralContext.Provider>

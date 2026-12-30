@@ -740,15 +740,15 @@ export class PartnerRegistry {
 
   // Newest activity first, as the sidebar lists them. A task the user has not written to yet is the new
   // conversation's draft (taskDraft), not a task: it is listed once its first message is sent. What a group had a partner
-  // do is found with that partner and in the group (errands), not here.
-  tasks({ archived = false } = {}) {
+  // do is found with that partner and in the group (errands), and here only when `errands` asks for them too.
+  tasks({ archived = false, errands = false } = {}) {
     const filter = archived
       ? 't.archived_at IS NOT NULL AND (t.project_id IS NULL OR p.archived_at IS NULL)'
       : 't.archived_at IS NULL AND (t.project_id IS NULL OR p.archived_at IS NULL)'
     return this.db.all(`SELECT t.session_id FROM tasks t
       JOIN sessions s ON s.id = t.session_id
       LEFT JOIN projects p ON p.id = t.project_id
-      WHERE ${filter} AND t.errand_json IS NULL AND ${TASK_WRITTEN}
+      WHERE ${filter} ${errands ? '' : 'AND t.errand_json IS NULL'} AND ${TASK_WRITTEN}
       ORDER BY s.updated_at DESC, s.id`).map(row => this.session(row.session_id))
   }
 

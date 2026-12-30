@@ -25,7 +25,7 @@ import { leadsAway } from '../network-path.js'
 import { IMAGES_PER_INPUT, IMAGE_MEDIA_TYPES } from '../partners/attachments.js'
 import { PartnerError } from '../partners/errors.js'
 import { OPEN_WORK } from '../partners/schema.js'
-import { SOURCE_RULES, STUCK, markedMessages, memberLine, purposeText, roleOf } from './context.js'
+import { sourceRules, STUCK, markedMessages, memberLine, purposeText, roleOf } from './context.js'
 import { systemClock } from './limiter.js'
 
 const RESULT_MAX = 20_000
@@ -55,7 +55,7 @@ export function workText({ group, partnerId, title, brief, assignedBy, messages,
     purpose && purposeText(purpose, { partnerId, members: group.members }),
     brief.trim() && `你自己在群里写下的理解（不是用户的话，也不代表谁同意了什么，和原文不一致时以原文为准）：\n<own-note>\n${quoteReference(brief.trim())}\n</own-note>`,
     `相关群消息的原文：\n${markedMessages(messages, { reader: partnerId })}`,
-    SOURCE_RULES,
+    sourceRules(),
     `怎么做：
 - 这里只有你，群里的人看不到过程。你这一轮最后说的话会作为结果带回群里：写清结论、要紧的发现和没做成的部分。不要带上用户只和你单独说过的私事。
 - 先动手试一次，不要先回群里讨论能不能做、有没有授权。能不能做，试了就知道。

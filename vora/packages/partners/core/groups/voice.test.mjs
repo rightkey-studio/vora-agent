@@ -1,10 +1,13 @@
 // What the partners' quick models are told in a group, and what comes of their turns.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { scriptedEngine } from '../../../../scripts/partner-scripted-engine.mjs'
 import { withQuickModel } from '../engine/capabilities.js'
 import { PartnerConductor } from '../engine/conductor.js'
 import { failureOf } from '../engine/failure.js'
+import { speakerKey } from '../engine/message-context.js'
 import { PartnerRegistry } from '../partners/registry.js'
 import { GroupJudging } from './asking.js'
 import { sourcedInput } from './context.js'
@@ -335,3 +338,21 @@ test('what it did before is numbered after what is open, and under the same name
   assert.deepEqual(await run('start_work', { title: '写支付用例', brief: '' }), [true, { title: '写支付用例', brief: '' }])
 })
 
+test('what a partner read to speak, and what that took, is kept with the group and goes with it', async t => {
+  const { conductor, store, lin, group, say, request, ask, last, word } = setup(t)
+  const key = speakerKey(group.id, lin)
+  for (const [asked, answered, used] of [['登录页测了吗', '还没有', 100], ['那今天测吗', '下午测', 150]]) {
+    const { draft } = await ask(request([say(asked)]))
+    last().emit({ type: 'usage', used, window: 1000, input: used - 10, cached: 0, output: 10 })
+    word(answered)
+    last().finish()
+    await draft
+  }
+  const [{ id, messages }] = await conductor.contexts.lanes(key)
+  assert.deepEqual([id, messages.map(row => [row.number, row.title, row.usage.used])], ['speak', [[1, '登录页测了吗', 100], [2, '那今天测吗', 150]]])
+  const read = await conductor.contexts.read(key, messages[1].id)
+  assert.ok(read.complete)
+  assert.deepEqual(read.rows.filter(row => row.kind === 'assistant').map(row => [row.section, row.text]), [['before', '还没有'], ['after', '下午测']])
+  assert.equal(read.rows.filter(row => row.kind === 'group-rules').length, 1)
+  assert.ok(existsSync(join(store.directory(group.id), 'voice', lin, 'usage.jsonl')))
+})

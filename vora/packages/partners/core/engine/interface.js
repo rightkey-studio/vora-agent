@@ -180,9 +180,12 @@
  * What a sub-agent does is a `thinking`, `tool_use` or `tool_result` row whose
  * `content.agent` is the `toolUseId` of the `subagent` call that sent it off.
  * A `plan` has the whole plan in Markdown as `content.text`; the conductor adds the rest (plan.js).
+ * `usage` is what one request to the model took: `input` tokens sent, `cached` of them the provider still had, `output` written, and `used` in the window
+ * after it; an engine that only knows how full the session is gives `used` and `window` alone.
  * `limited` says the provider refused for its rate limit and the engine tries again by itself, `resumed` that it got through: an engine that
  * cannot tell reports neither. `compacting` says that the engine sums up the older history by itself in the middle of a turn, for one that can tell when. A turn that fails of the limit ends as an error.
  * @typedef {(
+ *   { type: 'usage', used: number, window?: number | null, input?: number, cached?: number, output?: number } |
  *   { type: 'message', clientId: string, role: 'user' | 'assistant' | 'plan' | 'thinking' | 'tool_use' | 'tool_result' | 'error' | 'notice', content: object, toolUseId?: string, model?: string, source?: string } |
  *   { type: 'delta', block: 'text' | 'reasoning', text: string } |
  *   { type: 'interaction', interaction: { id: string, kind: 'approval', toolName: string, reason?: string, toolUseId?: string, confirm?: 'clear' } | { id: string, kind: 'question', questions: InteractionQuestion[] } } |
@@ -199,7 +202,7 @@
 /**
  * What the model read for one input, from the engine's own record of the session: everything in the model's history up to
  * its first output after the input, compactions applied, in the order the model read it, then what the rest of that turn added.
- * `kind` is one the client names (apps/client/workspace/context-rows.mjs); `mixed` marks a text that may hold parts Vora wrote. What the engine
+ * `kind` is one the client names (apps/client/context/parts.mjs); `mixed` marks a text that may hold parts Vora wrote. What the engine
  * cannot show (reasoning kept encrypted, a prompt it does not record) is left out.
  * @typedef {object} EngineContext
  * @property {{ section: 'before' | 'now' | 'after', kind: string, name?: string, text: string, mixed?: boolean }[]} entries -
@@ -281,11 +284,13 @@
  * @property {(nativeId: string) => Promise<string | null>} [record] - the file with the native session's full record, for an engine whose sessions other programs can hold.
  * @property {(nativeId: string, input: ContextInput) => Promise<EngineContext | null>} [readContext] - what the model read for
  *   `input`; null when the record does not have it. An engine without it does not say, and the view shows Vora's own part.
+ * @property {(nativeId: string) => Promise<Map<string, import('./usage-log.js').MessageUsage>>} [readUsage] - what each input of a native session took, by the
+ *   input's id, for messages from before Vora kept count; an engine whose record does not say has none.
  * @property {() => Promise<EngineCatalog>} catalog
  * @property {(route: EngineRoute) => Promise<EngineModelDetails>} describeModel
  * @property {() => Promise<EngineWorkMode[]>} workModes
  * @property {() => Promise<string[]>} permissionModes - the permission modes (permissions.js) the engine can run a session with now; always with `ask`.
- * @property {(options: { workingDir: string, route: EngineRoute }) => Promise<{ name: string, description: string, userInvocable: boolean }[]>} sharedSkills - skills a session on `route` sees unless the partner switches them off; `userInvocable` says whether a `/name` in the user's input loads it.
+ * @property {(options: { workingDir: string, route: EngineRoute }) => Promise<{ name: string, description: string, userInvocable: boolean, path?: string }[]>} sharedSkills - skills a session on `route` sees unless the partner switches them off; `userInvocable` says whether a `/name` in the user's input loads it.
  * @property {{ provider: string, model: string } | null} auxiliaryDefault - the quick model of a partner that chose none.
  * @property {(model: { provider: string, model: string }) => Promise<void>} [setDefaultModel] - the model of a route that names none, from now on; an engine without it reads the user's choice itself.
  * @property {(request: { route: EngineRoute, system: string, prompt: string, maxTokens: number, signal: AbortSignal, onLimited?: (retryAfterMs?: number) => void }) => Promise<string>} completeText - one reply to `prompt` on `route`'s model, with reasoning off where the model allows it, no tools and no session; throws `EngineError('empty-response')` when the model says nothing. `onLimited`: as the `limited` event.

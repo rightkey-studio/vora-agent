@@ -20,7 +20,7 @@ import { MarkdownText } from '../conversation/Text.jsx'
 import { foldLists } from '../conversation/step-list.mjs'
 import { turnFailure } from '../conversation/turn-failure.mjs'
 import { foldWork, withoutModelNotes, workItem, workNotes } from '../conversation/work-rows.mjs'
-import { activity, workCopy } from '../conversation/work-text.mjs'
+import { activity } from '../conversation/work-text.mjs'
 import { Answered, Handed } from '../groups/Handed.jsx'
 import { jobLine } from '../partners/job.mjs'
 import { feedbackCopy, rateAnswer } from '../tools/Feedback.jsx'
@@ -148,7 +148,6 @@ function Said({ row, latest, last, name, parts, act, lang }) {
     ...(text ? [{ label: spoken ? t.copyWords : t.copy, onSelect: () => act.copy(text) }] : []),
     ...(!typing && row.id ? [{ label: t.quote, onSelect: () => act.quote(row) }] : []),
     ...(typing || row.work?.length ? [{ label: t.look, onSelect: () => act.look(row) }] : []),
-    ...(mine && row.state === 'read' ? [{ label: workCopy[lang].context, onSelect: () => act.context(row) }] : []),
     ...(typing || last && act.live ? [{ label: t.stop, onSelect: () => act.stop(row) }] : []),
     ...(row.kind === 'said' ? [{ separator: true }, { label: feedbackCopy[lang].positive, icon: 'thumbUp', onSelect: () => act.rate(row, 'positive') }, { label: feedbackCopy[lang].negative, icon: 'thumbDown', onSelect: () => act.rate(row, 'negative') }] : []),
     ...(failed ? [{ separator: true }, { label: t.drop, danger: true, onSelect: () => act.drop(row) }] : []),
@@ -185,7 +184,6 @@ function Said({ row, latest, last, name, parts, act, lang }) {
  */
 export function Talk({ canvas, chat: given, chatId, partners, store, sending, live: busy, visible, ready, loadingOlder, refs, on, requests, writing, greeting, own, t, lang }) {
   const notify = useToast()
-  const { openPage } = useGeneral()
   const { partner, queue } = given
   const name = partner.name
   const list = useRef(null)
@@ -244,7 +242,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
     get live() { return latest.current.live },
     copy: text => void navigator.clipboard.writeText(text).then(() => notify(t.copied), () => notify(t.failed)),
     quote: row => does.quote(row.message ?? { id: row.id, role: 'user', content: row.content }),
-    look: row => look(row.name), context: row => openPage({ type: 'context', key: 'context', messageId: row.id }),
+    look: row => look(row.name),
     stop: ({ task }) => task ? does.stopTask(task.id) : does.stop(), again: row => does.again(row.key), drop: row => does.drop(row.key),
     rate(row, rating, words) {
       const { task } = row.message.content

@@ -9,13 +9,15 @@
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { saidRow, sentBlocks, speakerKey } from '../engine/message-context.js'
 import { composePartnerPrompt } from '../engine/prompt.js'
 import { quoteReference, shortened } from '../engine/suggestion.js'
 import { tool } from '../engine/tool.js'
 import { partnerTools } from '../engine/tools.js'
 import { IMAGES_PER_INPUT } from '../partners/attachments.js'
 import { PartnerError } from '../partners/errors.js'
-import { SOURCE_RULES, STUCK, markedMessages, memberLine, purposeText, roleOf } from './context.js'
+import { shippedPrompt } from '../prompts/shipped.js'
+import { sourceRules, STUCK, markedMessages, memberLine, purposeText, roleOf } from './context.js'
 import { systemClock } from './limiter.js'
 
 const DIRECTORY = 'group'
@@ -51,12 +53,12 @@ ${purposeText(purpose, { partnerId, members })}
 ${purpose.leadId === partnerId ? `- 你是负责人：盯着每件都有人做，谁做完了会告诉你，下一步该谁做由你来 @。有人卡住时先向用户说清楚，等用户回应，再查根因；不要把问题派回去让 TA 再试，也不要换个人再试一遍。达到完成标准就对照它把结论告诉用户，不要为了更放心再加测、加查、加场景。没做成的、没验证的和标准以外的发现，都列在结论里，由用户决定。` : lead ? `- 你的部分做完就照常说结果，负责人 ${lead.name} 会看到，接下来谁做、什么时候给用户结论都由 TA 定，不用 @ TA。` : '- 你的部分做完、也没有别人接着做时，直接告诉用户。'}`
 }
 
-/** What a partner is told of talking in a group. `members` are all of its members, `projects` those its work is done in, `purpose` what it was opened for, if anything. */
-export function groupRules({ name, members, partnerId, projects = [], purpose = null }) {
-  const others = members.filter(member => member.id !== partnerId)
-  return `<group-chat>
-你在群聊「${quoted(name, ROLE_MAX)}」里。群里有用户、你，还有这几位伙伴：
-${others.map(memberLine).join('\n')}${projectText(projects)}
+const speakingRules = shippedPrompt({
+  id: 'group', group: 'group', label: { zh: '群聊发言规则', en: 'Speaking in a group' }, description: { zh: '所有群聊都用这一份，伙伴在群里说话时带上。', en: 'One text for every group, read whenever a partner speaks in it.' },
+  slots: { group: { zh: '群名', en: 'the group’s name' }, members: { zh: '别的成员和分工', en: 'the other members and their roles' }, projects: { zh: '群关联的项目', en: 'the group’s projects' }, next: { zh: '别人的那部分谁来安排', en: 'who sees to the parts of others' }, goal: { zh: '群目标的规则，没有目标时为空', en: 'rules of the group’s goal, empty without one' } },
+  text: `<group-chat>
+你在群聊「{{group}}」里。群里有用户、你，还有这几位伙伴：
+{{members}}{{projects}}
 
 每次轮到你说话时，你会看到还没看过的群消息。你写的话会原样发到群里，所有人都看得到。from="you" 的是你真的发出去的话；你写过但没有出现在里面的，群里没有人看到。
 
@@ -72,12 +74,17 @@ ${others.map(memberLine).join('\n')}${projectText(projects)}
 - 先调用 start_work，再说一句你听懂了什么、开始做了。不要猜结果，不要承诺多久做完。没调用就说「我去做」，等于骗大家。
 - 能不能做，先开始试一次，不要先在群里讨论。
 - 卡住的事（缺工具、没授权、被权限拦下、要用户决定）说清楚一次就停，用户没有回应之前不要再提，也不要再试。
-- 只接归你的那部分。用户说的一串事里属于别的伙伴分工的，不要写进你的工作，等${purpose?.leadId && purpose.leadId !== partnerId ? '负责人会安排 TA 接着做' : '等你做完再 @ TA 接着做'}。
+- 只接归你的那部分。用户说的一串事里属于别的伙伴分工的，不要写进你的工作，等{{next}}。
 - 别人只是把结果告诉你、没有事要你做时，不要开始新的工作。
 - <your-work> 里是你在这个群里的工作。停下来在等人的，等到了要的东西就用 continue_work 接着做；做过的要补要改，也用它填序号，接着原来的过程做。start_work 只用来开始一件新的。
-- 你的记忆是你自己的。用户在和你单独聊天时说过的私事，不要在群里提起。${purpose ? goalRules(purpose, { members, partnerId }) : ''}
-</group-chat>
-${SOURCE_RULES}`
+- 你的记忆是你自己的。用户在和你单独聊天时说过的私事，不要在群里提起。{{goal}}
+</group-chat>`,
+})
+
+/** What a partner is told of talking in a group. `members` are all of its members, `projects` those its work is done in, `purpose` what it was opened for, if anything. */
+export function groupRules({ name, members, partnerId, projects = [], purpose = null }) {
+  const others = members.filter(member => member.id !== partnerId)
+  return `${speakingRules({ group: quoted(name, ROLE_MAX), members: others.map(memberLine).join('\n'), projects: projectText(projects), next: purpose?.leadId && purpose.leadId !== partnerId ? '负责人会安排 TA 接着做' : '等你做完再 @ TA 接着做', goal: purpose ? goalRules(purpose, { members, partnerId }) : '' })}\n${sourceRules()}`
 }
 
 const STATES = Object.freeze({ pending: '马上开始', running: '正在做', waiting: '停下来在等' })
@@ -140,6 +147,9 @@ export function speakText({ kind, partnerId, group, messages, inputs, work, open
   return parts.filter(Boolean).join('\n\n')
 }
 
+// What a partner was given the word for, as a list of its turns names it.
+const speakTitle = ({ kind, messages, work }) => shortened(kind === 'answer' ? messages.at(-1)?.content.text ?? '' : work?.title ?? '', ROLE_MAX)
+
 /** One partner's session for one group. */
 class VoiceSession {
   constructor(voices, groupId, partnerId) {
@@ -149,7 +159,7 @@ class VoiceSession {
   /** @param {import('./interface.js').SpeakRequest} request @returns {Promise<import('./interface.js').Draft>} */
   async speak(request) {
     const { clock, retryMs } = this.voices
-    const turn = { request, said: [], earlier: [], silent: null, work: null, retrying: null }
+    const turn = { request, clientId: randomUUID(), rows: [], said: [], earlier: [], silent: null, work: null, retrying: null }
     turn.ended = new Promise((resolve, reject) => Object.assign(turn, { resolve, reject }))
     turn.ended.catch(() => {})
     turn.limited = retryAfterMs => {
@@ -187,6 +197,7 @@ class VoiceSession {
       clock.clearTimeout(turn.retrying)
       request.signal.removeEventListener('abort', stop)
       if (this.turn === turn) this.turn = null
+      this.keepSaid(turn)
       if (this.handle) this.idle = clock.setTimeout(() => this.drop(), this.voices.idleMs)
     }
   }
@@ -219,7 +230,10 @@ class VoiceSession {
     const closed = [pictures.length > images.length ? '图片' : '', brought('files').some(file => !file.conversation) ? '文件' : ''].filter(Boolean).join('和')
     const text = [speakText(request, unseen), closed && `（消息里的${closed}你在这里打不开，要看内容就用 start_work。）`].filter(Boolean).join('\n\n')
     const inputs = request.inputs.length ? request.inputs.map(({ text: words, grants, source }) => ({ text: words, grants, source })) : [{ text, grants: NOBODY, source: { kind: 'host' } }]
-    return { clientId: randomUUID(), text, inputs, timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone, ...(images.length ? { staged: { images, files: [] } } : {}) }
+    const { clientId } = turn
+    conductor.contexts.keep(this.key, { clientId, engine: this.route.engine, nativeId: this.handle.id, inputId: clientId, at: Date.now(), title: speakTitle(request) },
+      () => sentBlocks({ prompt: this.promptBlocks(), tools: this.tools(), text }))
+    return { clientId, text, inputs, timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone, ...(images.length ? { staged: { images, files: [] } } : {}) }
   }
 
   assertCurrent(turn) { if (this.turn !== turn || turn.request.signal.aborted) throw new PartnerError('voice-closed', '群里的会话已关闭') }
@@ -245,14 +259,26 @@ class VoiceSession {
     this.handle = handle
   }
 
-  prompt() {
+  get key() { return speakerKey(this.groupId, this.partnerId) }
+
+  // The session is kept nowhere else, so what it wrote is. A group that was deleted meanwhile keeps nothing.
+  keepSaid({ clientId, rows }) {
+    const { conductor, store } = this.voices
+    if (!store.has(this.groupId)) return
+    conductor.contexts.answered(this.key, clientId, rows)
+    conductor.contexts.settle(this.key)
+  }
+
+  prompt() { return composePartnerPrompt(this.promptBlocks()) }
+
+  promptBlocks() {
     const { conductor, store } = this.voices
     // No session of the partner's: a project or the user's main task has no part in a group.
     const { persona, memory } = conductor.promptBlocks(this.partnerId, null)
     const { name, members } = store.get(this.groupId)
     const projects = this.projects()
     const roles = members.map(member => ({ ...member, role: roleOf(conductor.registry.get(member.id)) }))
-    return composePartnerPrompt({ persona, memory: memory.filter(block => block.kind !== 'projects'), mainRules: [{ kind: 'group-rules', text: groupRules({ name, members: roles, partnerId: this.partnerId, projects, purpose: store.purpose(this.groupId) }) }], project: [] })
+    return { persona, memory: memory.filter(block => block.kind !== 'projects'), mainRules: [{ kind: 'group-rules', text: groupRules({ name, members: roles, partnerId: this.partnerId, projects, purpose: store.purpose(this.groupId) }) }], project: [] }
   }
 
   projects() {
@@ -325,6 +351,12 @@ class VoiceSession {
     if (event.type === 'limited') { turn.limited(event.retryAfterMs); return }
     if (event.type === 'resumed') { turn.resumed(); return }
     if (!turn.retrying) turn.request.alive()
+    if (event.type === 'usage') {
+      this.voices.conductor.contexts.count(this.key, { clientId: turn.clientId, engine: this.route.engine, model: this.route.model }, event)
+      return
+    }
+    const row = event.type === 'message' && saidRow(event)
+    if (row) turn.rows.push(row)
     if (event.type === 'turn-end') turn.resolve(event)
     else if (event.type === 'interaction') {
       const { id, kind, questions } = event.interaction

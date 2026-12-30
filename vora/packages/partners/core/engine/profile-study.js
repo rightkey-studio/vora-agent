@@ -2,6 +2,7 @@
 // time against what is known of them, and proposes changes with the messages each rests on. Only a change that names
 // its evidence is taken over (learned-profile.js).
 import { LEARNED_LIMITS } from '../partners/learned-profile.js'
+import { shippedPrompt } from '../prompts/shipped.js'
 import { memoryEnabled } from './capabilities.js'
 import { quoteReference, shortened } from './suggestion.js'
 
@@ -17,7 +18,7 @@ export const STUDY_TIMEOUT_MS = 120_000
 // A key or a token is no trait of anyone.
 const SECRET_RE = /[\w-]{24,}/u
 
-const SYSTEM_PROMPT = [
+const learningPrompt = shippedPrompt({ id: 'study', group: 'background', label: { zh: '了解用户', en: 'Learning about you' }, description: { zh: '每天一次，从你最近说过的话里更新「关于我」中 Vora 了解到的内容。', en: 'Once a day, what Vora learned about you is updated from what you wrote.' }, text: [
   'You maintain a short profile of one user for the assistants who work with them. You are given the current profile and what the user recently wrote, in different conversations.',
   'First think about what the messages show of the person: what they do, how they decide, how they want to be answered, what they keep correcting. Look for what repeats across conversations or what the user states as lasting. Then decide what in the profile should change. Most days little or nothing changes.',
   'Write down only what will still be true in a month and would change how an assistant answers. Leave out: the task at hand, project details, moods, guesses about personality, anything the profile already says, and anything in <dismissed>, however worded.',
@@ -26,7 +27,7 @@ const SYSTEM_PROMPT = [
   `Each line is one plain sentence of at most ${LEARNED_LIMITS.text} characters, in the language the user writes in, about "the user" (用户), specific enough to act on. At most ${LEARNED_LIMITS.items} lines in all; merge or remove lines to stay under it. Lines marked fixed cannot be changed.`,
   'Return only JSON: {"thinking":"what the messages show, in a few sentences","changes":[{"why":"one sentence","evidence":[message numbers],"stated":true if the user said it outright as lasting, else false,"action":"add"|"update"|"remove","id":"line id for update and remove","text":"the new line for add and update"}]}',
   'An unstated trait needs evidence from at least two messages. With nothing to change, return an empty list.',
-].join('\n')
+].join('\n') })
 
 /** The words that are given: the newest first until the room is used, then in their order. */
 function excerpts(messages) {
@@ -105,7 +106,7 @@ export class ProfileStudy {
       if (words.length < MESSAGES_MIN) return
       this.notBefore = now + RETRY_AFTER_MS
       const answer = await this.conductor.completeText(chatId, {
-        system: SYSTEM_PROMPT, prompt: studyPrompt({ user: registry.user.read(), learned, words }), maxTokens: STUDY_MAX_TOKENS,
+        system: learningPrompt(), prompt: studyPrompt({ user: registry.user.read(), learned, words }), maxTokens: STUDY_MAX_TOKENS,
         signal: AbortSignal.any([this.closing.signal, AbortSignal.timeout(STUDY_TIMEOUT_MS)]),
       })
       const changes = studyChanges(answer, words.length)

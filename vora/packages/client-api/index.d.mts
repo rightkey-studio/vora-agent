@@ -4,7 +4,6 @@ import type { ExecutionCalls } from './execution.mjs'
 /** Validated request payloads and client-visible results. */
 import type { ContentCalls } from './content.mjs'
 import type { WinAigcCalls } from './win-aigc.mjs'
-import type { SkillMapCalls } from './skill-map.mjs'
 import type { CanvasCalls } from './canvas.mjs'
 import type { VoiceCalls } from './voice.mjs'
 import type { WorkspaceCalls } from './workspace.mjs'
@@ -15,6 +14,21 @@ type Navigation = {
 }
 type Feedback = { rating: 'positive' | 'negative'; note: string; version: string }
 type Empty = Record<string, never>
+/** What a message took of its model. `used` is what the window held after its last request; the others are null or 0 for an engine that only says that. */
+export type MessageUsage = { clientId: string; quick?: boolean; engine: string; model: string | null; at: number; used: number; window: number | null; input: number | null; cached: number | null; output: number; requests: number; total: { input: number; cached: number } }
+/** One model of a chat, or of a partner in a group, and the messages it read. */
+export type SkillHome = {
+  id: string; kind: 'agent' | 'partner' | 'project' | 'app'; name: string; ownerId?: string; dir: string
+  skills: { name: string; description: string; dir: string; real: string; hash: string; files: number; modified: string; problems: ('differs' | 'undescribed')[]; others: string[] }[]
+  broken: { name: string; dir: string; target: string }[]
+}
+export type ContextLane = { id: 'work' | 'quick' | 'speak'; engine: string | null; model: string | null; tidying: { afterMs: number; share: number } | null; messages: { id: string; number: number; title: string; at: number; usage: MessageUsage | null }[] }
+/** One text the model read. `stale` marks an older copy left in the history, `deferred` a tool the model is not told of yet. */
+export type ContextRow = { section: 'before' | 'now' | 'after'; kind: string; name?: string; text: string; length?: number; source: 'vora' | 'engine'; stale?: boolean; deferred?: boolean }
+/** A prompt the app brought. `text` is the one in use, `shipped` the app's own, `slots` what the code puts in at each `{{slot}}`. */
+export type ShippedPrompt = { id: string; group: 'chat' | 'group' | 'background'; label: Words; description: Words; slots: Record<string, Words>; text: string; shipped: string }
+type Words = { zh: string; en: string }
+export type MessageContext = { engine: string | null; model: string | null; recorded: boolean; readable: boolean; complete: boolean; usage: MessageUsage | null; rows: ContextRow[] }
 type Partner = { partnerId: string }
 type MemoryEntry = Partner & { filename: string; expectedUpdatedAt: string }
 type Chat = { chatId: string }
@@ -132,7 +146,7 @@ type GroupEvent =
 type TaskOf = { taskId: string }
 
 /** Operation to request and result tuple. Plugin-owned records retain their own fields. */
-export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCalls, WinAigcCalls, SkillMapCalls, CanvasCalls, VoiceCalls, ExecutionCalls, PluginCalls, AppearanceCalls {
+export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCalls, WinAigcCalls, CanvasCalls, VoiceCalls, ExecutionCalls, PluginCalls, AppearanceCalls {
   'preferences/plugins': [Empty, Detail]
   'preferences/changes': [Empty, Detail[]]
   'preferences/context/preview': [Empty, Detail]
@@ -194,9 +208,19 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/permission/set': [Chat & { mode: string }, Detail]
   'partners/folders': [Chat, { folders: Detail[] }]
   'partners/steer': [Chat & { clientId: string; text: string }, Detail],
+  'partners/prompts': [Empty, { prompts: ShippedPrompt[] }]
+  'partners/prompts/set': [{ id: string; text: string | null }, { prompts: ShippedPrompt[] }]
+  'partners/context': [Chat & { messageId: string }, MessageContext]
+  'partners/context/lanes': [Chat, { lanes: ContextLane[] }]
+  /** What the last message of every chat, and of every partner in a group, was counted at. A chat with none may only not have been counted yet. */
+  'partners/context/latest': [Empty, { chats: Record<string, MessageUsage | null>; groups: { groupId: string; partnerId: string; usage: MessageUsage }[] }]
   'partners/suggestion': [Chat, { revision: number | null; text: string | null }],
   /** With an engine instead of a chat: the skills a new partner on it would have. */
   'partners/skills': [Chat | { engine: Engine }, Detail],
+  /** The folders on this computer that keep skills; `dir` names a skill of the last list. */
+  'skills/list': [Empty, { homes: SkillHome[] }]
+  'skills/read': [{ dir: string }, { text: string; revision: string }]
+  'skills/save': [{ dir: string; text: string; revision: string }, { text: string; revision: string }]
   'partners/folders/files': [Chat, Detail],
   'partners/projects/set': [Partner & { projectId: string; linked: boolean }, Empty],
   'partners/skills/set': [Partner & { names: string[]; enabled: boolean }, Detail],
@@ -249,6 +273,8 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'groups/avatar/upload': [GroupOf & { data: string; mediaType: Media }, Group]
   'groups/read/wrong': [GroupOf & { messageId: string; partnerId: string; wrong: boolean }, GroupRead]
   'groups/search': [GroupOf & { query?: string; kind?: 'text' | 'image' | 'video' | 'link' | 'file'; beforeSeq?: number; limit?: number }, GroupPage]
+  'groups/context': [GroupOf & { partnerId: string; messageId: string }, MessageContext]
+  'groups/context/lanes': [GroupOf, { members: { partnerId: string; lanes: ContextLane[] }[] }]
   'groups/around': [GroupOf & { messageId: string }, { messages: GroupMessage[] }]
   'groups/attachment': [GroupOf & { id: string; mediaType: Media }, { data: string }]
   'groups/file': [GroupOf & { id: string }, { data: string }]
@@ -269,7 +295,8 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'conversations/search': [{ query?: string; except?: string; limit?: number }, { conversations: (Conversation & { excerpt: string | null })[] }]
   'conversations/get': [Chat, { conversation: Conversation }]
   'conversations/markdown': [Chat, { title: string; markdown: string }]
-  'tasks/list': [{ archived?: boolean }, Detail]
+  /** `errands`: with the conversations groups had partners work in, which no list of the user's shows. */
+  'tasks/list': [{ archived?: boolean; errands?: boolean }, Detail]
   'tasks/draft': [{ projectId?: string | null; engine?: Engine }, Task]
   'tasks/rename': [{ sessionId: string; title: string }, Task]
   'tasks/archive': [{ sessionId: string; archived: boolean }, Task]

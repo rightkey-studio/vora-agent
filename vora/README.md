@@ -20,7 +20,7 @@ Vora Agent 是 Vora 的本地 Agent 桌面客户端。界面、账号、伙伴�
 | `packages/changelog` | 每个版本给用户看的更新日志 | [写法](packages/changelog/README.md) |
 | `packages/app-content` | 内容运营：抖音收藏、链接下载、媒体预览 | [内容运营](docs/features/content.md) |
 | `packages/app-win-aigc` | 本地 AI 创作：Windows 上的 ComfyUI 与 Tela | [本地生成](docs/features/win-aigc-plan.md) |
-| `packages/app-skill-map` | 技能地图：本机各 Agent 的技能与关系 | [技能地图](docs/features/skill-map.md) |
+| `packages/app-skills` | 本机的技能：扫描、问题检查、正文读写 | [上下文与开发者工具](docs/features/developer-tools.md) |
 
 ## 用户自己的扩展
 

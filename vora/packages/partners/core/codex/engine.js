@@ -38,7 +38,7 @@ import { clockText, fitTurnImages, inputsOf, parseLeadingSlash, partnerInstructi
 import { silentLogger } from './app-server/client.js'
 import { AppServerHost } from './app-server/host.js'
 import { Method, Notification, ServerRequest } from './app-server/protocol.js'
-import { codexContext } from './context.js'
+import { codexContext, codexUsage } from './context.js'
 import { CODEX_CLIENT_INFO, codexSignIn } from './discovery.js'
 import { resolveCodexProxyEnv } from './proxy.js'
 import { alongQuestions, alongReply, asksAlong, emptyUserInputResponse, normalizeRequestUserInputQuestions, responseFromPartnerAnswer, toPartnerQuestions } from './request-user-input.js'
@@ -729,6 +729,13 @@ class CodexEngineHandle {
     this.admit(turnIdOf(method, params), { completes: method === Notification.TurnCompleted, starts: method === Notification.TurnStarted }, () => this.dispatch(method, params), () => {})
   }
 
+  // Codex may say the same count again; the thread's total tells one request from the next.
+  counted(total) {
+    const again = total > 0 && total === this.countedTotal
+    this.countedTotal = total
+    return again
+  }
+
   dispatch(method, params) {
     const turn = this.turn
     if (method === Notification.TokenUsageUpdated && params.tokenUsage?.modelContextWindow) {
@@ -737,6 +744,10 @@ class CodexEngineHandle {
     if (turn.kind === 'compaction') {
       this.compactionEvent(turn, method, params)
       return
+    }
+    if (method === Notification.TokenUsageUpdated && params.tokenUsage?.last?.totalTokens && !this.counted(params.tokenUsage.total?.totalTokens)) {
+      const { totalTokens, inputTokens, cachedInputTokens = 0, outputTokens } = params.tokenUsage.last
+      this.emit({ type: 'usage', used: totalTokens, window: params.tokenUsage.modelContextWindow ?? null, input: inputTokens, cached: cachedInputTokens, output: outputTokens })
     }
     switch (method) {
       case Notification.TurnStarted:
@@ -1176,6 +1187,11 @@ export class CodexEngine {
     return path ? codexContext(await readFile(path, 'utf8'), clientId) : null
   }
 
+  async readUsage(nativeId) {
+    const path = await this.record(nativeId)
+    return path ? codexUsage(await readFile(path, 'utf8')) : new Map()
+  }
+
   async listModels() {
     const models = (await this.host.listModels({ timeoutMs: this.timeouts.catalog })).filter(model => !model.hidden)
     this.models = models
@@ -1270,7 +1286,7 @@ export class CodexEngine {
   // them is loaded by its `/name`. A name listed twice shows once.
   async sharedSkills({ workingDir }) {
     const byName = new Map()
-    for (const skill of paletteVisibleSkills(await this.listSkills(workingDir))) if (!byName.has(skill.name)) byName.set(skill.name, { name: skill.name, description: skillDescription(skill), userInvocable: true })
+    for (const skill of paletteVisibleSkills(await this.listSkills(workingDir))) if (!byName.has(skill.name)) byName.set(skill.name, { name: skill.name, description: skillDescription(skill), userInvocable: true, path: skill.path })
     return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name))
   }
 

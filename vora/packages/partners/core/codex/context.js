@@ -3,6 +3,8 @@
 // (`content_item_kinds`), the items a compaction left, and the tokens each
 // request took. The reasoning is encrypted, so it is left out.
 
+import { withRequest } from '../engine/usage-log.js'
+
 const KINDS = Object.freeze({
   'model.base_instructions': 'base',
   'generic.developer_instructions': 'instructions',
@@ -56,16 +58,43 @@ function entriesOf(item, calls) {
 const isOutput = item => item.type === 'reasoning' || item.role === 'assistant' || (item.type?.endsWith('_call') ?? false)
 const isUserInput = ({ type, payload }, clientId) => type === 'event_msg' && payload.type === 'item_completed' && payload.item?.type === 'UserMessage' && payload.item.client_id === clientId
 
+const recordsOf = rollout => rollout.split('\n').flatMap(line => {
+  // Codex may be writing the last line.
+  try { return line ? [JSON.parse(line)] : [] } catch { return [] }
+}).filter(record => record?.payload)
+
+/**
+ * @param {string} rollout - the rollout file's content, one JSON record per line.
+ * @returns {Map<string, import('../engine/usage-log.js').MessageUsage>} by the input's `clientUserMessageId`.
+ */
+export function codexUsage(rollout) {
+  const rows = new Map()
+  let clientId = null
+  let model = null
+  let total = null
+  for (const { timestamp, type, payload } of recordsOf(rollout)) {
+    if (type === 'turn_context') model = payload.model ?? model
+    if (type !== 'event_msg') continue
+    if (payload.type === 'task_started') clientId = null
+    else if (payload.type === 'item_completed' && payload.item?.type === 'UserMessage') clientId = payload.item.client_id ?? null
+    else if (payload.type === 'token_count' && payload.info?.last_token_usage) {
+      const { last_token_usage: last, total_token_usage: all, model_context_window: window } = payload.info
+      // The same count comes again with each change of the account's limits.
+      const again = all?.total_tokens > 0 && all.total_tokens === total
+      total = all?.total_tokens ?? null
+      if (clientId && !again) rows.set(clientId, withRequest(rows.get(clientId), { clientId, engine: 'codex', model, at: Date.parse(timestamp) || 0 }, { used: last.total_tokens ?? last.input_tokens + last.output_tokens, window, input: last.input_tokens, cached: last.cached_input_tokens ?? 0, output: last.output_tokens }))
+    }
+  }
+  return rows
+}
+
 /**
  * @param {string} rollout - the rollout file's content, one JSON record per line.
  * @param {string} clientId - the input's `clientUserMessageId`.
  * @returns {import('../engine/interface.js').EngineContext | null}
  */
 export function codexContext(rollout, clientId) {
-  const records = rollout.split('\n').flatMap(line => {
-    // Codex may be writing the last line.
-    try { return line ? [JSON.parse(line)] : [] } catch { return [] }
-  }).filter(record => record?.payload)
+  const records = recordsOf(rollout)
   const at = records.findIndex(record => isUserInput(record, clientId))
   if (at === -1) return null
   const endsTurn = ({ type, payload }) => type === 'event_msg' && ['task_started', 'task_complete', 'turn_aborted'].includes(payload.type)

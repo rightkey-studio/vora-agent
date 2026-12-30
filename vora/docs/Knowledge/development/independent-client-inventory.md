@@ -83,7 +83,7 @@ E01–E06 均按安装情况保留。各包负责兼容性验收。使用独立 
 | --- | --- | --- | --- | --- |
 | E01 | [dsh-health](../../../packages/dsh-health/) · dsh-health | 健身饮食 → 暂封存 | 训练和饮食记录 | 2026-12-19 暂时封存，保留源码与数据目录。 |
 | E02 | [dsh-home](../../../packages/dsh-home/) · home | Home Assistant 工具 → 暂封存 | 服务地址、授权、实体状态 | 2026-12-19 暂时封存，保留源码与数据目录。 |
-| E03 | [app-skill-map](../../../packages/app-skill-map/) · dsh-skill-map | 技能关系与管理 → 内置 App「技能地图」与页面内设置 | 本机多个 Agent 的技能目录、安装信息、自有 `settings.json` | 2026-12-19 改为内置 App。`check-skill-map` 覆盖扫描、关系、归类、装卸回收站、旧插件设置导入、Host 适配器与只读伙伴工具，`check-skill-map-client` 覆盖独立客户端构建。 |
+| E03 | [app-skills](../../../packages/app-skills/) · dsh-skill-map | 技能关系与管理 → 「开发者工具」的技能视图 | 本机各技能文件夹，只读扫描，保存时写回原文件 | 2026-12-30 由「技能地图」改成开发者工具的一部分，去掉安装、卸载、更新和关系图。`skills.test.mjs` 覆盖扫描、问题、读写边界和只读伙伴工具 |
 | E04 | [dsh-remote](../../../packages/dsh-remote/) · dsh-remote | 连接手机 → 暂封存 | 移动端 Web 服务、配对凭据 | 2026-12-19 暂时封存，保留源码与数据目录。 |
 | E05 | ~~dsh-agent-desktop~~ | macOS 桌面控制 → 已移除 | — | 2026-12-19 已从仓库移除。 |
 | E06 | [app-win-aigc](../../../packages/app-win-aigc/) · win-aigc | Host 工具和资源设置 → 内置 App「本地生成」与页面内引擎设置 | Windows、NVIDIA、uv、Python、ComfyUI、Tela、Agent 工具、assetsDir、队列与媒体读取 | 2026-12-18 改为内置 App。`check-win-aigc` 覆盖七项工具注册、旧插件设置导入、资源迁移失败回退和桌面媒体读取，`check-win-aigc-client` 覆盖页面。真实引擎待 Windows 实机验收。 |

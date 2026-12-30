@@ -1,0 +1,12 @@
+{
+  "name": "@vora/app-skills",
+  "version": "0.1.0",
+  "description": "这台电脑上伙伴用得到的技能：放在哪、有什么问题、正文的读写，以及给伙伴的只读工具。",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "exports": {
+    ".": "./index.mjs",
+    "./package.json": "./package.json"
+  }
+}

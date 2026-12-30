@@ -459,7 +459,7 @@ export class PartnerSettings {
   async skills(chatId) {
     const { route, engine } = this.engineOf(chatId)
     const chat = this.conductor.chat(chatId)
-    if (!chat.partnerId) return (await engine.sharedSkills({ workingDir: chat.workingDir, route })).map(skill => ({ name: skill.name, description: skill.description, origin: 'shared', enabled: true, userInvocable: skill.userInvocable }))
+    if (!chat.partnerId) return (await engine.sharedSkills({ workingDir: chat.workingDir, route })).map(skill => ({ name: skill.name, description: skill.description, origin: 'shared', enabled: true, userInvocable: skill.userInvocable, path: skill.path ?? null }))
     const { partnerId } = chat
     const disabled = disabledSkills(this.registry.capabilities(partnerId))
     const own = this.registry.home(partnerId).ownSkills.list()
@@ -468,7 +468,7 @@ export class PartnerSettings {
     const ownNames = new Set(own.map(skill => skill.name))
     const bundled = this.conductor.products.skills(disabledApps(this.registry.capabilities(partnerId))).filter(skill => !ownNames.has(skill.name))
     const taken = new Set([...ownNames, ...bundled.map(skill => skill.name)])
-    const row = (skill, origin, userInvocable) => ({ name: skill.name, description: skill.description, origin, enabled: !disabled.includes(skill.name), userInvocable })
+    const row = (skill, origin, userInvocable) => ({ name: skill.name, description: skill.description, origin, enabled: !disabled.includes(skill.name), userInvocable, path: skill.path ?? null })
     return [
       ...own.map(skill => row(skill, 'own', true)),
       ...bundled.map(skill => row(skill, 'product', true)),

@@ -20,6 +20,7 @@ import { ConversationTitles } from './core/engine/title.js'
 import { VoicePort } from './core/engine/voice-port.js'
 import { PartnerError } from './core/partners/errors.js'
 import { PartnerRegistry } from './core/partners/registry.js'
+import { PromptEdits } from './core/prompts/shipped.js'
 import { ASSISTANT_ROOT, cachedAssistantSettings } from './config.js'
 import { Greetings } from './core/greeting/greeting.js'
 import { FirstTalk, armFirstTalk } from './core/first-talk/first-talk.js'
@@ -27,6 +28,7 @@ import { assistantSlot, readAssistantRules } from './context.js'
 import { RESTORE_ACTION, programAccess, programLink } from './program-access.js'
 import { windowsProgram } from './core/engine/windows-program.js'
 import { antigravityKind, opencodeKind, piKind } from './program-kinds.js'
+import { readChangelog } from '../changelog/index.mjs'
 import { movedPath } from '../data-home/index.mjs'
 
 export const DEFAULT_PARTNER_NAME = 'Vora'
@@ -36,6 +38,7 @@ const MODEL_PICKS_FILE = 'model-picks.json'
 const DEFAULT_MODEL_FILE = 'default-model.json'
 const LAST_CHOICE_FILE = 'last-choice.json'
 const CODEX_CONNECTION_FILE = 'codex-connection.json'
+const PROMPT_EDITS_FILE = 'prompt-edits.json'
 
 export function partnerRules(settings = cachedAssistantSettings(), rows = readAssistantRules()) {
   return {
@@ -261,6 +264,8 @@ export function createPartnersRuntime({
     ],
     fitImage,
   })
+  // The newest entry of the changelog is the version of the app (scripts/changelog.mjs).
+  const prompts = new PromptEdits(join(registry.root, PROMPT_EDITS_FILE), readChangelog()[0].version)
   const suggestions = new PartnerSuggestions({ conductor })
   const titles = new ConversationTitles({ registry, conductor })
   const study = new ProfileStudy({ registry, conductor })
@@ -295,6 +300,7 @@ export function createPartnersRuntime({
     products,
     feed,
     settings,
+    prompts,
     suggestions,
     engines,
     voice,

@@ -8,6 +8,8 @@
 //
 // Lengths are UTF-16 code units, as Cindy counts them.
 
+import { shippedPrompt } from '../prompts/shipped.js'
+
 export const SUGGESTION_MAX_CHARS = 140
 const RECENT_PAIRS = 3
 const USER_MESSAGE_MAX = 400
@@ -19,12 +21,12 @@ export const SUGGESTION_MAX_TOKENS = 96
 export const SUGGESTION_TIMEOUT_MS = 12_000
 export const SUGGESTION_RETRY_DELAY_MS = 1_500
 
-const SYSTEM_PROMPT = [
+const suggestingPrompt = shippedPrompt({ id: 'suggestion', group: 'chat', label: { zh: '输入建议', en: 'Input suggestion' }, description: { zh: '每次回答写完后，快速模型用它猜你下一句，显示在输入框里。', en: 'After each reply the quick model guesses your next message with it, shown in the composer.' }, text: [
   'You are a terse predictive text engine for the input box of a chat between a user and their assistant.',
   'Return only the predicted next user message — no quotes, markdown, commentary, or multiple options.',
   `Keep it under ${SUGGESTION_MAX_CHARS} characters. Write it in the user's own voice, as something they would say to the assistant.`,
   "Write in the language of the user's recent messages.",
-].join('\n')
+].join('\n') })
 
 /** @returns {string} `value` as quoted data, unable to close the tag it stands in. */
 export const quoteReference = value => value.replace(/[&<>]/gu, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char])
@@ -67,7 +69,7 @@ export function suggestionPrompt(context, workingDir) {
     'No quotes, markdown, commentary, explanations, or multiple options.',
   ].filter(line => line !== null).join('\n')
   // The newest lines carry the reply just given and the instructions; a cut takes the oldest.
-  return { system: SYSTEM_PROMPT, prompt: prompt.slice(-PROMPT_MAX) }
+  return { system: suggestingPrompt(), prompt: prompt.slice(-PROMPT_MAX) }
 }
 
 const QUOTES = [['"', '"'], ["'", "'"], ['“', '”'], ['‘', '’'], ['「', '」'], ['『', '』'], ['`', '`']]

@@ -4,7 +4,7 @@ import { GeneralProvider, generalSettings } from './general/index.jsx'
 // Before shell.css, whose room for the window buttons on Windows wins over it.
 import './lead.css'
 import { WinAigc } from './win-aigc/index.jsx'
-import { SkillMap } from './skill-map/index.jsx'
+import { DeveloperTools } from './developer/index.jsx'
 import { Login, session } from './account/index.jsx'
 import { AccountButton } from './account/AccountButton.jsx'
 import { CallCard } from './call/CallCard.jsx'
@@ -67,7 +67,7 @@ registry.register({ id: 'remote', icon: 'phone', Page: RemotePage, companion: tr
 registry.register({ id: 'schedules', placement: 'more', icon: 'schedule', Page: SchedulesPage, companion: true })
 const content = { companion: true, id: 'dsh-content', placement: 'more', icon: 'link', Page: Content }
 const winAigc = { companion: true, id: 'win-aigc', placement: 'more', icon: 'sparkles', Page: WinAigc }
-const skillMap = { companion: true, id: 'dsh-skill-map', placement: 'more', icon: 'maps', Page: SkillMap }
+const developer = { companion: true, id: 'developer-tools', placement: 'more', icon: 'code', Page: DeveloperTools }
 const narrow = matchMedia('(max-width: 880px)')
 const request = window.vora.request
 const setupStart = beginSetup(firstRun, session)
@@ -466,6 +466,8 @@ function Shell() {
   const [groupContext, setGroupContext] = useState({})
   // The group whose work was opened, and the conversation it is done in, for the way back.
   const [cameFrom, setCameFrom] = useState(null)
+  // The part of a page someone was sent to; a new object each time, so the same one opens again.
+  const [part, setPart] = useState(null)
   // The conversation in the small window over the page: `{ chatId, name }`.
   const [floating, setFloating] = useState(null)
   const [groupSettings, askGroupSettings] = React.useReducer(count => count + 1, 0)
@@ -500,7 +502,9 @@ function Shell() {
   const split = workspaceOpen && !full && canSplit
   const taskVisible = active === 'partners' || compact && (!beside || chatInFront) || split
   Object.assign(stage.current, { active, groupId, seen: taskVisible })
-  function visit(id) {
+  /** @param {string} [view] The part of the page to open at, where it has several. */
+  function visit(id, view) {
+    if (view) setPart({ view })
     if (id === 'connectors') {
       setSettingsTab(id)
       setSettings(true)
@@ -559,6 +563,20 @@ function Shell() {
     else if (!workspaceOpen && !beside) visit('workspace')
     setWorkspacePage({ action: 'show', page })
   }
+  /** The settings something is changed in, from the place that shows it. The page behind them stays. */
+  function openPlace({ to, tab, id, page }) {
+    if (to === 'settings') {
+      setSettingsTab(tab)
+      setSettings(true)
+    } else if (to === 'partner') setTarget({ managePartner: id, page })
+    else {
+      openGroup(id)
+      // Its page opens them for a request that comes once it stands.
+      setTimeout(askGroupSettings)
+    }
+  }
+  // What shows a setting elsewhere reads it again.
+  useEffect(() => settings ? () => window.dispatchEvent(new Event('vora:settings-close')) : undefined, [settings])
   function enterChat(chatId) {
     if (groupId) setCameFrom(stage.current.cameFrom = { id: groupId, chatId })
     targetChat(chatId, true)
@@ -788,7 +806,7 @@ function Shell() {
   }
   useEffect(() => { void refreshPlugins() }, [])
   useEffect(() => {
-    const products = [content, winAigc, skillMap]
+    const products = [content, winAigc, developer]
     const dispose = products.map(page => registry.register(page))
     return () => dispose.forEach(remove => remove())
   }, [])
@@ -836,7 +854,7 @@ function Shell() {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [settings, collapsed, panel, edit, back, workspaceOpen, canvasId])
-  return <GeneralProvider {...{ preferences, notify, update }} onCommand={command} onPage={showPage}>
+  return <GeneralProvider {...{ preferences, notify, update }} onCommand={command} onPage={showPage} onSettings={openPlace}>
     <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
     <Login lang={preferences.lang} />
     <div className="rail-top"><Tool id="collapse" icon="panelLeft" label={collapsed ? t.expand : t.collapse} action={() => update({ collapsed: !collapsed })} /></div>
@@ -844,14 +862,14 @@ function Shell() {
       desk={{ ...desk, place: active === 'canvas' ? desk.place : null }}
       lang={preferences.lang} target={targetChat} openProject={context.projectId} errandOf={context.chatId === localStorage.activeChat ? context.errandOf : null} renew={renew} hidden={collapsed} />
     {!collapsed && <RailDivider lang={preferences.lang} />}
-    <canvas.Area {...{ desk, active, workspaceOpen }} lang={preferences.lang}><main className="app-stage" data-panel={compact && !leads} data-split={split || beside} data-lead={beside || undefined} data-full={(workspaceOpen && !split) || undefined} data-banded={active === 'schedules' || active === 'remote' || workspaceOpen || studio || active === 'canvas' || undefined}>
+    <canvas.Area {...{ desk, active, workspaceOpen }} lang={preferences.lang}><main className="app-stage" data-panel={compact && !leads} data-split={split || beside} data-lead={beside || undefined} data-full={(workspaceOpen && !split) || undefined} data-banded={active === 'schedules' || active === developer.id || active === 'remote' || workspaceOpen || studio || active === 'canvas' || undefined}>
       {desk.opened && <section className="content-page canvas-page" hidden={active !== 'canvas'}>
         <Recover t={t}><canvas.Page lang={preferences.lang} place={desk.place} labels={t} visible={active === 'canvas'} go={desk.go} showAssets={desk.showAssets} work={workOn} talk={canvasId && !compact ? () => void openCanvasChat() : null} manage={manage} settingsOpen={settings}
           openProviders={() => { setSettingsTab('providers'); setSettings(true) }} /></Recover>
       </section>}
       {pages.filter(page => page.companion && mounted.includes(page.id)).map(product =>
         <section key={product.id} className={product.id === winAigc.id ? 'content-page board-frame wn-page' : 'content-page'} hidden={active !== product.id}>
-          <Recover t={t}><product.Page lang={preferences.lang} visible={active === product.id} notify={notify} onOpenChat={targetChat} {...product.id === winAigc.id ? { talk: compact ? null : openStudioChat, canvas: () => desk.change('canvas') } : product.id === 'schedules' ? scheduleProps : product.id === 'remote' && { openSettings: () => { setSettingsTab('remote'); setSettings(true) } }} /></Recover>
+          <Recover t={t}><product.Page lang={preferences.lang} visible={active === product.id} notify={notify} onOpenChat={targetChat} {...product.id === developer.id ? { part } : product.id === winAigc.id ? { talk: compact ? null : openStudioChat, canvas: () => desk.change('canvas') } : product.id === 'schedules' ? scheduleProps : product.id === 'remote' && { openSettings: () => { setSettingsTab('remote'); setSettings(true) } }} /></Recover>
           {active === product.id && !compact && !product.alone && !studio && <Button id="panel-toggle" className="chat-pill" onClick={() => small ? expand() : setPanel(true)}>
             <Icon name="message" size={16} />{t.chat}
           </Button>}

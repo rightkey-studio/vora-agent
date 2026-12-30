@@ -309,7 +309,7 @@ export function PartnerSettings({ partnerId, initialPage, call, activity, onClos
         {!profile ? <Unread read={{ error, reload: read }} /> : <>
           {page === 'profile' && <Profile profile={profile} save={changes => edit('partners/profile/update', changes)} upload={({ mediaType, data }) => edit('partners/avatar/upload', { mediaType, data })} />}
           {page === 'environment' && <Environment {...shared} />}
-          {page === 'capabilities' && <CapabilityPage {...shared} profile={profile} onManage={kind => { onClose(); onVisit(kind === 'skill' ? 'dsh-skill-map' : 'connectors') }} />}
+          {page === 'capabilities' && <CapabilityPage {...shared} profile={profile} onManage={kind => { onClose(); kind === 'skill' ? onVisit('developer-tools', 'skills') : onVisit('connectors') }} />}
           {page === 'model' && <ModelPage {...shared} activity={activity} />}
           {page === 'voice' && <VoicePicker {...shared} />}
           {page === 'memory' && <MemoryPage {...shared} name={profile.name} run={run} />}
