@@ -14,7 +14,7 @@ from win_aigc.engines.mock import MockEngine
 from win_aigc.errors import CoreError
 from win_aigc.queue import JobQueue
 from win_aigc.server import CoreServer
-from win_aigc.store import CoreStore
+from win_aigc.store import SCHEMA_VERSION, CoreStore
 from win_aigc.workflows import compile_comfyui_graph, get_workflow, load_workflows
 from win_aigc.workflows.parameters import resolve
 
@@ -219,7 +219,7 @@ def test_v2_backup_upgrade_and_rollback(tmp_path, bad):
     else:
         store = CoreStore(db, assets)
         try:
-            assert store._conn.execute("PRAGMA user_version").fetchone()[0] == 3
+            assert store._conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
             assert "input_asset_id" not in {r[1] for r in store._conn.execute("PRAGMA table_info(jobs)")}
             old = store.get_asset("ast_old")
             assert old["params"]["count"] == 2 and old["prompt"] == "旧提示词"

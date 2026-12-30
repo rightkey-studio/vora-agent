@@ -594,7 +594,14 @@ class JobQueue:
             self._clear_active()
             return 0.0
 
-        self.store.update_job(job_id, engine_ref=ref.ref_id, engine_version=ref.engine_version)
+        # Jobs queued during startup first receive ComfyUI's exact LoRA names at submission.
+        resolved_loras = {
+            field["key"]: ref.resolved_params[field["key"]]
+            for field in template.spec["params"] if field["type"] == "loras"
+            and field["key"] in ref.resolved_params and ref.resolved_params[field["key"]] != job["params"].get(field["key"])
+        }
+        self.store.update_job(job_id, engine_ref=ref.ref_id, engine_version=ref.engine_version,
+                              params={**job["params"], **resolved_loras} if resolved_loras else None)
 
         latest_job = self.store.get_job(job_id) or job
         self._run_poll_phase(latest_job, engine, ref)

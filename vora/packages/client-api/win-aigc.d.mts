@@ -3,7 +3,17 @@ type Empty = Record<string, never>
 type Id = { id: string }
 type Stream = { streamId: string }
 type Settings = { comfyuiUrl: string; comfyuiDir: string; telaBin: string; telaModelsDir: string; assetsDir: string }
-type Operation<T> = [T, { ok: true; value: unknown } | { ok: false; error: { code: string; message: string; details: Record<string, unknown> } }]
+type Operation<T, Result = unknown> = [T, { ok: true; value: Result } | { ok: false; error: { code: string; message: string; details: Record<string, unknown> } }]
+type LoraPatch = {
+  alias?: string; words?: string; note?: string; star?: boolean; sample?: string | null
+  strength?: number; add?: string[]; drop?: string[]
+}
+type LoraInfo = {
+  name: string; alias: string; words: string; note: string; star: boolean; sample: string | null
+  strength: number | null; tags: string[]; uses: number; used_at: number | null; family: string | null
+  incompatible: string[]; size: number | null; added_at: number | null
+}
+type LoraList = { loras: string[]; lora_info: LoraInfo[]; lora_pending: boolean }
 export interface WinAigcCalls {
   'win-aigc/environment/get': Operation<Empty>
   'win-aigc/environment/refresh': Operation<Empty>
@@ -19,9 +29,12 @@ export interface WinAigcCalls {
   'win-aigc/environment/folder': Operation<{ id?: string }>
   'win-aigc/status/get': Operation<Empty>
   'win-aigc/doctor/run': Operation<Empty>
-  'win-aigc/options/get': Operation<Empty>
+  'win-aigc/options/get': Operation<Empty, LoraList & Record<string, unknown>>
   'win-aigc/models/folder': Operation<{ engine: 'comfyui' | 'tela'; category: string }>
   'win-aigc/loras/sample': Operation<{ name: string; asset_id: string }>
+  'win-aigc/loras/list': Operation<{ refresh?: boolean }, LoraList>
+  'win-aigc/loras/reveal': Operation<{ name: string }>
+  'win-aigc/loras/update': Operation<{ names: string[]; patch: LoraPatch }, LoraInfo[]>
   'win-aigc/settings/get': Operation<Empty>
   'win-aigc/settings/update': Operation<{ values: Partial<Settings> }>
   'win-aigc/jobs/submit': Operation<{ request_id: string; workflow_id: string; prompt?: string; params?: Record<string, unknown>; inputs?: Record<string, string>; source?: Record<string, unknown> }>

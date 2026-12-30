@@ -168,7 +168,9 @@ export function createAssistantTools(core, environment) {
       [],
       async (_args, signal) => {
         const { api_version, workflows, models, loras, lora_info } = await core.callJson('/v1/options', { signal })
-        return { api_version, workflows, models, loras, lora_info }
+        return { api_version, workflows, models, loras, lora_info: lora_info?.map(
+          ({ name, family, incompatible, sample }) => ({ name, family, incompatible, sample }),
+        ) }
       },
     ),
 

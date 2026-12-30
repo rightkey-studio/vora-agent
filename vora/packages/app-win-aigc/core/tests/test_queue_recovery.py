@@ -121,7 +121,7 @@ class StatefulFakeComfy:
                 "UNETLoader": {"input": {"required": {"unet_name": [["krea2_turbo_fp8_scaled.safetensors"]]}}},
                 "CLIPLoader": {"input": {"required": {"clip_name": [["qwen3vl_4b_fp8_scaled.safetensors"]]}}},
                 "VAELoader": {"input": {"required": {"vae_name": [["qwen_image_vae.safetensors"]]}}},
-                "LoraLoaderModelOnly": {"input": {"required": {"lora_name": [[]]}}},
+                "LoraLoaderModelOnly": {"input": {"required": {"lora_name": [[r"styles\ink.safetensors"]]}}},
                 "ModelSamplingAuraFlow": {"input": {"required": {}}},
                 "CLIPTextEncode": {"input": {"required": {}}},
                 "ConditioningZeroOut": {"input": {"required": {}}},
@@ -199,7 +199,7 @@ def test_managed_start_queues_before_probe_and_survives_core_restart(tmp_path, m
     request = dict(request_id="waiting", workflow_id="krea2_turbo", prompt="test")
     with pytest.raises(CoreError):
         queue.submit_jobs(**request, params={"unknown": True})
-    job = queue.submit_jobs(**request)["jobs"][0]
+    job = queue.submit_jobs(**request, params={"loras": [{"name": "styles/ink.safetensors"}]})["jobs"][0]
     assert queue.submit_jobs(**request)["deduplicated"]
     assert queue._attempt_start_job(job) > 0
     assert store.get_job(job["id"])["queue_reason"] == "正在打开 ComfyUI"
@@ -220,6 +220,8 @@ def test_managed_start_queues_before_probe_and_survives_core_restart(tmp_path, m
         opening(error="")
         queue._attempt_start_job(retry)
         assert store.get_job(retry["id"])["status"] == "succeeded"
+        assert store.lora_rows([r"styles\ink.safetensors"], {})[0]["uses"] == 1
+        assert store.list_assets(lora=r"styles\ink.safetensors")["items"][0]["id"] == store.get_job(retry["id"])["asset_id"]
         assert backend.submit_count == 1
         opening(error="旧记录")
         monkeypatch.setenv("WIN_AIGC_HOST_ID", "new")

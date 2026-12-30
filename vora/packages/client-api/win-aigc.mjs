@@ -21,6 +21,21 @@ function json(value, depth = 0) {
 }
 const none = shape()
 const asset = shape({ id })
+const loraName = value => text(512)(value) && !/[\x00-\x1f<>:"|?*]/u.test(value) &&
+  value.split(/[\\/]/u).every(part => part && part === part.trim() && !part.endsWith('.') &&
+    !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu.test(part))
+const loraNames = value => Array.isArray(value) && value.length > 0 && value.length <= 4096 &&
+  value.every(loraName) && new Set(value).size === value.length
+const line = limit => value => text(limit)(value) && !/[\x00-\x1f\x7f]/u.test(value)
+const tags = value => Array.isArray(value) && value.length > 0 && value.length <= 64 &&
+  value.every(tag => line(12)(tag) && tag && tag.trim() === tag)
+const loraFields = shape({}, {
+  alias: line(200), words: line(200), note: text(500), star: bool, add: tags, drop: tags,
+  sample: value => value === null || id(value),
+  strength: value => number(value) && value >= -4 && value <= 4,
+})
+const loraPatch = value => loraFields(value) && Object.keys(value).length > 0 &&
+  !value.add?.some(tag => value.drop?.includes(tag))
 const fields = shape({ name: text(64), params: value => record(value) && json(value), inputs: value => record(value) && json(value) })
 const stream = shape({ streamId: value => typeof value === 'string' && /^[a-f0-9]{32}$/u.test(value) })
 const settings = shape({}, Object.fromEntries(['comfyuiUrl', 'comfyuiDir', 'telaBin', 'telaModelsDir', 'assetsDir'].map(key => [key, text(4096)])))
@@ -57,7 +72,10 @@ export const winAigcOperations = {
   'win-aigc/workflows/undo': asset,
   'win-aigc/workflows/close': asset,
   'win-aigc/models/folder': shape({ engine: choice('comfyui', 'tela'), category: id }),
-  'win-aigc/loras/sample': shape({ name: text(512), asset_id: id }),
+  'win-aigc/loras/list': shape({}, { refresh: bool }),
+  'win-aigc/loras/reveal': shape({ name: loraName }),
+  'win-aigc/loras/update': shape({ names: loraNames, patch: loraPatch }),
+  'win-aigc/loras/sample': shape({ name: loraName, asset_id: id }),
   'win-aigc/settings/get': none,
   'win-aigc/settings/update': shape({ values: settings }),
   'win-aigc/jobs/submit': submit,
@@ -120,6 +138,9 @@ export const winAigcExamples = {
   'win-aigc/batches/list': { limit: 20 },
   'win-aigc/models/folder': { engine: 'comfyui', category: 'loras' },
   'win-aigc/loras/sample': { name: 'styles\\portrait.safetensors', asset_id: 'ast_1' },
+  'win-aigc/loras/list': { refresh: true },
+  'win-aigc/loras/reveal': { name: 'styles\\portrait.safetensors' },
+  'win-aigc/loras/update': { names: ['styles\\portrait.safetensors'], patch: { alias: '人像', star: true, add: ['肖像'] } },
   'win-aigc/jobs/list': { limit: 60 }, 'win-aigc/jobs/get': job, 'win-aigc/jobs/cancel': job,
   'win-aigc/jobs/retry': { ...job, new_seed: true }, 'win-aigc/queue/pause': {}, 'win-aigc/queue/resume': {},
   'win-aigc/engines/release': { id: 'comfyui' }, 'win-aigc/assets/list': { kind: 'image', limit: 40 },

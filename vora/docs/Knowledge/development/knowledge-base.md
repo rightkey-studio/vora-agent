@@ -3874,3 +3874,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 ## KB-410：会话中的安装进度要跟随批准时的批次
 
 伙伴的[时间线](../../../packages/partners/ui/timeline.js)会折叠工作过程里已批准的普通操作。只在待审批组件挂进度，页面先安装或用户重新打开会话时就会丢失进度。安装服务确认后由[宿主](../../../packages/partners/core/engine/conductor.js)在原会话留下批次回执。只有待处理的卡片能提交确认，回执只读，查看旧记录不会启动引擎。用[离线伙伴测试](../../../scripts/check-win-aigc-environment.mjs)核对普通批准被拒绝、页面先装时解除等待以及时间线里的批次，用[客户端检查](../../../scripts/check-win-aigc-client.mjs)核对旧批次不显示新任务。
+
+## KB-411：等待 ComfyUI 启动的任务在提交时才能核对 LoRA 文件名
+
+Windows 上的 [ComfyUI 启动回归](../../../packages/app-win-aigc/core/tests/test_queue_recovery.py)用模拟引擎重现了分隔符差异。启动期间入队时，调用方可能传入 `styles/ink.safetensors`，而真正提交时引擎清单返回 `styles\ink.safetensors`。只用入队参数做作品筛选和计数会漏掉这张图片。队列保存引擎任务编号时同步保存实际提交的 LoRA 参数，再由成品入库事务记入用量。

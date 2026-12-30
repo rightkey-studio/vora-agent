@@ -72,9 +72,15 @@ ComfyUI 通过 `/ws?clientId=…` 发送节点进度，核心按 `prompt_id` 匹
 
 ## LoRA 与本机状态
 
-在 ComfyUI 中放好 LoRA 后，点「管理环境」里的「重新检查」。图片工作流可选的文件以当前 ComfyUI 的 `LoraLoaderModelOnly.lora_name` 为准。提交时使用清单里的完整相对名，例如 `{"name":"styles\\ink.safetensors","weight":0.8}`。页面显示不带扩展名的文件名，同名时显示相对名。核心按文件元数据识别模型系列，只有两个系列都已知且不一致才会拒绝。清单和元数据在环境检查与提交时读取，队列轮询不读取。
+图片工作流以 ComfyUI 的 `LoraLoaderModelOnly.lora_name` 清单为准。提交、历史、整理信息和作品筛选使用同一个完整相对名，例如 `{"name":"styles\\ink.safetensors","weight":0.8}`。修改显示名不改文件和工作流。切换模型目录后，同一相对名仍对应原记录。仅当两边都明确写了模型系列且不匹配时才会拒绝生成。
 
-「选示例图」只列出本机生成且未删除的图片。`loras/sample` 接受 `{name,asset_id}`，SQLite 的 `lora_samples` 按完整相对名记住作品编号，不复制图片。删除作品会隐藏示例图，恢复作品后可以继续使用。
+`options/get` 先返回文件名 `loras` 和已有的 `lora_info`。当 `lora_pending` 为真时，用 `loras/list {}` 读取进度，任务完成或作品删除、恢复后也用它更新。元数据按当前核心进程缓存，`loras/list {refresh:true}` 重新读取清单、元数据和本机文件。提交时独立复核实际选中的文件。队列轮询不扫描 LoRA。
+
+`loras/update {names,patch}` 一次修改至多 4096 个清单中的文件，返回全部条目。可改显示名 `alias`、收藏 `star`、触发词 `words`、备注 `note`、常用强度 `strength`（−4 至 4）、示例图 `sample`，用 `add`、`drop` 数组增删标签。名称和触发词最多 200 字，备注 500 字，每个标签 12 字，每个文件 64 个标签。任一条无效则整批不保存。
+
+示例图优先使用自选的未删除图片，`sample` 传作品编号或 `assets/import` 返回的图片编号，传 `null` 清除自选。原有 `loras/sample {name,asset_id}` 只接受生成的图片。没有可见的自选图时，依次使用同名预览和第一次单独使用它生成的图片。删除作品隐藏对应示例，恢复后可继续使用。每个生成成功的图片任务计一次，记住完成时间和强度，试跑不计。
+
+本机 ComfyUI 目录已配置且文件可核实时，`loras/reveal {name}` 在文件管理器中定位文件，清单补充字节数和文件创建时间（Unix 秒）。同目录的同名 PNG、JPEG、WebP 预览优先读带 `.preview` 的版本，通过媒体通道只提供重新编码的缩略图。触发词优先读用户填写值，其次是模型元数据和同名 `.civitai.info`、`.json` 中明确声明的触发词。不根据文件名、训练标签或修改时间推断缺失信息。
 
 在 RTX 4060 Ti 16 GB、ComfyUI 0.48.0 上，两次文生图各使用一个强度为 0.8 的 LoRA。每次先释放模型，从核心受理到成品入库计时，按 `nvidia-smi` 采样整卡显存。
 
@@ -121,7 +127,7 @@ ComfyUI 通过 `/ws?clientId=…` 发送节点进度，核心按 `prompt_id` 匹
 
 `batches/list` 对应 `GET /v1/batches`，传 `limit` 和 `cursor`，返回 `{batches:[{batch_id,jobs}],next_cursor}`。整批倒序，批内按提交顺序排列。每项任务的 `asset` 只带成品编号、尺寸、时长、缩略图标记和删除时间，无成品时为 `null`。运行中 `progress: null` 表示进度未知。`assets/list` 对应 `GET /v1/assets`，在分页前应用 `kind`、`workflow_id`、`lora`（文件名或 `none`）、`ratio`、`source`（`me` 或 `vora`）、`origin`（`generated` 或 `imported`）、`since`、`until`、`q` 和 `deleted` 筛选。时间为 Unix 秒。
 
-数据库 v3 在同一事务内保存批次、具名图片、已解析参数和按 `workflow_hash` 去重的声明及图。任务和生成的成品带当时的公开声明 `workflow`。重试单张使用历史快照，再次编辑按当前声明核对参数。v1/v2 升级前先备份到同目录的 `.v1.bak` 或 `.v2.bak`。旧库没有声明全文，根据已保存的工作流编号、参数和尺寸补建历史声明，原有自定义尺寸和采样器只加入对应的历史版本。
+数据库 v4 在同一事务内保存批次、具名图片、已解析参数和按 `workflow_hash` 去重的声明及图。任务和生成的成品带当时的公开声明 `workflow`。重试单张使用历史快照，再次编辑按当前声明核对参数。升级前先在同目录备份为 `.v<旧版本>.bak`，已有备份不覆盖。v1/v2 根据已保存的工作流编号、参数和尺寸补建历史声明，原有自定义尺寸和采样器只加入对应的历史版本。升级到 v4 时保留 `lora_samples`，从历史声明中找出 LoRA 参数，按成功任务补算 `lora_library` 用量和首张单独生成的图片。
 
 ## 数据目录与设置
 

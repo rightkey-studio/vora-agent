@@ -1,6 +1,7 @@
 // Page operations of the 本地生成 App. Strictly validates every endpoint and parameter before
 // forwarding to the Python core; every failure envelope carries `details.issues: []` (KB-021 / KB-313).
 import { WinAigcError, isPlainObject, sanitizeDetails, sanitizeText } from './errors.js'
+import { winAigcOperations } from '../client-api/win-aigc.mjs'
 
 const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,128}$/u
 const ENGINE_ID_RE = /^[a-z0-9_-]{1,32}$/u
@@ -176,10 +177,12 @@ export function createRpcHandler(core, settings, environment) {
         return core.callJson('/v1/models/folder', { method: 'POST', json: { engine, category: requireSafeId(category, '目录类别') }, signal })
       }
 
+      case 'loras/list':
+      case 'loras/reveal':
+      case 'loras/update':
       case 'loras/sample': {
-        const p = checkFields(raw, endpoint, ['name', 'asset_id'])
-        const body = { name: requireText(p.name, 'LoRA 名称', 512), asset_id: requireSafeId(p.asset_id, '示例图编号') }
-        return core.callJson('/v1/loras/sample', { method: 'POST', json: body, signal })
+        if (!winAigcOperations['win-aigc/' + endpoint](raw)) bad('LoRA 名称或修改内容无效')
+        return core.callJson('/v1/' + endpoint, { method: 'POST', json: raw, signal })
       }
 
       case 'jobs/submit': {

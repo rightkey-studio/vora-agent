@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import logging
 import pathlib
 import time
@@ -39,6 +40,18 @@ _METADATA_FAMILIES = {
     "openmoss-team/moss-image-sft": "MOSS-Image", "openmoss/moss-image-sft": "MOSS-Image",
     "qwen/qwen-image-2.1": "Qwen-Image", "qwen_image_2": "Qwen-Image",
 }
+
+
+def trigger_words(metadata: dict[str, Any]) -> str:
+    """Accept explicit activation words only, never captions, tag frequencies or file names."""
+    for key in ("modelspec.trigger_phrase", "trigger_words", "trainedWords", "activation text"):
+        value = metadata.get(key)
+        if isinstance(value, list) and all(isinstance(word, str) for word in value):
+            value = ", ".join(word.strip() for word in value if word.strip())
+        if (isinstance(value, str) and value.isprintable() and value.strip()
+                and len(value.encode("utf-16-le", "surrogatepass")) <= 400):
+            return value.strip()
+    return ""
 
 
 def _norm_model_name(name: str) -> str:
@@ -346,17 +359,21 @@ class ComfyUIEngine(Engine):
         result = {}
         if not names:
             return result
-        deadline = time.monotonic() + 2
         with self._client(timeout_s=1) as client:
             for name in names:
-                if time.monotonic() >= deadline:
-                    break
                 if not relative_name(name) or not name.lower().endswith(".safetensors"):
                     continue
                 try:
-                    response = client.get("/view_metadata/loras", params={"filename": name})
-                    metadata = response.json() if response.status_code == 200 else None
-                except (ValueError, httpx.HTTPError):
+                    with client.stream("GET", "/view_metadata/loras", params={"filename": name}) as response:
+                        if response.status_code != 200:
+                            continue
+                        data = bytearray()
+                        for chunk in response.iter_bytes(chunk_size=65536):
+                            data.extend(chunk)
+                            if len(data) > 2 * 1024 * 1024:
+                                raise ValueError("LoRA metadata too large")
+                        metadata = json.loads(data)
+                except (ValueError, RecursionError, httpx.HTTPError):
                     continue
                 if not isinstance(metadata, dict):
                     continue
@@ -368,6 +385,9 @@ class ComfyUIEngine(Engine):
                     result[name] = {"family": family, "incompatible": [
                         key for key, known in _MODEL_FAMILIES.items() if family != known
                     ]}
+                words = trigger_words(metadata)
+                if words:
+                    result.setdefault(name, {})["words"] = words
         return result
 
     def options(self) -> EngineOptions:
@@ -450,7 +470,7 @@ class ComfyUIEngine(Engine):
                     canonical_loras.append({"name": matched, "weight": float(item["weight"])})
                 model_id = (template.spec.get("model") or {}).get("id")
                 for name, info in self.lora_info([item["name"] for item in canonical_loras]).items():
-                    if model_id in info["incompatible"]:
+                    if model_id in info.get("incompatible", []):
                         raise CoreError("lora_unsupported", f"LoRA {name} 只能配 {info['family']}")
                 resolved[lora_key] = canonical_loras
         except CoreError as exc:
