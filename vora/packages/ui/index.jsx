@@ -10,6 +10,9 @@ import './controls.css'
 const classes = (...values) => values.filter(Boolean).join(' ')
 const Notify = createContext(null)
 
+/** What stands around a control and says whether its change was kept: `SettingRow` and the like (saving.jsx). */
+export const Following = createContext(work => work())
+
 /** Shared tooltip timing and a single replaceable notification per window. */
 export function UIProvider({ children }) {
   const [notice, setNotice] = useState(null)
@@ -129,7 +132,8 @@ export function Select({ options, value, onValueChange, placeholder, disabled, c
   </Choice.Item>
   // Radix blocks the pointer until the list has left, so the trigger holds its open ground that long instead of losing :hover for a moment.
   const [list, setList] = useState(null)
-  return <Choice.Root value={value} onValueChange={onValueChange} disabled={disabled}>
+  const follow = useContext(Following)
+  return <Choice.Root value={value} onValueChange={next => { follow(() => onValueChange(next)) }} disabled={disabled}>
     <Choice.Trigger className={classes('vora-select', className)} data-held={list ? '' : undefined} {...props}>
       <span><Choice.Value placeholder={placeholder} /></span>
       <Choice.Icon asChild><Icon name="chevronDown" size={14} className="vora-chevron" /></Choice.Icon>
@@ -175,23 +179,43 @@ export function Menu({ trigger, items, tooltip, side = 'bottom', align = 'start'
   </Dropdown.Root>
 }
 
+// Something open over a dialog takes the press on the scrim for itself; a tooltip does not count.
+const popupShown = () => Boolean(document.querySelector('[data-radix-popper-content-wrapper] > :not([role="tooltip"], :has([role="tooltip"]))'))
+
+const LEAVE = {
+  zh: { title: '放弃未保存的内容？', stay: '继续编辑', leave: '放弃' },
+  en: { title: 'Discard what you entered?', stay: 'Keep editing', leave: 'Discard' },
+}
+
+/** The language the page is in, for the few words these parts bring themselves. */
+export const pageLanguage = () => document.documentElement.lang.startsWith('en') ? 'en' : 'zh'
+
 /**
- * Modal surface. Outside clicks keep pending edits open; `dismissible={false}` also drops the close button and Escape.
+ * Modal surface. A click on the scrim, Escape and the header cross all close it (DESIGN.md §6.8); `dismissible={false}` leaves none of them.
+ * `dirty` says that something was entered and not saved: those three ask before it is lost. A cancel button of the footer closes at once.
  * A footer normally carries its own cancel, so the header cross shows only without one; pass `closeButton` when the footer has no way out.
  */
-export function Dialog({ open, onOpenChange, title, headerAction, description, children, footer, trigger, className, closeLabel = '关闭', dismissible = true, closeButton = !footer }) {
+export function Dialog({ open, onOpenChange, title, headerAction, description, children, footer, trigger, className, closeLabel = '关闭', dismissible = true, closeButton = !footer, dirty = false }) {
   const provided = useContext(Notify)
   const focus = useRef(null)
   const shown = useRef(false)
+  const [leaving, setLeaving] = useState(false)
+  const spared = useRef(false)
+  const change = next => { if (!next && dirty) setLeaving(true); else onOpenChange?.(next) }
+  const cross = dismissible && closeButton
   // Read before the content mounts: a field with autoFocus takes the focus before onOpenAutoFocus is asked.
   if (open !== undefined && open !== shown.current) {
     shown.current = open
     if (open) focus.current = document.activeElement
   }
-  return <Modal.Root open={open} onOpenChange={onOpenChange}>
+  return <Modal.Root open={open} onOpenChange={change}>
     {trigger && <Modal.Trigger asChild>{trigger}</Modal.Trigger>}
     <Modal.Portal>
-      <Modal.Overlay className="vora-scrim" />
+      {/* A whole click, not the press alone: its release would otherwise land on what stands behind. */}
+      <Modal.Overlay className="vora-scrim" onPointerDown={() => { spared.current = popupShown() }}
+        // The field being written in keeps the focus, for whoever decides to stay.
+        onMouseDown={event => event.preventDefault()}
+        onClick={() => { if (dismissible && !spared.current) change(false) }} />
       <Modal.Content className={classes('vora-dialog', className)} onInteractOutside={event => event.preventDefault()}
         {...(!dismissible && { onEscapeKeyDown: event => event.preventDefault() })}
         {...(!description && { 'aria-describedby': undefined })}
@@ -201,6 +225,10 @@ export function Dialog({ open, onOpenChange, title, headerAction, description, c
           if (first) {
             event.preventDefault()
             first.focus({ preventScroll: true })
+          } else if (cross) {
+            // The panel, not the cross that comes first in it. A field that took the focus on mount keeps it.
+            event.preventDefault()
+            if (!event.currentTarget.contains(document.activeElement)) event.currentTarget.focus({ preventScroll: true })
           }
         }}
         // Asked after the content has left. By then another dialog or field may hold the focus, and it keeps it.
@@ -213,14 +241,21 @@ export function Dialog({ open, onOpenChange, title, headerAction, description, c
         }}>
         <header><Modal.Title>{title}</Modal.Title>
           {headerAction}
-          {dismissible && closeButton && <Tooltip label={provided ? closeLabel : null} keys={['Esc']}><Modal.Close asChild><Button size="icon" variant="ghost" aria-label={closeLabel}><Icon name="close" /></Button></Modal.Close></Tooltip>}
+          {cross && <Tooltip label={provided ? closeLabel : null} keys={['Esc']}><Modal.Close asChild><Button size="icon" variant="ghost" aria-label={closeLabel}><Icon name="close" /></Button></Modal.Close></Tooltip>}
         </header>
         {description && <Modal.Description>{description}</Modal.Description>}
         <div className="vora-dialog-body">{children}</div>
         {footer && <footer>{footer}</footer>}
+        {leaving && <Leave stay={() => setLeaving(false)} leave={() => { setLeaving(false); onOpenChange(false) }} />}
       </Modal.Content>
     </Modal.Portal>
   </Modal.Root>
+}
+
+function Leave({ stay, leave }) {
+  const t = LEAVE[pageLanguage()]
+  return <Dialog open className="vora-leave" title={t.title} onOpenChange={stay} footer={<>
+    <Button autoFocus onClick={stay}>{t.stay}</Button><Button variant="danger" onClick={leave}>{t.leave}</Button></>} />
 }
 
 /** The forwarded ref is the scrolling viewport. */
@@ -239,6 +274,8 @@ export const ScrollArea = forwardRef(function ScrollArea({ className, children, 
  */
 export function Segmented({ options, value, onValueChange, label, disabled, className, id }) {
   const track = useRef(null)
+  const follow = useContext(Following)
+  const choose = next => { follow(() => onValueChange(next)) }
   useLayoutEffect(() => {
     const chosen = track.current.querySelector('[aria-checked="true"]')
     track.current.style.setProperty('--segment-left', (chosen?.offsetLeft ?? 0) + 'px')
@@ -250,13 +287,13 @@ export function Segmented({ options, value, onValueChange, label, disabled, clas
     event.preventDefault()
     const open = options.filter(item => !item.hint)
     const next = open[(open.findIndex(item => item.value === value) + step + open.length) % open.length]
-    onValueChange(next.value)
+    choose(next.value)
     track.current.querySelector(`[data-value="${CSS.escape(next.value)}"]`)?.focus()
   }
   return <div ref={track} id={id} role="radiogroup" aria-label={label} className={classes('vora-segmented', className)} onKeyDown={onKeyDown}>
     <span className="vora-segmented-thumb" aria-hidden="true" />
     {options.map(item => <Tooltip key={item.value} label={item.hint}><button type="button" role="radio" data-value={item.value} aria-checked={item.value === value} aria-disabled={item.hint ? true : undefined}
-      tabIndex={item.value === value ? 0 : -1} disabled={disabled} onClick={() => { if (!item.hint && item.value !== value) onValueChange(item.value) }}>{item.label}</button></Tooltip>)}
+      tabIndex={item.value === value ? 0 : -1} disabled={disabled} onClick={() => { if (!item.hint && item.value !== value) choose(item.value) }}>{item.label}</button></Tooltip>)}
   </div>
 }
 

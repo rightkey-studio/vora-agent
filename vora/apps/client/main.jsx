@@ -387,7 +387,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, erran
         <Button onClick={() => setDeleteConfirm(null)}>{t.cancel}</Button>
         <Button variant="danger" onClick={confirmDeleteProject}>{t.deleteProject}</Button>
       </>} />}
-    {taskDialog && <Dialog open onOpenChange={open => { if (!open) setTaskDialog(null) }} closeLabel={t.cancel}
+    {taskDialog && <Dialog open dirty={taskDialog.action === 'rename' && taskDialog.title !== (taskDialog.task.title ?? '')} onOpenChange={open => { if (!open) setTaskDialog(null) }} closeLabel={t.cancel}
       title={taskDialog.action === 'rename' ? t.renameTask : t.deleteTask} description={taskDialog.action === 'delete' ? t.deleteTaskWarning : undefined}
       footer={<>
         <Button onClick={() => setTaskDialog(null)}>{t.cancel}</Button>
@@ -554,9 +554,12 @@ function Shell() {
     window.addEventListener('vora:open-conversation', open)
     return () => window.removeEventListener('vora:open-conversation', open)
   }, [])
+  // Answers whether it was kept: written once the page has drawn it, below.
+  const preferencesKept = useRef(true)
   function update(patch) {
     setPreferences(prev => ({ ...prev, ...patch }))
     if (patch.content === false) openTask()
+    return new Promise(resolve => setTimeout(() => resolve(preferencesKept.current)))
   }
   const composer = groupId ? 'group-draft' : 'draft'
   function expand() { setActive('partners'); setBack(active); setPanel(false); focus(composer) }
@@ -799,8 +802,10 @@ function Shell() {
   useLayoutEffect(() => {
     const node = document.documentElement
     node.lang = preferences.lang === 'zh' ? 'zh-CN' : 'en'
-    try { localStorage.setItem(storageKey, JSON.stringify(preferences)) }
-    catch { notify(t.saveFailed) }
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(preferences))
+      preferencesKept.current = true
+    } catch { preferencesKept.current = false; notify(t.saveFailed) }
   }, [preferences])
   const [enabled, setEnabled] = useState([])
   async function refreshPlugins() {

@@ -34,7 +34,7 @@ export function Where({ setup, drivesOnly }) {
     ...env.drives.map(({ directory, free }) => ({ label: directory[0] + ' 盘，剩 ' + gb(free),
       icon: directory === env.directory ? 'check' : 'folder', onSelect: () => move(setup, directory) })),
     ...drivesOnly ? [] : [{ label: '填写文件夹路径', icon: 'folderOpen', onSelect: () => edit(env.directory) }]]} />
-    <Dialog open={path !== null} title="安装位置" onOpenChange={open => { if (!open) edit(null) }}
+    <Dialog open={path !== null} title="安装位置" dirty={!busy && path !== null && path.trim() !== env.directory} onOpenChange={open => { if (!open) edit(null) }}
       footer={<><Button onClick={() => edit(null)}>取消</Button><Button variant="primary" busy={busy} disabled={!path?.trim()} onClick={async () => {
         if (await move(setup, path.trim())) edit(null)
       }}>保存</Button></>}>

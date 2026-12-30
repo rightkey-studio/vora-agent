@@ -6,7 +6,7 @@ const request = (operation, payload = {}) => window.vora.request('desktop/compan
 
 /**
  * @param {(message: string) => void} notify Tells the user what could not be read or saved.
- * @returns {[object | null, (key: string, value: unknown) => void]} The settings, null until they are read, and how to change one.
+ * @returns {[object | null, (key: string, value: unknown) => Promise<boolean>]} The settings, null until they are read, and how to change one, answering whether it was kept.
  */
 export function useCompanion(notify) {
   const [view, setView] = useState(null)
@@ -18,10 +18,13 @@ export function useCompanion(notify) {
   }, [])
   function set(key, value) {
     setView(old => ({ ...old, [key]: value }))
-    sending.current = sending.current.then(() => request('set', { [key]: value })).catch(error => {
+    const kept = sending.current.then(() => request('set', { [key]: value })).then(() => true, async error => {
       notify(error.message)
-      return request('get').then(setView, () => {})
+      await request('get').then(setView, () => {})
+      return false
     })
+    sending.current = kept
+    return kept
   }
   return [view, set]
 }

@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalSto
 import { art, PANEL_CSS, WallpaperGallery } from 'vora-appearance:gallery'
 import { Button, Segmented, Select, Tooltip } from '../../../packages/ui/index.jsx'
 import { SettingAlert, SettingGroup, SettingRow, Slider, Switch } from '../../../packages/ui/settings.jsx'
+import { Followed } from '../../../packages/ui/saving.jsx'
 import { COLORS, CUSTOM_COLOR, DEFAULT_APPEARANCE, HUE_TRACK, PRESETS, colorFill, customColor, defaultVisibility, findColor, saturationTrack } from '../../../packages/theme/appearance.js'
 import { seasonAt, seasonEnd } from '../../../packages/theme/season/calendar.mjs'
 import { change, choose, loadAppearance, remove, snapshot, subscribe, upload } from './store.mjs'
@@ -133,18 +134,18 @@ function ColorRow({ t, role, label = t[role], name = label, value, custom, chang
   const [draft, setDraft] = useState(null)
   const invalid = draft !== null && !hex(draft)
   return <SettingRow label={label} error={invalid && t.invalid} reset={custom && (() => changeColor())} resetLabel={t.restore + name}>
-    <span className="appearance-swatch" data-invalid={invalid || undefined}>
-      <Tooltip label={t.picker + name}><input type="color" aria-label={t.picker + name} value={value} onChange={event => changeColor(hex(event.target.value))} /></Tooltip>
+    <Followed>{follow => <span className="appearance-swatch" data-invalid={invalid || undefined}>
+      <Tooltip label={t.picker + name}><input type="color" aria-label={t.picker + name} value={value} onChange={event => { const color = hex(event.target.value); follow(() => changeColor(color)) }} /></Tooltip>
       <input type="text" id={'hex-' + role} aria-label={name} value={draft ?? value} spellCheck={false} autoComplete="off" aria-invalid={invalid}
         onChange={event => {
           const input = event.target.value
           setDraft(input)
           const color = hex(input)
-          if (color) changeColor(color)
+          if (color) follow(() => changeColor(color))
         }}
         onBlur={() => setDraft(null)}
         onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} />
-    </span>
+    </span>}</Followed>
   </SettingRow>
 }
 
@@ -154,7 +155,7 @@ function Palette({ t, mode, palettes, update }) {
   const save = colors => update({ palettes: readPalettes({ ...palettes, [mode]: colors }) })
   const low = contrast(values.background, values.foreground) < 4.5
   return <SettingGroup className="appearance-palette" data-low={low} title={t.palette[mode]}
-    action={Object.keys(custom).length > 0 && <Button id="palette-reset" variant="ghost" onClick={() => save({})}>{t.reset}</Button>}>
+    action={Object.keys(custom).length > 0 && <Followed>{follow => <Button id="palette-reset" variant="ghost" onClick={() => follow(() => save({}))}>{t.reset}</Button>}</Followed>}>
     {Object.keys(values).map(role => <ColorRow key={role} t={t} role={role} value={values[role]} custom={custom[role]}
       changeColor={color => save({ ...custom, [role]: color })} />)}
     {low && <p role="status">{t.warning}</p>}
@@ -165,12 +166,12 @@ function Palette({ t, mode, palettes, update }) {
 function Bubbles({ t, color, save }) {
   const value = color ?? BUBBLES[0]
   return <SettingGroup title={t.bubbles} hint={t.bubblesHelp}
-    action={color && <Button id="bubble-reset" variant="ghost" onClick={() => save()}>{t.reset}</Button>}>
+    action={color && <Followed>{follow => <Button id="bubble-reset" variant="ghost" onClick={() => follow(() => save())}>{t.reset}</Button>}</Followed>}>
     <div className="appearance-talk" aria-hidden="true"><p>{t.said}</p><p>{t.answered}</p></div>
     <SettingRow label={t.color}>
-      <ToggleGroup.Root type="single" className="appearance-bubbles" aria-label={t.bubble} loop value={value} onValueChange={option => { if (option) save(option) }}>
+      <Followed>{follow => <ToggleGroup.Root type="single" className="appearance-bubbles" aria-label={t.bubble} loop value={value} onValueChange={option => { if (option) follow(() => save(option)) }}>
         {BUBBLES.map((option, index) => <Tooltip key={option} label={t.bubbleNames[index]}><ToggleGroup.Item value={option} aria-label={t.bubbleNames[index]} style={{ background: option }}><Icon name="check" size={14} emphasis /></ToggleGroup.Item></Tooltip>)}
-      </ToggleGroup.Root>
+      </ToggleGroup.Root>}</Followed>
     </SettingRow>
     <ColorRow {...{ t, value }} role="bubble" label={t.custom} name={t.bubble} changeColor={save} />
   </SettingGroup>
@@ -242,8 +243,8 @@ export function Appearance({ lang, preferences, update, notify }) {
           event.target.value = ''
           if (image && !await upload(image)) notify(t.error)
         }} />
-        <WallpaperGallery label={t.wallpaper} none={t.none} value={config.wallpaper} options={options}
-          onChange={wallpaper => { if (!busy) { setConfirm(''); picked.current = wallpaper; void choose(wallpaper) } }} />
+        <Followed>{follow => <WallpaperGallery label={t.wallpaper} none={t.none} value={config.wallpaper} options={options}
+          onChange={wallpaper => { if (!busy) { setConfirm(''); picked.current = wallpaper; follow(() => choose(wallpaper)) } }} />}</Followed>
         {config.wallpaper !== 'none' && <div ref={mixer}>
           {config.wallpaper === CUSTOM_COLOR && <>
             {range('wallpaperHue', t.hue, '°', config.wallpaperHue, 360, value => value, undefined, HUE_TRACK)}

@@ -1,0 +1,11 @@
+/* What a change came to, after the name of what was changed (DESIGN.md §6.7). It takes no line of its own, so nothing below moves. */
+.vora-kept-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.vora-kept-name:empty { display: none; }
+.vora-kept { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 1lh; color: var(--vora-muted); font-size: var(--vora-caption); font-weight: 400; white-space: nowrap; vertical-align: top; animation: vora-fade var(--vora-pop-in); }
+.vora-kept[data-phase="failed"] { color: var(--vora-error); }
+.vora-kept > button { padding: 0 2px; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.setting-text > span > .vora-kept { margin-left: 8px; }
+/* As high as the line it stands in, whatever the size of the button. */
+.vora-kept-name > .vora-save { margin: -6px 0 -6px auto; }
+/* In a row whose whole face opens it, the way to try again lies above that face. */
+.setting-item-row > .vora-kept { position: relative; }

@@ -72,13 +72,15 @@ export function useRemote(lang, notify, { leave = () => {}, prefix = 'remote-', 
   const run = (operation, payload) => request(operation, payload).catch(error => notify(error.message))
   async function set(key, value) {
     setSaving(key)
+    let kept = true
     try {
       const next = await request('set', { [key]: value })
       setView(next)
       if (key === 'enabled' && next.state === 'locked') askKeychain('phone')
     }
-    catch (error) { notify(key === 'openAtLogin' ? t.loginFailed : error.message); await request('get').then(setView, () => {}) }
+    catch (error) { notify(key === 'openAtLogin' ? t.loginFailed : error.message); kept = false; await request('get').then(setView, () => {}) }
     setSaving('')
+    return kept
   }
   const toggle = (key, props) => <Switch id={prefix + key} label={t[key]} checked={Boolean(view?.[key])} busy={saving === key} onChange={value => set(key, value)} {...props} />
   const actions = {

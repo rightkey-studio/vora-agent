@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, Dialog, Input, Menu, ScrollArea, Select, useToast } from '../../../packages/ui/index.jsx'
 import { SettingAlert, SettingGroup, SettingItem, SettingRow, Switch } from '../../../packages/ui/settings.jsx'
+import { SavedText, reason, useSaveMark, useSavedText } from '../../../packages/ui/saving.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { engineName } from '../../../packages/partners/ui/composer-tools.js'
 import { copyRows } from '../conversation/references.jsx'
 import { strings } from '../locale.mjs'
 import { VoicePicker } from '../voice/VoicePicker.jsx'
-import { DUTIES, DUTIES_HINT, DUTIES_MAX, JOB, JOB_HINT, JOB_MAX, SOUL_HINT, Capabilities, EffortSelect, EngineSelect, Identity, ModelSelect, SavedText, newProject, reason, useConnectorList, useEfforts, useProjects, useRead, useSavedText } from './parts.jsx'
+import { DUTIES, DUTIES_HINT, DUTIES_MAX, JOB, JOB_HINT, JOB_MAX, SOUL_HINT, Capabilities, EffortSelect, EngineSelect, Identity, ModelSelect, newProject, useConnectorList, useEfforts, useProjects, useRead } from './parts.jsx'
 
 const PAGES = [['profile', '资料', 'user'], ['environment', '环境', 'folder'], ['capabilities', '能力', 'puzzle'], ['model', '模型', 'model'], ['voice', '音色', 'mic'],
   ['memory', '记忆', 'memory'], ['history', '聊天记录', 'history'], ['advanced', '高级', 'sliders']]
@@ -26,9 +27,12 @@ function Ask({ title, description, action, danger, run, onClose }) {
 }
 
 function Profile({ profile, save, upload }) {
-  const name = useSavedText(profile.name, async text => { if (text.trim()) await save({ name: text.trim() }) })
+  const name = useSavedText(profile.name, name => save({ name }), text => text.trim() || profile.name)
+  const face = useSaveMark()
+  // A refused picture is told of where it is chosen.
+  const worn = change => async value => { await change(value); face.follow(() => true) }
   return <div className="partner-form">
-    <Identity partner={profile} name={name.text} nameError={name.error} onAvatar={avatar => save({ avatar })} onUpload={upload}
+    <Identity partner={profile} name={name.text} nameError={name.error} mark={name.mark ?? face.mark} onAvatar={worn(avatar => save({ avatar }))} onUpload={worn(upload)}
       onName={name.change} onSettle={() => name.text.trim() ? name.settle() : name.reset()} />
     <SavedText label={JOB} maxLength={JOB_MAX} placeholder={JOB_HINT} value={profile.jobTitle} onSave={jobTitle => save({ jobTitle })} />
     <SavedText label={DUTIES} rows={3} maxLength={DUTIES_MAX} placeholder={DUTIES_HINT} value={profile.description} onSave={description => save({ description })} />
@@ -59,22 +63,25 @@ function Environment({ partnerId, call, act }) {
 function Approvals({ partnerId, name, call, act }) {
   const read = useRead(async () => (await call('partners/model', { chatId: partnerId })).permissionModes)
   const [asking, setAsking] = useState(false)
+  // Its own mark: one of the choices is only made once the question about it is answered.
+  const kept = useSaveMark()
   const { current = '', options = [] } = read.value ?? {}
   async function choose(mode) {
     read.set(old => ({ ...old, current: mode }))
     const view = await act('partners/permission/set', { chatId: partnerId, mode })
     view ? read.set(view.permissionModes) : read.reload()
+    return Boolean(view)
   }
   return <>
-    <SettingRow label="审批方式" help="只管和它的私聊，项目对话在各自的输入框下面选。" error={read.error} hint={options.find(mode => mode.id === current)?.description}>
+    <SettingRow label="审批方式" mark={kept.mark} help="只管和它的私聊，项目对话在各自的输入框下面选。" error={read.error} hint={options.find(mode => mode.id === current)?.description}>
       <Select aria-label="审批方式" disabled={options.length < 2} value={options.length ? current : ''} placeholder={read.value ? '暂不可用' : '读取中'} options={options.map(mode => ({ value: mode.id, label: mode.name }))}
-        onValueChange={mode => { if (mode !== current) mode === 'full' ? setAsking(true) : void choose(mode) }} /></SettingRow>
+        onValueChange={mode => { if (mode !== current) mode === 'full' ? setAsking(true) : void kept.follow(() => choose(mode)) }} /></SettingRow>
     {asking && <Ask title="开启完全访问？" description={`${name} 之后可以修改这台电脑上的任意文件、联网执行命令，都不再问你。随时可以在这里改回来。`} action="开启" danger
-      onClose={() => setAsking(false)} run={() => choose('full')} />}
+      onClose={() => setAsking(false)} run={() => kept.follow(() => choose('full'))} />}
   </>
 }
 
-function CapabilityPage({ partnerId, profile, call, act, onManage }) {
+function CapabilityPage({ partnerId, profile, call, act, save, onManage }) {
   const apps = useRead(async () => (await call('partners/apps', { partnerId })).apps)
   const skills = useRead(async () => (await call('partners/skills', { chatId: partnerId })).skills)
   const connectors = useConnectorList(call, { partnerId })
@@ -83,7 +90,7 @@ function CapabilityPage({ partnerId, profile, call, act, onManage }) {
   if (Object.values(lists).some(list => !list.value)) return <Unread read={Object.values(lists).find(list => list.error) ?? apps} />
   // A switch moves at once and the Host follows; a refusal reads back what the partner really has.
   async function change(kind, names, enabled) {
-    if (kind === 'system') return void act('partners/profile/update', { partnerId, expectedVersion: profile.version, system: Object.fromEntries(names.map(id => [id, enabled])) })
+    if (kind === 'system') return save({ system: Object.fromEntries(names.map(id => [id, enabled])) })
     const list = lists[kind]
     const id = row => kind === 'skill' ? row.name : row.id
     list.set(rows => rows.map(row => names.includes(id(row)) ? { ...row, enabled } : row))
@@ -91,6 +98,7 @@ function CapabilityPage({ partnerId, profile, call, act, onManage }) {
     if (!done) list.reload()
     // An App brings its skills and takes them away.
     if (kind === 'app') skills.reload()
+    return Boolean(done)
   }
   return <>
     <Approvals {...{ partnerId, call, act }} name={profile.name} />
@@ -105,6 +113,7 @@ function ModelPage({ partnerId, call, act, activity }) {
   const model = useRead(() => call('partners/model', { chatId: partnerId }))
   const [asking, setAsking] = useState(null)
   const [busy, setBusy] = useState(false)
+  const kept = useSaveMark()
   const { route: named, engine, pending, catalog, workModes = [] } = model.value ?? {}
   // A partner nobody chose a model for runs on its engine's own.
   const route = named && { ...named, provider: named.provider ?? catalog.fallback?.provider, model: named.model ?? catalog.fallback?.model }
@@ -117,6 +126,7 @@ function ModelPage({ partnerId, call, act, activity }) {
     // Another engine has its own ways of working.
     if (view?.route?.engine !== route.engine) model.reload()
     setBusy(false)
+    return Boolean(view)
   }
   const choose = next => change('partners/model/set', { chatId: partnerId, ...next })
   const mode = workModes.find(row => row.id === route.preset)
@@ -127,15 +137,15 @@ function ModelPage({ partnerId, call, act, activity }) {
         <EngineSelect catalog={catalog} route={route} disabled={busy} onChange={choose} /></SettingRow>
       <SettingRow label="模型"><ModelSelect catalog={catalog} route={route} disabled={busy} onChange={choose} /></SettingRow>
       {route.model && detail?.efforts.length !== 0 && <SettingRow label="思考强度"><EffortSelect detail={detail} route={route} disabled={busy} onChange={choose} /></SettingRow>}
-      {workModes.length > 0 && <SettingRow label="工作方式" hint={mode?.description}><Select aria-label="工作方式" disabled={busy} value={route.preset ?? ''} placeholder="选择工作方式"
+      {workModes.length > 0 && <SettingRow label="工作方式" mark={kept.mark} hint={mode?.description}><Select aria-label="工作方式" disabled={busy} value={route.preset ?? ''} placeholder="选择工作方式"
         options={workModes.map(row => ({ value: row.id, label: row.name }))}
         // While an engine switch waits, the way of working is part of it and rebuilds nothing, so it is not asked about.
-        onValueChange={preset => { if (preset !== route.preset) pending ? void change('partners/work-mode/set', { partnerId, preset }) : setAsking(workModes.find(row => row.id === preset)) }} /></SettingRow>}
+        onValueChange={preset => { if (preset !== route.preset) pending ? void kept.follow(() => change('partners/work-mode/set', { partnerId, preset })) : setAsking(workModes.find(row => row.id === preset)) }} /></SettingRow>}
     </SettingGroup>
     <QuickModel {...{ partnerId, call, act }} engine={route.engine} disabled={busy} />
     {asking && <Ask title={'换成「' + asking.name + '」？'} action="更换" onClose={() => setAsking(null)}
       description={'会新开一段底层会话，只带上最近几轮原话和更早对话的提要，工具调用的细节不会带过去。' + (interrupted && interrupted + '。')}
-      run={() => change('partners/work-mode/set', { partnerId, preset: asking.id })} />}
+      run={() => kept.follow(() => change('partners/work-mode/set', { partnerId, preset: asking.id }))} />}
   </>
 }
 
@@ -151,6 +161,7 @@ function QuickModel({ partnerId, engine: primary, disabled, call, act }) {
     quick.set(old => ({ ...old, ...change }))
     const next = await act('partners/quick-model/set', { partnerId, ...change })
     next ? quick.set(next) : quick.reload()
+    return Boolean(next)
   }
   const groups = catalog.sources.filter(source => source.models.length)
     .map(source => ({ label: source.name, options: source.models.map(model => ({ value: quickKey({ engine: source.engine, provider: source.id, model: model.id }), label: model.name })) }))
@@ -160,7 +171,7 @@ function QuickModel({ partnerId, engine: primary, disabled, call, act }) {
       <Select aria-label="快速模型的型号" disabled={disabled || !groups.length} value={route && available ? quickKey(route) : ''} placeholder={route ? name + '（暂不可用）' : groups.length ? '选择模型' : '暂无可用模型'} options={groups}
         onValueChange={choice => {
           const [engine, provider, model] = JSON.parse(choice)
-          if (!route || choice !== quickKey(route)) void save({ route: { engine, provider, model } })
+          if (!route || choice !== quickKey(route)) return save({ route: { engine, provider, model } })
         }} /></SettingRow>
     {route && available && detail?.efforts.length > 0 && <SettingRow label="思考强度">
       {/* Naming none is the model's own default here, not the low one a newly chosen model starts on. */}
@@ -191,6 +202,7 @@ function MemoryPage({ partnerId, name, call, act, run }) {
         const value = await act('partners/memory/enabled', { partnerId, enabled: on })
         if (value) memory.set(value)
         else memory.reload()
+        return Boolean(value)
       }} /></SettingRow>
     <SettingGroup title="记住的事">
       {entries.length > 0 && <Input type="search" aria-label="搜索记忆" placeholder="搜索记忆" value={query} onChange={event => setQuery(event.target.value)} />}
@@ -309,7 +321,8 @@ export function PartnerSettings({ partnerId, initialPage, call, activity, onClos
         {!profile ? <Unread read={{ error, reload: read }} /> : <>
           {page === 'profile' && <Profile profile={profile} save={changes => edit('partners/profile/update', changes)} upload={({ mediaType, data }) => edit('partners/avatar/upload', { mediaType, data })} />}
           {page === 'environment' && <Environment {...shared} />}
-          {page === 'capabilities' && <CapabilityPage {...shared} profile={profile} onManage={kind => { onClose(); kind === 'skill' ? onVisit('developer-tools', 'skills') : onVisit('connectors') }} />}
+          {page === 'capabilities' && <CapabilityPage {...shared} profile={profile} save={changes => edit('partners/profile/update', changes).catch(failure => { notify(reason(failure)); return false })}
+            onManage={kind => { onClose(); kind === 'skill' ? onVisit('developer-tools', 'skills') : onVisit('connectors') }} />}
           {page === 'model' && <ModelPage {...shared} activity={activity} />}
           {page === 'voice' && <VoicePicker {...shared} />}
           {page === 'memory' && <MemoryPage {...shared} name={profile.name} run={run} />}

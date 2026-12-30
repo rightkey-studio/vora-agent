@@ -26,7 +26,7 @@ function TaskManagement({ action, chat, t, close, run, notify }) {
     } catch { notify(t.failed) }
     finally { setBusy(false) }
   }
-  return <Dialog open onOpenChange={close} title={t[action]} closeLabel={t.cancel}
+  return <Dialog open onOpenChange={close} title={t[action]} closeLabel={t.cancel} dirty={!busy && action === 'rename' && title !== (task.title ?? '')}
     description={action === 'delete' ? t.deleteWarning : undefined} footer={<>
       <Button onClick={close}>{t.cancel}</Button>
       <Button variant={action === 'delete' ? 'danger' : 'primary'} disabled={busy || (action === 'rename' && !title.trim())} onClick={commit}>{t[action]}</Button>

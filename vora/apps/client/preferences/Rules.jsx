@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Button, Textarea } from '../../../packages/ui/index.jsx'
 import { SettingAlert, SettingGroup, SettingItem } from '../../../packages/ui/settings.jsx'
-import { useSavedText } from '../partners/parts.jsx'
+import { SaveTail, savedKeys, useSavedText } from '../../../packages/ui/saving.jsx'
 
 const labels = {
   zh: { everyone: '所有伙伴的规则', vora: 'Vora 的规则',
@@ -24,14 +24,14 @@ const labels = {
 const request = (method, payload = {}) => window.vora.request('preferences/' + method, payload)
 
 function Rule({ t, field, value, onSave, notify }) {
-  const { text, error, change, settle, reset } = useSavedText(value, onSave)
+  const saved = useSavedText(value, onSave), { text, error, change, settle, reset } = saved
   const [name, sub] = t.rules?.[field.key] ?? [field.label, field.description]
   const changed = value !== field.default
   return <SettingItem data-rule={field.key} name={name} sub={sub} status={changed && [t.changed, 'off']}>
     <Textarea aria-label={name + ' ' + t.text} rows={6} maxLength={field.maxLength} value={text} aria-invalid={error ? true : undefined}
-      onChange={event => change(event.target.value)} onBlur={settle} />
+      onChange={event => change(event.target.value)} onBlur={settle} onKeyDown={savedKeys(settle)} />
     {error && <small role="alert" className="partner-error">{error}</small>}
-    {changed && <div><Button size="sm" onClick={() => { reset(); onSave('').catch(failure => notify(failure.message)) }}>{t.reset}</Button></div>}
+    <div className="pref-rule-acts">{changed && <Button size="sm" onClick={() => { reset(); onSave('').catch(failure => notify(failure.message)) }}>{t.reset}</Button>}<SaveTail field={saved} /></div>
   </SettingItem>
 }
 

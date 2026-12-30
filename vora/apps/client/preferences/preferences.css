@@ -4,8 +4,12 @@
 .pref-about .project-field > span { font-weight:400 }
 .pref-about textarea { resize:none; padding-block:10px; line-height:1.6 }
 .pref-learned ul { display:flex; flex-direction:column; gap:8px; margin:0; padding:12px 0; list-style:none }
-.pref-learned li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 8px }
+.pref-learned li { position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 8px }
 .pref-learned textarea.vora-input { field-sizing:content; min-height:40px; padding-block:9px; line-height:20px; resize:none }
+/* Over the end of the line it is about, which keeps its width. */
+.pref-learned .vora-kept { position:absolute; top:10px; right:40px; padding-inline:8px; background:var(--vora-elevate) }
+/* Always there, so that the button coming and going moves nothing. */
+.pref-rule-acts { display:flex; align-items:center; justify-content:flex-end; gap:8px; min-height:28px }
 .pref-rules textarea.vora-input { field-sizing:content; min-height:120px; max-height:360px; padding-block:10px; line-height:1.6; resize:none }
 .pref-hub .dshp-update { padding:12px 0; border-bottom:1px solid var(--vora-edge-inner) }
 .pref-hub .dshp-update-actions .vora-button { min-height:32px; padding:0 12px; border-radius:var(--vora-radius-button) }

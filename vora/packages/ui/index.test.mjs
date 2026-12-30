@@ -63,16 +63,27 @@ test('a pending action retains focus and Select uses an accessible trigger', asy
   await act(() => root.unmount())
 })
 
+/** Moves to a control the way the Tab key does. */
+const tab = control => {
+  window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab' }))
+  control.focus()
+  window.dispatchEvent(new window.KeyboardEvent('keyup', { key: 'Tab' }))
+}
+const settle = () => act(() => new Promise(done => setTimeout(done, 20)))
+const pressScrim = scrim => act(() => {
+  for (const type of ['pointerdown', 'pointerup', 'click']) scrim.dispatchEvent(new window.MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }))
+})
+
 test('Escape closes the dialog while a tooltip inside it is visible', async () => {
   const root = createRoot(document.querySelector('main'))
   const changes = []
   await act(() => root.render(h(UIProvider, null,
     h(Dialog, { open: true, title: '快捷键', closeLabel: '关闭快捷键', onOpenChange: open => changes.push(open) }, '内容'))))
   const close = document.querySelector('[aria-label=关闭快捷键]')
-  await act(() => {
-    document.querySelector('[role=dialog]').focus()
-    close.focus()
-  })
+  // Opening it puts the focus on the panel and shows no label.
+  assert.equal(document.activeElement, document.querySelector('[role=dialog]'))
+  assert.ok(!document.querySelector('[role=tooltip]'))
+  await act(() => tab(close))
   const tooltip = document.querySelector('[role=tooltip]')
   assert.match(tooltip.textContent, /关闭快捷键Esc/)
   assert.equal(close.getAttribute('aria-describedby'), tooltip.id)
@@ -82,12 +93,12 @@ test('Escape closes the dialog while a tooltip inside it is visible', async () =
   await act(() => root.unmount())
 })
 
-test('a tooltip repeats visible text only while it is cut off, and stays away from an open popup and a returned focus', async () => {
+test('a tooltip repeats visible text only while it is cut off, and stays away from an open popup and a focus nobody moved', async () => {
   const root = createRoot(document.querySelector('main'))
-  const shown = async (control, from = '#other') => {
+  const shown = async (control, move = tab) => {
     await act(() => {
-      if (from) document.querySelector(from).focus()
-      control.focus()
+      document.querySelector('#other').focus()
+      move(control)
     })
     const label = document.querySelector('[role=tooltip]')?.textContent ?? null
     await act(() => control.blur())
@@ -104,8 +115,8 @@ test('a tooltip repeats visible text only while it is cut off, and stays away fr
   assert.equal(await shown(line), '一行文字')
   const more = document.querySelector('#more')
   assert.equal(await shown(more), '更多')
-  // A closing dialog or menu hands the focus back from no other control.
-  assert.equal(await shown(more, null), null)
+  // A dialog places the focus as it opens and closes.
+  assert.equal(await shown(more, control => control.focus()), null)
   more.setAttribute('aria-expanded', 'true')
   assert.equal(await shown(more), null)
   await act(() => root.unmount())
@@ -151,5 +162,46 @@ test('a field with autoFocus keeps the focus in a dialog opened over another', a
   await act(() => root.render(page(false)))
   await act(() => new Promise(resolve => setTimeout(resolve, 20)))
   assert.equal(document.activeElement.id, 'edit')
+  await act(() => root.unmount())
+})
+
+test('a click on the scrim closes a dialog unless it may not be dismissed', async () => {
+  const root = createRoot(document.querySelector('main'))
+  const changes = []
+  const page = props => h(UIProvider, null, h(Dialog, { open: true, title: '详情', onOpenChange: open => changes.push(open), ...props }, '内容'))
+  await act(() => root.render(page({ dismissible: false })))
+  await settle()
+  await pressScrim(document.querySelector('.vora-scrim'))
+  assert.deepEqual(changes, [])
+  await act(() => root.render(page({ dismissible: true })))
+  await pressScrim(document.querySelector('.vora-scrim'))
+  assert.deepEqual(changes, [false])
+  await act(() => root.unmount())
+})
+
+test('a dialog with something entered asks before the scrim, the cross or Escape closes it', async () => {
+  const root = createRoot(document.querySelector('main'))
+  const changes = []
+  await act(() => root.render(h(UIProvider, null,
+    h(Dialog, { open: true, dirty: true, title: '新建', closeButton: true, onOpenChange: open => changes.push(open) }, h(Input, { id: 'field', autoFocus: true })))))
+  await settle()
+  const ways = [
+    () => pressScrim(document.querySelector('.vora-scrim')),
+    () => act(() => document.querySelector('[aria-label=关闭]').click()),
+    () => act(() => { document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })) }),
+  ]
+  const button = text => [...document.querySelectorAll('.vora-leave button')].find(node => node.textContent === text)
+  for (const leave of ways) {
+    await leave()
+    assert.match(document.querySelector('.vora-leave').textContent, /放弃未保存的内容？/)
+    await act(() => button('继续编辑').click())
+    await settle()
+    assert.equal(document.querySelector('.vora-leave'), null)
+    assert.equal(document.activeElement.id, 'field')
+  }
+  assert.deepEqual(changes, [])
+  await ways[0]()
+  await act(() => button('放弃').click())
+  assert.deepEqual(changes, [false])
   await act(() => root.unmount())
 })

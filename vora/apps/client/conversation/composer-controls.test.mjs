@@ -79,7 +79,7 @@ test('the microphone listens from one click to the next, writes at the caret, an
   assert.deepEqual([field.value, ...window.told], ['早安。今天天气不错。再见。', '没有麦克风权限，请在系统的隐私设置里允许'])
   await click()
   await hear({ state: 'failed', reason: 'voice-key-missing' })
-  assert.equal(document.querySelector('.voice-key h2').textContent, 'MOSS 密钥')
+  assert.equal(document.querySelector('.key-entry h2').textContent, 'MOSS 密钥')
   assert.equal(window.told.length, 1, 'the dialog says it all')
 })
 

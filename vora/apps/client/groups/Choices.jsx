@@ -35,7 +35,7 @@ function Options({ id, rows, value, at, toggle, label, none, locked, menu }) {
  * Everyone on the left, whoever is chosen on the right.
  * @param {object} props `partners` is everyone; with `keep` the group never falls under two members.
  */
-export function Members({ partners, value, onChange, keep, autoFocus, t }) {
+export function Members({ partners, value, onChange, keep, autoFocus, mark, t }) {
   const list = useId()
   const [query, setQuery] = useState('')
   const people = partners.map(row => ({ id: row.id, name: row.name, note: jobLine(row), face: <Face id={row.id} /> }))
@@ -49,7 +49,7 @@ export function Members({ partners, value, onChange, keep, autoFocus, t }) {
     toggle(rows[0].id)
     setQuery('')
   }
-  return <SettingGroup title={t.members} action={(value.length === 1 || locked) && <small>{locked ? t.atLeastTwo : t.oneMore}</small>}>
+  return <SettingGroup title={t.members} mark={mark} action={(value.length === 1 || locked) && <small>{locked ? t.atLeastTwo : t.oneMore}</small>}>
     {partners.length ? <div className="gc-columns">
       <div><label className="gc-find"><Icon name="search" size={14} /><Input autoFocus={autoFocus} value={query} placeholder={t.findPartner} aria-label={t.findPartner} aria-controls={list} onChange={event => setQuery(event.target.value)} onKeyDown={take} /></label>
         <ScrollArea className="gc-list"><Options {...{ rows, value, locked, toggle }} id={list} at={query.trim() ? 0 : -1} label={t.members} none={t.noMatch(query.trim())} /></ScrollArea></div>
@@ -61,7 +61,7 @@ export function Members({ partners, value, onChange, keep, autoFocus, t }) {
 }
 
 /** A field that holds the projects chosen and searches the rest. */
-export function Projects({ projects, value, onChange, t }) {
+export function Projects({ projects, value, onChange, mark, t }) {
   const list = useId(), input = useRef(null)
   const [query, setQuery] = useState('')
   const [at, setAt] = useState(-1)
@@ -100,7 +100,7 @@ export function Projects({ projects, value, onChange, t }) {
       value={query} placeholder={chosen.length ? '' : t.findProject} onClick={() => setOpen(true)} onBlur={() => { setOpen(false); setQuery('') }} onKeyDown={keys}
       onChange={event => { setQuery(event.target.value); setAt(event.target.value.trim() ? 0 : -1); setOpen(true) }} />
   </div>
-  return <SettingGroup title={t.projects} help={t.projectsHelp}>
+  return <SettingGroup title={t.projects} mark={mark} help={t.projectsHelp}>
     <Popover.Root open={open}><Popover.Anchor asChild>{field}</Popover.Anchor><Popover.Portal>
       {/* The dialog keeps the wheel to itself, so the list takes its own before the document hears of it. */}
       <Popover.Content className="vora-pop vora-menu gc-choices" align="start" sideOffset={6} collisionPadding={12} onWheel={event => event.stopPropagation()}

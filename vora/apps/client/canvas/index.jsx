@@ -142,7 +142,7 @@ function Rename({ t, title, name: before, save, close }) {
     setBusy(true)
     try { await save(name.trim()); close() } catch { setFailed(true); setBusy(false) }
   }
-  return <Dialog open title={title} closeLabel={t.cancel} onOpenChange={open => { if (!open) close() }}
+  return <Dialog open title={title} closeLabel={t.cancel} dirty={!busy && name !== before} onOpenChange={open => { if (!open) close() }}
     footer={<><Button onClick={close}>{t.cancel}</Button><Button variant="primary" busy={busy} disabled={!name.trim()} onClick={submit}>{t.save}</Button></>}>
     <Input autoFocus value={name} maxLength={100} aria-label={t.name} aria-invalid={failed || undefined}
       onChange={event => { setName(event.target.value); setFailed(false) }}

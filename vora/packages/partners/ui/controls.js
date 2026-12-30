@@ -122,15 +122,16 @@ function skipConfirm(key) {
   try { localStorage.setItem(SKIP_PREFIX + key, '1') } catch { /* asked again next time */ }
 }
 
-// Asks before a step that cannot be taken back. The dialog never closes on an
-// outside click (DESIGN §6.8); focus starts on the cancel button. With
+// Asks before a step that cannot be taken back. A click on
+// the scrim is the cancel button (DESIGN §6.8), where focus starts. With
 // `rememberKey`, a "下次不再提醒" box: checked when the step is confirmed, the
 // caller skips this dialog from then on (`confirmSkipped`).
 export function Confirm({ open, onOpenChange, title, description, action, cancel = '取消', danger = false, busy = false, rememberKey, onConfirm }) {
   const container = React.useContext(PortalContainer)
+  // A caller whose step is under way keeps the dialog open itself.
   return h(AlertDialog.Root, { open, onOpenChange },
     h(AlertDialog.Portal, { container },
-      h(AlertDialog.Overlay, { className: 'pc-scrim', 'data-layer': 'confirm' }),
+      h(AlertDialog.Overlay, { className: 'pc-scrim', 'data-layer': 'confirm', onClick: () => onOpenChange(false) }),
       h(AlertDialog.Content, { className: 'pc-dialog', 'data-layer': 'confirm' },
         h(AlertDialog.Title, { className: 'pc-dialog-title' }, title),
         h(AlertDialog.Description, { className: 'pc-dialog-text' }, description),

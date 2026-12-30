@@ -2,9 +2,10 @@
 import React, { useRef, useState } from 'react'
 import { Button, Dialog, Keys, Select, useToast } from '../../../packages/ui/index.jsx'
 import { SettingAlert, SettingGroup, SettingRow } from '../../../packages/ui/settings.jsx'
+import { reason, useSaveMark, useSavedText } from '../../../packages/ui/saving.jsx'
 import { freshAvatar } from '../../../packages/partners/core/groups/avatar.js'
 import { ApiError } from '../../../packages/client-api/index.mjs'
-import { NAME_MAX, Portrait, reason, useProjects, useSavedText } from '../partners/parts.jsx'
+import { NAME_MAX, Portrait, useProjects } from '../partners/parts.jsx'
 import { submitKeys } from '../partners/Templates.jsx'
 import { Members, Projects } from './Choices.jsx'
 import { FacePicker } from './FacePicker.jsx'
@@ -18,16 +19,22 @@ function Identity({ group, picture, t, onAvatar, ...props }) {
     face={<GroupFace id={group.id} avatar={group.avatar} picture={picture} />} library={<FacePicker avatar={picture ? '' : group.avatar} onChange={onAvatar} t={t} />} />
 }
 
-/** A choice that shows at once and is saved behind: of several made in a row only the latest is still sent. */
+/** A choice that shows at once and is saved behind: of several made in a row only the latest is still sent. The third part is its mark. */
 function useChoice(saved, save) {
+  const { mark, follow } = useSaveMark()
   const [chosen, setChosen] = useState(null)
   const latest = useRef(null)
   const writes = useRef(Promise.resolve())
   return [chosen ?? saved, next => {
-    latest.current = next
-    setChosen(next)
-    writes.current = writes.current.then(() => latest.current === next && save(next)).then(() => { if (latest.current === next) setChosen(null) })
-  }]
+    void follow(() => {
+      latest.current = next
+      setChosen(next)
+      // One that a later choice took the place of says nothing: the later one tells.
+      const kept = writes.current.then(() => latest.current !== next || save(next))
+      writes.current = kept.then(() => { if (latest.current === next) setChosen(null) })
+      return kept
+    })
+  }, mark]
 }
 
 /** @param {object} props `partners` is everyone who can be in a group; `groups` are those there are, whose colours the new one avoids. */
@@ -59,7 +66,7 @@ function Create({ partners, groups, t, close, done }) {
       setBusy(false)
     }
   }
-  return <Dialog open className="gc-dialog" title={t.createTitle} closeLabel={t.close} closeButton onOpenChange={open => { if (!open && !busy) close() }}
+  return <Dialog open className="gc-dialog" title={t.createTitle} closeLabel={t.close} closeButton dirty={!busy && Boolean(form.name.trim() || upload || form.projectIds.length || members.length)} onOpenChange={open => { if (!open && !busy) close() }}
     footer={<Button variant="primary" busy={busy} disabled={!ready} onClick={submit}>{t.create}<Keys keys={submitKeys} /></Button>}>
     <div className="gc-form" onKeyDown={event => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing) { event.preventDefault(); void submit() } }}>
       {error && <SettingAlert>{error}</SettingAlert>}
@@ -78,12 +85,13 @@ export function GroupSettings({ group, t, request, changed, close, deleted }) {
   const [sure, setSure] = useState(false)
   const [busy, setBusy] = useState(false)
   const save = async patch => changed(await request('groups/update', patch))
-  const change = patch => void save(patch).catch(refused)
-  const name = useSavedText(group.name, async text => { if (text.trim()) await save({ name: text.trim() }) })
-  const refused = error => notify(reason(error))
-  const [ids, chooseMembers] = useChoice(group.members.map(row => row.id), members => save({ members }).catch(refused))
-  const [projectIds, chooseProjects] = useChoice(group.projectIds, projectIds => save({ projectIds }).catch(refused))
-  const [avatar, chooseAvatar] = useChoice(group.avatar, avatar => save({ avatar }).catch(refused))
+  const refused = error => { notify(reason(error)); return false }
+  const change = patch => save(patch).catch(refused)
+  const name = useSavedText(group.name, name => save({ name }), text => text.trim() || group.name)
+  const upload = useSaveMark()
+  const [ids, chooseMembers, membersKept] = useChoice(group.members.map(row => row.id), members => save({ members }).catch(refused))
+  const [projectIds, chooseProjects, projectsKept] = useChoice(group.projectIds, projectIds => save({ projectIds }).catch(refused))
+  const [avatar, chooseAvatar, avatarKept] = useChoice(group.avatar, avatar => save({ avatar }).catch(refused))
   const { answers, answererId } = group
   async function remove() {
     setBusy(true)
@@ -97,10 +105,10 @@ export function GroupSettings({ group, t, request, changed, close, deleted }) {
   }
   return <Dialog open className="gc-dialog" title={t.settings} closeLabel={t.close} closeButton onOpenChange={open => { if (!open) close() }}>
     <div className="gc-form">
-      <Identity group={{ ...group, avatar }} t={t} name={name.text} nameError={name.error} onName={name.change} onSettle={() => name.text.trim() ? name.settle() : name.reset()}
-        onAvatar={chooseAvatar} onUpload={async ({ mediaType, data }) => changed(await request('groups/avatar/upload', { mediaType, data }))} />
-      <Members keep partners={[...crew.values()]} value={ids} onChange={chooseMembers} t={t} />
-      <Projects projects={projects ?? []} value={projectIds} onChange={chooseProjects} t={t} />
+      <Identity group={{ ...group, avatar }} t={t} name={name.text} nameError={name.error} mark={name.mark ?? avatarKept ?? upload.mark} onName={name.change} onSettle={() => name.text.trim() ? name.settle() : name.reset()}
+        onAvatar={chooseAvatar} onUpload={async ({ mediaType, data }) => { changed(await request('groups/avatar/upload', { mediaType, data })); upload.follow(() => true) }} />
+      <Members keep partners={[...crew.values()]} value={ids} onChange={chooseMembers} mark={membersKept} t={t} />
+      <Projects projects={projects ?? []} value={projectIds} onChange={chooseProjects} mark={projectsKept} t={t} />
       <SettingGroup title={t.answering}>
         <SettingRow label={t.who} help={t.whoHelp}><Select aria-label={t.who} value={answers === 'one' ? answererId : answers}
           onValueChange={value => change(['all', 'mentioned'].includes(value) ? { answers: value, answererId: null } : { answers: 'one', answererId: value })}

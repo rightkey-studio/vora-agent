@@ -179,6 +179,6 @@ test('connectors are added three ways, repaired where they fail, and never show 
   assert.match(asked.textContent, /移除 two/)
   await click(button('移除', asked))
   await until(() => !row('two'))
-  assert.deepEqual(window.log.splice(0), ['已移除 two'])
+  assert.deepEqual(window.log.splice(0), ['已添加', '已保存', '已保存', '已添加', '已保存', '已添加', '已移除 two'])
   assert(!document.documentElement.outerHTML.includes(KEY))
 })

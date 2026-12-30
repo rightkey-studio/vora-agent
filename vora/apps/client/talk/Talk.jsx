@@ -119,7 +119,7 @@ function Behind({ row, close, onDrop, chatId, store, startOf, lang, live, thinki
 function Note({ save, close, lang }) {
   const t = feedbackCopy[lang]
   const [text, setText] = useState('')
-  return <Dialog open onOpenChange={close} title={t.negative} closeButton footer={<Button variant="primary" disabled={!text.trim()} onClick={() => { save(text.trim()); close() }}>{t.submit}</Button>}>
+  return <Dialog open onOpenChange={close} title={t.negative} closeButton dirty={Boolean(text.trim())} footer={<Button variant="primary" disabled={!text.trim()} onClick={() => { save(text.trim()); close() }}>{t.submit}</Button>}>
     <Textarea autoFocus maxLength={500} value={text} placeholder={t.note} aria-label={t.note} onChange={event => setText(event.target.value)} />
   </Dialog>
 }

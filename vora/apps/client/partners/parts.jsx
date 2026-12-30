@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { Popover, ToggleGroup } from 'radix-ui'
 import { Button, Input, Menu, Segmented, Select, Textarea, Tooltip, useToast } from '../../../packages/ui/index.jsx'
 import { SettingItem, Switch } from '../../../packages/ui/settings.jsx'
+import { reason, savedKeys } from '../../../packages/ui/saving.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { GALLERY, PartnerAvatar } from '../../../packages/partners/ui/avatars.js'
 import { shownFace } from '../../../packages/partners/core/partners/avatar-gallery.js'
@@ -19,9 +20,6 @@ export const NAME_MAX = 40
 export const SOUL_HINT = '例如：说话直接，先给结论再讲理由'
 export const JOB_MAX = 40
 export const DUTIES_MAX = 500
-/** Words of a failed request as the user should read them. */
-export const reason = error => error?.message || String(error)
-
 /**
  * One read from the Host, repeated when `key` changes or `reload` is called.
  * @param {() => Promise<unknown>} read
@@ -60,47 +58,6 @@ export function useProjects(call) {
     return () => window.removeEventListener('vora:roster-change', projects.reload)
   }, [projects.reload])
   return projects
-}
-
-/**
- * Text that is saved on leaving the field, or with it when its page goes away. A refused text stays with the reason.
- * @param {string} value What the Host has.
- * @param {(text: string) => Promise<unknown>} onSave
- */
-export function useSavedText(value, onSave) {
-  const notify = useToast()
-  const [draft, setDraft] = useState(null)
-  const [error, setError] = useState('')
-  const current = useRef({})
-  const sent = useRef(null)
-  current.current = { draft, value, onSave }
-  async function settle() {
-    if (draft === null || draft === sent.current) return
-    if (draft === value) { setDraft(null); setError(''); return }
-    sent.current = draft
-    try {
-      await onSave(draft)
-      setError('')
-      setDraft(now => now === draft ? null : now)
-    } catch (failure) { setError(reason(failure)) }
-    finally { if (sent.current === draft) sent.current = null }
-  }
-  useEffect(() => () => {
-    const { draft, value, onSave } = current.current
-    if (draft !== null && draft !== value && draft !== sent.current) onSave(draft).catch(failure => notify(reason(failure)))
-  }, [])
-  return { text: draft ?? value, error, settle, change: next => { setDraft(next); setError('') }, reset: () => { setDraft(null); setError('') } }
-}
-
-/** A labelled field saved on leaving it; several lines when `rows` is given. */
-export function SavedText({ label, value, rows, onSave, ...props }) {
-  const { text, error, change, settle } = useSavedText(value, onSave)
-  const Field = rows ? Textarea : Input
-  return <label className="project-field"><span>{label}</span>
-    <Field {...props} rows={rows} value={text} aria-invalid={error ? true : undefined} onChange={event => change(event.target.value)} onBlur={settle}
-      onKeyDown={event => { if (!rows && event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur() }} />
-    {error && <small role="alert" className="partner-error">{error}</small>}
-  </label>
 }
 
 /** Objects linked to this one, a chip each, then a dashed chip that links another. Both sides of a link use it. */
@@ -162,9 +119,9 @@ export function Identity({ partner, picture, onAvatar, ...props }) {
  * A picture that opens the choice of another, and a name beside it.
  * @param {object} props `faces` are `{ value, name, face }` and `current` is the chosen value; `library` is another way to choose, in
  * their place, that saves by itself and leaves this open. `onChoose` takes one and
- * `onUpload` `{ mediaType, data, url }`; both may refuse by rejecting. `words` name the parts, as `PORTRAIT` does.
+ * `onUpload` `{ mediaType, data, url }`; both may refuse by rejecting. `words` name the parts, as `PORTRAIT` does, and `mark` says how the last change was saved.
  */
-export function Portrait({ face, faces, library, current, words = PORTRAIT, placeholder = words.name, name, nameError, autoFocus, onChoose, onUpload, onName, onSettle, children }) {
+export function Portrait({ face, faces, library, current, words = PORTRAIT, placeholder = words.name, name, nameError, mark, autoFocus, onChoose, onUpload, onName, onSettle, children }) {
   const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -203,8 +160,8 @@ export function Portrait({ face, faces, library, current, words = PORTRAIT, plac
     <div className="partner-who">
       <input className="partner-name" aria-label={words.name} placeholder={placeholder} maxLength={NAME_MAX} value={name} autoFocus={autoFocus} autoComplete="off" spellCheck={false}
         aria-invalid={nameError ? true : undefined} onChange={event => onName(event.target.value)} onBlur={onSettle}
-        onKeyDown={event => { if (onSettle && event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur() }} />
-      {nameError && <small role="alert" className="partner-error">{nameError}</small>}
+        onKeyDown={onSettle && savedKeys(onSettle, true)} />
+      {(mark || nameError) && <div className="partner-who-kept">{mark}{nameError && <small role="alert" className="partner-error">{nameError}</small>}</div>}
     </div>
   </div>
 }
@@ -272,7 +229,7 @@ export function EngineSelect({ catalog, route, disabled, onChange }) {
   const ids = [...new Set([...ready, ...catalog.failures.map(failure => failure.engine), route.engine])]
   const label = id => ready.has(id) ? engineName(id) : engineName(id) + '（' + (ABSENT_LABELS[catalog.failures.find(failure => failure.engine === id)?.code] ?? '暂不可用') + '）'
   return <Select aria-label="引擎" disabled={disabled} value={route.engine} options={ids.map(id => ({ value: id, label: label(id), disabled: !ready.has(id) }))}
-    onValueChange={engine => { if (engine !== route.engine) onChange(startOf(catalog, engine)) }} />
+    onValueChange={engine => { if (engine !== route.engine) return onChange(startOf(catalog, engine)) }} />
 }
 
 export function ModelSelect({ catalog, route, disabled, onChange }) {
@@ -285,7 +242,7 @@ export function ModelSelect({ catalog, route, disabled, onChange }) {
   return <Select aria-label="工作模型" disabled={disabled} value={value} placeholder="选择模型" options={options}
     onValueChange={choice => {
       const [provider, model] = JSON.parse(choice)
-      if (choice !== value) onChange({ engine: route.engine, provider, model })
+      if (choice !== value) return onChange({ engine: route.engine, provider, model })
     }} />
 }
 
@@ -311,6 +268,6 @@ export function EffortSelect({ detail, route, disabled, onChange }) {
     onValueChange={effort => {
       const { engine, provider, model } = route
       // The model's own default is chosen by naming none, so the partner keeps following the model.
-      onChange({ engine, provider, model, ...(effort === DEFAULT_EFFORT || effort === base ? {} : { reasoningEffort: effort }) })
+      return onChange({ engine, provider, model, ...(effort === DEFAULT_EFFORT || effort === base ? {} : { reasoningEffort: effort }) })
     }} />
 }

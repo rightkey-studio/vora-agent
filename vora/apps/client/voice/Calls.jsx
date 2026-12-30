@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Button, Select, Textarea, useToast } from '../../../packages/ui/index.jsx'
 import { SettingAlert, SettingGroup, SettingRow, Slider, Switch } from '../../../packages/ui/settings.jsx'
+import { Followed, SaveTail, savedKeys, useSavedText } from '../../../packages/ui/saving.jsx'
 import { CALL_LIMITS } from '../../../packages/client-api/voice.mjs'
 import { lasted } from '../call/CallCard.jsx'
 import { calls, onLine, useCall } from '../call/store.mjs'
@@ -21,10 +22,11 @@ const OWN = 'null'
 
 function Manner({ value, lang, onCommit }) {
   const { label, hint } = CALL_WORDS.manner
-  const [draft, setDraft] = useState(null)
-  return <div className="setting-row voice-manner"><div className="setting-text"><span>{label[lang]}</span><small>{hint[lang]}</small></div>
-    <Textarea id="call-manner" aria-label={label[lang]} rows={3} maxLength={CALL_LIMITS.manner} value={draft ?? value} onChange={event => setDraft(event.target.value)}
-      onBlur={() => { if (draft !== null && draft.trim() !== value) onCommit(draft.trim()); setDraft(null) }} /></div>
+  const field = useSavedText(value, onCommit, text => text.trim()), { text, error, change, settle } = field
+  return <div className="setting-row voice-manner"><div className="setting-text"><span className="vora-kept-name">{label[lang]}<SaveTail field={field} /></span><small>{hint[lang]}</small></div>
+    <Textarea id="call-manner" aria-label={label[lang]} rows={3} maxLength={CALL_LIMITS.manner} value={text} aria-invalid={error ? true : undefined}
+      onChange={event => change(event.target.value)} onBlur={settle} onKeyDown={savedKeys(settle)} />
+    {error && <small role="alert" className="partner-error">{error}</small>}</div>
 }
 
 function Log({ lang, t }) {
@@ -44,21 +46,23 @@ function Log({ lang, t }) {
 export function Calls({ lang }) {
   const t = labels[lang], notify = useToast()
   const [state, setState] = useState(null), [failed, setFailed] = useState('')
-  const waiting = useRef({ patch: {}, timer: null })
+  const waiting = useRef({ patch: {}, timer: null, kept: null })
   const load = () => { setFailed(''); window.vora.request('voice/settings').then(setState, ({ code }) => setFailed(explain(lang, code))) }
   function save() {
-    const { patch, timer } = waiting.current
+    const { patch, timer, kept } = waiting.current
     clearTimeout(timer)
-    waiting.current = { patch: {}, timer: null }
+    waiting.current = { patch: {}, timer: null, kept: null }
     if (!Object.keys(patch).length) return
-    window.vora.request('voice/settings/set', { patch }).then(({ settings, events }) => calls.tune(settings, events), () => { notify(t.failed); load() })
+    window.vora.request('voice/settings/set', { patch }).then(({ settings, events }) => { calls.tune(settings, events); kept.resolve(true) }, () => { notify(t.failed); load(); kept.resolve(false) })
   }
   useEffect(() => { load(); return save }, [])
-  // A slider passes many values on its way.
+  // A slider passes many values on its way. All of them answer with the one save.
   function change(patch) {
     setState(old => ({ ...old, settings: { ...old.settings, ...patch } }))
     clearTimeout(waiting.current.timer)
-    waiting.current = { patch: { ...waiting.current.patch, ...patch }, timer: setTimeout(save, SETTLE) }
+    const kept = waiting.current.kept ?? Promise.withResolvers()
+    waiting.current = { patch: { ...waiting.current.patch, ...patch }, timer: setTimeout(save, SETTLE), kept }
+    return kept.promise
   }
   if (!state) return failed ? <SettingAlert action={<Button size="sm" onClick={load}>{t.retry}</Button>}>{failed}</SettingAlert> : null
   const { settings, defaults } = state
@@ -73,9 +77,9 @@ export function Calls({ lang }) {
   }
   const changed = Object.keys(defaults).some(key => settings[key] !== defaults[key])
   return <>
-    <SettingGroup title={t.calls} help={t.help} action={changed && <Button onClick={() => change(defaults)}>{t.reset}</Button>}>
+    <SettingGroup title={t.calls} help={t.help} action={changed && <Followed>{follow => <Button onClick={() => follow(() => change(defaults))}>{t.reset}</Button>}</Followed>}>
       {choose('preset')}
-      <Manner value={settings.manner} lang={lang} onCommit={manner => change({ manner })} />
+      <Manner value={settings.manner} lang={lang} onCommit={async manner => { if (!await change({ manner })) throw Error('') }} />
       {choose('interrupt')}{choose('threshold')}{choose('lead')}{slide('speed', 0.05)}{slide('volume', 1)}{choose('language')}{choose('standby')}
     </SettingGroup>
     <SettingGroup title={t.context} help={t.contextHelp}>

@@ -28,13 +28,13 @@ function Microphone({ t }) {
   }, [])
   return <SettingRow label={t.microphone}><Select id="voice-microphone" aria-label={t.microphone} value={rows.some(row => row.id === chosen) ? chosen : SYSTEM}
     options={[{ value: SYSTEM, label: t.system }, ...rows.map(({ id, name }) => ({ value: id, label: name }))]}
-    onValueChange={value => { const id = value === SYSTEM ? '' : value; chooseMicrophone(id); setChosen(id) }} /></SettingRow>
+    onValueChange={value => { const id = value === SYSTEM ? '' : value; chooseMicrophone(id); setChosen(id); return true }} /></SettingRow>
 }
 
 function Cleaning({ t }) {
   const [on, setOn] = useState(cleaning)
   return Object.keys(on).map(key => <SettingRow key={key} label={t[key]} hint={key === 'echoCancellation' ? t.later : undefined}>
-    <Switch label={t[key]} checked={on[key]} onChange={value => { setCleaning({ [key]: value }); setOn(cleaning()) }} /></SettingRow>)
+    <Switch label={t[key]} checked={on[key]} onChange={value => { setCleaning({ [key]: value }); setOn(cleaning()); return true }} /></SettingRow>)
 }
 
 /** A model that works on this computer: how it stands, and downloading or deleting it. */
@@ -57,7 +57,7 @@ function Recognition({ t, lang }) {
   useEffect(() => { for (const store of [recognizer, speech]) store.read().catch(() => {}) }, [])
   return <>
     <SettingRow label={t.recognizer} hint={chosen === 'local' ? t.localHint : t.mossHint}><Select id="voice-recognizer" aria-label={t.recognizer} value={chosen}
-      options={[{ value: 'local', label: t.local }, { value: 'moss', label: t.moss }]} onValueChange={id => { chooseRecognizer(id); setChosen(id) }} /></SettingRow>
+      options={[{ value: 'local', label: t.local }, { value: 'moss', label: t.moss }]} onValueChange={id => { chooseRecognizer(id); setChosen(id); return true }} /></SettingRow>
     {(chosen === 'local' || model?.loaded > 0) && <Model id="voice-model" label={t.model} store={recognizer} {...{ t, lang }} />}
     {spoken?.phase !== 'unsupported' && <Model id="voice-speech" label={t.speech} store={speech} {...{ t, lang }} />}
   </>

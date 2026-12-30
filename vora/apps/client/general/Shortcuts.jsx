@@ -1,6 +1,7 @@
 /** The shortcut reference and recorder share the shell's persisted key map. */
 import React, { useEffect, useRef, useState } from 'react'
 import { Button, Dialog, Input, Select } from '../../../packages/ui/index.jsx'
+import { useSaveMark } from '../../../packages/ui/saving.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { available, nativeMenuShortcut, options, shortcutLabel, shortcutOf, shortcuts } from './preferences.mjs'
 import './shortcuts.css'
@@ -52,6 +53,8 @@ export function Shortcuts({ open, onOpenChange, preferences, update, composing }
   const mac = navigator.platform.includes('Mac')
   const mod = mac ? '⌘ ' : 'Ctrl+'
   const sends = { enter: 'Enter', modEnter: mod + 'Enter' }
+  // One place for all of them: a row is a button and has none.
+  const kept = useSaveMark()
   const actions = Object.keys(shortcuts)
   const changed = actions.filter(key => bindings[key] !== shortcuts[key]).length
   const fixed = {
@@ -73,7 +76,7 @@ export function Shortcuts({ open, onOpenChange, preferences, update, composing }
     const owner = chord && actions.find(key => key !== recording && bindings[key] === chord)
     if (owner) return setError(t('conflict')(t(owner)))
     if (chord && !available(chord, recording)) return setError(t('invalid'))
-    update({ shortcuts: { ...bindings, [recording]: chord } })
+    kept.follow(() => update({ shortcuts: { ...bindings, [recording]: chord } }))
     record('')
     document.getElementById('shortcut-' + recording)?.focus({ preventScroll: true })
   }
@@ -133,7 +136,7 @@ export function Shortcuts({ open, onOpenChange, preferences, update, composing }
     const name = 'shortcut-' + key
     const active = recording === key
     if (key === 'sendKey') return <li className="shortcut-row" key={key}>
-      {text}<Select id="general-sendKey" aria-label={text} value={sendKey} onValueChange={sendKey => update({ sendKey })}
+      {text}<Select id="general-sendKey" aria-label={text} value={sendKey} onValueChange={sendKey => { kept.follow(() => update({ sendKey })) }}
         options={options.sendKey.map(value => ({ value, label: sends[value] }))} />
     </li>
     if (key in fixed) return <li className="shortcut-row" key={key}>{text}<kbd>{value}</kbd></li>
@@ -170,6 +173,7 @@ export function Shortcuts({ open, onOpenChange, preferences, update, composing }
         <Icon name="refresh" size={12} absoluteStrokeWidth={false} />{t('resetAll')}
       </Button>
       {changed > 0 && <small>{t('count')(changed)}</small>}
+      {kept.mark}
     </>}>
     <div className="shortcut-search">
       <Icon name="search" size={14} absoluteStrokeWidth={false} />
@@ -184,7 +188,7 @@ export function Shortcuts({ open, onOpenChange, preferences, update, composing }
       footer={<>
         <Button onClick={() => setConfirm(false)}>{t('cancel')}</Button>
         <Button id="shortcuts-confirm" variant="primary" onClick={() => {
-          update({ shortcuts: { ...shortcuts } })
+          kept.follow(() => update({ shortcuts: { ...shortcuts } }))
           setConfirm(false)
           search.current?.focus()
         }}>{t('resetAll')}</Button>

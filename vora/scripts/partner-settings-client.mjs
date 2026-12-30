@@ -126,7 +126,7 @@ export async function checkSettingsClient() {
     Object.defineProperty(picker, 'files', { value: [new dom.window.File([Buffer.from(PNG, 'base64')], 'face.png', { type: 'image/png' })], configurable: true })
     await act(async () => picker.dispatchEvent(new dom.window.Event('change', { bubbles: true })))
   }
-  const field = label => [...document.querySelectorAll('.project-field')].find(element => element.firstElementChild.textContent === label)
+  const field = label => [...document.querySelectorAll('.project-field')].find(element => element.firstElementChild.firstChild.textContent === label)
   const input = label => field(label).querySelector('input, textarea')
   const switchOf = label => $(`[role="switch"][aria-label="${label}"]`)
 

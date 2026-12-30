@@ -1,11 +1,12 @@
 import React, { useState } from 'react'
 import { Button, Dialog, Input, Keys, Textarea, useToast } from '../../../packages/ui/index.jsx'
 import { SettingAlert, SettingRow } from '../../../packages/ui/settings.jsx'
+import { reason } from '../../../packages/ui/saving.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { GALLERY } from '../../../packages/partners/ui/avatars.js'
 import { Templates, submitKeys } from './Templates.jsx'
 import { fromTemplate } from './templates.mjs'
-import { DUTIES, DUTIES_HINT, DUTIES_MAX, JOB, JOB_HINT, JOB_MAX, SOUL_HINT, Capabilities, SYSTEM, EffortSelect, EngineSelect, Identity, LinkChips, ModelSelect, capabilityLine, newProject, reason, useConnectorList, useEfforts, useProjects, useRead } from './parts.jsx'
+import { DUTIES, DUTIES_HINT, DUTIES_MAX, JOB, JOB_HINT, JOB_MAX, SOUL_HINT, Capabilities, SYSTEM, EffortSelect, EngineSelect, Identity, LinkChips, ModelSelect, capabilityLine, newProject, useConnectorList, useEfforts, useProjects, useRead } from './parts.jsx'
 
 const randomFace = () => 'gallery:' + GALLERY[Math.floor(Math.random() * GALLERY.length)].id
 
@@ -39,6 +40,7 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
   const known = appList.value && connectorList.value && (skillList.value || !route)
   const failed = [models, appList, skillList, connectorList, projects].filter(read => read.error)
   const name = form.name.trim()
+  const filled = [form.name, form.jobTitle, form.description, form.soul].some(text => text.trim()) || Boolean(form.upload)
 
   async function submit() {
     if (!name || busy) return
@@ -69,7 +71,7 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
   const chip = project => ({ id: project.id, label: project.name, icon: <Icon name="folder" size={14} /> })
   const link = id => setForm(old => ({ ...old, projects: [...new Set([...old.projects, id])] }))
 
-  return <Dialog open className="partner-create" closeButton onOpenChange={open => { if (!open && !busy) page === 'form' ? onClose() : back() }}
+  return <Dialog open className="partner-create" closeButton dirty={!busy && page === 'form' && filled} onOpenChange={open => { if (!open && !busy) page === 'form' ? onClose() : back() }}
     title={page === 'form' ? '新建伙伴' : <span className="partner-title"><Button size="icon" variant="ghost" aria-label="返回" onClick={back}><Icon name="chevronLeft" size={16} /></Button>{PAGES[page]}</span>}
     footer={page === 'form'
       ? <><Button disabled={busy} onClick={() => setChoosing(true)}><Icon name="grid" size={16} />模板</Button>

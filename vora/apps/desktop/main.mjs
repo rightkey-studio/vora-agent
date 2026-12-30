@@ -59,6 +59,8 @@ let window, supervisor, canvas, sites, companion, remote, workspace, bridge, tra
 const updateLock = createUpdateLock()
 let stopping = false
 let finished = false
+// How long quitting waits for the page to save what was typed last.
+const LAST_WORDS = 2000
 let linkPending = process.argv.find(isOpenLink)
 
 function resolvePaths() {
@@ -239,6 +241,17 @@ async function quit() {
   await shutdown(0)
 }
 
+/** What was typed into a field and not left yet is saved by the page itself (packages/ui/saving.jsx), while the Host still answers. */
+async function lastWords() {
+  if (!window || window.isDestroyed()) return
+  let timer
+  await Promise.race([
+    window.webContents.executeJavaScript('globalThis.voraLeave?.()').catch(() => {}),
+    new Promise(resolve => { timer = setTimeout(resolve, LAST_WORDS) }),
+  ])
+  clearTimeout(timer)
+}
+
 async function shutdown(code) {
   if (finished || stopping) return
   stopping = true
@@ -252,6 +265,7 @@ async function shutdown(code) {
       window.hide()
     }
     updates?.dispose()
+    await lastWords()
     // Asked while the page can still reach the network through the bridge.
     await canvas?.settle()
     bridge?.close()

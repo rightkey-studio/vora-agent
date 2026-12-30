@@ -4,6 +4,7 @@ import React from 'react'
 import catalog from '../../../packages/companion/catalog.json' with { type: 'json' }
 import { seasonAt } from '../../../packages/theme/season/calendar.mjs'
 import { SettingGroup, SettingRow, Slider, Switch } from '../../../packages/ui/settings.jsx'
+import { Followed } from '../../../packages/ui/saving.jsx'
 import { useCompanion } from './settings.mjs'
 import './companion.css'
 
@@ -23,9 +24,9 @@ export function Companion({ lang, notify }) {
     <SettingRow label={t.enabled} hint={t.enabledHint}><Switch id="companion-enabled" label={t.enabled} checked={view.enabled} onChange={value => set('enabled', value)} /></SettingRow>
     {view.enabled && <>
       <SettingGroup title={t.outfit}>
-        <ToggleGroup.Root type="single" className="companion-outfits" aria-label={t.outfit} loop value={view.outfit} onValueChange={id => { if (id) set('outfit', id) }}>
+        <Followed>{follow => <ToggleGroup.Root type="single" className="companion-outfits" aria-label={t.outfit} loop value={view.outfit} onValueChange={id => { if (id) follow(() => set('outfit', id)) }}>
           {catalog.outfits.map(({ id, name }) => <ToggleGroup.Item key={id} value={id}><img src={`companion/${id}/preview.png`} alt="" draggable={false} /><span>{name[lang]}</span></ToggleGroup.Item>)}
-        </ToggleGroup.Root>
+        </ToggleGroup.Root>}</Followed>
       </SettingGroup>
       {accessory && <SettingRow label={accessory.name[lang]}><Switch id="companion-accessory" label={accessory.name[lang]} checked={view.accessory} onChange={value => set('accessory', value)} /></SettingRow>}
       <SettingRow label={t.size}><Slider id="companion-size" label={t.size} unit="%" {...catalog.scale} value={view.scale} onChange={value => set('scale', value)} /></SettingRow>

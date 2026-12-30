@@ -179,10 +179,10 @@ test('One page holds the default model, every engine with its models, and the ke
     node.dispatchEvent(new window.Event('input', { bubbles: true }))
   }
   await click('填写')
-  type('#deepseek-key', 'synthetic-credential')
+  type('#key-entry', 'synthetic-credential')
   assert.equal(sent('preferences/key').length, 0)
-  find('#deepseek-key').blur()
-  await until(() => !find('#deepseek-key') && find('[data-provider=deepseek-official] .vora-select')?.textContent === '由 DeepSeek Harness 运行')
+  await click('保存')
+  await until(() => !find('#key-entry') && find('[data-provider=deepseek-official] .vora-select')?.textContent === '由 DeepSeek Harness 运行')
   assert.equal(sent('preferences/key')[0][1].key, 'synthetic-credential')
   assert.equal(document.body.textContent.includes('synthetic-credential'), false)
   await until(() => !find('#default-model').disabled && find('#default-model').textContent === 'Fixture A')

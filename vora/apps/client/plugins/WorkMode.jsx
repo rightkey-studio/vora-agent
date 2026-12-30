@@ -40,8 +40,8 @@ export function WorkMode({ lang, notify }) {
   useEffect(read, [])
   async function select(id) {
     setBusy(true)
-    try { setRows((await request('preset/default', { id })).presets) }
-    catch { notify(t.saveFailed) }
+    try { setRows((await request('preset/default', { id })).presets); return true }
+    catch { notify(t.saveFailed); return false }
     finally { setBusy(false) }
   }
   if (failed) return <SettingRow label={t.title} error={t.fail}><Button onClick={read}>{t.retry}</Button></SettingRow>
@@ -53,6 +53,6 @@ export function WorkMode({ lang, notify }) {
   return <SettingRow label={t.title} hint={current && (modeOf(current)?.[1] ?? current.description)} error={current?.broken}>
     <Select id="work-mode" aria-label={t.title} value={current?.id ?? ''} disabled={busy || !rows} placeholder={rows ? undefined : t.loading}
       options={(rows ?? []).toSorted((a, b) => rank(a) - rank(b)).map(row => ({ value: row.id, label: row.broken ? t.broken(nameOf(row)) : nameOf(row), disabled: Boolean(row.broken) }))}
-      onValueChange={id => { if (id !== current?.id) void select(id) }} />
+      onValueChange={id => id === current?.id ? undefined : select(id)} />
   </SettingRow>
 }

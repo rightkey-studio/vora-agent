@@ -1,7 +1,8 @@
-/** The label shown while a control is hovered or focused, shared by every tooltip in the client. */
+/** The label shown while a control is hovered or reached with the keyboard, shared by every tooltip in the client. */
 import { createElement as h, useEffect, useId, useRef, useState } from 'react'
 import { Tooltip as Hint } from 'radix-ui'
 import { Popper } from 'radix-ui/internal'
+import { onlyMoved } from './moved.mjs'
 
 let closeShown = null
 
@@ -10,9 +11,6 @@ export const isClipped = node => node.scrollWidth > node.clientWidth
 
 // A control whose own menu or panel is open needs no label over it.
 const popupOpen = node => node?.hasAttribute('aria-haspopup') && node.getAttribute('aria-expanded') === 'true'
-
-// Focus given back by a closing dialog or menu comes from no other control. It shows no label: the pointer is elsewhere.
-const onFocus = event => { if (!event.relatedTarget) event.preventDefault() }
 
 /**
  * Radix's `Tooltip.Content` joins the stack of dismissable layers, and only the top layer receives Escape: a visible
@@ -45,7 +43,7 @@ export function Tip({ children, label, className, side = 'top', container, allow
     open, disableHoverableContent: true, onOpenChange: next => setOpen(next && !popupOpen(trigger.current) && (!allow || allow(trigger.current))),
   },
   h(Popper.Anchor, { asChild: true, ref: trigger },
-    h(Hint.Trigger, { asChild: true, onFocus, 'aria-describedby': open ? id : undefined }, children)),
+    h(Hint.Trigger, { asChild: true, onFocus: onlyMoved, 'aria-describedby': open ? id : undefined }, children)),
   h(Hint.Portal, { container },
     h(Popper.Content, { id, role: 'tooltip', className, side, sideOffset: 6, collisionPadding: 8, 'data-state': open ? 'open' : 'closed' }, label))))
 }

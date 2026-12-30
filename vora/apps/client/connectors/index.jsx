@@ -15,7 +15,7 @@ const labels = {
     builtin: '内置', custom: '自定义', customHint: '添加后伙伴都能使用，没有伙伴的对话除外', add: '添加', empty: '还没有添加连接器', loading: '读取中', retry: '重试',
     connect: '连接', disconnect: '断开', signIn: '登录', fill: '填写密钥', renew: '更新密钥', edit: '编辑', remove: '移除', cancel: '取消', close: '关闭',
     address: '服务地址', command: '启动命令', why: '原因', tools: '工具', more: n => `另外 ${n} 个`, users: '可用的伙伴', nobody: '没有',
-    removeTitle: name => `移除 ${name}`, removeHint: '伙伴将不能再使用它，保存的密钥会从本机删除。', removed: name => `已移除 ${name}`,
+    removeTitle: name => `移除 ${name}`, removeHint: '伙伴将不能再使用它，保存的密钥会从本机删除。', added: '已添加', saved: '已保存', removed: name => `已移除 ${name}`,
     addTitle: '添加连接器', editTitle: '编辑连接器', kind: '接入方式', remote: '远程服务', local: '本机程序', config: '粘贴配置',
     omitted: n => `${n} 个工具没有提供给伙伴：数量或内容超出上限`, name: '名称', key: '密钥', optional: '可选', replace: '输入新密钥可替换', again: '地址换了，需要重新填写', env: '环境变量', keep: '值留空则保持不变', json: 'MCP 配置',
     save: '保存并连接', addSome: n => `添加 ${n} 个`,
@@ -30,7 +30,7 @@ const labels = {
     builtin: 'Built in', custom: 'Custom', customHint: 'Every partner can use what you add. Chats and project chats do not', add: 'Add', empty: 'No connectors yet', loading: 'Loading', retry: 'Retry',
     connect: 'Connect', disconnect: 'Disconnect', signIn: 'Sign in', fill: 'Add key', renew: 'Update key', edit: 'Edit', remove: 'Remove', cancel: 'Cancel', close: 'Close',
     address: 'Service URL', command: 'Command', why: 'Reason', tools: 'Tools', more: n => `${n} more`, users: 'Partners', nobody: 'None',
-    removeTitle: name => `Remove ${name}`, removeHint: 'Partners lose access to it, and its saved keys are deleted from this computer.', removed: name => `Removed ${name}`,
+    added: 'Added', saved: 'Saved', removeTitle: name => `Remove ${name}`, removeHint: 'Partners lose access to it, and its saved keys are deleted from this computer.', removed: name => `Removed ${name}`,
     addTitle: 'Add connector', editTitle: 'Edit connector', kind: 'Connection type', remote: 'Remote service', local: 'Local program', config: 'Paste config',
     omitted: n => `${n} tools are not offered to partners: too many or too large`, name: 'Name', key: 'Key', optional: 'Optional', replace: 'Enter a new key to replace it', again: 'The address changed. Enter the key again', env: 'Environment variables', keep: 'Leave a value empty to keep it', json: 'MCP configuration',
     save: 'Save and connect', addSome: n => `Add ${n}`,
@@ -130,7 +130,7 @@ export function Connectors({ lang, notify, close }) {
       {own.map(row)}
       {!own.length && <p className="setting-empty">{t.empty}</p>}
     </SettingGroup>
-    {editing && <Editor {...{ t, run }} item={editing.id ? editing : null} taken={rows.filter(item => item.id !== editing.id).map(item => item.name.toLowerCase())} close={() => setEditing(null)} />}
+    {editing && <Editor {...{ t, run, notify }} item={editing.id ? editing : null} taken={rows.filter(item => item.id !== editing.id).map(item => item.name.toLowerCase())} close={() => setEditing(null)} />}
     {removing && <Dialog open title={t.removeTitle(removing.name)} description={t.removeHint} closeLabel={t.cancel} onOpenChange={open => { if (!open) setRemoving(null) }} footer={<>
       <Button autoFocus onClick={() => setRemoving(null)}>{t.cancel}</Button>
       <Button variant="danger" onClick={async () => { setRemoving(null); if (await act('connectors/remove', { id: removing.id })) notify(t.removed(removing.name)) }}>{t.remove}</Button>
@@ -175,15 +175,15 @@ function Field({ label, note, error, children }) {
     {React.cloneElement(children, { 'aria-label': label, 'aria-invalid': Boolean(error), autoComplete: children.props.autoComplete ?? 'off', spellCheck: false })}</label>
 }
 
-function Editor({ item, taken, t, run, close }) {
+function Editor({ item, taken, t, run, notify, close }) {
   const [kind, setKind] = useState(item?.kind ?? 'remote')
   const [form, setForm] = useState(() => ({ name: item?.name ?? '', remote: item?.kind === 'remote' ? item.address : '', local: item?.kind === 'local' ? item.address : '',
     key: '', env: (item?.env ?? []).map(name => name + '=').join('\n'), config: '' }))
   const [errors, setErrors] = useState({})
   const [failure, setFailure] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(false), [touched, setTouched] = useState(false)
   const root = useRef(null)
-  const field = name => ({ name, value: form[name], onChange: event => { setForm({ ...form, [name]: event.target.value }); setErrors({ ...errors, [name]: undefined }) } })
+  const field = name => ({ name, value: form[name], onChange: event => { setTouched(true); setForm({ ...form, [name]: event.target.value }); setErrors({ ...errors, [name]: undefined }) } })
   const parsed = kind === 'config' && form.config.trim() ? readMcpConfig(form.config).found : null
   const moved = item?.hasKey && kind === 'remote' && originOf(form.remote.trim()) !== originOf(item.address)
   function refuse(next) {
@@ -199,6 +199,7 @@ function Editor({ item, taken, t, run, close }) {
     try {
       await (item ? run('connectors/update', { id: item.id, connector: read.found[0] }) : run('connectors/add', { connectors: read.found }))
       close()
+      notify(item ? t.saved : t.added)
     } catch (error) {
       setBusy(false)
       if (error.code === 'connector-duplicate') refuse({ [kind === 'config' ? 'config' : 'name']: t.taken })
@@ -206,7 +207,7 @@ function Editor({ item, taken, t, run, close }) {
       else setFailure(error.message)
     }
   }
-  return <Dialog open className="connector-editor" closeButton closeLabel={t.close} title={item ? t.editTitle : t.addTitle} onOpenChange={open => { if (!open && !busy) close() }}
+  return <Dialog open className="connector-editor" dirty={touched && !busy} closeButton closeLabel={t.close} title={item ? t.editTitle : t.addTitle} onOpenChange={open => { if (!open && !busy) close() }}
     footer={<Button variant="primary" type="submit" form="connector-form" className="connector-submit" busy={busy}>{item ? t.save : parsed?.length > 1 ? t.addSome(parsed.length) : t.add}</Button>}>
     <form id="connector-form" ref={root} className="partner-form" noValidate autoComplete="off" onSubmit={event => { event.preventDefault(); void submit() }}
       onKeyDown={event => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing) { event.preventDefault(); void submit() } }}>

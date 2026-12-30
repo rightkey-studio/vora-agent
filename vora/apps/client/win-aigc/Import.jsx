@@ -141,7 +141,7 @@ export function Import({ given, close, done, drop, act, pictures }) {
   }
   const bare = flow && [flow.name, ...flow.inputs.map(one => one.label), ...flow.params.map(spec => spec.label)].some(name => !name.trim())
   const cancel = () => { if (!writing || !ready) close() }
-  return <Dialog open onOpenChange={open => { if (!open) cancel() }} className={'wn-import' + (flow ? ' wn-import-set' : '')}
+  return <Dialog open dirty={Boolean(flow) && !(writing && ready)} onOpenChange={open => { if (!open) cancel() }} className={'wn-import' + (flow ? ' wn-import-set' : '')}
     title={given ? '编辑工作流' : '导入工作流'} footer={flow ? <>
       {given && <Button variant="ghost" className="wn-left" disabled={writing} onClick={() => submit(true)}>删除</Button>}
       {issue ? <span className="wn-import-error" role="alert">{issue}</span>

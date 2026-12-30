@@ -111,17 +111,25 @@ test('every reply keeps the face and name of whoever gave it when a task changes
   assert.equal(document.querySelector('#pc-handoff-m3').textContent, '[交接] 内容')
 })
 
-test('the project dialog explains what a partner brings, and what happens to the chats of one taken off', async t => {
-  window.vora = { subscribe: () => () => {}, request: async op => op === 'partners/list' ? { partners: [lin, qiao] }
+test('the project dialog explains what a partner brings, and asks before one with chats is taken off', async t => {
+  const project = { id: 'p', name: '官网', folders: [], partners: [lin, qiao] }, updates = []
+  window.vora = { subscribe: () => () => {}, request: async (op, payload) => op === 'partners/list' ? { partners: [lin, qiao] }
+    : op === 'projects/update' ? (updates.push(payload), { ...project, ...payload, partners: [lin, qiao].filter(row => payload.partners.includes(row.id)) })
     : { tasks: [{ id: 'a', project: { id: 'p' }, partner: lin }, { id: 'b', project: { id: 'other' }, partner: lin }, { id: 'c', project: { id: 'p' }, partner: null }] } }
-  await mount(t, h(ProjectDialog, { mode: 'edit', project: { id: 'p', name: '官网', folders: [], partners: [lin] }, lang: 'zh', close() {}, notify: assert.fail, avatars: null }))
+  await mount(t, h(ProjectDialog, { mode: 'edit', project, lang: 'zh', close() {}, notify: assert.fail, avatars: null }))
   const help = document.querySelector('[aria-label=伙伴的说明]')
   await act(() => { document.querySelector('.project-add-folder').focus(); help.focus() })
   assert.match(document.querySelector('[role=tooltip]').textContent, /人格、记忆和能力/)
   await act(() => help.click())
   assert.ok(document.querySelector('[role=tooltip]'), 'a press keeps the explanation open')
-  const hint = () => texts('.project-dialog-hint[role=status]')
-  assert.deepEqual(hint(), [])
-  await act(() => document.querySelector('[aria-label="移除 林舟"]').click())
-  assert.deepEqual(hint(), ['林舟的 1 个对话会变为未关联伙伴。'])
+  // One without chats goes at once.
+  await act(async () => document.querySelector('[aria-label="移除 ' + qiao.name + '"]').click())
+  assert.deepEqual(updates.splice(0), [{ projectId: 'p', partners: [lin.id] }])
+  assert.equal(document.querySelector('.vora-kept').textContent, '已保存')
+  await act(async () => document.querySelector('[aria-label="移除 林舟"]').click())
+  assert.deepEqual(updates, [])
+  const question = [...document.querySelectorAll('[role=dialog]')].at(-1)
+  assert.match(question.textContent, /移除 林舟？.*TA 在这个项目里的 1 个对话会变为未关联伙伴。/)
+  await act(async () => [...question.querySelectorAll('button')].find(node => node.textContent === '移除').click())
+  assert.deepEqual(updates, [{ projectId: 'p', partners: [] }])
 })

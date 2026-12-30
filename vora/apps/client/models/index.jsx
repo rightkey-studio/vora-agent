@@ -6,12 +6,13 @@ import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } fro
 import { VoraRow } from 'vora-account:models'
 import { modelSession as account, session } from '../account/index.jsx'
 import { Button, Dialog, Input, Select } from '../../../packages/ui/index.jsx'
-import { SettingAlert, SettingGroup, SettingItem, SettingRow, TextField } from '../../../packages/ui/settings.jsx'
+import { SettingAlert, SettingGroup, SettingItem, SettingRow } from '../../../packages/ui/settings.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { ModelLogo } from '../../../packages/partners/ui/icons.js'
 import { ENGINES, isReading, isStuck } from '../setup/engines.mjs'
 import { labels as setupLabels } from '../setup/labels.mjs'
 import { engineSetup as setup } from '../setup/session.mjs'
+import { KeyEntry } from '../keys/KeyEntry.jsx'
 import { EngineRows } from './EngineRows.jsx'
 import { ModelList, ModelSources } from './ModelList.jsx'
 import './models.css'
@@ -24,14 +25,14 @@ const labels = {
     engines: '引擎', keys: '密钥与积分', keysHint: '由 DeepSeek Harness 或 Pi 运行，更换只影响新对话', add: '添加',
     runBy: name => `${name} 由谁运行`, byDsh: '由 DeepSeek Harness 运行', byPi: '由 Pi 运行', byPiMissing: '由 Pi 运行（未安装）', piAway: '先安装 Pi，或换一个引擎', away: '不可用',
     sources: { 'deepseek-account': 'DeepSeek 账号', 'deepseek-official': 'DeepSeek API', codex: 'ChatGPT', antigravity: 'Antigravity CLI' },
-    key: 'API 密钥', replace: '输入新密钥可替换', official: '官方 API', fill: '填写', remove: '移除',
+    key: 'API 密钥', keyTitle: 'DeepSeek API 密钥', keyAbout: '费用由 DeepSeek 从你的账户里扣，密钥只保存在这台电脑上。', replace: '更换', official: '官方 API', fill: '填写', remove: '移除',
     environment: '来自环境变量，请在环境变量中修改', file: text => `${text}，由配置文件管理`, count: n => `${n} 个模型`,
     missing: '未填写', removeRow: '移除密钥', removeHint: '从本机删除，之后需要重新填写', starFailed: '没有保存收藏，请重试', cancel: '取消', retry: '重新读取',
     removeTitle: name => `移除 ${name}`, removeKey: '密钥会从本机删除，之后需要重新填写。', removeProvider: '提供商和它的密钥会从本机删除，之后需要重新添加。',
     active: '它是当前的默认模型来源，请先选择其他默认模型',
     addTitle: '添加提供商', name: '名称', nameHint: '小写字母开头，可用数字和短横线', url: '服务地址', api: 'API 协议', models: '模型', modelsHint: '多个模型用逗号分隔',
     nameInvalid: '请用小写字母开头，只含小写字母、数字和短横线，最多 48 个字符', nameTaken: '已有同名的提供商', urlInvalid: '请输入 https 开头的完整地址，不带参数', required: '不能为空', duplicate: '模型不能重复',
-    error: '操作失败，请重试', invalid: '填写的内容未通过检查，请核对后重试', conflict: '配置已在别处更改，请重新读取',
+    added: '已添加', error: '操作失败，请重试', invalid: '填写的内容未通过检查，请核对后重试', conflict: '配置已在别处更改，请重新读取',
   },
   en: {
     model: 'Default model', modelHint: 'New chats keep the model you last chose, or use this one', modelFrom: name => `New chats keep the model you last chose, or use this one from ${name}`, choose: 'Choose a model', noModel: 'No models available',
@@ -40,14 +41,14 @@ const labels = {
     engines: 'Engines', keys: 'Keys and credits', keysHint: 'Run by DeepSeek Harness or Pi. A change applies to new chats', add: 'Add',
     runBy: name => `Engine for ${name}`, byDsh: 'Run by DeepSeek Harness', byPi: 'Run by Pi', byPiMissing: 'Run by Pi (not installed)', piAway: 'Install Pi or choose another engine', away: 'Unavailable',
     sources: { 'deepseek-account': 'DeepSeek account', 'deepseek-official': 'DeepSeek API', codex: 'ChatGPT', antigravity: 'Antigravity CLI' },
-    key: 'API key', replace: 'Enter a new key to replace it', official: 'Official API', fill: 'Add key', remove: 'Remove',
+    key: 'API key', keyTitle: 'DeepSeek API key', keyAbout: 'DeepSeek charges your own account, and the key stays on this computer.', replace: 'Replace', official: 'Official API', fill: 'Add key', remove: 'Remove',
     environment: 'Comes from an environment variable. Change it there', file: text => `${text}, managed by the configuration file`, count: n => n === 1 ? '1 model' : `${n} models`,
     missing: 'No key', removeRow: 'Remove key', removeHint: 'Deleted from this computer. You will need to enter it again', starFailed: 'The star was not saved. Try again', cancel: 'Cancel', retry: 'Reload',
     removeTitle: name => `Remove ${name}`, removeKey: 'The key is deleted from this computer. You will need to enter it again.', removeProvider: 'The provider and its key are deleted from this computer. You will need to add them again.',
     active: 'It provides the current default model. Choose another default first',
     addTitle: 'Add provider', name: 'Name', nameHint: 'Starts with a lowercase letter. Digits and hyphens are allowed', url: 'Service URL', api: 'API protocol', models: 'Models', modelsHint: 'Separate several models with commas',
     nameInvalid: 'Start with a lowercase letter and use only lowercase letters, digits and hyphens, up to 48 characters', nameTaken: 'A provider with this name exists', urlInvalid: 'Enter a full https address without parameters', required: 'Required', duplicate: 'Models must be different',
-    error: 'Something went wrong. Try again', invalid: 'Some values were rejected. Check them and try again', conflict: 'Settings changed elsewhere. Reload them',
+    added: 'Added', error: 'Something went wrong. Try again', invalid: 'Some values were rejected. Check them and try again', conflict: 'Settings changed elsewhere. Reload them',
   },
 }
 const request = (operation, payload) => window.vora.request(operation, payload)
@@ -87,7 +88,7 @@ export function DefaultModel({ lang, view, failed, entries, busy, save, words })
       placeholder={groups.length || !view ? t.choose : t.noModel}
       onValueChange={choice => {
         const [engine, provider, model] = JSON.parse(choice)
-        if (!shown || choice !== modelKey(shown)) void save('model/select', { engine, provider, model })
+        if (!shown || choice !== modelKey(shown)) return save('model/select', { engine, provider, model })
       }} />
   </SettingRow>
 }
@@ -104,7 +105,7 @@ const engineOf = entry => entry.engine ?? 'dsh'
 const providerMark = entry => ModelLogo({ provider: entry.name, name: entry.label }) ?? <span className="vora-source-glyph">{entry.label[0].toUpperCase()}</span>
 
 // `pi` says whether Pi can run any key: undefined until its row has asked.
-function KeyRow({ t, entry, catalog, sources, pi, busy, save, askRemove }) {
+function KeyRow({ t, entry, catalog, sources, pi, busy, save, askKey, askRemove }) {
   const [open, setOpen] = useState(false)
   const official = entry.name === builtin
   const fixed = official && catalog.source === 'environment'
@@ -113,14 +114,13 @@ function KeyRow({ t, entry, catalog, sources, pi, busy, save, askRemove }) {
   const listed = entry.configured === false ? [] : sources.filter(source => source.engine === engineOf(entry) && source.id === entry.name)
   const about = official ? t.official : t.count(listed[0]?.models.length ?? entry.models.length)
   const action = entry.configured === false
-    ? official ? { label: t.fill, run: () => setOpen(true) } : null
+    ? official ? { label: t.fill, disabled: busy, run: askKey } : null
     : entry.engine && <Select aria-label={t.runBy(entry.label)} value={entry.engine} disabled={busy}
       options={[{ value: 'dsh', label: t.byDsh }, { value: 'pi', label: pi === false ? t.byPiMissing : t.byPi, disabled: !pi }]}
-      onValueChange={engine => { if (engine !== entry.engine) void save('provider/engine', { name: entry.name, engine }) }} />
+      onValueChange={engine => { if (engine !== entry.engine) return save('provider/engine', { name: entry.name, engine }) }} />
   const details = [
-    official && (fixed ? <SettingRow key="key" label={t.key} hint={t.environment} />
-      : <TextField key="key" id="deepseek-key" type="password" label={t.key} hint={entry.configured && t.replace} disabled={busy} autoFocus={!entry.configured}
-        onCommit={async key => { if (key && await save('key', { key })) setOpen(false) }} />),
+    official && entry.configured && <SettingRow key="key" label={t.key} hint={fixed && t.environment}>
+      {!fixed && <Button id="deepseek-key-replace" disabled={busy} onClick={askKey}>{t.replace}</Button>}</SettingRow>,
     listed.length > 0 && <ModelList key="models" sources={listed} />,
     (official ? entry.configured && !fixed : entry.managed) && <SettingRow key="remove" label={t.removeRow} hint={inUse ? t.active : t.removeHint}>
       <Button disabled={busy || inUse} onClick={() => askRemove(entry)}>{t.remove}</Button>
@@ -133,10 +133,10 @@ function KeyRow({ t, entry, catalog, sources, pi, busy, save, askRemove }) {
   </SettingItem>
 }
 
-function AddProvider({ t, catalog, busy, error, save, close }) {
+function AddProvider({ t, catalog, busy, error, save, notify, close }) {
   const form = useRef(null)
   const [api, setApi] = useState(protocols[0].value)
-  const [errors, setErrors] = useState({})
+  const [errors, setErrors] = useState({}), [touched, setTouched] = useState(false)
   async function submit(event) {
     event.preventDefault()
     const data = new FormData(form.current)
@@ -151,17 +151,17 @@ function AddProvider({ t, catalog, busy, error, save, close }) {
     setErrors(next)
     const wrong = Object.keys(next).find(name => next[name])
     if (wrong) { form.current.elements.namedItem(wrong).focus(); return }
-    if (await save('provider/add', { name: read('name'), url: read('url'), key: read('key'), api, models, revision: catalog.revision })) close()
+    if (await save('provider/add', { name: read('name'), url: read('url'), key: read('key'), api, models, revision: catalog.revision })) { close(); notify(t.added) }
   }
   const field = (name, hint, props) => <label className="model-field"><span>{t[name]}</span>
     <Input name={name} autoComplete="off" spellCheck={false} aria-invalid={Boolean(errors[name])} onChange={() => { if (errors[name]) setErrors({ ...errors, [name]: '' }) }} {...props} />
     {(errors[name] || hint) && <small role={errors[name] ? 'alert' : undefined} data-tone={errors[name] ? 'error' : undefined}>{errors[name] || hint}</small>}
   </label>
-  return <Dialog open onOpenChange={open => { if (!open) close() }} title={t.addTitle} footer={<>
+  return <Dialog open dirty={touched && !busy} onOpenChange={open => { if (!open) close() }} title={t.addTitle} footer={<>
     <Button onClick={close}>{t.cancel}</Button>
     <Button variant="primary" type="submit" form="add-provider" busy={busy}>{t.add}</Button>
   </>}>
-    <form id="add-provider" ref={form} className="model-form" onSubmit={submit} noValidate autoComplete="off">
+    <form id="add-provider" ref={form} className="model-form" onInput={() => setTouched(true)} onSubmit={submit} noValidate autoComplete="off">
       {error && <SettingAlert>{message(t, error)}</SettingAlert>}
       {field('name', t.nameHint, { placeholder: 'my-provider' })}
       {field('url', null, { placeholder: 'https://api.example.com/v1' })}
@@ -177,6 +177,7 @@ export function Models({ lang, notify, onPluginsChange }) {
   const t = labels[lang]
   const { catalog, attempt, requestError: error } = useSyncExternalStore(account.subscribe, account.getSnapshot)
   const [adding, setAdding] = useState(false)
+  const [keying, setKeying] = useState(false)
   const [removing, setRemoving] = useState(null)
   const [saving, setSaving] = useState(false)
   const busy = saving || !!attempt
@@ -205,7 +206,7 @@ export function Models({ lang, notify, onPluginsChange }) {
     choose: route => { void save('model/select', route) }, star: (route, on) => setup.star(route, on).catch(() => notify(t.starFailed)),
   }), [lang, busy, defaults, notify])
   return <ModelSources.Provider value={listed}><div className="model-preferences">
-    {error && !adding && <SettingAlert action={<Button size="sm" variant="ghost" disabled={busy} onClick={() => { account.clearError(); account.refresh() }}>{t.retry}</Button>}>
+    {error && !adding && !keying && <SettingAlert action={<Button size="sm" variant="ghost" disabled={busy} onClick={() => { account.clearError(); account.refresh() }}>{t.retry}</Button>}>
       {message(t, error)}
     </SettingAlert>}
     {catalog && <TopModel {...{ lang, engines, busy, save }} entries={keys} />}
@@ -214,10 +215,12 @@ export function Models({ lang, notify, onPluginsChange }) {
     </SettingGroup>
     <SettingGroup title={t.keys} hint={t.keysHint} data-sources="keys"
       action={<Button id="add-provider-open" disabled={!catalog || busy} onClick={() => { account.clearError(); setAdding(true) }}><Icon name="plus" size={16} />{t.add}</Button>}>
-      {keys.map(entry => <KeyRow key={entry.name} {...{ t, entry, catalog, pi, busy, save }} sources={listed.sources} askRemove={setRemoving} />)}
+      {keys.map(entry => <KeyRow key={entry.name} {...{ t, entry, catalog, pi, busy, save }} sources={listed.sources} askKey={() => { account.clearError(); setKeying(true) }} askRemove={setRemoving} />)}
       <VoraRow session={session} SourceRow={SettingItem} />
     </SettingGroup>
-    {adding && <AddProvider {...{ t, catalog, busy, error, save }} close={() => { account.clearError(); setAdding(false) }} />}
+    {adding && <AddProvider {...{ t, catalog, busy, error, save, notify }} close={() => { account.clearError(); setAdding(false) }} />}
+    {keying && <KeyEntry {...{ lang }} title={t.keyTitle} about={t.keyAbout} close={() => { account.clearError(); setKeying(false) }}
+      onSave={async key => { if (!await save('key', { key })) throw Error(message(t, account.getSnapshot().requestError)) }} />}
     {removing && <Dialog open onOpenChange={open => { if (!open) setRemoving(null) }} title={t.removeTitle(removing.label)}
       description={removing.name === builtin ? t.removeKey : t.removeProvider} footer={<>
         <Button onClick={() => setRemoving(null)}>{t.cancel}</Button>
