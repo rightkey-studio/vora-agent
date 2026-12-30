@@ -506,7 +506,10 @@ export class PartnerConductor {
         call.signal?.throwIfAborted()
         if (this.disabledApps(state.partnerId).includes(id)) throw new PartnerError('app-disabled', `用户没有为你开启「${owner}」，不能操作它`)
         const { id: partnerId, name } = this.registry.get(state.partnerId)
-        return tool.execute(args, { signal: call.signal, callId: call.callId, sessionId: state.sessionId, partner: { id: partnerId, name }, turn: call.turn() })
+        const approve = ({ reason, card, bind }) => this.approve(state, {
+          toolName: tool.name, toolUseId: call.callId, reason, confirm: { ...card, app: id }, bind,
+        }, call.signal)
+        return tool.execute(args, { signal: call.signal, callId: call.callId, sessionId: state.sessionId, partner: { id: partnerId, name }, turn: call.turn(), approve })
       },
     }
   }
@@ -545,20 +548,24 @@ export class PartnerConductor {
   // Asks the user on the host's behalf, in the chat like an engine's own
   // request. The call waits; ending the turn or the session answers it as cancelled.
   // `confirm` names a question whose words and buttons the clients have themselves.
-  approve(state, { toolName, reason, toolUseId, confirm }, signal) {
+  approve(state, { toolName, reason, toolUseId, confirm, bind }, signal) {
     signal?.throwIfAborted()
     if (this.live.get(state.sessionId) !== state) throw new PartnerError('interaction-cancelled', '这项确认已取消')
     const id = `host:${randomUUID()}`
     const route = this.routeOf(state)
     return new Promise((resolve, reject) => {
-      const settle = outcome => {
+      let release
+      const settle = (outcome, receipt) => {
+        if (bind && outcome === 'allowed' && !receipt) throw new PartnerError('invalid-answer', '请在电脑上的确认卡里操作')
         if (!state.approvals.delete(id)) return
+        release?.()
         signal?.removeEventListener('abort', cancel)
         if (outcome === 'allowed') resolve()
         else reject(new PartnerError(outcome === 'rejected' ? 'rejected' : 'interaction-cancelled', outcome === 'rejected' ? '用户没有批准这次操作，不要换个方式再试' : '这项确认已取消'))
-        this.handle(state, route, { type: 'interaction-settled', id, kind: 'approval', outcome })
+        this.handle(state, route, { type: 'interaction-settled', id, kind: 'approval', outcome, ...(receipt ? { receipt } : {}) })
       }
       const cancel = () => settle('cancelled')
+      if (bind) release = bind({ allow: data => settle('allowed', { ...data, app: confirm.app }), cancel })
       signal?.addEventListener('abort', cancel, { once: true })
       state.approvals.set(id, settle)
       this.handle(state, route, { type: 'interaction', interaction: { id, kind: 'approval', toolName, reason, toolUseId, ...(confirm ? { confirm } : {}) } })
@@ -1851,6 +1858,7 @@ export class PartnerConductor {
           ...(event.kind === 'approval'
             ? { toolName: interaction?.toolName ?? null, reason: interaction?.reason ?? null, outcome: event.outcome }
             : { questions: interaction?.questions ?? [], outcome: event.outcome, answer: event.answer ?? null }),
+          ...(event.receipt ? { receipt: event.receipt } : {}),
           ...(by ? { by } : {}),
         }
         this.appendEvent(state, route, { clientId: `${event.kind}:${event.id}`, role: event.kind === 'approval' ? 'approval' : 'ask_user', content, toolUseId: interaction?.toolUseId ?? null })

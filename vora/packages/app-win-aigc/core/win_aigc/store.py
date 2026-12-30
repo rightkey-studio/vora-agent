@@ -22,9 +22,9 @@ from PIL import Image
 from win_aigc.errors import CoreError
 from win_aigc.gpu import retry_win_fs
 from win_aigc.workflows import WorkflowTemplate, canonical_json_hash, load_workflows, parse_template
-from win_aigc.workflows.parameters import safe_key
+from win_aigc.workflows.parameters import check, numeric, relative_name, safe_key
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 _UNSET: Any = object()
 
 _FORMAT_TO_EXT = {
@@ -102,6 +102,19 @@ CREATE INDEX IF NOT EXISTS idx_assets_created ON assets(deleted_at, created_at D
 CREATE TABLE IF NOT EXISTS lora_samples (
     name TEXT PRIMARY KEY,
     asset_id TEXT NOT NULL REFERENCES assets(id)
+);
+
+CREATE TABLE IF NOT EXISTS lora_library (
+    name TEXT PRIMARY KEY,
+    alias TEXT NOT NULL DEFAULT '',
+    star INTEGER NOT NULL DEFAULT 0,
+    tags TEXT NOT NULL DEFAULT '[]',
+    words TEXT,
+    note TEXT NOT NULL DEFAULT '',
+    strength REAL,
+    uses INTEGER NOT NULL DEFAULT 0,
+    used_at REAL,
+    first_image TEXT REFERENCES assets(id)
 );
 """
 
@@ -276,11 +289,14 @@ class CoreStore:
                 backup_path = self.db_path.with_name(f"{self.db_path.name}.v{current_version}.bak")
                 if backup_path.exists() or backup_path.is_symlink():
                     backup_path = backup_path.with_name(f"{backup_path.name}.{uuid.uuid4().hex}")
-                bconn = sqlite3.connect(str(backup_path))
                 try:
-                    self._conn.backup(bconn)
-                finally:
-                    bconn.close()
+                    bconn = sqlite3.connect(str(backup_path))
+                    try:
+                        self._conn.backup(bconn)
+                    finally:
+                        bconn.close()
+                except sqlite3.Error as exc:
+                    raise CoreError("backup_failed", "无法备份生成记录，请检查磁盘空间和写入权限后重试") from exc
 
             with self._conn:
                 cur.executescript("BEGIN IMMEDIATE;\n" + _SCHEMA_SQL)
@@ -293,6 +309,11 @@ class CoreStore:
                         self._upgrade_legacy_jobs(cur)
                     except (sqlite3.Error, ValueError, TypeError, AttributeError, KeyError, CoreError) as exc:
                         raise CoreError("migration_failed", "旧任务升级失败，已保留原数据库和备份") from exc
+                if 0 < current_version < 4:
+                    try:
+                        self._record_loras()
+                    except (sqlite3.Error, ValueError, TypeError, AttributeError, KeyError) as exc:
+                        raise CoreError("migration_failed", "LoRA 记录升级失败，已保留原数据库和备份") from exc
                 cur.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
     def _save_snapshot(self, template: WorkflowTemplate) -> None:
@@ -864,7 +885,7 @@ class CoreStore:
                         ),
                     )
                     if complete_job and job_id is not None:
-                        self._conn.execute(
+                        completed = self._conn.execute(
                             """
                             UPDATE jobs
                             SET status = 'succeeded',
@@ -875,10 +896,12 @@ class CoreStore:
                                 error_detail = NULL,
                                 finished_at = ?,
                                 updated_at = ?
-                            WHERE id = ?
+                            WHERE id = ? AND status != 'succeeded'
                             """,
                             (asset_id, now, now, job_id),
                         )
+                        if completed.rowcount and origin == "generated" and kind == "image":
+                            self._record_loras(job_id)
         except CoreError:
             if staged_path.exists():
                 try:
@@ -961,26 +984,88 @@ class CoreStore:
                 return None
             return self._asset_metadata(row)
 
-    def set_lora_sample(self, name: str, asset_id: str) -> None:
-        """Only a visible, generated image can be picked from Works."""
-        with self._lock, self._conn:
-            row = self._conn.execute(
-                "SELECT id FROM assets WHERE id=? AND deleted_at IS NULL AND kind='image' AND origin='generated'",
-                (asset_id,),
-            ).fetchone()
-            if not row:
-                raise CoreError("invalid_params", "请从作品中选一张未删除的图片")
-            self._conn.execute(
-                "INSERT INTO lora_samples(name, asset_id) VALUES(?, ?) "
-                "ON CONFLICT(name) DO UPDATE SET asset_id=excluded.asset_id", (name, asset_id),
-            )
+    def _record_loras(self, job_id: str | None = None) -> None:
+        """Count a finished image once per LoRA in the same transaction, or replay history on upgrade."""
+        query = """
+            SELECT j.params, w.declaration, a.id, COALESCE(j.finished_at, a.created_at, j.updated_at) AS used_at
+            FROM jobs j JOIN workflow_snapshots w USING (workflow_hash)
+            LEFT JOIN assets a ON a.id=j.asset_id AND a.kind='image' AND a.origin='generated'
+            WHERE j.status='succeeded' AND j.kind='image' AND j.id NOT GLOB 'trial_*'
+        """
+        if job_id is not None:
+            query += " AND j.id=?"
+        else:
+            query += " ORDER BY used_at, j.rowid"
+        for raw, declaration, image, used_at in self._conn.execute(query, (job_id,) if job_id else ()):
+            params = json.loads(raw)
+            chosen = {}
+            for field in json.loads(declaration)["params"]:
+                if field["type"] != "loras":
+                    continue
+                for item in params.get(field["key"], []):
+                    if isinstance(item, dict) and relative_name(item.get("name")):
+                        weight = item.get("weight")
+                        chosen[item["name"]] = weight if numeric(weight) and -4 <= weight <= 4 else None
+            for name, weight in chosen.items():
+                self._conn.execute("""
+                    INSERT INTO lora_library(name, strength, uses, used_at, first_image) VALUES (?, ?, 1, ?, ?)
+                    ON CONFLICT(name) DO UPDATE SET uses=uses+1, used_at=excluded.used_at,
+                    strength=COALESCE(excluded.strength, strength), first_image=COALESCE(first_image, excluded.first_image)
+                """, (name, weight, used_at, image if len(chosen) == 1 else None))
 
-    def lora_samples(self) -> dict[str, str]:
-        """Hide trashed samples until the corresponding work is restored."""
+    def update_loras(self, names: list[str], patch: dict[str, Any], *, generated_only: bool = False) -> None:
+        """Apply a validated edit to every selected name or roll back the entire edit."""
+        with self._lock, self._conn:
+            if sample := patch.get("sample"):
+                row = self._conn.execute(
+                    "SELECT origin FROM assets WHERE id=? AND deleted_at IS NULL AND kind='image'", (sample,)
+                ).fetchone()
+                check(row and (row[0] == "generated" or not generated_only and row[0] == "imported"),
+                      "请选择一张未删除的图片")
+            for name in names:
+                self._conn.execute("INSERT OR IGNORE INTO lora_library(name) VALUES (?)", (name,))
+                values = {k: patch[k] for k in ("alias", "star", "words", "note", "strength") if k in patch}
+                if "add" in patch or "drop" in patch:
+                    raw = self._conn.execute("SELECT tags FROM lora_library WHERE name=?", (name,)).fetchone()[0]
+                    tags = dict.fromkeys([*json.loads(raw), *patch.get("add", [])])
+                    for tag in patch.get("drop", []):
+                        tags.pop(tag, None)
+                    check(len(tags) <= 64, "每个 LoRA 最多添加 64 个标签")
+                    values["tags"] = json.dumps(list(tags), ensure_ascii=False)
+                if values:
+                    fields = ", ".join(f"{key}=?" for key in values)
+                    self._conn.execute(f"UPDATE lora_library SET {fields} WHERE name=?", (*values.values(), name))
+                if sample:
+                    self._conn.execute(
+                        "INSERT INTO lora_samples(name, asset_id) VALUES(?, ?) "
+                        "ON CONFLICT(name) DO UPDATE SET asset_id=excluded.asset_id", (name, sample),
+                    )
+                elif "sample" in patch:
+                    self._conn.execute("DELETE FROM lora_samples WHERE name=?", (name,))
+
+    def lora_rows(self, names: list[str], info: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+        """User edits take precedence over file metadata, then the earliest solo image."""
         with self._lock:
-            return dict(self._conn.execute(
-                "SELECT name, asset_id FROM lora_samples JOIN assets ON id=asset_id WHERE deleted_at IS NULL"
-            ))
+            saved = {row["name"]: row for row in self._conn.execute("""
+                SELECT l.*, a.id AS first_visible FROM lora_library l
+                LEFT JOIN assets a ON a.id=l.first_image AND a.deleted_at IS NULL
+            """)}
+            samples = dict(self._conn.execute(
+                "SELECT name, asset_id FROM lora_samples JOIN assets ON id=asset_id WHERE deleted_at IS NULL"))
+        rows = []
+        for name in names:
+            row = dict(saved[name]) if name in saved else {}
+            file = info.get(name, {})
+            rows.append({
+                "name": name, "alias": row.get("alias", ""), "star": bool(row.get("star")),
+                "tags": json.loads(row.get("tags", "[]")), "note": row.get("note", ""),
+                "words": row["words"] if row.get("words") is not None else file.get("words", ""),
+                "strength": row.get("strength"), "uses": row.get("uses", 0), "used_at": row.get("used_at"),
+                "sample": samples.get(name) or file.get("sample") or row.get("first_visible"),
+                "size": file.get("size"), "added_at": file.get("added_at"),
+                "family": file.get("family"), "incompatible": file.get("incompatible", []),
+            })
+        return rows
 
     def _asset_metadata(self, row: sqlite3.Row) -> dict[str, Any]:
         asset = self._row_to_asset(row)

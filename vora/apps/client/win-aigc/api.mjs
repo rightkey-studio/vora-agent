@@ -22,6 +22,15 @@ export const MAX_IMPORT_BYTES = 50 * 1024 * 1024
 export const ALLOWED_IMPORT_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/bmp'])
 
 /**
+ * Open a publisher page without navigating away from the current installation or draft.
+ * @param {string} url Source or license page.
+ * @param {(message: string) => void} notify Reports browser launch failures.
+ */
+export function openLicense(url, notify) {
+  window.vora.request('desktop/openExternal', { url }).catch(() => notify('无法打开许可页面，请稍后重试'))
+}
+
+/**
  * @param {(endpoint: string, payload: object, signal?: AbortSignal) => Promise<{ ok: boolean }>} request
  *   Transport returning the App envelope for one page operation.
  * @returns {(endpoint: string, payload?: object, signal?: AbortSignal) => Promise<unknown>} Unwrapped call.

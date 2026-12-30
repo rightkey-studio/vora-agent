@@ -7,6 +7,7 @@ import email.parser
 import email.policy
 import hmac
 import http.server
+import io
 import json
 import os
 import pathlib
@@ -27,10 +28,11 @@ from win_aigc.engines.tela import TelaEngine
 from win_aigc.errors import CoreError
 from win_aigc.gpu import GpuInfo, query_gpu
 from win_aigc.imports import WorkflowImports
+from win_aigc.loras import LoraLibrary
 from win_aigc.queue import JobQueue
 from win_aigc.runner import build_engines
 from win_aigc.store import CoreStore
-from win_aigc.workflows.parameters import relative_name, safe_key
+from win_aigc.workflows.parameters import check, safe_key
 
 API_VERSION = "v1"
 MAX_JSON_BYTES = 2 * 1024 * 1024
@@ -414,6 +416,7 @@ class CoreServer:
         self.store: CoreStore | None = store
         self.engines: dict[str, Engine] | None = engines
         self.queue: JobQueue | None = queue
+        self.loras: LoraLibrary | None = None
         self._httpd: _ThreadedLoopbackHTTPServer | None = None
         self._stopped = threading.Event()
         self._stop_lock = threading.Lock()
@@ -455,6 +458,8 @@ class CoreServer:
                 )
             self.queue.start()
             self.imports = WorkflowImports(self.queue)
+            engine = self.engines.get("comfyui") or self.engines.get("mock")
+            self.loras = LoraLibrary(self.store, self.config, engine, self._local_mode)
 
             handler_cls = self._make_handler_class()
             self._httpd = _ThreadedLoopbackHTTPServer((self.host, self._requested_port), handler_cls)
@@ -505,6 +510,9 @@ class CoreServer:
                 except Exception:
                     pass
                 self._httpd = None
+
+            if self.loras is not None:
+                self.loras.close()
 
             if self.queue is not None:
                 try:
@@ -557,12 +565,11 @@ class CoreServer:
         return _serialize_doctor(report)
 
     def _build_options(self) -> dict[str, Any]:
-        assert self.engines is not None and self.store is not None
+        assert self.engines is not None and self.loras is not None
         per_engine: dict[str, Any] = {}
         workflows: list[dict[str, Any]] = []
         models: dict[str, list[str]] = {}
         loras: list[str] = []
-        info = {}
         for eid, eng in self.engines.items():
             opt = eng.options().to_dict()
             per_engine[eid] = _strip_paths(opt, details=False)
@@ -570,17 +577,13 @@ class CoreServer:
             for k, v in opt["models"].items():
                 models[f"{eid}.{k}"] = list(v)
             if isinstance(eng, ComfyUIEngine) or eng.simulates_all:
-                loras = list(dict.fromkeys(opt["loras"]))
-                if isinstance(eng, ComfyUIEngine):
-                    info = eng.lora_info(loras)
-        samples = self.store.lora_samples()
+                loras = opt["loras"]
         return {
             "api_version": API_VERSION,
             "engines": per_engine,
             "workflows": _strip_paths(workflows, details=False),
             "models": _strip_paths(models, details=False),
-            "loras": _strip_paths(loras),
-            "lora_info": [{"name": name, **info.get(name, {}), "sample": samples.get(name)} for name in loras],
+            **self.loras.snapshot(loras),
         }
 
     def _make_handler_class(self) -> type[http.server.BaseHTTPRequestHandler]:
@@ -699,13 +702,14 @@ class CoreServer:
                     raise CoreError("invalid_params", "JSON 请求体必须是对象")
                 return parsed
 
-            def _serve_file(self, file_path: pathlib.Path, *, etag: str | None = None) -> None:
+            def _serve_file(self, file_path: pathlib.Path | bytes, *, etag: str | None = None) -> None:
                 try:
-                    total_size = file_path.stat().st_size
+                    total_size = len(file_path) if isinstance(file_path, bytes) else file_path.stat().st_size
                 except OSError as exc:
                     raise CoreError("asset_file_missing", "成品文件不存在") from exc
 
-                media_type = _MEDIA_TYPES.get(file_path.suffix.lower(), "application/octet-stream")
+                media_type = "image/webp" if isinstance(file_path, bytes) else _MEDIA_TYPES.get(
+                    file_path.suffix.lower(), "application/octet-stream")
                 range_hdr = self.headers.get("Range")
                 status = 200
                 start = 0
@@ -739,7 +743,7 @@ class CoreServer:
                     return
 
                 try:
-                    with file_path.open("rb") as fh:
+                    with (io.BytesIO(file_path) if isinstance(file_path, bytes) else file_path.open("rb")) as fh:
                         if start > 0:
                             fh.seek(start)
                         remaining = content_length
@@ -844,21 +848,27 @@ class CoreServer:
                     self._send_json(200, {"ok": True})
                     return
 
-                if path == "/v1/loras/sample":
+                if path in ("/v1/loras/list", "/v1/loras/update", "/v1/loras/sample", "/v1/loras/reveal"):
+                    assert core.loras is not None
                     if method != "POST":
                         raise CoreError("method_not_allowed", "该接口仅支持 POST 请求")
                     body = self._read_json()
-                    if (body.keys() != {"name", "asset_id"} or not relative_name(body["name"])
-                            or not safe_key(body["asset_id"])):
-                        raise CoreError("invalid_params", "请指定 LoRA 名称和示例图编号")
-                    engine = core.engines.get("comfyui") or core.engines.get("mock")
-                    names = engine.lora_names() if isinstance(engine, ComfyUIEngine) else (
-                        engine.options().loras if engine and engine.simulates_all else []
-                    )
-                    if body["name"] not in names:
-                        raise CoreError("model_missing", "找不到这个 LoRA，请重新检查")
-                    core.store.set_lora_sample(body["name"], body["asset_id"])
-                    self._send_json(200, {"ok": True})
+                    if path == "/v1/loras/list":
+                        check(body.keys() <= {"refresh"} and type(body.get("refresh", False)) is bool, "刷新参数无效")
+                        self._send_json(200, core.loras.snapshot(refresh=body.get("refresh", False)))
+                    elif path == "/v1/loras/update":
+                        self._send_json(200, core.loras.update(body))
+                    elif path == "/v1/loras/reveal":
+                        if not core._local_mode:
+                            raise CoreError("unsupported_operation", "远程模式不支持打开 LoRA 位置")
+                        check(body.keys() == {"name"}, "请指定 LoRA 名称")
+                        core._reveal_fn(core.loras.reveal(body["name"]))
+                        self._send_json(200, {"ok": True})
+                    else:
+                        check(body.keys() == {"name", "asset_id"} and safe_key(body["asset_id"]), "请指定示例图编号")
+                        core.loras.update({"names": [body["name"]], "patch": {"sample": body["asset_id"]}},
+                                          generated_only=True)
+                        self._send_json(200, {"ok": True})
                     return
 
                 # --- Queue controls ---
@@ -1116,6 +1126,10 @@ class CoreServer:
                     if action == "thumb":
                         if method not in ("GET", "HEAD"):
                             raise CoreError("method_not_allowed", "该接口仅支持 GET 请求")
+                        if asset_id.startswith("lora_"):
+                            assert core.loras is not None
+                            self._serve_file(core.loras.preview(asset_id), etag=asset_id)
+                            return
                         include_del = query.get("include_deleted", ["0"])[0] in ("1", "true")
                         asset = core.store.get_asset(asset_id, include_deleted=include_del)
                         if asset is None:

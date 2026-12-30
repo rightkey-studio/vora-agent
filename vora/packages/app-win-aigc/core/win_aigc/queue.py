@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import threading
 import time
 import uuid
@@ -11,12 +12,13 @@ from typing import Any, Callable
 
 from win_aigc.engines.base import Engine, EngineJobRef, GenerateRequest
 from win_aigc.errors import CoreError
-from win_aigc.gpu import GpuInfo, query_gpu
+from win_aigc.gpu import GpuInfo, gpu_snapshot, query_gpu
 from win_aigc.runner import (
     META_LAST_GPU_AFTER_FREE_MIB,
     META_LAST_GPU_ENGINE,
     META_LAST_GPU_WORKFLOW,
     prepare_gpu_for,
+    record_gpu_start,
 )
 from win_aigc.store import CoreStore
 from win_aigc.workflows import WorkflowTemplate, get_workflow
@@ -303,6 +305,28 @@ class JobQueue:
             else:
                 self.store.discard_trials(owner)
 
+    def _opening(self, engine: Engine) -> bool:
+        """Only the current desktop host can defer ComfyUI checks, including across a core restart."""
+        host = os.getenv("WIN_AIGC_HOST_ID")
+        if engine.engine_id != "comfyui" or not host:
+            return False
+        try:
+            state = json.loads((self.store.db_path.parent / "comfy-start.json").read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return False
+        except (OSError, ValueError) as exc:
+            raise CoreError("launch_failed", "无法读取 ComfyUI 启动状态，请重新打开") from exc
+        if not isinstance(state, dict) or state.get("host") != host:
+            return False
+        until = state.get("until")
+        if isinstance(until, int):
+            if time.time() * 1000 < until <= time.time() * 1000 + 240_000:
+                return True
+            raise CoreError("launch_failed", "打开 ComfyUI 超时，请查看启动日志后重试")
+        if state.get("error") and state.get("url") == os.getenv("WIN_AIGC_COMFY_URL"):
+            raise CoreError("launch_failed", str(state["error"]))
+        return False
+
     def _enqueue(self, request_id: str, template: WorkflowTemplate, prompt: str, params: dict[str, Any],
                  inputs: dict[str, str], source: dict[str, Any] | None, *, single: bool = False,
                  trial: str | None = None) -> dict[str, Any]:
@@ -313,10 +337,16 @@ class JobQueue:
         engine = next((e for e in self.engines.values() if e.simulates_all or e.engine_id == template.engine), None)
         if engine is None:
             raise CoreError("engine_not_found", f"找不到工作流需要的引擎：{template.engine}")
-        validation = engine.validate(GenerateRequest(template, prompt, self.store.temp_dir, values, paths))
-        if not validation.ok:
-            raise validation.error
-        batch = [validation.resolved_params] if single else split_batch(template.spec, validation.resolved_params)
+        request = GenerateRequest(template, prompt, self.store.temp_dir, values, paths)
+        if self._opening(engine):
+            # ComfyUIEngine.submit repeats dependency and LoRA validation before uploading any input.
+            resolved = request.resolved()
+        else:
+            validation = engine.validate(request)
+            if not validation.ok:
+                raise validation.error
+            resolved = validation.resolved_params
+        batch = [resolved] if single else split_batch(template.spec, resolved)
         items = [
             {"kind": template.kind, "engine": engine.engine_id, "workflow_id": template.id,
              "params": item, "prompt": prompt, "inputs": inputs, "source": source}
@@ -465,6 +495,9 @@ class JobQueue:
             return 0.0
 
         try:
+            if self._opening(engine):
+                self._set_queue_reason_if_changed(job, "正在打开 ComfyUI")
+                return self._poll_interval_s
             template = self.store.job_template(job)
             paths = self.store.input_paths(template, job["inputs"],
                                            trial=job["batch_id"] if job_id.startswith("trial_") else None)
@@ -509,9 +542,7 @@ class JobQueue:
             self._active_job_id = job_id
             self._cancel_requested.discard(job_id)
 
-        if engine.uses_gpu:
-            self.store.set_meta(META_LAST_GPU_ENGINE, engine.engine_id)
-            self.store.set_meta(META_LAST_GPU_WORKFLOW, str(job["workflow_id"]))
+        record_gpu_start(self.store, engine, str(job["workflow_id"]))
 
         def interrupted() -> bool:
             with self._state_lock:
@@ -563,7 +594,14 @@ class JobQueue:
             self._clear_active()
             return 0.0
 
-        self.store.update_job(job_id, engine_ref=ref.ref_id, engine_version=ref.engine_version)
+        # Jobs queued during startup first receive ComfyUI's exact LoRA names at submission.
+        resolved_loras = {
+            field["key"]: ref.resolved_params[field["key"]]
+            for field in template.spec["params"] if field["type"] == "loras"
+            and field["key"] in ref.resolved_params and ref.resolved_params[field["key"]] != job["params"].get(field["key"])
+        }
+        self.store.update_job(job_id, engine_ref=ref.ref_id, engine_version=ref.engine_version,
+                              params={**job["params"], **resolved_loras} if resolved_loras else None)
 
         latest_job = self.store.get_job(job_id) or job
         self._run_poll_phase(latest_job, engine, ref)
@@ -612,11 +650,9 @@ class JobQueue:
 
         # Publish the cache reading before the completed job makes manual release available.
         if engine.uses_gpu:
-            try:
-                after_gpu = self._gpu_query_fn()
+            after_gpu = gpu_snapshot(self._gpu_query_fn)
+            if after_gpu is not None:
                 self.store.set_meta(META_LAST_GPU_AFTER_FREE_MIB, str(after_gpu.free_mib))
-            except CoreError:
-                pass
         try:
             width, height = self.store.job_template(job).dimensions(job["params"]) if job.get("workflow_hash") else (0, 0)
             self.store.ingest_asset(

@@ -102,7 +102,7 @@ def parse_nvidia_smi_csv(raw: str) -> GpuInfo:
         total_mib = int(float(parts[2]))
         used_mib = int(float(parts[3]))
         free_mib = int(float(parts[4]))
-    except ValueError as exc:
+    except (ValueError, OverflowError) as exc:
         raise CoreError(
             "gpu_probe_failed",
             "无法解析显卡显存数值",
@@ -141,6 +141,8 @@ def query_gpu(nvidia_smi: str = "nvidia-smi", timeout_s: float = 5.0) -> GpuInfo
             "未找到 nvidia-smi，请确认已安装 NVIDIA 显卡及官方驱动",
             {"executable": nvidia_smi},
         ) from exc
+    except OSError as exc:
+        raise CoreError("gpu_probe_failed", "无法启动 nvidia-smi，请检查驱动和运行权限") from exc
     except subprocess.TimeoutExpired as exc:
         raise CoreError(
             "gpu_probe_failed",
@@ -157,6 +159,16 @@ def query_gpu(nvidia_smi: str = "nvidia-smi", timeout_s: float = 5.0) -> GpuInfo
     return parse_nvidia_smi_csv(completed.stdout)
 
 
+def gpu_snapshot(query_fn: Callable[[], GpuInfo]) -> GpuInfo | None:
+    """An unavailable NVIDIA reading does not imply zero free VRAM."""
+    try:
+        return query_fn()
+    except CoreError as exc:
+        if exc.code not in ("gpu_unavailable", "gpu_probe_failed"):
+            raise
+        return None
+
+
 def wait_for_vram_release(
     query_fn: Callable[[], GpuInfo],
     *,
@@ -167,7 +179,7 @@ def wait_for_vram_release(
     stable_polls: int = 2,
     sleep_fn: Callable[[float], None] = time.sleep,
     clock_fn: Callable[[], float] = time.monotonic,
-) -> GpuInfo:
+) -> GpuInfo | None:
     """Poll nvidia-smi until VRAM release completes and readings stabilize.
 
     ComfyUI's /free endpoint sets an asynchronous flag and returns HTTP 200
@@ -175,14 +187,18 @@ def wait_for_vram_release(
     still unloading.
     """
     deadline = clock_fn() + timeout_s
-    last = query_fn()
+    last = gpu_snapshot(query_fn)
+    if last is None:
+        return None
     stable_count = 0
     saw_increase = last.free_mib > before_free_mib + 128
     min_wait_until = clock_fn() + min(1.5, timeout_s)
 
     while clock_fn() < deadline:
         sleep_fn(poll_interval_s)
-        current = query_fn()
+        current = gpu_snapshot(query_fn)
+        if current is None:
+            return None
         if current.free_mib > before_free_mib + 128:
             saw_increase = True
         if abs(current.free_mib - last.free_mib) <= 64:

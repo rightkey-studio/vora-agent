@@ -3862,3 +3862,35 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 现象：模型写「标题、换行、图片、换行、文件链接」时，桌面和手机都把图显示成文字链接。原来的三处判断都要求图片独占一段，而且各写一份：桌面读 react-markdown 的树，气泡拆分用正则读文字，手机读 marked 的 token。
 - 做法：[pictures.mjs](../../../apps/client/conversation/pictures.mjs) 的 `showMedia` 只认「文字、换行、链接、图片、包着别的内容」这几种节点，由调用方说明怎么读自己的树。手机原样复制这个文件。测试同时核对网页的树和纯文字两种读法，结论必须一致。
 - 远程连接一条消息要么完整到达要么没有，中途没有进度。需要进度的大内容要在应用层分段：每段长度是 3 的倍数，各段的 base64 可以直接相连；每段带文件的版本标记，前后不同就作废重读。断网时进行中的一段会等连上后继续，已读到的不用重来。见 [pictures.mjs](../../../apps/desktop/remote/pictures.mjs)。
+
+## KB-408：Tela 的媒体库不能替代 FFmpeg 命令行程序
+
+核对 [Tela 0.6.3 的 Windows x64 发布包](https://github.com/sfumato-ai/tela/releases/tag/v0.6.3)发现，压缩目录含 `avcodec-59.dll` 等动态库，缺少 `ffmpeg.exe` 与 `ffprobe.exe`。[doctor](https://github.com/sfumato-ai/tela/blob/v0.6.3/native/apps/tela/doctor.h) 另外调用这两个程序检测版本，未安装视频模型时即使能返回 JSON，退出码也可能非零。[安装检查](../../../packages/app-win-aigc/engine-runtime.js)与生成核心使用相同的 `TELA_FFMPEG`、`TELA_FFPROBE` 绝对路径，独立检查 JSON 中的 `media.ffmpeg` 和 `media.ffprobe`。
+
+## KB-409：窄窗口顶栏浮层的左右位置要看真实窗口边缘
+
+在 Windows 上用 Chrome 以 410 像素宽度加载「本地 AI 创作」页面和窗口按钮预留区，发现[环境浮层](../../../apps/client/win-aigc/environment.css)的左半边被裁掉。浮层按触发按钮右对齐，按钮右边还留着窗口控件的宽度。即使浮层宽度小于视口，且所有元素的 `scrollWidth` 与 `clientWidth` 一致，也会越界。窄屏时改为相对于整条顶栏定位。回归时打开浮层，检查两侧实际位置和第一列的可见性。
+
+## KB-410：会话中的安装进度要跟随批准时的批次
+
+伙伴的[时间线](../../../packages/partners/ui/timeline.js)会折叠工作过程里已批准的普通操作。只在待审批组件挂进度，页面先安装或用户重新打开会话时就会丢失进度。安装服务确认后由[宿主](../../../packages/partners/core/engine/conductor.js)在原会话留下批次回执。只有待处理的卡片能提交确认，回执只读，查看旧记录不会启动引擎。用[离线伙伴测试](../../../scripts/check-win-aigc-environment.mjs)核对普通批准被拒绝、页面先装时解除等待以及时间线里的批次，用[客户端检查](../../../scripts/check-win-aigc-client.mjs)核对旧批次不显示新任务。
+
+## KB-411：等待 ComfyUI 启动的任务在提交时才能核对 LoRA 文件名
+
+Windows 上的 [ComfyUI 启动回归](../../../packages/app-win-aigc/core/tests/test_queue_recovery.py)用模拟引擎重现了分隔符差异。启动期间入队时，调用方可能传入 `styles/ink.safetensors`，而真正提交时引擎清单返回 `styles\ink.safetensors`。只用入队参数做作品筛选和计数会漏掉这张图片。队列保存引擎任务编号时同步保存实际提交的 LoRA 参数，再由成品入库事务记入用量。
+
+## KB-412：点击浮层外可能先卸载控件，再触发失焦
+
+在 Windows Chrome 中，给 LoRA 强度输入 −3.2，直接点提示词，再打开浮层，原先只靠失焦保存时仍是 0.8。[共享浮层](../../../apps/client/canvas/board/generate/Popup.jsx)在外部按下指针时关闭，输入框可能无法收到失焦事件。[强度控件](../../../apps/client/win-aigc/LoraFields.jsx)把有效数字即时写进生成草稿，整理页的持久化仍按一次编辑提交。回归时模拟直接点生成，不先按回车或主动移走焦点。
+
+## KB-413：本机 MiniMax-H3 与下载清单同名时可能是不同版本
+
+Windows 上 Tela 0.5.21 能用已有的 `minimax-h3-fl2va-int4.safetensors` 完成图生视频，但该文件比[下载清单](../../../packages/app-win-aigc/catalog.js)中的同名模型大 2,747,338 字节。仅按下载大小判断会出现生成核心可用、环境页却要求补装的矛盾。留空模型目录时还要沿用核心读取的 `TELA_MODELS`。对这个已有版本，[安装服务](../../../packages/app-win-aigc/install-files.js)用长度和整个 safetensors 头部的摘要识别，不在轮询时读取全部权重。回归时分别核对只读发现、显式目录优先、截断文件、同大小错误头部、补装缺项和删除时保留已有文件。
+
+## KB-414：安装记录的写锁与接管时的读取顺序
+
+Windows 上让两个[安装服务](../../../packages/app-win-aigc/environment.js)在首次保存前打开同一目录，先写入的一方改动安装位置后，另一方仍显示默认选择。SQLite 的写锁能排除同时写入，但接管者在获取锁前缓存的记录可能已过期。只读时按需读取记录，获取写锁后再次读取，再应用局部修改。[离线检查](../../../scripts/check-win-aigc-environment.mjs)分别覆盖首份记录写入前后打开的宿主、持锁期间拒绝第二个写入者，以及原宿主退出后仅改自动打开选项时保留原目录和选择。
+
+## KB-415：分屏时环境状态文字与浮层需要的宽度不同
+
+Windows Chrome 加载[独立客户端](../../../independent/client.mjs)，窗口宽 1024 像素，左侧导航和右侧伙伴对话都展开时，创作页宽 396 像素。此时[环境浮层](../../../apps/client/win-aigc/environment.css)需要按整条顶栏定位，状态按钮仍放得下「正在下载」和百分比。共用一个宽度条件会过早隐藏进度，且顶栏的滚动宽度没有异常。回归时打开伙伴对话，分别核对顶栏状态文字的可见宽度、浮层左右缘和准备页的安装入口。

@@ -1,6 +1,6 @@
 # @vora/app-win-aigc（本地 AI 创作）
 
-Vora Agent 内置 App。在装有 NVIDIA 显卡的 Windows x64 电脑上，用本机已安装的 ComfyUI（文生图、图生图和高清放大）和 Tela（MiniMax-H3 INT4 图生视频）在本地生成。macOS 显示介绍页，不启动生成核心，也不向 Agent 提供工具。
+Vora Agent 内置 App。在 Windows x64 电脑上，用本机已安装的 ComfyUI（文生图、图生图和高清放大）和 Tela（MiniMax-H3 INT4 图生视频）在本地生成。macOS 显示介绍页，不启动生成核心，也不向 Agent 提供工具。
 
 ## 结构
 
@@ -8,14 +8,38 @@ Vora Agent 内置 App。在装有 NVIDIA 显卡的 Windows x64 电脑上，用�
 - `index.mjs`：`createWinAigcApp({ dataHome, capabilities })` 返回 `dispatch`（页面操作）、`openMedia`（媒体流）、`capabilities.tools`（Agent 工具）和 `close`。它不引用 Cordis 或 DSH，由 [App 边界检查](../../independent/check-app-boundary.mjs) 把关。
 - `core-process.js`、`uv.js`：查找 `uv`，共四级；缺失时按 SHA-256 校验下载。另负责核心子进程的保活与退出回收，以及把媒体请求转发到核心（支持分段读取）。
 - `paths.js`：管理数据目录、引擎设置的读写与校验，以及成品目录迁移。
-- `rpc.js`、`tools.js`：页面操作和 6 个 Agent 工具。
+- `rpc.js`、`tools.js`：页面操作、6 个生成工具和 Windows x64 上的 3 个安装工具。
 - [apps/client/win-aigc](../../apps/client/win-aigc/) 直接参加客户端 JSX 构建和源码检查。弹出菜单、比例、图片位、提示、媒体预览和查看器与画布共用，右侧对话由宿主的伙伴标签页提供。
 
 页面操作经 [Host 适配](../../apps/host/win-aigc/index.mjs) 和 [`win-aigc/*` 操作清单](../client-api/win-aigc.mjs) 进入 `dispatch`。页面里的图片和视频地址是 `vora-ui://app/win-aigc/media/<asset_id>/(file|thumb)[/deleted]`，桌面主进程用 `win-aigc/media/open|read|close` 分块读取。
 
+## Windows 环境安装
+
+[安装服务](environment.js)与 Python 核心独立运行。页面操作以 `environment/` 开头。所有窗口共享 `environment.json` 的选择、自动打开选项和单件任务，只有一个宿主进程能写。其他宿主可读安装记录和已写入的分片大小，接管写锁后先重读记录。核心配置通过 `settings/update` 合并局部字段，安装运行中和受管 ComfyUI 启动中不能从页面改写设置。启动日志在 `engines.log`。
+
+- `get` 读记录、安装状态、当前盘的空余字节 `free`、安装峰值需求 `peak` 和预计剩余 `remaining`。`refresh` 探测已配置的目录、本机 ComfyUI 地址和 Tela 安装位置。`use {id,path}` 只接受发现列表中的一项。其他位置由用户在设置中指定。
+- `plan {ids?,directory?,autoStart?}` 保存选择。`start {revision}` 只接受用户刚确认的版本，其他窗口已改变选择或位置时需要重新确认。`pause`、`resume`、`cancel` 控制同一队列。下载中退出后自动续传，手动暂停会保留。磁盘不足时可先改安装目录再继续，已完成的项保留原位。用户版引擎沿用配置的模型目录。
+- `update {id}` 先在新目录验证程序能启动，再切换设置。已启用新版但旧文件被占用时，重试仅清理旧文件和下载分片。`remove {id}` 按受管清单移除文件，保留新增文件和用户原有模型。`folder {id?}` 打开组件所在位置。`launch` 只启动受管 ComfyUI，优先用 8188，已占用时另选回环端口。退出时只有自己启动并能确认队列为空的进程才会关闭。
+
+[清单](catalog.js)固定下载源、版本、字节数和 SHA-256。程序大小来自发布包与压缩目录，模型来自固定版本的文件元数据，均为十进制字节。磁盘预算计入暂存包和解压空间，实际占用还取决于文件系统、运行缓存和临时文件。Real-ESRGAN 权重仅支持手动放置。
+
+H3 模型目录留空时，环境页和生成核心都会查找 `TELA_MODELS`。安装服务仅从该变量读取本机普通目录，补装仍以确认页的位置为准。已有 MiniMax-H3 主模型还可按已验证的另一种文件大小和 safetensors 头部摘要识别。此检查不验证现有文件的全部权重，下载文件仍须通过清单中的完整 SHA-256 校验。
+
+第一次在「生成」页勾选程序和模型。可以只选一种生成能力，或取消模型只装程序。在确认页核对来源、许可、位置和总大小后点「同意并安装」。任一类工作流通过核心检查后，点「开始生成」进入创作，余下的安装在后台继续。多个页面从同一安装服务读取选择和进度。取消会清理未完成的下载，保留已装好的内容。
+
+顶部「环境」显示下载和异常状态，点开可以操作生成队列或释放显存。在「管理环境」中安装、换盘、更新或删除受管组件。展开程序可查看缺少的文件、设置路径、选择已发现的程序。自行安装的 ComfyUI 需要手动打开；向它安装模型之前，填写包含 `models` 的安装目录。已有程序的模型位置由其设置决定，换安装盘不会移动原文件。
+
+默认伙伴可用、已接好对话模型并开启本应用时，「让 Vora 带我装」会打开它的对话并发送安装请求。已打开对话时，可以直接在对话里提出请求。伙伴可发起确认，只有本机用户在卡片或页面上明确同意后才会启动。卡片提交一次性标识和当前安装版本，页面先装会同步结束卡片等待。拒绝、停止对话或退出会使待确认的卡片失效。对话记录只按批次显示进度和最近一件装好的用途，不能用历史记录再次安装。安装途中可以让伙伴暂停，确认继续或换到可用的盘。
+
 ## 生成核心
 
-`settings/get` 返回 `supported`。不支持的平台只读设置并显示说明。支持的平台先做环境检查，再取工作流清单和记录，第一次可以生成时显示一次四步引导。页面切到后台即停止轮询。
+`settings/get` 返回 `supported`。不支持的平台只读设置并显示说明。支持的平台先载入历史和工作流，在后台检查环境，第一次进入生成时显示四步引导。页面切到后台即停止轮询。
+
+受管 ComfyUI 默认随应用打开，可以在环境页关闭。打开期间，宿主在数据目录原子写入 `comfy-start.json`，以本次宿主的随机标识和截止时间限定等待。核心先验证声明、图片输入和参数，将请求写入原有 SQLite 队列。切换端口重启核心后仍按队列顺序处理，实际提交前再核对依赖与 LoRA。启动失败或等待超时会让对应任务失败，排除问题后可以重试。该信号不会授权执行程序，也不改变队列的暂停设置。
+
+建议使用至少有 12 GB 显存的 NVIDIA 显卡。显存偏小、读不到显卡或 Tela 报告显卡不兼容时，环境检查以 `warning` 和 `hint` 提示，仍会核对引擎、模型和成品目录。读不到显存时 `gpu` 为 `null`。成品目录空间偏紧只提醒，无法写入时不能生成。
+
+工作流的 `vram.min_free_mib` 是估计值。复用同一工作流的热缓存时不重复卸载。需要释放缓存时先让行外部任务，再复查显存。总显存达到估计值但暂时不够用时，队列在 `queue_reason` 显示等待原因，显存释放后继续。总量低于估计值或没有读数时直接尝试，实际生成遇到显存不足时以 `insufficient_vram` 失败。
 
 首次启动时，核心在数据目录下用 uv 建 Python 环境，所以只在页面或 Agent 工具第一次用到时启动。启动过一次之后，Vora Agent 每次打开都在后台启动核心，接着处理上次排队的任务。关闭 Vora Agent 会结束核心进程。
 
@@ -30,7 +54,7 @@ uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow up
 uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow minimax_h3_i2v --inputs '{"frame":"ast_1234"}' --prompt "镜头缓慢推进" --json
 ```
 
-没有显卡时设置 `WIN_AIGC_ENGINE=mock`。模拟引擎使用相同的声明、校验和数据库，生成占位 PNG 和供测试的 MP4 容器。安装包把 `core/` 解包到 `app.asar.unpacked`，uv 直接读取其中的文件。
+离线测试可设置 `WIN_AIGC_ENGINE=mock`。模拟引擎使用相同的声明、校验和数据库，生成占位 PNG 和供测试的 MP4 容器。安装包把 `core/` 解包到 `app.asar.unpacked`，uv 直接读取其中的文件。
 
 ## 用原图生成
 
@@ -50,9 +74,19 @@ ComfyUI 通过 `/ws?clientId=…` 发送节点进度，核心按 `prompt_id` 匹
 
 ## LoRA 与本机状态
 
-在 ComfyUI 中放好 LoRA 后，点「这台电脑」里的「重新检查」。图片工作流可选的文件以当前 ComfyUI 的 `LoraLoaderModelOnly.lora_name` 为准。提交时使用清单里的完整相对名，例如 `{"name":"styles\\ink.safetensors","weight":0.8}`。页面显示不带扩展名的文件名，同名时显示相对名。核心按文件元数据识别模型系列，只有两个系列都已知且不一致才会拒绝。清单和元数据在环境检查与提交时读取，队列轮询不读取。
+在「生成」点 LoRA，可按名称、相对路径、模型、标签、触发词和备注搜索。默认先列最近用过的，明确不适用的折叠在末尾。勾选和收藏不会重排已打开的列表。选中后，滑杆调节 0 到 2，数值框可填 −4 到 4。只有点击「加触发词」才会改动提示词。
 
-「选示例图」只列出本机生成且未删除的图片。`loras/sample` 接受 `{name,asset_id}`，SQLite 的 `lora_samples` 按完整相对名记住作品编号，不复制图片。删除作品会隐藏示例图，恢复作品后可以继续使用。
+从「管理 LoRA」或顶栏「LoRA」进入整理页，可按标签、适用模型和文件夹筛选，批量收藏和增删标签。点开一项可编辑显示名、触发词、常用强度、备注和示例图，查看使用记录与文件位置。「用它生成」优先使用当前工作流，否则切到支持它的工作流。排序方式在两处共用，列表或宫格偏好分别记住。「作品」筛选只列当前清单里用过的 LoRA。
+
+图片工作流以 ComfyUI 的 `LoraLoaderModelOnly.lora_name` 清单为准。提交、历史、整理信息和作品筛选使用同一个完整相对名，例如 `{"name":"styles\\ink.safetensors","weight":0.8}`。修改显示名不改文件和工作流。切换模型目录后，同一相对名仍对应原记录。仅当两边都明确写了模型系列且不匹配时才会拒绝生成。
+
+`options/get` 先返回文件名 `loras` 和已有的 `lora_info`。当 `lora_pending` 为真时，用 `loras/list {}` 读取进度，任务完成或作品删除、恢复后也用它更新。元数据按当前核心进程缓存，`loras/list {refresh:true}` 重新读取清单、元数据和本机文件。提交时独立复核实际选中的文件。队列轮询不扫描 LoRA。
+
+`loras/update {names,patch}` 一次修改至多 4096 个清单中的文件，返回全部条目。可改显示名 `alias`、收藏 `star`、触发词 `words`、备注 `note`、常用强度 `strength`（−4 至 4）、示例图 `sample`，用 `add`、`drop` 数组增删标签。名称和触发词最多 200 字，备注 500 字，每个标签 12 字，每个文件 64 个标签。任一条无效则整批不保存。
+
+示例图优先使用自选的未删除图片，`sample` 传作品编号或 `assets/import` 返回的图片编号，传 `null` 清除自选。原有 `loras/sample {name,asset_id}` 只接受生成的图片。没有可见的自选图时，依次使用同名预览和第一次单独使用它生成的图片。删除作品隐藏对应示例，恢复后可继续使用。每个生成成功的图片任务计一次，记住完成时间和强度，试跑不计。
+
+本机 ComfyUI 目录已配置且文件可核实时，`loras/reveal {name}` 在文件管理器中定位文件，清单补充字节数和文件创建时间（Unix 秒）。同目录的同名 PNG、JPEG、WebP 预览优先读带 `.preview` 的版本，通过媒体通道只提供重新编码的缩略图。触发词优先读用户填写值，其次是模型元数据和同名 `.civitai.info`、`.json` 中明确声明的触发词。不根据文件名、训练标签或修改时间推断缺失信息。
 
 在 RTX 4060 Ti 16 GB、ComfyUI 0.48.0 上，两次文生图各使用一个强度为 0.8 的 LoRA。每次先释放模型，从核心受理到成品入库计时，按 `nvidia-smi` 采样整卡显存。
 
@@ -61,7 +95,7 @@ ComfyUI 通过 `/ws?clientId=…` 发送节点进度，核心按 `prompt_id` 匹
 | Krea-2 Turbo，softwatercolor | 768×1344 | 48.73 秒 | 2294 / 15741 |
 | Z-Image Turbo，pixel_art_style_z_image_turbo | 768×1344 | 26.30 秒 | 2209 / 15598 |
 
-先自行打开 ComfyUI。缺少模型时展开对应检查项，按文件名和目录补齐后重新检查。`models/folder` 仅接受引擎和预设目录类别。ComfyUI 安装目录下有 `models` 时从该目录查找，否则把设置值当作共享模型根目录。H3 模型用设置里的目录或 `TELA_MODELS`。目录未配置或不存在时，请在引擎设置中填写本机路径。页面不会下载、安装或关闭 ComfyUI、Tela 和模型。
+`models/folder` 仅接受引擎和预设目录类别。ComfyUI 安装目录下有 `models` 时从该目录查找，否则把设置值当作共享模型根目录。H3 模型用设置里的目录或 `TELA_MODELS`。
 
 ## 在客户端导入工作流
 
@@ -99,7 +133,7 @@ ComfyUI 通过 `/ws?clientId=…` 发送节点进度，核心按 `prompt_id` 匹
 
 `batches/list` 对应 `GET /v1/batches`，传 `limit` 和 `cursor`，返回 `{batches:[{batch_id,jobs}],next_cursor}`。整批倒序，批内按提交顺序排列。每项任务的 `asset` 只带成品编号、尺寸、时长、缩略图标记和删除时间，无成品时为 `null`。运行中 `progress: null` 表示进度未知。`assets/list` 对应 `GET /v1/assets`，在分页前应用 `kind`、`workflow_id`、`lora`（文件名或 `none`）、`ratio`、`source`（`me` 或 `vora`）、`origin`（`generated` 或 `imported`）、`since`、`until`、`q` 和 `deleted` 筛选。时间为 Unix 秒。
 
-数据库 v3 在同一事务内保存批次、具名图片、已解析参数和按 `workflow_hash` 去重的声明及图。任务和生成的成品带当时的公开声明 `workflow`。重试单张使用历史快照，再次编辑按当前声明核对参数。v1/v2 升级前先备份到同目录的 `.v1.bak` 或 `.v2.bak`。旧库没有声明全文，根据已保存的工作流编号、参数和尺寸补建历史声明，原有自定义尺寸和采样器只加入对应的历史版本。
+数据库 v4 在同一事务内保存批次、具名图片、已解析参数和按 `workflow_hash` 去重的声明及图。任务和生成的成品带当时的公开声明 `workflow`。重试单张使用历史快照，再次编辑按当前声明核对参数。升级前先在同目录备份为 `.v<旧版本>.bak`，已有备份不覆盖。v1/v2 根据已保存的工作流编号、参数和尺寸补建历史声明，原有自定义尺寸和采样器只加入对应的历史版本。升级到 v4 时保留 `lora_samples`，从历史声明中找出 LoRA 参数，按成功任务补算 `lora_library` 用量和首张单独生成的图片。
 
 ## 数据目录与设置
 
@@ -110,13 +144,16 @@ ComfyUI 通过 `/ws?clientId=…` 发送节点进度，核心按 `prompt_id` 匹
 - `assets\`：默认成品目录。
 - `settings.json`：引擎设置。
 
-本机的 `assets/folder` 只打开当前配置的作品目录，不接收路径。引擎设置在页面右上角的本机状态或首次使用的准备清单里打开，可以改 ComfyUI 地址、ComfyUI 安装目录、Tela 程序、H3 模型目录和成品目录。修改成品目录时队列必须为空，旧文件会自动迁移。修改其余引擎设置后，核心会重启并重新检测环境。`settings.json` 不存在时，App 会把旧版插件在 `config.json` 里的 `win-aigc` 设置导入一次。
+本机的 `assets/folder` 只打开当前配置的作品目录，不接收路径。在环境页展开程序可改 ComfyUI 地址、ComfyUI 安装目录、Tela 程序和 H3 模型目录。在「位置」更改作品目录时队列必须为空，旧文件会自动迁移。修改其余引擎设置后，核心会重启并重新检测环境。`settings.json` 不存在时，App 会把旧版插件在 `config.json` 里的 `win-aigc` 设置导入一次。
 
 ## Agent 工具
 
 只在 Windows（或 mock 模式）上通过 `provideCapabilities('本地 AI 创作', { tools })` 提供：
 
 - `win_aigc_status`：查询环境与显存状态。引擎不可用时附带缺失的检查项。
+- `win_aigc_environment`：查看安装清单、勾选、盘符、空间和进度，不返回文件路径或下载地址。安装类工具只在 Windows x64 提供。
+- `win_aigc_install`：沿用页面勾选，或只传清单中的 `ids`。已有进行中的安装时返回进度。
+- `win_aigc_install_control`：`pause` 暂停安装，`resume` 请求继续，`move` 只接受检测到的盘符，如 `E`。运行时先暂停再换盘，未完成的批次换盘后继续。
 - `win_aigc_options`：查工作流、模型和 LoRA。工作流含图片位、提示词要求、参数声明及停用原因，不含本机绝对路径、节点或绑定。
 - `win_aigc_generate`：按声明提交图片或视频。只需指定 `workflow_id` 和声明要求的 `prompt`、`params`、`inputs`，可传 `request_id`。立即返回 `{batch_id,deduplicated,jobs}`，记录标「Vora 提交」。
 - `win_aigc_jobs`：查任务的输入、实际参数、进度和成品编号，最多等待 30 秒。
@@ -127,12 +164,14 @@ ComfyUI 通过 `/ws?clientId=…` 发送节点进度，核心按 `prompt_id` 匹
 
 ## 检查
 
-- `node scripts/check-win-aigc.mjs`：在 mock 核心上运行 uv 探测与下载、设置、核心启停与双开锁、页面操作、桌面媒体路径、Agent 工具，以及 App 的打开和关闭。
-- `node scripts/check-win-aigc-client.mjs`：在 jsdom 里运行客户端 JSX，覆盖说明页、引擎设置、准备清单、按声明生成的控件和图片位、提交和队列、历史回填、查看器、作品翻页与筛选、回收站、轮询与本机状态。
+- `node scripts/check-win-aigc.mjs`：用本地小文件检查安装清单与所有工作流、断点续传、换位置、退出恢复、取消、路径防护和更新回退，再用 mock 核心检查设置、核心启停、页面操作、媒体路径和 Agent 工具。
+- `node scripts/check-win-aigc-client.mjs`：在 jsdom 里运行客户端 JSX，覆盖离线版权与风险提示、显卡告警下的安装确认、说明页、引擎设置、准备清单、按声明生成的控件和图片位、提交和队列、历史回填、查看器、作品翻页与筛选、回收站、轮询与本机状态。
 - `cd core && uv run pytest`：生成核心的单元测试。
 
 真实 ComfyUI、Tela 和显卡行为需要在 Windows 实机上验收。
 
 ## 第三方许可
 
-见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
+Windows 顶栏「环境」左侧的「重要提示」列出风险与免责声明、版权说明、模型和程序的来源与许可。首次准备、安装中或环境服务不可用时都能离线阅读，点链接才会请求系统浏览器打开外部页面。查看提示不代表同意安装，也不改变安装进度。
+
+[公开许可资料](licenses.js)是客户端入口，安装清单和提示共用同一份摘要。新增组件时对照[第三方许可](THIRD_PARTY_NOTICES.md)核实当前版本的授权与限制。公开资料只收录项目页和许可页，文件下载地址及安装逻辑保留在安装服务。

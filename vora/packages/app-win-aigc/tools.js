@@ -2,6 +2,7 @@
 // Intentionally excludes VRAM release, asset deletion, and settings mutation (reserved for the UI).
 // Every return value is canonical lossless JSON (KB-020 / KB-075) and never leaks paths or tokens.
 import { randomUUID } from 'node:crypto'
+import { catalog } from './catalog.js'
 import { WinAigcError, isPlainObject, sanitizeDetails, toLosslessJson } from './errors.js'
 import { validateJobSubmitPayload } from './rpc.js'
 
@@ -43,7 +44,7 @@ function makeTool(name, description, properties, required, execute) {
       if (!isPlainObject(args)) throw new WinAigcError('bad_request', '工具参数必须是对象')
       const extra = Object.keys(args).find(key => !Object.hasOwn(properties, key))
       if (extra !== undefined) throw new WinAigcError('bad_request', `${name} 不接受参数 ${extra}`)
-      const result = await execute(args, call?.signal)
+      const result = await execute(args, call?.signal, call)
       call?.signal?.throwIfAborted()
       return toLosslessJson(sanitizeDetails(result))
     },
@@ -79,8 +80,47 @@ function generationRecord({ workflow, engine_ref, ...record }) {
   return record
 }
 
-export function createAssistantTools(core) {
+function installation(env) {
+  return {
+    status: env.status, error: env.error, comfy: env.comfy, tasks: env.tasks,
+    selected: env.ids, download_bytes: env.bytes, remaining_bytes: env.remaining,
+    drive: env.destination[0], fixed_destination: env.fixedDestination, needs_comfy_directory: env.needsComfyDir,
+    drives: env.drives.map(({ letter, free }) => ({ drive: letter, free_bytes: free })),
+    items: Object.entries(env.items).map(([id, item]) => ({ id, name: item.name, installed: item.installed,
+      download_bytes: item.bytes, manual: !!item.manual, engine: item.engine })),
+  }
+}
+
+function installerTools(environment) {
+  const choices = Object.keys(catalog).filter(id => !catalog[id].manual)
+  const bad = () => new WinAigcError('bad_request', '请使用安装清单里的选项或可用盘符')
   return [
+    makeTool('win_aigc_environment',
+      '查看本地 AI 创作的安装清单、勾选、可用盘符、剩余空间和各项下载进度。用户问装到哪了时查这里。生成能力另查 win_aigc_status。',
+      {}, [], async () => installation(await environment.request('get'))),
+    makeTool('win_aigc_install',
+      '在这段对话里请用户确认安装本地 AI 创作环境。默认沿用页面勾选，只有用户明确选择时才给 ids。只缺视频模型就只选 minimax_h3。已开始时返回安装进度。只用安装工具，不执行命令或自行下载。',
+      { ids: { type: 'array', items: { type: 'string', enum: choices }, minItems: 1, maxItems: choices.length, uniqueItems: true } },
+      [], async ({ ids }, signal, call) => {
+        if (ids !== undefined && (!Array.isArray(ids) || !ids.length || ids.length > choices.length ||
+          new Set(ids).size !== ids.length || ids.some(id => !choices.includes(id)))) throw bad()
+        return installation(await environment.guide({ action: 'install', ids }, call))
+      }),
+    makeTool('win_aigc_install_control',
+      '按用户要求暂停安装，或发卡确认继续、换盘。换盘前先暂停，drive 只填可用盘符（如 E），有未完成的安装时换盘后继续。',
+      { action: { type: 'string', enum: ['pause', 'resume', 'move'] }, drive: { type: 'string', pattern: '^[A-Z]$' } },
+      ['action'], async ({ action, drive }, signal, call) => {
+        if (!['pause', 'resume', 'move'].includes(action) ||
+          (action === 'move' ? typeof drive !== 'string' || !/^[A-Z]$/u.test(drive) : drive !== undefined)) throw bad()
+        return installation(await (action === 'pause' ? environment.request('pause') : environment.guide({ action, drive }, call)))
+      }),
+  ]
+}
+
+/** @param {object} core Generation service. @param {object} [environment] Windows x64 installer. @returns {object[]} Partner tools. */
+export function createAssistantTools(core, environment) {
+  return [
+    ...environment ? installerTools(environment) : [],
     makeTool(
       'win_aigc_status',
       '查看本机「本地 AI 创作」环境是否就绪：显卡显存、队列状态、生图（ComfyUI）和图生视频（Tela）是否可用；不可用时说明缺什么。在提交生成任务前可先查这里。',
@@ -128,7 +168,9 @@ export function createAssistantTools(core) {
       [],
       async (_args, signal) => {
         const { api_version, workflows, models, loras, lora_info } = await core.callJson('/v1/options', { signal })
-        return { api_version, workflows, models, loras, lora_info }
+        return { api_version, workflows, models, loras, lora_info: lora_info?.map(
+          ({ name, family, incompatible, sample }) => ({ name, family, incompatible, sample }),
+        ) }
       },
     ),
 

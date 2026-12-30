@@ -42,7 +42,7 @@ function Batch({ jobs, last, act, paused }) {
     try { await run() } finally { setChanging(false) }
   }
   const [open, setOpen] = useState(false), [long, setLong] = useState(false), words = useRef(null)
-  const item = jobs[0], { prompt, created_at: at } = item, { title, ratio, rest } = factsOf(item)
+  const item = jobs[0], { prompt, created_at: at } = item, { title, ratio, rest } = factsOf(item, act.loraName)
   const busy = jobs.some(pending), stopped = jobs.filter(job => ['failed', 'canceled'].includes(job.status))
   const shown = jobs.filter(job => !job.asset?.deleted_at)
   const size = item.workflow.params.find(spec => spec.type === 'ratio')?.options.find(([name]) => name === ratio)
@@ -87,7 +87,7 @@ export function Create({ history, paused, hint, ...props }) {
   const reason = issueOf(flow) || blocked
   const composer = <div className="wn-dock">
     {hint || (away && !empty && <Button className="wn-pill" onClick={() => bottom(true)}><Icon name="chevronDown" size={14} />回到最新</Button>)}
-    {reason && <Notice quiet words={reason} action={blocked && !issueOf(flow) ? { label: '重新检查', run: act.recheck } : undefined} />}
+    {reason && <Notice quiet words={reason} action={blocked && !issueOf(flow) ? act.remedy(flow) : undefined} />}
     <Composer {...props} />
   </div>
   if (empty) return <div className="wn-start"><h2>想做什么画面？</h2>{composer}

@@ -3,8 +3,9 @@ import { GeneralProvider, generalSettings } from './general/index.jsx'
 /** Independent desktop shell. Product registrations own their page lifetime, never the global navigation. */
 import { Board } from './board/Board.jsx'
 import { WinAigc } from './win-aigc/index.jsx'
+import { useInstallGuide } from './win-aigc/install-guide.mjs'
 import { SkillMap } from './skill-map/index.jsx'
-import { Login, session } from './account/index.jsx'
+import { Login, modelSession, session } from './account/index.jsx'
 import { AccountButton } from './account/AccountButton.jsx'
 import { CallCard } from './call/CallCard.jsx'
 import { CallDetails } from './call/CallDetails.jsx'
@@ -70,6 +71,9 @@ registry.register({ id: 'remote', icon: 'phone', Page: RemotePage, companion: tr
 registry.register({ id: 'schedules', placement: 'more', icon: 'schedule', Page: SchedulesPage, companion: true })
 const content = { companion: true, id: 'dsh-content', placement: 'more', icon: 'link', Page: Content }
 const winAigc = { companion: true, id: 'win-aigc', placement: 'more', icon: 'sparkles', Page: WinAigc }
+const pageBadge = page => page.id === winAigc.id
+  ? <span className="we-nav-tags"><i className="vora-badge">ComfyUI</i><i className="vora-badge">Tela</i></span>
+  : <Beta of={page.id} />
 const skillMap = { companion: true, id: 'dsh-skill-map', placement: 'more', icon: 'maps', Page: SkillMap }
 const narrow = matchMedia('(max-width: 880px)')
 const request = window.vora.request
@@ -311,13 +315,13 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
         : <nav className="nav-rows" aria-label={t.navigation}>
           <span ref={glide} className="vora-highlight" aria-hidden="true" />
           {apps.filter(page => page.placement === 'top').map(page =>
-            row('nav-' + page.id, t[page.id], page.icon, active === page.id, () => visit(page.id), undefined, { badge: <Beta of={page.id} />, note: page.id === 'schedules' && due ? <Tooltip label={scheduleCopy[lang].upcoming(due.title)}><small className="nav-note">{daysTo(due.nextAt, Date.now()) === 0 ? clockOf(due.nextAt) : whenText(due.nextAt, lang)}</small></Tooltip> : undefined }))}
+            row('nav-' + page.id, t[page.id], page.icon, active === page.id, () => visit(page.id), undefined, { badge: pageBadge(page), note: page.id === 'schedules' && due ? <Tooltip label={scheduleCopy[lang].upcoming(due.title)}><small className="nav-note">{daysTo(due.nextAt, Date.now()) === 0 ? clockOf(due.nextAt) : whenText(due.nextAt, lang)}</small></Tooltip> : undefined }))}
           <Menu side="right" align="start"
             trigger={<Button id="nav-more" variant="ghost" className="nav-row" data-menu-row="" aria-label={t.more}
               aria-current={more.some(item => item.id === active) ? 'page' : undefined}>
               <Icon name="more" size={16} absoluteStrokeWidth={false} /><span>{t.more}</span>
             </Button>}
-            items={[...more.map(page => ({ id: 'nav-' + page.id, label: t[page.id], badge: <Beta of={page.id} />, icon: page.icon, onSelect: () => visit(page.id) })),
+            items={[...more.map(page => ({ id: 'nav-' + page.id, label: t[page.id], badge: pageBadge(page), icon: page.icon, onSelect: () => visit(page.id) })),
               ...(more.length ? [{ separator: true }] : []),
               { label: t.navigation, icon: 'settings', disabled: !prefs || !apps.length,
                 onSelect: () => { setEdit(true) } }]} />
@@ -624,8 +628,9 @@ function Shell() {
     summoned.current = true
     desk.go({ kind: 'canvas', projectId, canvasId: id })
   }
-  async function openStudioChat() {
-    const id = await voraChat()
+  const guide = useInstallGuide({ visible: studio && !settings, open: showStudioChat, notify, models: modelSession })
+  async function openStudioChat() { showStudioChat(await voraChat()) }
+  function showStudioChat(id) {
     if (stage.current.active !== winAigc.id || !id) return
     bring(id)
     setPanel(true)
@@ -879,7 +884,7 @@ function Shell() {
       </section>}
       {pages.filter(page => page.companion && mounted.includes(page.id)).map(product =>
         <section key={product.id} className={product.id === winAigc.id ? 'content-page board-frame wn-page' : 'content-page'} hidden={active !== product.id}>
-          <Recover t={t}><product.Page lang={preferences.lang} visible={active === product.id} notify={notify} onOpenChat={targetChat} {...product.id === winAigc.id ? { talk: compact ? null : openStudioChat, canvas: () => desk.change('canvas') } : product.id === BOARD ? boardProps : product.id === 'schedules' ? scheduleProps : product.id === 'remote' && { openSettings: () => { setSettingsTab('remote'); setSettings(true) } }} /></Recover>
+          <Recover t={t}><product.Page lang={preferences.lang} visible={active === product.id} notify={notify} onOpenChat={targetChat} {...product.id === winAigc.id ? { talk: compact ? null : openStudioChat, guide, canvas: () => desk.change('canvas') } : product.id === BOARD ? boardProps : product.id === 'schedules' ? scheduleProps : product.id === 'remote' && { openSettings: () => { setSettingsTab('remote'); setSettings(true) } }} /></Recover>
           {active === product.id && !compact && !product.alone && !studio && <Button id="panel-toggle" className="chat-pill" onClick={() => boardLeads ? openVora() : small ? expand() : setPanel(true)}>
             <Icon name="message" size={16} />{t.chat}
           </Button>}

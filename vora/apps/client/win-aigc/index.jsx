@@ -2,29 +2,40 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Segmented, useToast } from '../../../packages/ui/index.jsx'
 import { call } from './api.mjs'
-import { Intro, Pill, Prepare, Settings, ready, reason } from './Computer.jsx'
+import { Intro, Pill, connected, opening, ready, reason } from './Computer.jsx'
+import { ConfirmInstall } from './Install.jsx'
+import { Place } from './Place.jsx'
+import { Prepare } from './Prepare.jsx'
+import { installing, useEnvironment } from './environment.mjs'
 import { Create, records } from './Create.jsx'
 import { useAssets, useComputer } from './data.jsx'
-import { current, emptyDraft, issueOf, keep, restore, savedOf, select, shelvesOf, submission, switchTo } from './flows.mjs'
+import { current, emptyDraft, issueOf, keep, restore, savedOf, select, shelvesOf, submission, switchTo, withLora } from './flows.mjs'
+import { Library } from './Library.jsx'
+import { bare } from './loras.mjs'
 import { Import } from './Import.jsx'
 import { Guide } from './Guide.jsx'
+import { Notice } from './Notice.jsx'
 import { clock, Small } from './parts.jsx'
 import { Look } from './Viewer.jsx'
 import { Works, allOf, criteria } from './Works.jsx'
 import '../canvas/featured.css'
 import '../canvas/board/generate/generate.css'
 import './page.css'
+import './environment.css'
+import './lora.css'
 
-const views = [{ value: 'make', label: '生成' }, { value: 'works', label: '作品' }]
+const views = [{ value: 'make', label: '生成' }, { value: 'works', label: '作品' }, { value: 'loras', label: 'LoRA' }]
 const requestId = () => 'ui_' + crypto.randomUUID()
 
-/** @param {object} props The shell mounts this page once and pauses its reads while hidden. */
-export function WinAigc({ visible = true, talk, canvas }) {
+/** @param {object} props The shell offers `talk` only while the partner panel is closed. */
+export function WinAigc({ visible = true, talk, guide, canvas }) {
   const notify = useToast()
-  const { pc, history, refresh, recheck, revision, changeAsset, sample } = useComputer({ visible, notify })
+  const { pc, history, refresh, recheck, revision, changeAsset, changeLoras, rescan } = useComputer({ visible, notify })
   const [view, setView] = useState('make'), [draft, setDraft] = useState(emptyDraft), [focus, setFocus] = useState(0)
   const [query, setQuery] = useState(''), [filter, setFilter] = useState(allOf), [gone, setGone] = useState(false)
-  const [viewer, setViewer] = useState(null), [settings, setSettings] = useState(false), [hint, setHint] = useState(null)
+  const [viewer, setViewer] = useState(null), [hint, setHint] = useState(null)
+  const [initial, expand] = useState(null), [confirm, ask] = useState(null), [held, hold] = useState(null)
+  const setup = useEnvironment(visible && pc.settings?.supported), { env } = setup
   const [sending, setSending] = useState(false), submitting = useRef(false), timer = useRef(null)
   const [bringing, setBringing] = useState(null)
   const flows = pc.options?.workflows ?? [], loras = pc.options?.loras ?? [], flow = current(flows, draft)
@@ -40,7 +51,22 @@ export function WinAigc({ visible = true, talk, canvas }) {
     return () => clearTimeout(delay)
   }, [query])
   useEffect(() => () => clearTimeout(timer.current), [])
-  useEffect(() => { if (!visible) { setViewer(null); setSettings(false); setBringing(null) } }, [visible])
+  useEffect(() => { if (!visible) { setViewer(null); ask(null); setBringing(null) } }, [visible])
+  const stamp = env && JSON.stringify([env.comfy, ...Object.values(env.items).map(item => [item.installed, item.installedVersion, item.path])])
+  const last = useRef(null)
+  useEffect(() => {
+    if (visible && stamp && last.current && last.current !== stamp) recheck()
+    last.current = stamp
+  }, [stamp, visible])
+  useEffect(() => { if (installing(env)) ask(null) }, [env?.status])
+  useEffect(() => {
+    if (held != null || !history.loaded || !pc.doctor || !flow || !env) return
+    hold(!ready(pc.doctor) && !history.batches.length && !opening(env))
+    if (!pc.doctor.capabilities.image.available && pc.doctor.capabilities.video.available && !opening(env)) {
+      const video = current(flows, draft, 'video')
+      if (video) setDraft(old => select(old, video))
+    }
+  }, [held, history.loaded, pc.doctor, flow, env])
 
   function tell(words, run) {
     clearTimeout(timer.current)
@@ -82,7 +108,6 @@ export function WinAigc({ visible = true, talk, canvas }) {
     await run(async () => {
       const { asset } = await call(deleted ? 'assets/delete' : 'assets/restore', { id: item.id })
       changeAsset(asset)
-      if (!deleted || [...loraInfo.values()].some(row => row.sample === asset.id)) recheck()
       setViewer(null)
       if (deleted) tell('已移到回收站', () => change(item, false))
     })
@@ -93,18 +118,46 @@ export function WinAigc({ visible = true, talk, canvas }) {
     notify(result.message || '显存已释放')
     refresh()
   })
+  const place = id => { expand(id); setView('env') }
   const act = {
-    shelves, send, again, notify, recheck, release, loraInfo, revision,
+    shelves, send, again, notify, release, loraInfo, revision, setup, canvas, guide: talk && guide, place,
+    recheck() { void setup.change('refresh'); recheck() },
+    confirm: update => ask({ update }),
+    make() {
+      const kind = pc.doctor.capabilities.image.available ? 'image' : 'video'
+      const target = flows.find(item => item.kind === kind && !issueOf(item) && !reason(pc, item, env))
+      hold(false)
+      put(target ? select(draft, target) : draft)
+    },
+    remedy(flow) {
+      if (flow.engine === 'comfyui' && env?.items.comfy.owned && !connected(pc)) return { label: '打开', run: () => setup.change('launch') }
+      return { label: '管理环境', run: () => place(flow.engine === 'comfyui' ? 'comfy' : 'tela') }
+    },
     bring: flow => setBringing({ flow }),
-    sample: (name, assetId) => run(() => sample(name, assetId)),
+    loraName: name => loraInfo.get(name)?.alias || bare(name),
+    tune: (names, patch) => run(() => changeLoras(names, patch)),
+    sample: (name, file) => run(() => changeLoras([name], null, file)),
+    rescan: () => run(rescan),
+    revealLora: name => run(() => call('loras/reveal', { name })),
+    manage: () => setView('loras'),
+    worksOf(name) {
+      setFilter({ ...allOf, lora: name })
+      setQuery('')
+      setGone(false)
+      setView('works')
+    },
+    withLora(row) {
+      const next = withLora(draft, flows, row)
+      if (next) put(next)
+      else notify('没有适用的工作流，请检查模型和工作流')
+    },
     folder: (engine, category) => run(async () => {
       try { await call('models/folder', { engine, category }) }
       catch (error) {
-        if (['asset_file_missing', 'invalid_params'].includes(error.code)) setSettings(true)
+        if (['asset_file_missing', 'invalid_params'].includes(error.code)) place(engine === 'comfyui' ? 'comfy' : 'tela')
         throw error
       }
     }),
-    settings: () => setSettings(true),
     pause: paused => run(async () => { await call(paused ? 'queue/pause' : 'queue/resume'); refresh() }),
     stop: async jobs => {
       for (const job of jobs.toReversed()) await run(() => call('jobs/cancel', { id: job.id }))
@@ -146,21 +199,23 @@ export function WinAigc({ visible = true, talk, canvas }) {
   const workflows = [...new Map([...history.batches.map(row => row.jobs[0].workflow), ...flows].map(row => [row.id, row])).values()]
   const undo = hint && <div className={'wn-pill' + (view === 'works' ? ' wn-gone' : '')} role="status"><span>{hint.words}</span>
     <Button size="sm" variant="ghost" onClick={() => { hint.run(); setHint(null) }}>撤销</Button></div>
-  const prepared = history.loaded && flow && (ready(pc.doctor) || history.batches.length)
+  const prepared = history.loaded && flow && !held && (ready(pc.doctor) || history.batches.length || opening(env) || held === false)
   return <>
     <header className="content-band wn-band" data-window-drag="" data-vora-band="">
       <h1>本地 AI 创作</h1>
       {!pc.unsupported && <><Segmented className="wn-views" label="看什么" value={view} onValueChange={setView} options={views} />
-        <span className="wn-end"><Pill {...{ pc, act }} />{talk && <Small icon="message" label="对话" onClick={talk} />}</span></>}
+        <span className="wn-end">{visible && <Notice />}<Pill {...{ pc, act }} />{talk && <Small icon="message" label="对话" onClick={talk} />}</span></>}
     </header>
     <div className="share-stage wn-stage">
       {pc.unsupported ? <Intro canvas={canvas} />
-        : view === 'works' && history.loaded ? <><Works {...{ page, act, filter, setFilter, query, setQuery, gone, setGone, loras, workflows }} create={() => setView('make')} />{undo}</>
-          : prepared ? <Create {...{ act, history, flow, flows, draft, setDraft, focus, pictures, loras, sending }} paused={pc.status?.paused} blocked={reason(pc, flow)} hint={undo} />
+        : view === 'works' && history.loaded ? <><Works {...{ page, act, filter, setFilter, query, setQuery, gone, setGone, workflows }} loras={loras.filter(name => loraInfo.get(name)?.uses)} create={() => setView('make')} />{undo}</>
+          : view === 'loras' && history.loaded && pc.options ? <Library rows={pc.options.lora_info} act={act} visible={visible} />
+          : view === 'env' && env && pc.doctor ? <Place {...{ pc, act, initial }} />
+          : prepared && view === 'make' ? <Create {...{ act, history, flow, flows, draft, setDraft, focus, pictures, loras, sending }} paused={pc.status?.paused} blocked={reason(pc, flow, env)} hint={undo} />
             : <div className="wn-start"><Prepare {...{ pc, act, canvas }} /></div>}
     </div>
     {visible && prepared && view === 'make' && ready(pc.doctor) && !issueOf(flow) && !pc.error && <Guide />}
-    {visible && settings && <Settings settings={pc.settings} act={act} close={() => setSettings(false)} />}
+    {visible && confirm && env && !installing(env) && <ConfirmInstall setup={setup} update={confirm.update} close={() => ask(null)} />}
     {visible && bringing && <Import given={bringing.flow} pictures={pictures} act={act} close={() => setBringing(null)}
       done={next => { setBringing(null); put(switchTo(draft, flow, next)); recheck() }}
       drop={id => {

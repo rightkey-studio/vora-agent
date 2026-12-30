@@ -1,0 +1,92 @@
+.wn-state small { overflow:hidden; text-overflow:ellipsis; color:var(--vora-muted); font-size:inherit }
+.we-nav-tags, .nav-row > .we-nav-tags { display:flex; flex:none; gap:4px; margin-left:auto; overflow:visible } .we-nav-tags > .vora-badge { margin:0 }
+
+/* 环境: one line of work, wherever it shows */
+.we-bar { display:block; height:4px; overflow:hidden; border-radius:99px; background:var(--vora-hover) } .we-bar > b { display:block; height:100%; border-radius:inherit; background:var(--vora-ink); transition:width .2s linear }
+.we-bar[data-wait] > b { width:36%; animation:we-slide 1.3s ease-in-out infinite alternate } @keyframes we-slide { from { translate:-30% } to { translate:200% } }
+.wn-state { white-space:nowrap }
+
+/* The first preparation */
+.wn-prepare.we-prepare { width:min(540px,100%); gap:20px } .we-prepare > header { display:grid; gap:6px; text-align:center } .we-prepare > header > h2 { margin:0 } .we-prepare > header > p { min-height:20px; margin:0; color:var(--vora-muted); font-size:var(--vora-text) }
+.wn-prepare.we-prepare ol > li { display:block; min-height:0; padding:0; border-radius:var(--vora-radius-card); animation:we-in .28s ease-out both } .we-prepare ol > li > .we-line { position:relative; display:grid; grid-template-columns:32px minmax(0,1fr) auto; align-items:center; gap:12px; box-sizing:border-box; min-height:58px; padding:8px 12px; border-radius:inherit } .we-line[data-box]:has(> .we-box:hover) { background:var(--vora-hover) } .wn-prepare.we-prepare li[data-busy] { background:var(--vora-raised); box-shadow:inset 0 0 0 1px var(--vora-edge-card),var(--vora-shadow) }
+@keyframes we-in { from { opacity:0; translate:0 6px } }
+.we-line > i { display:grid; place-items:center; background:var(--vora-hover); width:32px; height:32px; border-radius:var(--vora-radius-sm); color:var(--vora-ink) } .wn-prepare.we-prepare li[data-done] > .we-line > i { background:color-mix(in srgb,var(--vora-success) 16%,transparent); color:var(--vora-success) } li[data-warn] > .we-line > i { color:var(--vora-warning) }
+.wn-prepare.we-prepare li b { display:flex; align-items:center; gap:4px; color:var(--vora-ink) } .we-prepare li .we-bar { margin-top:6px } .we-prepare small { font-variant-numeric:tabular-nums }
+.we-line > div { display:grid; gap:2px; min-width:0 } .we-line > span { position:relative; display:flex; align-items:center; gap:4px } :is(.we-prepare small,.we-item small > span,.we-steps small)[data-tone=warn] { color:var(--vora-warning)!important }
+.we-first { display:grid; grid-template-columns:minmax(0,1fr) 40px; align-items:center; gap:12px; width:min(360px,100%); margin:0 auto } .we-first small { color:var(--vora-muted); font-size:var(--vora-caption); text-align:right }
+.we-line [aria-expanded=true] > svg { rotate:180deg } .we-line .vora-help { position:relative; z-index:1 }
+.we-prepare li > ul { display:grid; margin:0; padding:0 12px 8px 56px; list-style:none } .wn-prepare.we-prepare ul > li { display:grid; grid-template-columns:16px minmax(0,1fr) auto auto; align-items:center; gap:12px; min-height:44px; padding:4px 0; position:relative; animation:none } .we-prepare ul > li > i { display:grid; width:16px; height:16px; background:none; color:var(--vora-success) } .we-prepare ul > li > div { display:grid; gap:1px }
+.we-box { display:grid; place-items:center; width:100%; height:100%; padding:0; border:0; background:none; cursor:pointer } .we-box::after { content:""; position:absolute; inset:0; border-radius:inherit } .we-box[aria-checked=mixed] > i { border-color:var(--vora-primary); background:var(--vora-primary) }
+.we-where > small[data-tone=warn] { color:var(--vora-warning) } .we-gpu > p { margin:0; color:var(--vora-warning); font-size:var(--vora-caption) }
+.we-where { display:flex; align-items:center; gap:10px; margin:0; padding:12px 12px 0; border-top:1px solid var(--vora-edge-inner); color:var(--vora-ink); font-size:var(--vora-text) } .we-where small { margin-right:auto; color:var(--vora-muted); font-size:var(--vora-caption) }
+.we-ways { display:flex; justify-content:center; gap:8px; min-height:36px } .we-ways .vora-button { gap:6px }
+
+/* The page */
+.we-place { height:100% } .we-place .vora-scroll-view > div { display:block!important } .we-place .vora-scroll-view > div > div { box-sizing:border-box; width:min(720px,100%); margin:0 auto; padding:16px 24px 40px }
+.we-place > * > div > div > header { display:flex; align-items:center; gap:8px; min-height:40px } .we-place header h2 { margin:0; font-size:var(--vora-title,18px); font-weight:600 } .we-place > * > div > div > header > small { margin-right:auto; padding-left:4px; color:var(--vora-muted); font-size:var(--vora-caption) }
+.we-gpu { display:grid; gap:10px; padding:8px 0 16px; border-bottom:1px solid var(--vora-edge-inner); font-size:var(--vora-text) } .we-gpu > div:first-child { display:flex; align-items:center; justify-content:space-between; min-height:32px } .we-gpu b { font-weight:500 }
+.we-item small:has(> .we-bar) { display:grid; gap:6px; max-width:320px; padding:2px 0 4px; font-variant-numeric:tabular-nums } .we-acts { display:flex; align-items:center; gap:4px } .we-acts .vora-button { min-width:0!important } .we-place .setting-group-action > small { color:var(--vora-muted); font-size:var(--vora-caption) }
+.we-box > i { flex:none; display:grid; place-items:center; box-sizing:border-box; width:16px; height:16px; border:1.5px solid var(--vora-line-strong); border-radius:var(--vora-radius-xs); color:var(--vora-on-primary) }
+.we-box[aria-checked=true] > i { border-color:var(--vora-primary); background:var(--vora-primary) }
+.we-card .we-where { flex-wrap:wrap; gap:4px 8px; padding:10px 0 0 } .we-card .we-where small { flex:1; white-space:nowrap }
+.we-choices { display:grid; margin:0; padding:0; list-style:none } .we-choices li { position:relative; display:grid; grid-template-columns:16px auto minmax(0,1fr) auto; align-items:center; gap:10px; min-height:34px; border-radius:var(--vora-radius-sm) } .we-choices li:has(> .we-box:hover) { background:var(--vora-hover) } .we-choices li[data-model] { margin-left:26px } .we-choices b { font-size:var(--vora-text); font-weight:500 } .we-choices small { overflow:hidden; color:var(--vora-muted); font-size:var(--vora-caption); text-overflow:ellipsis; white-space:nowrap }
+.we-steps { display:grid; gap:10px; margin:0; padding:0; list-style:none } .we-steps li { display:grid; gap:6px } .we-steps p { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:0 } .we-steps b { font-size:var(--vora-text); font-weight:500 } .we-steps small { color:var(--vora-muted); font-size:var(--vora-caption); font-variant-numeric:tabular-nums } .we-steps li[data-state=waiting] b { color:var(--vora-muted) }
+@media (prefers-reduced-motion:reduce) { .we-bar[data-wait] > b, .we-prepare li { animation:none!important } }
+
+.we-fields .setting-control { flex:1; width:auto }
+.we-fields .setting-control .vora-input { width:100% }
+.we-fields .we-ways { justify-content:flex-end }
+.we-place [role=alert], .we-card [role=alert], .we-prepare [role=alert] { color:var(--vora-error); font-size:var(--vora-caption); overflow-wrap:anywhere }
+.we-gpu > div:first-child, .we-ways, .we-where, .wn-queue { flex-wrap:wrap; gap:8px }
+.we-where > span, .we-item small, .we-terms, .we-place .setting-text { overflow-wrap:anywhere }
+.we-terms { color:var(--vora-muted); font-size:var(--vora-caption); line-height:1.6 }
+.we-terms b { font-weight:500; color:var(--vora-ink) }
+.we-terms p { margin:8px 0 0 }
+.we-terms .vora-button { height:auto; padding:0 4px; font:inherit }
+.we-card > fieldset { min-width:0; margin:0; padding:0; border:0 }
+.we-card.pc-card { min-width:0; overflow-wrap:anywhere }
+.we-card .pc-card-actions { flex-wrap:wrap }
+.we-prepare .we-box { background:none }
+.we-line > span, .we-prepare ul > li > .vora-button { position:relative }
+.we-box:disabled { cursor:default }
+.we-prepare, .we-place, .we-place > * > div > div > header { min-width:0 }
+.wn-end .wn-computer { max-width:calc(100vw - 24px) }
+@container wn-band (width < 510px) {
+  .wn-end .board-anchor { position:static }
+  .wn-end .wn-computer[data-end] { right:8px; top:100%; max-width:calc(100% - 16px) }
+}
+@container wn-band (width < 46em) { .wn-band:has(.wn-end) > h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) } }
+@container wn-band (width < 35em) {
+  .wn-end .vora-button.wn-notice { width:28px; padding:0 }
+  .wn-notice > span { display:none }
+}
+@container wn-band (width < 31em) {
+  .wn-views > button { padding-inline:6px }
+  .wn-end .wn-state { gap:4px; padding-inline:4px }
+}
+@container wn-band (width < 24em) { .wn-state > small { display:none } }
+@container wn-band (width < 20em) {
+  .wn-band > .wn-views { margin-inline:-18px -12px }
+  .wn-band > .wn-views > button { padding-inline:3px }
+  .wn-end { flex:none; gap:0 }
+}
+@container wn-band (width < 16em) {
+  .wn-band > .wn-views { margin-right:-14px }
+  .wn-band > .wn-views > button { padding-inline:2px }
+  .wn-end .wn-state > span { display:none }
+  .wn-end .wn-state { width:20px; justify-content:center }
+}
+@container wn (width < 480px) {
+  .we-place .vora-scroll-view > div > div { padding-inline:12px }
+  .we-place > * > div > div > header { flex-wrap:wrap }
+  .we-prepare ol > li > .we-line { padding-inline:4px; gap:8px }
+  .we-prepare li > ul { padding-inline:20px 4px }
+  .wn-prepare.we-prepare ul > li { gap:6px }
+  .we-place .setting-item-row { gap:6px; flex-wrap:wrap }
+  .we-place .setting-item-head { min-width:128px }
+  .we-place .setting-item-head :is(.setting-item-name > span, small) { white-space:normal }
+  .we-place .setting-item-details { padding-left:0 }
+  .we-place .setting-status { margin-left:auto }
+  .we-place .setting-row { flex-wrap:wrap; gap:6px }
+  .we-fields .setting-control { min-width:min(100%,180px) }
+}

@@ -256,24 +256,14 @@ class TelaEngine(Engine):
                 message="Tela 检测到缺少 FFmpeg，无法输出 MP4 视频，请先安装 FFmpeg 并加入 PATH",
                 details={"media": media, "models_dir": (data.get("models") or {}).get("dir")},
             )
-        gpu = data.get("gpu") or {}
-        if gpu and not gpu.get("ok", True):
-            return EngineProbe(
-                engine_id=self.engine_id,
-                available=False,
-                version=version,
-                address=self.tela_bin or "",
-                reason_code="gpu_unsupported",
-                message="当前显卡不被 Tela 支持",
-                details={"gpu": gpu},
-            )
+        gpu_warning = (data.get("gpu") or {}).get("ok") is False
         return EngineProbe(
             engine_id=self.engine_id,
             available=True,
             version=version,
             address=self.tela_bin or "",
-            reason_code="ok",
-            message=f"Tela {version} 就绪",
+            reason_code="gpu_unsupported" if gpu_warning else "ok",
+            message="Tela 可能不支持当前显卡，视频生成可能失败" if gpu_warning else f"Tela {version} 就绪",
             details={
                 "models_dir": (data.get("models") or {}).get("dir", ""),
                 "ffmpeg_version": media.get("version", ""),
@@ -527,7 +517,7 @@ class TelaEngine(Engine):
         elif "out of memory" in lowered or "oom" in lowered:
             err = CoreError(
                 "insufficient_vram",
-                "Tela 生成视频时显存不足，请先释放 ComfyUI 显存或关闭占用显存的程序",
+                "Tela 生成视频时显存不足，请减小尺寸或改用画布",
                 {"returncode": rc, "logs": tail},
             )
         elif "not found" in lowered and ("checkpoint" in lowered or "safetensors" in lowered):

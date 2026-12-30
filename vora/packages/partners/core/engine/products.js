@@ -29,6 +29,7 @@ const OUTPUT = { type: 'object', additionalProperties: true }
  * @property {string} sessionId - the partner's session the call comes from.
  * @property {{ id: string, name: string }} partner - who calls, as named now.
  * @property {import('./interface.js').EngineTurn} turn
+ * @property {(request: { reason: string, card: object, bind: (callbacks: { allow: (receipt: object) => void, cancel: () => void }) => () => void }) => Promise<void>} approve - The App binds a live confirmation to its controls. Only the App can acknowledge it. Rejection or interruption removes the binding.
  */
 
 function checkTool(owner, tool) {

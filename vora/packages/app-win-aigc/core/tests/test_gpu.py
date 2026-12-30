@@ -37,6 +37,15 @@ def test_parse_nvidia_smi_csv_invalid() -> None:
     assert exc_info2.value.code == "gpu_probe_failed"
 
 
+def test_vram_release_can_lose_the_driver_during_polling():
+    readings = iter(["RTX 4060 Ti, 581.80, 16380, 2554, 13556", ""])
+
+    def query():
+        return parse_nvidia_smi_csv(next(readings))
+
+    assert wait_for_vram_release(query, before_free_mib=12000, sleep_fn=lambda _: None) is None
+
+
 def test_wait_for_vram_release_waits_until_settled() -> None:
     # Simulates ComfyUI /free: 2740 -> 5588 -> 13556 -> 13556 -> 13557
     readings = iter(

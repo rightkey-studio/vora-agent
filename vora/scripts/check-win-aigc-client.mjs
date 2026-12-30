@@ -6,7 +6,10 @@ import { resolve } from 'node:path'
 import { compileFunction } from 'node:vm'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
-import { emptyDraft, restore, savedOf, submission } from '../apps/client/win-aigc/flows.mjs'
+import { catalog } from '../packages/app-win-aigc/catalog.js'
+import { licenses, runtimeNotices } from '../packages/app-win-aigc/licenses.js'
+import { emptyDraft, restore, savedOf, submission, withLora } from '../apps/client/win-aigc/flows.mjs'
+import { ago, matches, sized, sorted } from '../apps/client/win-aigc/loras.mjs'
 import { checkSource } from '../independent/client.mjs'
 
 const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', {
@@ -68,7 +71,12 @@ console.error = (...args) => {
 const bundled = await build({
   absWorkingDir: resolve(import.meta.dirname, '..'),
   stdin: {
-    contents: "export { WinAigc } from '../apps/client/win-aigc/index.jsx'\nexport { UIProvider } from '../packages/ui/index.jsx'",
+    contents: `
+      export { WinAigc } from '../apps/client/win-aigc/index.jsx'
+      export { guideChat } from '../apps/client/win-aigc/install-guide.mjs'
+      export { Approval } from '../apps/client/conversation/Approval.jsx'
+      export { DecisionLine } from '../apps/client/conversation/Cards.mjs'
+      export { UIProvider } from '../packages/ui/index.jsx'`,
     resolveDir: import.meta.dirname,
   },
   bundle: true, format: 'cjs', platform: 'browser', write: false, outdir: 'out',
@@ -78,7 +86,7 @@ const bundled = await build({
 for (const file of Object.keys(bundled.metafile.inputs)) if (file.startsWith('apps/client/win-aigc/') && /\.(mjs|jsx|css)$/.test(file)) {
   checkSource(file, readFileSync(new URL('../' + file, import.meta.url), 'utf8'))
 }
-const pageCss = readFileSync(new URL('../apps/client/win-aigc/page.css', import.meta.url), 'utf8')
+const pageCss = ['page', 'environment', 'lora'].map(name => readFileSync(new URL('../apps/client/win-aigc/' + name + '.css', import.meta.url), 'utf8')).join('\n')
 const pageCode = bundled.outputFiles.find((file) => file.path.endsWith('.js')).text
 assert.match(pageCss, /\.wn-box \{/)
 assert.doesNotMatch(pageCss, /--(?:dsw|dsh|sdsh)-/, 'the page reads only Vora tokens')
@@ -90,9 +98,14 @@ assert.doesNotMatch(pageCss, /--(?:dsw|dsh|sdsh)-/, 'the page reads only Vora to
   assert.deepEqual(bare, [], 'Vora variables without a fallback must be defined by the client')
 }
 assert.doesNotMatch(pageCode, /__ModuleLoader__|assistantApps\b|dsh-win-aigc/)
+assert.deepEqual(Object.keys(bundled.metafile.inputs).filter(path => path.startsWith('packages/app-win-aigc/')),
+  ['packages/app-win-aigc/licenses.js'], 'only public notices enter the renderer')
+for (const { files } of Object.values(catalog)) {
+  for (const file of files) if (file.url) assert.equal(pageCode.includes(file.url), false)
+}
 const pageModule = { exports: {} }
 compileFunction(pageCode, ['module', 'exports', 'require'])(pageModule, pageModule.exports, require)
-const { WinAigc, UIProvider } = pageModule.exports
+const { WinAigc, UIProvider, Approval, DecisionLine, guideChat } = pageModule.exports
 
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms))
 async function settle(rounds = 5, ms = 0) {
@@ -152,8 +165,22 @@ function makeFakeBackend() {
   const now = Math.floor(Date.now() / 1000)
   const state = {
     unsupportedPlatform: false,
+    library: loras.map((name, index) => ({
+      name, alias: '', words: '', note: '', tags: [], uses: 0, star: false, incompatible: [],
+      ...(index === 0 && { uses: 1, used_at: now - 120, strength: 0.8 }),
+      ...(index === 1 && { words: 'ink brush', tags: ['画风'], strength: -0.35 }),
+      ...(index === 2 && { family: 'Z-Image', incompatible: ['krea2_turbo'] }),
+    })),
     settings: { comfyuiUrl: 'http://127.0.0.1:8000', comfyuiDir: '', telaBin: '', telaModelsDir: '', assetsDir: '' },
     doctorOk: true,
+    env: {
+      runtime: { state: 'ready' }, directory: 'D:\\Vora', destination: 'D:\\Vora', revision: 'v1', comfy: 'running',
+      bytes: 20.6e9, peak: 24e9, remaining: 20e9, free: 44e9, candidates: [], drives: [{ directory: 'E:\\Vora', free: 200e9 }],
+      items: Object.fromEntries(Object.entries(catalog).map(([id, { files, ...meta }]) => [id, {
+        ...meta, installed: false, owned: false, bytes: files.reduce((sum, file) => sum + file.bytes, 0),
+      }])),
+      ids: ['comfy', 'krea2_turbo'], status: 'idle', tasks: [],
+    },
     videoAvailable: true,
     paused: false,
     calls: [],
@@ -312,6 +339,21 @@ function makeFakeBackend() {
       }
 
       switch (endpoint) {
+        case 'environment/get':
+        case 'environment/refresh':
+          if (state.offline) throw new Error('offline')
+          return { ok: true, value: state.env }
+        case 'environment/plan':
+          Object.assign(state.env, payload, { revision: 'v2' })
+          if (payload.directory) Object.assign(state.env, { destination: payload.directory, remaining: 176e9, free: 200e9 })
+          return { ok: true, value: state.env }
+        case 'environment/start':
+        case 'environment/confirm':
+        case 'environment/resume':
+        case 'environment/pause':
+          state.env.status = endpoint === 'environment/pause' ? 'paused' : 'running'
+          state.env.tasks = state.env.ids.map((id, i) => ({ id, state: i ? 'waiting' : state.env.status === 'paused' ? 'paused' : 'downloading', bytes: 100, done: 45 }))
+          return { ok: true, value: state.env }
         case 'workflows/inspect':
           return { ok: true, value: { id: 'trial_1', flow: {
             id: 'imported_1', name: payload.name, engine: 'comfyui', kind: 'image', own: true, prompt: null,
@@ -333,7 +375,7 @@ function makeFakeBackend() {
               api_version: 'v1',
               engine_mode: 'real',
               paused: state.paused,
-              gpu: {
+              gpu: state.noGpu ? null : {
                 name: 'NVIDIA GeForce RTX 4060 Ti',
                 driver_version: '581.80',
                 total_mib: 16380,
@@ -374,13 +416,15 @@ function makeFakeBackend() {
               value: {
                 ok: false,
                 engine_mode: 'real',
-                gpu: { name: 'NVIDIA GeForce RTX 4060 Ti', total_gb: 16.0, free_gb: 13.26 },
+                gpu: state.noGpu ? null : { name: 'NVIDIA GeForce RTX 4060 Ti', total_gb: 16.0, free_gb: 13.26 },
                 capabilities: {
                   image: { available: false, engine: 'comfyui', reason_code: 'model_missing' },
                   video: { available: false, engine: 'tela', reason_code: 'ffmpeg_missing' },
                 },
                 checks: [
-                  { id: 'platform_gpu', name: '系统与显卡', status: 'ok', reason_code: 'ok', message: 'RTX 4060 Ti 16 GB', hint: '', details: {} },
+                  state.noGpu
+                    ? { id: 'platform_gpu', status: 'warning', message: '未检测到可用的 NVIDIA 显卡', hint: '建议使用 NVIDIA 显卡和官方驱动，否则可能无法生成' }
+                    : { id: 'platform_gpu', name: '系统与显卡', status: 'ok', reason_code: 'ok', message: 'RTX 4060 Ti 16 GB', hint: '', details: {} },
                   {
                     id: 'comfyui_workflows',
                     name: 'ComfyUI 工作流与模型',
@@ -425,13 +469,22 @@ function makeFakeBackend() {
           }
         }
         case 'options/get':
-          return { ok: true, value: { workflows: state.workflows ?? workflows, loras, lora_info: [
-            { name: loras[1], sample: state.sample },
-            { name: loras[2], family: 'Z-Image', incompatible: ['krea2_turbo'] },
-          ] } }
-        case 'loras/sample':
-          state.sample = payload.asset_id
-          return { ok: true, value: { ok: true } }
+        case 'loras/list':
+          return { ok: true, value: {
+            ...(endpoint === 'options/get' && { workflows: state.workflows ?? workflows }),
+            loras: state.library.map(row => row.name), lora_info: state.library, lora_pending: Boolean(state.pending),
+          } }
+        case 'loras/update': {
+          const { names, patch } = payload
+          if (state.editError) return { ok: false, error: { message: state.editError } }
+          const { add = [], drop = [], ...values } = patch
+          for (const row of state.library) if (names.includes(row.name)) {
+            Object.assign(row, values)
+            row.tags = [...new Set([...row.tags, ...add])].filter(tag => !drop.includes(tag))
+          }
+          return { ok: true, value: state.library }
+        }
+        case 'loras/reveal':
         case 'models/folder':
           return { ok: true, value: { ok: true } }
         case 'batches/list': {
@@ -516,6 +569,7 @@ function makeFakeBackend() {
             return { ok: true, value: { items: [state.extraPageAsset], next_cursor: null } }
           }
           let items = state.assets.filter(item => !payload.origin || payload.origin === item.origin).filter((a) => (trash ? a.deleted_at !== null : a.deleted_at === null))
+          if (payload.lora) items = items.filter(item => state.jobDetails[item.job_id]?.params.loras?.some(one => one.name === payload.lora))
           if (payload.kind) items = items.filter((a) => a.kind === payload.kind)
           if (payload.q) items = items.filter((a) => (a.prompt || '').includes(payload.q))
           const nextCursor = (!trash && !payload.kind && !payload.q) ? 'page_2' : null
@@ -559,10 +613,10 @@ function makeFakeBackend() {
         case 'settings/get':
           return { ok: true, value: { supported: !state.unsupportedPlatform, values: { ...state.settings }, defaultAssetsDir: 'C:\\Vora\\win-aigc\\assets' } }
         case 'settings/update':
-          if (!/^https?:\/\//.test(payload.values.comfyuiUrl)) {
+          if (payload.values.comfyuiUrl && !/^https?:\/\//.test(payload.values.comfyuiUrl)) {
             return { ok: false, error: { code: 'invalid_params', message: '请填写以 http:// 开头的 ComfyUI 地址', details: { domainCode: 'invalid_params', issues: [], field: 'comfyuiUrl' } } }
           }
-          state.settings = { ...payload.values }
+          Object.assign(state.settings, payload.values)
           return { ok: true, value: { values: { ...state.settings }, defaultAssetsDir: 'C:\\Vora\\win-aigc\\assets' } }
         case 'assets/reveal':
           return { ok: true, value: { ok: true, asset_id: payload.id } }
@@ -583,9 +637,15 @@ const press = (name, scope) => pointerClick(find('button', name, scope))
 async function mount(config = {}) {
   const backend = makeFakeBackend()
   Object.assign(backend.state, config)
+  config.prepare?.(backend.state.env)
   const pending = new Map()
   window.vora = { async request(method, payload, id) {
     if (method === 'desktop/cancel') return pending.get(payload.id)?.abort()
+    if (method === 'desktop/openExternal') {
+      backend.state.calls.push({ endpoint: method, payload })
+      if (backend.state.offline) throw new Error('browser unavailable')
+      return true
+    }
     const abort = new AbortController()
     pending.set(id, abort)
     try { return structuredClone(await backend.rpc.call(method.split('/').slice(1).join('/'), structuredClone(payload), abort.signal)) }
@@ -604,6 +664,59 @@ async function esc(node) {
 }
 
 {
+  const response = {
+    'partners/list': { partners: [{ id: 'vora', kind: 'default' }] },
+    'partners/apps': { apps: [{ id: 'win-aigc', enabled: true }] },
+    'partners/model': { route: {}, catalog: {} },
+  }
+  const read = operation => response[operation]
+  assert.equal(await guideChat(read), null)
+  response['partners/model'].catalog.fallback = { model: 'offline' }
+  assert.equal(await guideChat(read), 'vora')
+  response['partners/apps'].apps[0].enabled = false
+  assert.equal(await guideChat(read), null)
+  const state = await mount({ prepare(env) { env.approval = 'live' } })
+  const render = async child => {
+    await act(async () => root.render(h(UIProvider, { key: ++key }, child)))
+    await settle()
+  }
+  const ask = id => render(h(Approval, { own: name => name,
+    interaction: { kind: 'approval', id: 'host:one', confirm: { app: 'win-aigc', id, action: 'install' } } }))
+  await ask('obsolete')
+  assert.equal(document.getElementById('allow'), null)
+  await ask('live')
+  assert.match(textOf(find('#approval')), /Krea 2 社区许可/)
+  await click(byLabel('ComfyUI'))
+  assert.equal(find('#allow').disabled, true)
+  await click(byLabel('Tela'))
+  assert.deepEqual(state.env.ids, ['tela', 'minimax_h3'])
+  assert.match(textOf(find('#approval')), /GitHub.*Hugging Face/)
+  await press(/^同意并安装/)
+  assert.deepEqual(last(state, 'environment/confirm'), { revision: 'v2', id: 'live' })
+  assert.equal(last(state, 'environment/start'), undefined)
+  state.env.batch = 'batch'
+  const receipt = batch => render(h(DecisionLine, { item: { kind: 'approval', message: {
+    content: { outcome: 'allowed', receipt: { app: 'win-aigc', batch } },
+  } } }))
+  await receipt('batch')
+  assert.match(textOf(find('.we-steps')), /正在下载/)
+  assert.equal(all('button').length, 0)
+  state.env.tasks[0].state = 'done'
+  await receipt('batch')
+  assert.match(textOf(find('.we-card')), /还差视频模型/)
+  await receipt('older')
+  assert.equal(all('.we-steps,button').length, 0)
+  state.jobs = []
+  state.doctorOk = false
+  Object.assign(state.env, { comfy: 'missing', tasks: [], status: 'idle' })
+  const guide = () => assert.fail('opening the page cannot send a message')
+  await render(h(WinAigc, { guide, talk() {} }))
+  assert.ok(find('button', '让 Vora 带我装'))
+  await render(h(WinAigc, { guide, talk: null }))
+  assert.doesNotMatch(textOf(find('.we-ways')), /让 Vora/)
+  assert.match(textOf(find('.we-ways')), /^安装，/)
+}
+{
   const state = await mount({ unsupportedPlatform: true })
   assert.match(textOf(document.body), /只能在 Windows 上用/)
   assert.match(textOf(document.body), /Mac 上可以用画布/)
@@ -611,35 +724,131 @@ async function esc(node) {
   assert.deepEqual(state.calls.map(row => row.endpoint), ['settings/get'])
 }
 {
-  const state = await mount({ doctorOk: false, jobs: [] })
-  assert.match(textOf(document.body), /先把这台电脑准备好/)
+  const state = await mount({ offline: true, doctorOk: false, jobs: [] })
+  assert.match(textOf(find('.wn-problem')), /无法连接本地生成/)
+  const trigger = button('重要提示')
+  assert.ok(trigger.nextElementSibling.contains(chip('环境')))
+  await act(async () => trigger.focus())
+  await pointerClick(trigger)
+  const dialog = find('[role=dialog]', /重要提示/)
+  assert.equal(trigger.getAttribute('aria-expanded'), 'true')
+  assert.equal(textOf(document.activeElement), '风险与免责声明')
+  assert.match(textOf(dialog), /风险与免责声明.*防护.*失效.*色情.*暴力.*未成年人.*未经同意.*标明 AI 生成.*法定责任/)
+  assert.match(textOf(dialog), /版权说明.*权利人.*LoRA.*商用/)
+  assert.equal(all('[role=checkbox], input', dialog).length, 0)
+  assert.deepEqual(Object.keys(licenses).sort(), Object.keys(catalog).sort())
+  const links = all('a', dialog).map(link => link.href)
+  for (const [id, item] of Object.entries(catalog)) {
+    const row = all('li', dialog).find(node => textOf(node.querySelector('b')) === item.name)
+    assert.ok(textOf(row).includes(item.license), id)
+    assert.equal(byLabel(item.name + ' 查看许可', row).href, item.terms)
+    for (const source of Object.values(licenses[id].sources)) assert.ok(links.includes(source))
+  }
+  for (const url of Object.values(runtimeNotices)) assert.ok(links.includes(url))
+  for (const url of links) {
+    assert.equal(new URL(url).protocol, 'https:')
+    assert.doesNotMatch(url, /\/(?:resolve|download)\//)
+  }
+  assert.equal(last(state, 'desktop/openExternal'), undefined)
+  await click(byLabel('Krea-2 Turbo 查看许可', dialog))
+  assert.deepEqual(last(state, 'desktop/openExternal'), { url: catalog.krea2_turbo.terms })
+  assert.match(textOf(find('[role=alert]', undefined, dialog)), /无法打开许可页面/)
+  await esc(document.activeElement)
+  assert.equal(dialog.isConnected, false)
+  assert.equal(document.activeElement === trigger, true)
+  assert.equal(trigger.getAttribute('aria-expanded'), 'false')
+  assert.equal(state.calls.some(({ endpoint }) => /^environment\/(?!get|refresh)/.test(endpoint)), false)
+}
+{
+  const state = await mount({ doctorOk: false, jobs: [], noGpu: true, prepare(env) {
+    Object.assign(env, { comfy: 'missing', free: 8e9, remaining: -16e9 })
+  } })
+  assert.match(textOf(document.body), /选好要装的/)
+  assert.match(textOf(find('.we-prepare')), /建议使用 NVIDIA/)
+  assert.equal(byLabel('图片模型').getAttribute('aria-checked'), 'mixed')
+  await click(byLabel('展开图片模型'))
+  assert.ok(!document.querySelector('[role=checkbox][aria-label="Real-ESRGAN"]'))
+  await click(byLabel('Z-Image Turbo'))
+  assert.deepEqual(state.env.ids, ['comfy', 'krea2_turbo', 'z_image_turbo'])
+  await click(byLabel('ComfyUI'))
+  assert.deepEqual(state.env.ids, [])
+  await click(byLabel('Tela'))
+  assert.deepEqual(state.env.ids, ['tela', 'minimax_h3'])
+  await click(byLabel('视频模型'))
+  assert.deepEqual(state.env.ids, ['tela'])
+  await click(byLabel('Krea-2 Turbo'))
+  assert.ok(state.env.ids.includes('comfy'))
+  await press('换到 E 盘')
+  assert.equal(state.env.directory, 'E:\\Vora')
+  await press(/^安装，/)
+  assert.match(textOf(find('.we-card')), /Krea 2 社区许可/)
+  assert.equal(last(state, 'environment/start'), undefined)
+  await press(/^同意并安装/)
+  assert.deepEqual(last(state, 'environment/start'), { revision: 'v2' })
+  assert.match(textOf(find('.wn-state')), /正在下载 45%/)
+  await tap('重要提示')
+  const dialog = find('[role=dialog]')
+  const links = all('a', dialog)
+  await act(async () => { for (const link of links) link.click() })
+  assert.deepEqual(state.calls.filter(({ endpoint }) => endpoint === 'desktop/openExternal').map(row => row.payload.url),
+    links.map(link => link.href))
+  await tap('关闭', dialog)
+  assert.equal(state.env.status, 'running')
+  assert.equal(last(state, 'environment/pause'), undefined)
+  await press('暂停')
+  assert.equal(state.env.status, 'paused')
+  await press('继续')
+  assert.equal(state.env.status, 'running')
+  state.noGpu = false
+  state.doctorOk = true
+  Object.assign(state.env.items.comfy, { installed: true, owned: true })
+  Object.assign(state.env.items.krea2_turbo, { installed: true })
+  await settle(1, 750)
+  await press('开始生成')
+  assert.equal(all('.wn-examples button').length, 4)
+}
+{
+  const state = await mount({ doctorOk: false, jobs: [], prepare(env) {
+    env.items.tela.installed = true
+    env.ids = ['minimax_h3']
+  } })
+  assert.match(textOf(document.body), /还差视频模型/)
+  assert.equal(byLabel('视频模型').getAttribute('aria-checked'), 'true')
+  await press('用已有的')
   assert.match(textOf(document.body), /krea2_turbo_fp8_scaled\.safetensors/)
   assert.match(textOf(document.body), /models\/diffusion_models/)
-  await press('打开文件夹')
+  await press('打开文件夹', find('.wn-files'))
   assert.deepEqual(last(state, 'models/folder'), { engine: 'comfyui', category: 'diffusion_models' })
-  assert.ok(!document.querySelector('.wn-box'))
-  await press('引擎设置')
-  const dialog = find('.wn-settings')
-  assert.match(textOf(dialog), /引擎设置/)
-  const input = byLabel('ComfyUI 地址', dialog)
+  const input = byLabel('ComfyUI 地址')
   assert.equal(input.value, 'http://127.0.0.1:8000')
-  assert.match(byLabel('成品目录', dialog).placeholder, /^默认：C:/)
   await typeInto(input, 'bad')
-  await press('保存', dialog)
+  await press('保存')
   assert.equal(input.getAttribute('aria-invalid'), 'true')
-  assert.match(textOf(dialog), /请填写/)
+  assert.match(textOf(document.body), /请填写/)
   await typeInto(input, 'http://127.0.0.1:8188')
-  await typeInto(byLabel('Tela 程序', dialog), 'D:\\Tela\\tela.exe')
-  await press('保存', dialog)
+  await press('保存')
+  await click(find('.setting-item-toggle', undefined, all('.we-item')[1]))
+  await typeInto(byLabel('Tela 程序'), 'D:\\Tela\\tela.exe')
+  await press('保存')
   assert.deepEqual(state.settings, { comfyuiUrl: 'http://127.0.0.1:8188', comfyuiDir: '', telaBin: 'D:\\Tela\\tela.exe', telaModelsDir: '', assetsDir: '' })
-  assert.equal(state.calls.filter(row => row.endpoint === 'doctor/run').length, 2)
-  assert.ok(!document.querySelector('.wn-settings'))
+  await press('更改', all('.we-place .setting-group').at(-1).querySelector('.setting-row:last-child'))
+  assert.match(byLabel('成品目录').placeholder, /^默认：C:/)
   assert.match(textOf(document.body), /设置已保存/)
   state.doctorOk = true
   await press('重新检查')
-  assert.equal(all('.wn-examples button').length, 4)
+  await click(find('[data-value=make]'))
+  await press('开始生成')
   await click(find('.wn-examples button'))
   assert.equal(last(state, 'jobs/submit').params.ratio, '9:16')
+}
+{
+  const state = await mount({ doctorOk: false, prepare(env) {
+    env.comfy = 'starting'
+    Object.assign(env.items.comfy, { installed: true, owned: true })
+  } })
+  await typeInto(byLabel('提示词'), '打开时排队')
+  await click(find('.wn-go'))
+  assert.equal(last(state, 'jobs/submit').prompt, '打开时排队')
 }
 {
   const state = await mount({ videoAvailable: false })
@@ -678,12 +887,13 @@ async function esc(node) {
   assert.match(textOf(failed), /生成中断/)
   await press('重新生成', failed)
   assert.equal(last(state, 'jobs/retry').id, 'job_failed_1')
-  await pointerClick(chip('这台电脑'))
+  await pointerClick(chip('环境'))
   await press('暂停队列')
   assert.ok(last(state, 'queue/pause'))
   await press('继续')
   assert.ok(last(state, 'queue/resume'))
   state.jobs.forEach(job => { if (job.status === 'queued') job.status = 'canceled' })
+  await press('管理环境')
   await press('重新检查')
   await press('释放显存')
   assert.equal(last(state, 'engines/release').id, 'comfyui')
@@ -693,24 +903,62 @@ async function esc(node) {
   const state = await mount()
   await typeInto(byLabel('提示词'), '晴天的山谷')
   await tap('LoRA')
-  await tap('打开 LoRA 文件夹')
-  assert.deepEqual(last(state, 'models/folder'), { engine: 'comfyui', category: 'loras' })
+  assert.equal(document.querySelector('button[aria-label="watercolor"]'), null)
+  await click(find('.wl-others'))
   const mismatch = button('watercolor')
   assert.equal(mismatch.getAttribute('aria-disabled'), 'true')
   assert.match(mismatch.getAttribute('aria-description'), /只能配 Z-Image/)
   await click(mismatch)
   assert.equal(mismatch.getAttribute('aria-checked'), 'false')
-  await press('选示例图', button('ink').closest('.wn-lora'))
+  const order = () => all('.wl-item [role=checkbox]').map(node => node.getAttribute('aria-label'))
+  assert.match(textOf(find('.wl-list')), /最近用过.*还没用过/)
+  await tap('收藏 ink')
+  await tap('ink')
+  assert.deepEqual(order(), ['anime_line', 'ink', 'watercolor'])
+  assert.equal(byLabel('提示词').value, '晴天的山谷')
+  assert.equal(byLabel('ink强度数值').value, '-0.35')
+  await press('加触发词')
+  assert.equal(byLabel('提示词').value, '晴天的山谷，ink brush')
+  assert.doesNotMatch(textOf(find('.wl-chosen')), /加触发词/)
+  await typeInto(byLabel('搜索 LoRA'), 'BRUSH styles 画风')
+  assert.deepEqual(order(), ['ink'])
+  await press('管理 LoRA')
+  await tap('更多', find('.wl-library'))
+  await click(find('[role=menuitem]', '打开文件夹'))
+  assert.deepEqual(last(state, 'models/folder'), { engine: 'comfyui', category: 'loras' })
+  await tap('ink')
+  await tap('打开文件位置')
+  assert.deepEqual(last(state, 'loras/reveal'), { name: loras[1] })
+  await press('选示例图')
+  await click(find('[role=menuitem]', '从作品选择'))
+  await settle(3, 8)
+  assert.equal(last(state, 'assets/list').lora, loras[1])
+  await press('看全部作品')
   await settle(3, 8)
   assert.equal(last(state, 'assets/list').origin, 'generated')
   assert.equal(last(state, 'assets/list').kind, 'image')
   await tap('用这张')
-  await settle(3, 8)
-  assert.deepEqual(last(state, 'loras/sample'), { name: loras[1], asset_id: 'ast_img_1' })
+  assert.deepEqual(last(state, 'loras/update'), { names: [loras[1]], patch: { sample: 'ast_img_1' } })
   assert.match(find('img', undefined, button('ink')).src, /ast_img_1\/thumb$/)
-  await tap('ink')
-  await click(find('.wn-go'))
-  assert.deepEqual(last(state, 'jobs/submit').params.loras, [{ name: loras[1], weight: 0.8 }])
+  const enter = async (label, value) => {
+    const node = byLabel(label)
+    await act(async () => node.focus())
+    await typeInto(node, value)
+    await act(async () => node.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+    await settle()
+  }
+  await enter('名称', '水墨')
+  await enter('常用强度数值', '-3.75')
+  await enter('备注', '河流')
+  assert.equal(state.library[1].alias, '水墨')
+  assert.equal(state.library[1].note, '河流')
+  await press('用它生成')
+  await pointerClick(chip('LoRA: 水墨'))
+  assert.equal(byLabel('水墨强度数值').value, '-3.75')
+  await typeInto(byLabel('水墨强度数值'), '6')
+  await pointerClick(find('.wn-go'))
+  assert.deepEqual(last(state, 'jobs/submit').params.loras, [{ name: loras[1], weight: 4 }])
+  assert.match(textOf(find('.wn-batch[data-busy]')), /水墨/)
 }
 const openWorks = async () => {
   await press('作品', find('.wn-views'))
@@ -719,6 +967,81 @@ const openWorks = async () => {
 const openWork = async id => {
   await pointerClick(find('[data-work="' + id + '"]'))
   return find('.vora-viewer')
+}
+{
+  const state = await mount({ pending: true })
+  await press('LoRA', find('.wn-views'))
+  state.library[0].alias = '线稿'
+  state.pending = false
+  await settle(6, 190)
+  await tap('线稿')
+  assert.doesNotMatch(textOf(find('.wl-about')), /NaN|1970/)
+  const file = find('.wl-about input[type=file]')
+  Object.defineProperty(file, 'files', { value: [new File(['png'], 'sample.png', { type: 'image/png' })] })
+  await act(async () => file.dispatchEvent(new Event('change', { bubbles: true })))
+  await settle(4, 8)
+  assert.equal(last(state, 'assets/import').media_type, 'image/png')
+  assert.deepEqual(last(state, 'loras/update'), { names: [loras[0]], patch: { sample: state.assets[0].id } })
+  await press('查看全部')
+  await settle(4, 8)
+  assert.equal(last(state, 'assets/list').lora, loras[0])
+  await pointerClick(byLabel('全部 LoRA'))
+  assert.deepEqual(all('[role=option]').map(textOf), ['全部 LoRA', '线稿', '没用 LoRA'])
+  await click(find('[role=option]', '线稿'))
+  assert.match(textOf(await openWork('ast_img_1')), /线稿/)
+}
+{
+  const state = await mount()
+  await press('LoRA', find('.wn-views'))
+  await pointerClick(byLabel('排序'))
+  await click(find('[role=option]', '按名称'))
+  await click(find('.wl-layout [data-value=grid]'))
+  await tap('批量整理')
+  await press('全选')
+  await press('打标签')
+  const tag = byLabel('添加标签')
+  await typeInto(tag, '画风')
+  await act(async () => tag.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+  await settle()
+  assert.deepEqual(last(state, 'loras/update'), { names: [loras[0], loras[1], loras[2]], patch: { add: ['画风'] } })
+  await tap('去掉 画风')
+  assert.ok(state.library.every(row => !row.tags.length))
+  state.editError = '无法保存'
+  await press('收藏')
+  assert.match(textOf(document.body), /无法保存/)
+  assert.doesNotMatch(textOf(document.body), /已收藏 3 个/)
+  state.editError = ''
+  await press('收藏')
+  assert.ok(state.library.every(row => row.star))
+  await tap('退出选择')
+  await press('生成', find('.wn-views'))
+  await press('LoRA', find('.wn-views'))
+  find('.wl-entries[data-view=grid]')
+  assert.equal(textOf(byLabel('排序')), '按名称')
+  await click(find('.wl-layout [data-value=list]'))
+  await tap('watercolor')
+  await press('用它生成')
+  assert.match(textOf(find('.wn-flow-chip')), /Z-Image/)
+  assert.match(textOf(find('.wn-lora-chip')), /watercolor/)
+  localStorage.removeItem('wl-sort')
+}
+{
+  const state = await mount({ library: [] })
+  await press('LoRA', find('.wn-views'))
+  await press('重新检查')
+  assert.deepEqual(last(state, 'loras/list'), { refresh: true })
+  const rows = Array.from({ length: 125 }, (_, i) => ({
+    name: 'folder' + i + '/ink.safetensors', alias: '水墨 ' + i, uses: i, tags: ['画风'], incompatible: [],
+  }))
+  assert.equal(sorted(rows, 'often')[0].name, rows[124].name)
+  assert.equal(sorted(rows, 'name')[9].name, rows[9].name)
+  assert.deepEqual(rows.filter(row => matches(row, '画风 水墨 FOLDER17/ink')), [rows[17]])
+  assert.equal(sized(null), '')
+  assert.equal(ago(null), '')
+  const custom = { ...workflows[0], params: [{ key: 'adapter', type: 'loras', max: 1, group: 'more' }] }
+  const draft = withLora(emptyDraft, [custom], { ...rows[17], strength: 0 })
+  assert.deepEqual(savedOf(draft, custom).params.adapter, [{ name: rows[17].name, weight: 0 }])
+  assert.equal(withLora(emptyDraft, [], rows[3]), undefined)
 }
 {
   const state = await mount()
@@ -806,11 +1129,14 @@ const openWork = async id => {
   await click(find('.wn-go'))
   const active = state.jobs[0]
   await openWorks()
+  const reads = () => state.calls.filter(call => call.endpoint === 'loras/list').length
+  const before = reads()
   active.status = 'succeeded'
   active.asset_id = 'ast_auto_done_1'
   state.assets.unshift({ ...state.assets[0], id: active.asset_id, prompt: active.prompt, job_id: active.id })
   await settle(6, 230)
   find('[data-work="ast_auto_done_1"]')
+  assert.ok(reads() > before)
 }
 {
   const flow = workflows[0], before = { ...flow, params: [...flow.params, { type: 'number', key: 'lost', label: '锐化' }] }

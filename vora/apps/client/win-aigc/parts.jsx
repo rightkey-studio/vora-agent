@@ -4,7 +4,7 @@ import { Button, Menu, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { MediaPicture } from '../canvas/Picture.jsx'
 import { mediaUrl } from './api.mjs'
-import { briefOf, issueOf, loraName, placeOf, titleOf } from './flows.mjs'
+import { briefOf, issueOf, placeOf, titleOf } from './flows.mjs'
 
 export const glyph = icon => ['makeImage', 'makeVideo', 'hd', 'image', 'idea', 'paint'].includes(icon) ? icon : 'puzzle'
 export const Small = ({ icon, label, size = 16, ...props }) => <Tooltip label={label}><Button size="icon" variant="ghost" aria-label={label} {...props}><Icon name={icon} size={size} /></Button></Tooltip>
@@ -37,7 +37,7 @@ export function Next({ item, act, size = 16 }) {
 
 export const lorasOf = item => item.params?.[item.workflow?.params.find(spec => spec.type === 'loras')?.key] ?? []
 const aside = spec => !['ratio', 'count', 'loras', 'seed'].includes(spec.type)
-export function factsOf(item) {
+export function factsOf(item, loraName) {
   const { workflow: flow, params } = item
   return { title: titleOf(flow), ratio: params[flow.params.find(spec => spec.type === 'ratio')?.key],
     rest: [...flow.params.filter(spec => aside(spec) && placeOf(spec) === 'main' && Object.hasOwn(params, spec.key)).map(spec => briefOf(spec, params[spec.key])).filter(Boolean),

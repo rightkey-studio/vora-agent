@@ -16,6 +16,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { connect as tlsConnect } from 'node:tls'
 import { promisify } from 'node:util'
 import { WinAigcError } from './errors.js'
 
@@ -134,7 +135,7 @@ function proxyAuthHeader(proxy) {
   return { 'proxy-authorization': `Basic ${token}` }
 }
 
-function openRequest(target, proxy, timeout, offset, onResponse, onError) {
+function openRequest(target, proxy, timeout, offset, signal, onResponse, onError) {
   const headers = { 'cache-control': 'no-cache', 'user-agent': 'vora-agent', ...(offset > 0 && { range: `bytes=${offset}-` }) }
   const attach = (req) => {
     req.setTimeout(timeout, () => req.destroy(new Error(`${target.host}: no data for ${timeout} ms`)))
@@ -142,7 +143,7 @@ function openRequest(target, proxy, timeout, offset, onResponse, onError) {
     req.end()
   }
   if (!proxy) {
-    return attach((target.protocol === 'https:' ? httpsRequest : httpRequest)(target, { headers }, onResponse))
+    return attach((target.protocol === 'https:' ? httpsRequest : httpRequest)(target, { headers, signal }, onResponse))
   }
   const proxyPort = Number(proxy.port) || 80
   if (target.protocol === 'http:') {
@@ -151,6 +152,7 @@ function openRequest(target, proxy, timeout, offset, onResponse, onError) {
       port: proxyPort,
       method: 'GET',
       path: target.href,
+      signal,
       headers: { host: target.host, ...headers, ...proxyAuthHeader(proxy) },
     }, onResponse))
   }
@@ -160,6 +162,7 @@ function openRequest(target, proxy, timeout, offset, onResponse, onError) {
     port: proxyPort,
     method: 'CONNECT',
     path: authority,
+    signal,
     headers: { host: authority, ...proxyAuthHeader(proxy) },
   })
   tunnel.setTimeout(timeout, () => tunnel.destroy(new Error(`${proxy.host}: proxy connect timed out after ${timeout} ms`)))
@@ -177,9 +180,8 @@ function openRequest(target, proxy, timeout, offset, onResponse, onError) {
       path: `${target.pathname}${target.search}`,
       method: 'GET',
       headers,
-      socket,
-      servername: target.hostname,
-      agent: false,
+      signal,
+      createConnection: () => tlsConnect({ socket, servername: target.hostname }),
     }, onResponse))
   })
   tunnel.end()
@@ -188,18 +190,18 @@ function openRequest(target, proxy, timeout, offset, onResponse, onError) {
 /**
  * GET through the proxy of the environment or of Windows.
  * @param {string | URL} url
- * @param {{ offset?: number, timeout?: number, redirects?: number }} [options] `offset` asks for the file from that byte on. A server
+ * @param {{ offset?: number, timeout?: number, redirects?: number, signal?: AbortSignal }} [options] `offset` asks for the file from that byte on. A server
  *   that can do so answers 206; one that cannot answers 200 with the whole file.
  * @returns {Promise<import('node:http').IncomingMessage>} The answer, its body still to be read.
  */
-export async function httpGet(url, { offset = 0, timeout = IDLE_TIMEOUT_MS, redirects = MAX_REDIRECTS, env = process.env, platform = process.platform, proxy, readSystemProxy } = {}) {
+export async function httpGet(url, { offset = 0, timeout = IDLE_TIMEOUT_MS, redirects = MAX_REDIRECTS, env = process.env, platform = process.platform, proxy, readSystemProxy, signal } = {}) {
   const target = new URL(url)
   if (target.protocol !== 'https:' && target.protocol !== 'http:') {
     throw new Error(`${target.href}: only http(s) is allowed`)
   }
   const resolvedProxy = proxy !== undefined ? proxy : await resolveProxyFor(target, { env, platform, readSystemProxy })
   return new Promise((resolvePromise, reject) => {
-    openRequest(target, resolvedProxy, timeout, offset, (response) => {
+    openRequest(target, resolvedProxy, timeout, offset, signal, (response) => {
       const status = response.statusCode ?? 0
       const location = response.headers.location
       if (status >= 300 && status < 400 && location) {
@@ -209,7 +211,7 @@ export async function httpGet(url, { offset = 0, timeout = IDLE_TIMEOUT_MS, redi
         if (target.protocol === 'https:' && next.protocol !== 'https:') {
           return reject(new Error(`${url}: refusing redirect away from https`))
         }
-        return resolvePromise(httpGet(next, { offset, timeout, redirects: redirects - 1, env, platform, proxy, readSystemProxy }))
+        return resolvePromise(httpGet(next, { offset, timeout, redirects: redirects - 1, env, platform, proxy, readSystemProxy, signal }))
       }
       if (status !== 200 && !(offset > 0 && status === 206)) {
         response.resume()
@@ -220,9 +222,14 @@ export async function httpGet(url, { offset = 0, timeout = IDLE_TIMEOUT_MS, redi
   })
 }
 
-export async function extractArchive(archiveFile, directory, { tarBin = TAR } = {}) {
+export async function extractArchive(archiveFile, directory, { tarBin = TAR, timeout = 60000, signal, validate } = {}) {
   mkdirSync(directory, { recursive: true, mode: 0o700 })
-  await run(tarBin, ['-xf', archiveFile, '-C', directory], { windowsHide: true, timeout: 60000 })
+  const options = { windowsHide: true, timeout, signal }
+  if (validate) {
+    const list = async (flag) => (await run(tarBin, [flag, archiveFile], { ...options, maxBuffer: 32 * 1024 * 1024 })).stdout.replace(/\r?\n$/u, '').split(/\r?\n/u)
+    validate(await list('-tf'), await list('-tvf'))
+  }
+  await run(tarBin, ['-xf', archiveFile, '-C', directory], options)
 }
 
 function findFileRecursive(root, filename, depth = 3) {
@@ -308,6 +315,7 @@ export async function downloadUv({
   arch = process.arch,
   url = UV_WINDOWS_X64_URL,
   sha256 = UV_WINDOWS_X64_SHA256,
+  progress,
   get = httpGet,
   extract = extractArchive,
 } = {}) {
@@ -339,6 +347,7 @@ export async function downloadUv({
             return done(new WinAigcError('uv_download_failed', 'uv 下载体积异常，已中止'))
           }
           digest.update(chunk)
+          progress?.(received, Number(response.headers?.['content-length']) || null)
           done(null, chunk)
         },
       })

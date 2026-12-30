@@ -11,6 +11,7 @@ import { delegating, everyStep, plainText, toolState } from '../../../packages/p
 import { activity, ageText, describeTool, durationText, exploreText, fileName, groupSteps, toolArguments, toolKind, workCopy, workLabel } from './work-text.mjs'
 
 const h = React.createElement
+const InstallReceipt = React.lazy(() => import('../win-aigc/InstallCard.jsx').then(({ InstallReceipt }) => ({ default: InstallReceipt })))
 const { useEffect, useRef, useState } = React
 
 const DETAIL_MAX_LENGTH = 4000
@@ -215,6 +216,9 @@ function DecisionLine({ item, partnerName, nested = false }) {
   const { content } = item.message
   const seq = nested ? undefined : item.message.seq
   if (item.kind === 'approval') {
+    if (content.outcome === 'allowed' && content.receipt?.app === 'win-aigc' && content.receipt.batch) {
+      return h(React.Suspense, { fallback: null }, h(InstallReceipt, { batch: content.receipt.batch, seq }))
+    }
     const outcome = APPROVAL_OUTCOMES[content.outcome] ?? content.outcome
     // A chat that was cleared shows nothing of it, so this one was turned down.
     if (content.toolName === 'chat_clear') {
