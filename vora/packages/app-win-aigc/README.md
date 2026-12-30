@@ -8,18 +8,18 @@ Vora Agent 内置 App。在 Windows x64 电脑上，用本机已安装的 ComfyU
 - `index.mjs`：`createWinAigcApp({ dataHome, capabilities })` 返回 `dispatch`（页面操作）、`openMedia`（媒体流）、`capabilities.tools`（Agent 工具）和 `close`。它不引用 Cordis 或 DSH，由 [App 边界检查](../../independent/check-app-boundary.mjs) 把关。
 - `core-process.js`、`uv.js`：查找 `uv`，共四级；缺失时按 SHA-256 校验下载。另负责核心子进程的保活与退出回收，以及把媒体请求转发到核心（支持分段读取）。
 - `paths.js`：管理数据目录、引擎设置的读写与校验，以及成品目录迁移。
-- `rpc.js`、`tools.js`：页面操作和 6 个 Agent 工具。
+- `rpc.js`、`tools.js`：页面操作、6 个生成工具和 Windows x64 上的 3 个安装工具。
 - [apps/client/win-aigc](../../apps/client/win-aigc/) 直接参加客户端 JSX 构建和源码检查。弹出菜单、比例、图片位、提示、媒体预览和查看器与画布共用，右侧对话由宿主的伙伴标签页提供。
 
 页面操作经 [Host 适配](../../apps/host/win-aigc/index.mjs) 和 [`win-aigc/*` 操作清单](../client-api/win-aigc.mjs) 进入 `dispatch`。页面里的图片和视频地址是 `vora-ui://app/win-aigc/media/<asset_id>/(file|thumb)[/deleted]`，桌面主进程用 `win-aigc/media/open|read|close` 分块读取。
 
 ## Windows 环境安装
 
-[安装服务](environment.js)与 Python 核心独立运行。页面操作以 `environment/` 开头。所有窗口共享 `environment.json` 的选择、自动打开选项和单件任务，只有一个进程能写。核心配置通过 `settings/update` 合并局部字段，启动日志在 `engines.log`。
+[安装服务](environment.js)与 Python 核心独立运行。页面操作以 `environment/` 开头。所有窗口共享 `environment.json` 的选择、自动打开选项和单件任务，只有一个宿主进程能写。其他宿主可读安装记录和已写入的分片大小，接管写锁后先重读记录。核心配置通过 `settings/update` 合并局部字段，安装运行中和受管 ComfyUI 启动中不能从页面改写设置。启动日志在 `engines.log`。
 
 - `get` 读记录、安装状态、当前盘的空余字节 `free`、安装峰值需求 `peak` 和预计剩余 `remaining`。`refresh` 探测已配置的目录、本机 ComfyUI 地址和 Tela 安装位置。`use {id,path}` 只接受发现列表中的一项。其他位置由用户在设置中指定。
 - `plan {ids?,directory?,autoStart?}` 保存选择。`start {revision}` 只接受用户刚确认的版本，其他窗口已改变选择或位置时需要重新确认。`pause`、`resume`、`cancel` 控制同一队列。下载中退出后自动续传，手动暂停会保留。磁盘不足时可先改安装目录再继续，已完成的项保留原位。用户版引擎沿用配置的模型目录。
-- `update {id}` 先在新目录验证程序能启动，再切换设置。`remove {id}` 按受管清单移除文件，保留新增文件和用户原有模型。`folder {id?}` 打开组件所在位置。`launch` 只启动受管 ComfyUI，优先用 8188，已占用时另选回环端口。退出时只有自己启动并能确认队列为空的进程才会关闭。
+- `update {id}` 先在新目录验证程序能启动，再切换设置。已启用新版但旧文件被占用时，重试仅清理旧文件和下载分片。`remove {id}` 按受管清单移除文件，保留新增文件和用户原有模型。`folder {id?}` 打开组件所在位置。`launch` 只启动受管 ComfyUI，优先用 8188，已占用时另选回环端口。退出时只有自己启动并能确认队列为空的进程才会关闭。
 
 [清单](catalog.js)固定下载源、版本、字节数、SHA-256 和[许可](THIRD_PARTY_NOTICES.md)。程序大小来自发布包与压缩目录，模型来自固定版本的文件元数据，均为十进制字节。磁盘预算计入暂存包和解压空间，实际占用还取决于文件系统、运行缓存和临时文件。Real-ESRGAN 权重仅支持手动放置。
 

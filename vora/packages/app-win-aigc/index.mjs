@@ -74,7 +74,7 @@ export function createWinAigcApp({ dataHome, capabilities = null, env = process.
   }
 
   const environment = createEnvironment({ dataDir, core, settings, env, platform })
-  const dispatch = createRpcHandler(core, settings, environment)
+  const dispatch = createRpcHandler(core, { get: settings.get, update: environment.updateSettings }, environment)
   // Tools are offered only where the core can run; on macOS every call would fail.
   const tools = core.isSupportedPlatform() ? createAssistantTools(core, platform === 'win32' && process.arch === 'x64' ? environment : null) : []
   const withdrawCapabilities = tools.length && typeof capabilities?.provideCapabilities === 'function'

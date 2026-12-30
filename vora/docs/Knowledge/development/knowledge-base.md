@@ -3886,3 +3886,7 @@ Windows 上的 [ComfyUI 启动回归](../../../packages/app-win-aigc/core/tests/
 ## KB-413：本机 MiniMax-H3 与下载清单同名时可能是不同版本
 
 Windows 上 Tela 0.5.21 能用已有的 `minimax-h3-fl2va-int4.safetensors` 完成图生视频，但该文件比[下载清单](../../../packages/app-win-aigc/catalog.js)中的同名模型大 2,747,338 字节。仅按下载大小判断会出现生成核心可用、环境页却要求补装的矛盾。留空模型目录时还要沿用核心读取的 `TELA_MODELS`。对这个已有版本，[安装服务](../../../packages/app-win-aigc/install-files.js)用长度和整个 safetensors 头部的摘要识别，不在轮询时读取全部权重。回归时分别核对只读发现、显式目录优先、截断文件、同大小错误头部、补装缺项和删除时保留已有文件。
+
+## KB-414：安装记录的写锁与接管时的读取顺序
+
+Windows 上让两个[安装服务](../../../packages/app-win-aigc/environment.js)在首次保存前打开同一目录，先写入的一方改动安装位置后，另一方仍显示默认选择。SQLite 的写锁能排除同时写入，但接管者在获取锁前缓存的记录可能已过期。只读时按需读取记录，获取写锁后再次读取，再应用局部修改。[离线检查](../../../scripts/check-win-aigc-environment.mjs)分别覆盖首份记录写入前后打开的宿主、持锁期间拒绝第二个写入者，以及原宿主退出后仅改自动打开选项时保留原目录和选择。

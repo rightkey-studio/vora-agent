@@ -80,6 +80,7 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
   let failure, approval, opening = false, launchError = '', closed = false, chain = Promise.resolve()
   const supported = platform === 'win32' && arch === 'x64'
   const active = () => ['running', 'paused', 'failed'].includes(state.status)
+  const updatingComfy = () => worker && state.tasks.some(task => task.id === 'comfy' && task.state !== 'done')
   const known = id => typeof id === 'string' && Object.hasOwn(products, id)
   const program = id => known(id) && !!products[id].executable
   const auditFile = item => join(dataDir, 'release-' + item.token + '.json')
@@ -87,21 +88,32 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
   const values = () => settings.get().values
   const save = () => saveJson(record, state)
 
-  function acquire() {
-    if (lock) return
+  function acquire(required = true) {
+    if (lock) return true
     const db = new DatabaseSync(join(directory(dataDir, true), 'environment-lock.sqlite'))
     try {
       db.exec('BEGIN IMMEDIATE')
       lock = db
-    } catch {
+    } catch (error) {
       db.close()
+      if (error.errcode !== 5) throw error // SQLITE_BUSY
+      if (!required) return false
       throw new WinAigcError('busy', '另一个 Vora 窗口正在管理环境，请在那里操作')
     }
+    // Another host may have completed or paused a batch since our last read.
+    try {
+      load()
+    } catch (error) {
+      db.close()
+      lock = null
+      throw error
+    }
+    if (state.status === 'running' && env.WIN_AIGC_ENGINE !== 'mock') resume()
+    return true
   }
 
   function load() {
     if (!supported || empty(record)) return
-    acquire()
     const saved = readJson(record)
     directory(saved.directory)
     if (!saved.ids.every(known) || !['idle', 'running', 'paused', 'failed', 'completed'].includes(saved.status)) throw invalid()
@@ -112,6 +124,11 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
     }
     for (const task of saved.tasks) {
       if (!known(task.id) || products[task.id].manual) throw invalid()
+      if (task.retired) {
+        const current = saved.owned[task.id]
+        if (!current || !program(task.id) || !task.activated || !task.update || !token(task.retired.token) ||
+          samePath(directory(task.retired.root), current.root) || !/^vora-[a-zA-Z0-9]{6}$/u.test(basename(task.retired.root))) throw invalid()
+      }
       if (task.version !== products[task.id].version && task.state !== 'done') {
         saved.status = 'failed'
         saved.error = '安装清单已更新，请取消旧任务并重新确认'
@@ -171,6 +188,7 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
   function estimate(id, task) {
     const item = products[id]
     const root = item.engine ? target(item.engine) : state.directory
+    if (task?.activated) return { root, bytes: 0, peak: 0, installed: 0 }
     let bytes = 0
     item.files.forEach((file, index) => {
       if (file.target && existingModel(join(root, file.target), file)) return
@@ -183,6 +201,7 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
 
   function get() {
     if (failure) throw failure
+    if (!lock) load()
     const config = values()
     const items = Object.fromEntries(ids.map(id => [id, describe(id, config)]))
     const picked = selections(items)
@@ -213,7 +232,14 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
       items, ids: [...picked], directory: state.directory, destination: firstRoot, free, peak, remaining: free - installed, bytes,
       status: state.status, autoStart: state.autoStart, revision, error: state.error || launchError, fixedDestination, needsComfyDir,
       candidates, drives: volumes, comfy, log, runtime: core.runtime, batch: state.batch ?? null, approval: approval?.id ?? null,
-      tasks: state.tasks.map(({ id, state, bytes, done, error }) => ({ id, state, bytes, done, error })),
+      tasks: state.tasks.map(task => {
+        const { id, state: stage, bytes, done, error } = task
+        if (!lock && state.status === 'running' && task === pending[0] && !task.activated) {
+          const transferred = bytes - estimate(id, task).bytes
+          if (transferred > done) return { id, state: 'downloading', bytes, done: transferred, error }
+        }
+        return { id, state: stage, bytes, done, error }
+      }),
     }
   }
 
@@ -315,6 +341,10 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
     const previous = task.update ? state.owned[id] : null
     const previousComfy = id === 'comfy' && current
     if (task.update && !selected(id, values())) throw new WinAigcError('external', '引擎配置已改变，请重新确认更新')
+    if (previous && id === 'comfy' && !previousComfy) {
+      await refresh()
+      if (get().comfy === 'running') throw new WinAigcError('busy', '请先自行关闭已打开的 ComfyUI')
+    }
     if (previousComfy && !await idle(previousComfy.url)) {
       throw new WinAigcError('busy', 'ComfyUI 还有任务，请完成后再继续更新')
     }
@@ -338,25 +368,26 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
       throw error
     }
     state.owned[id] = next
-    save()
     if (previous && !samePath(previous.root, root) && (!previousComfy || previousComfy.child.exitCode !== null || previousComfy.child.signalCode !== null)) {
-      await discard(id, previous)
+      task.retired = previous
     }
   }
 
-  async function installModel(task, root, signal) {
+  async function installModel(task, root, downloads, signal) {
     const { id } = task
     const item = products[id]
     const claimed = task.claimed
-    for (const [index, file] of item.files.entries()) {
+    for (const index of downloads) {
+      const file = item.files[index]
       const part = partName(task.parts[index])
       const dest = join(root, file.target)
-      if (empty(part)) continue
+      signal.throwIfAborted()
       await publish(part, dest)
       claimed.push({ target: file.target, created: regular(dest).birthtimeMs })
       save()
     }
     if (item.engine === 'comfy') {
+      if (startup) await startup
       const comfy = state.owned.comfy
       if (comfy && selected('comfy', values()) && !samePath(comfy.modelRoot, root)) await activate(comfy, root, signal)
     } else if (!values().telaModelsDir || !samePath(values().telaModelsDir, root)) {
@@ -364,10 +395,10 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
       await settings.update({ telaModelsDir: root })
     }
     state.owned[id] = { root, version: task.version, token: randomUUID(), files: [...claimed] }
-    save()
   }
 
   async function install(task, signal) {
+    if (task.activated) return finish(task)
     const item = products[task.id]
     if (item.engine === 'comfy' && !values().comfyuiDir) {
       throw new WinAigcError('missing_directory', '请先在环境中填写现有 ComfyUI 的安装目录，再继续安装模型')
@@ -375,10 +406,19 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
     const { root, peak } = estimate(task.id, task)
     directory(root)
     if (space(root) < peak) throw noSpace()
+    const downloads = []
     let prior = 0
     for (const [index, file] of item.files.entries()) {
       signal.throwIfAborted()
       let part = task.parts[index]
+      const target = file.target && join(root, file.target)
+      if (target && await finishPublish(partName(part), target)) task.claimed.push({ target: file.target, created: regular(target).birthtimeMs })
+      const existing = target && regular(target)
+      if (existing) {
+        if (!existingModel(target, file, existing)) throw new WinAigcError('conflict', '同名模型与清单不符，请检查文件后重试')
+        task.done = prior += file.bytes
+        continue
+      }
       if (!samePath(part.root, root)) {
         const dest = { root, token: randomUUID() }
         await relocate(partName(part), partName(dest), signal, () => {
@@ -386,25 +426,29 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
           save()
         })
       }
-      const path = partName(part)
-      const target = file.target && join(root, file.target)
-      if (target && await finishPublish(path, target)) task.claimed.push({ target: file.target, created: regular(target).birthtimeMs })
-      const existing = target && regular(target)
-      if (existing && !existingModel(target, file, existing)) throw new WinAigcError('conflict', '同名模型与清单不符，请检查文件后重试')
-      if (!existing) {
-        await download(file, path, { env, signal, progress(stage, offset) {
-          task.state = stage
-          task.done = prior + offset
-        } })
-      }
+      await download(file, partName(part), { env, signal, progress(stage, offset) {
+        task.state = stage
+        task.done = prior + offset
+      } })
+      downloads.push(index)
       task.done = prior += file.bytes
     }
     signal.throwIfAborted()
-    if (item.engine) await installModel(task, root, signal)
+    if (item.engine) await installModel(task, root, downloads, signal)
     else await installProgram(task, signal)
+    task.activated = true
+    save()
+    await finish(task)
+  }
+
+  async function finish(task) {
+    if (task.retired) {
+      if (!empty(auditFile(task.retired))) await discard(task.id, task.retired)
+      delete task.retired
+    }
+    await clean(task)
     task.state = 'done'
     save()
-    await clean(task)
   }
 
   async function clean(task) {
@@ -426,7 +470,7 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
           task.state = 'paused'
         } else {
           state.status = 'failed'
-          state.error = task.error = message(error, task.state)
+          state.error = task.error = task.activated ? '已安装，旧文件暂时无法清理，请关闭占用文件的程序后重试' : message(error, task.state)
           task.state = 'failed'
         }
         save()
@@ -488,12 +532,12 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
     call?.signal?.throwIfAborted()
     if (failure || closed || !supported || !call?.approve) throw failure || invalid()
     if (approval) throw new WinAigcError('busy', '请先处理已有的安装确认卡')
+    acquire()
     const card = { id: randomUUID(), action }
     let reason
     if (action === 'install') {
       if (active()) return {}
       if (ids !== undefined) {
-        acquire()
         plan({ ids })
       }
       reason = '安装本地 AI 创作环境'
@@ -517,6 +561,7 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
     await waitForQueue(lifetime.signal)
     if (program(id)) {
       if (id === 'comfy') {
+        if (!current) await refresh()
         if (!current && get().comfy === 'running') throw new WinAigcError('busy', '请先自行关闭已打开的 ComfyUI')
         if (!await stopIdle(current)) throw new WinAigcError('busy', 'ComfyUI 还有任务，请完成后再删除')
         await settings.update({ comfyuiDir: '', comfyuiUrl: '' })
@@ -575,7 +620,7 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
     if (action === 'refresh') {
       await refresh()
       const snapshot = get()
-      if (!closed && snapshot.autoStart && snapshot.items.comfy.owned && snapshot.comfy === 'stopped' && !worker) {
+      if (!closed && snapshot.autoStart && snapshot.items.comfy.owned && snapshot.comfy === 'stopped' && acquire(false) && !updatingComfy()) {
         void ensureComfy().catch(error => { launchError = message(error, 'starting') })
         return get()
       }
@@ -615,6 +660,7 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
         break
       }
       case 'update':
+        if (startup) throw busy()
         if (!program(id) || !get().items[id].owned) throw invalid()
         begin([id], true)
         approval?.cancel()
@@ -640,15 +686,15 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
         save()
         break
       case 'remove':
-        if (active()) throw busy()
+        if (active() || startup) throw busy()
         await remove(id)
         break
       case 'launch':
-        if (opening && !startup) throw busy()
+        if (updatingComfy() || opening && !startup) throw busy()
         void ensureComfy().catch(error => { launchError = message(error, 'starting') })
         break
       case 'use': {
-        if (active()) throw busy()
+        if (active() || startup) throw busy()
         const choice = candidates.find(c => c.id === id && c.path === payload.path)
         if (!choice) throw invalid()
         const path = choice.url === choice.path ? '' : choice.path
@@ -663,11 +709,10 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
   }
 
   try {
-    load()
     if (supported && env.WIN_AIGC_ENGINE !== 'mock') {
-      const check = state.autoStart && state.owned.comfy && get().items.comfy.owned ? ensureComfy() : refresh()
+      const owner = !empty(record) && acquire(false)
+      const check = owner && !updatingComfy() && state.autoStart && state.owned.comfy && get().items.comfy.owned ? ensureComfy() : refresh()
       void check.catch(error => { launchError = message(error, 'starting') })
-      if (state.status === 'running') resume()
     }
   } catch (error) {
     failure = error instanceof WinAigcError ? error : new WinAigcError('install_record', '安装记录损坏，请检查数据目录')
@@ -690,7 +735,14 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
       if (action === 'get') return run()
       return enqueue(run)
     },
-    ensureComfy,
+    updateSettings(patch) {
+      return enqueue(() => {
+        if (closed || failure) throw failure || invalid()
+        if (supported) acquire()
+        if (worker || startup) throw busy()
+        return settings.update(patch)
+      })
+    },
     async close() {
       if (closed) return
       closed = true

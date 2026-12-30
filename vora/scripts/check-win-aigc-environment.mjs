@@ -11,6 +11,7 @@ import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { catalog } from '../packages/app-win-aigc/catalog.js'
 import { createEnvironment } from '../packages/app-win-aigc/environment.js'
+import { createWinAigcApp } from '../packages/app-win-aigc/index.mjs'
 import { directory, download, finishPublish, removeFiles, unpack } from '../packages/app-win-aigc/install-files.js'
 import { stopIdle } from '../packages/app-win-aigc/engine-runtime.js'
 import { createRpcHandler } from '../packages/app-win-aigc/rpc.js'
@@ -111,6 +112,68 @@ test('仅发现 ComfyUI 地址时，安装模型前必须明确目录', async t 
   assert.equal(current.needsComfyDir, false)
   assert.equal(current.fixedDestination, true)
   assert.equal(current.destination, scratch)
+})
+
+test('macOS 启动忽略 Windows 安装记录，不加写锁或登记安装工具', async t => {
+  const dataHome = join(scratch, 'mac')
+  const dir = join(dataHome, 'win-aigc')
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(join(dir, 'environment.json'), 'invalid')
+  const app = createWinAigcApp({ dataHome, platform: 'darwin', env: { WIN_AIGC_ENGINE: 'real' } })
+  t.after(() => app.close())
+  assert.deepEqual(app.capabilities.tools, [])
+  assert.equal((await app.dispatch('environment/get', {})).error.code, 'unsupported_platform')
+  assert.equal(fs.existsSync(join(dir, 'environment-lock.sqlite')), false)
+})
+
+test('多个宿主先后打开时只允许一个写入，接管后保留原有选择和目录', async t => {
+  const { service, open, dataDir } = fixture(t, 'writers')
+  const early = open()
+  const directory = join(dataDir, 'selected')
+  const first = await service.request('plan', { ids: ['tela'], directory })
+  const late = open()
+  for (const reader of [early, late]) {
+    assert.equal((await reader.request('get')).revision, first.revision)
+    await assert.rejects(reader.request('plan', { ids: [] }), { code: 'busy' })
+  }
+  await service.request('plan', { ids: ['comfy'] })
+  await service.close()
+  const next = await early.request('plan', { autoStart: false })
+  assert.deepEqual(next.ids, ['comfy'])
+  assert.equal(next.directory, directory)
+  assert.equal((await late.request('get')).revision, next.revision)
+})
+
+test('暂停时用户补齐的模型优先于残留分片，续传、移除均保留用户文件', async t => {
+  const bytes = Buffer.alloc(1024, 42)
+  let requests = 0
+  const url = await listen(t, (req, res) => {
+    requests++
+    res.write(bytes.subarray(0, 256))
+  })
+  const file = { url, target: 'test.safetensors', bytes: bytes.length, sha256: hash(bytes) }
+  const products = { ...catalog, minimax_h3: { ...catalog.minimax_h3, files: [file] } }
+  const { service, values, dataDir, open } = fixture(t, 'concurrent-file', { products })
+  fs.mkdirSync(dataDir, { recursive: true })
+  values.telaBin = join(dataDir, 'existing.exe')
+  fs.writeFileSync(values.telaBin, 'existing')
+  const { destination } = await start(service)
+  await wait(service, s => s.tasks[0].done === 256)
+  const observer = open()
+  await wait(observer, s => s.tasks[0].done === 256)
+  await assert.rejects(service.updateSettings({ telaModelsDir: scratch }), { code: 'busy' })
+  assert.equal(values.telaModelsDir, '')
+  await service.request('pause')
+  const path = join(destination, file.target)
+  fs.writeFileSync(path, bytes)
+  await service.request('resume')
+  const done = await wait(service, s => s.status !== 'running')
+  assert.equal(done.status, 'completed')
+  assert.equal(done.items.minimax_h3.owned, false)
+  await assert.rejects(service.request('remove', { id: 'minimax_h3' }), /只能删除/u)
+  assert.equal(requests, 1)
+  assert.deepEqual(fs.readdirSync(destination), [file.target])
+  assert.deepEqual(fs.readFileSync(path), bytes)
 })
 
 test('本机兼容权重核对文件大小和头部，只补齐缺少的模型，移除后保留原文件', async t => {
@@ -364,7 +427,7 @@ test('Tela 更新启动失败保留旧版，成功后保留用户新增的文件
   const url = await listen(t, (req, res) => res.end(bytes))
   const products = { ...catalog, tela: { ...catalog.tela, files: [{ url, bytes: bytes.length, sha256: hash(bytes) }] } }
   let broken = false
-  const { service, values } = fixture(t, 'updates', { products, verifyTela: () => { if (broken) throw new Error('bad') } })
+  const { service, values, open } = fixture(t, 'updates', { products, verifyTela: () => { if (broken) throw new Error('bad') } })
   await service.request('plan', { ids: ['tela'] })
   await start(service)
   const first = await wait(service, s => s.status === 'completed')
@@ -378,9 +441,19 @@ test('Tela 更新启动失败保留旧版，成功后保留用户新增的文件
   assert.equal(values.telaBin, original)
   assert.ok(fs.existsSync(original))
   broken = false
+  const shared = join(scratch, 'old-tela-link')
+  fs.linkSync(original, shared)
   await service.request('resume')
-  await wait(service, s => s.status === 'completed')
+  assert.match((await wait(service, s => s.status === 'failed')).error, /清理/u)
   assert.notEqual(values.telaBin, original)
+  const switched = values.telaBin
+  assert.ok(fs.existsSync(original))
+  await service.close()
+  fs.unlinkSync(shared)
+  const next = open()
+  await next.request('resume')
+  await wait(next, s => s.status === 'completed')
+  assert.equal(values.telaBin, switched)
   assert.equal(fs.existsSync(original), false)
   assert.equal(fs.readFileSync(userFile, 'utf8'), 'mine')
 })
