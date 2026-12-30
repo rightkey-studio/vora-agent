@@ -7,14 +7,14 @@ const KEY = 'vora.tour.v1'
 /** @param {{ getItem(key: string): string | null, setItem(key: string, value: string): void }} storage */
 export function createTour(storage) {
   const listeners = new Set()
-  let seen = null, shown = false, asked = 0
+  let seen = null, shown = false
   try { seen = JSON.parse(storage.getItem(KEY))?.seen ?? null } catch { seen = null }
   let view
-  const tell = () => { view = { due: mode => seen !== null && !seen.includes(mode), fresh: seen?.length === 0, shown, asked }; for (const listener of listeners) listener() }
+  const tell = () => { view = { due: mode => seen !== null && !seen.includes(mode), fresh: seen?.length === 0, shown }; for (const listener of listeners) listener() }
   tell()
   return {
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener) } },
-    /** `due(mode)` says that the tour of a mode comes by itself, `fresh` that none was seen yet, `asked` counts how often the user asked for one. */
+    /** `due(mode)` says that the tour of a mode comes by itself and `fresh` that none was seen yet. */
     getSnapshot: () => view,
     /** Whether a new installation is in its first tour, or right before it: what the user comes to only after it waits. */
     isAhead: () => view.shown || view.fresh,
@@ -26,7 +26,6 @@ export function createTour(storage) {
       if (seen && !seen.includes(mode)) { seen = [...seen, mode]; storage.setItem(KEY, JSON.stringify({ seen })) }
       tell()
     },
-    replay() { asked++; tell() },
   }
 }
 

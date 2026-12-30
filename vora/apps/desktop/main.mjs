@@ -31,6 +31,7 @@ import { installMenu, messages } from './menu.mjs'
 import { createRemote } from './remote/index.mjs'
 import { SURVEY_OPEN, createSurvey } from './first-run.mjs'
 import { createRegion } from './region.mjs'
+import { createContacts } from './contacts.mjs'
 import { createLoginItem, findBattery } from './remote/power.mjs'
 import { bounds, entry, failure, isOpenLink, resource, updateMedia } from './security.mjs'
 import { installPermissions } from './permissions.mjs'
@@ -521,6 +522,7 @@ async function start() {
   const test = testMode ? await import('./self-test.mjs') : undefined
   bridge = createBridge({ window, workspace, supervisor, canvas, sites, runtime, show, updates, relaunch, remote, companion, keychain, survey,
     region: testMode ? async () => null : createRegion({ origin: voraOrigin(), fetch: (url, init) => net.fetch(url, init) }),
+    contacts: testMode ? async () => [] : createContacts({ origin: voraOrigin(), fetch: (url, init) => net.fetch(url, init) }),
     openSettings: signal => openSettingsDocument(home, signal),
     choose: test ? test.picker(root) : dialog.showOpenDialog,
     saveAs: test ? async (_window, { defaultPath }) => ({ canceled: false, filePath: join(root, 'saved-' + defaultPath) }) : dialog.showSaveDialog })

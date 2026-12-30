@@ -289,11 +289,11 @@ const page = () => build({
     import { Login, session } from '../account/index.jsx'
     import { Setup, beginSetup } from './index.jsx'
     // Which release sends everybody through again is for a test to say, not for release.json.
-    window.show = ({ first, round = '0.1.0', lang: began = 'zh' }) => {
-      const root = createRoot(document.querySelector('.app-shell'), { onUncaughtError: error => window.failures.push(error.message) }), start = beginSetup(first, session, round)
+    window.show = ({ first, again = false, round = '0.1.0', lang: began = 'zh' }) => {
+      const root = createRoot(document.querySelector('.app-shell'), { onUncaughtError: error => window.failures.push(error.message) }), start = again ? 'open' : beginSetup(first, session, round)
       function App() {
         const [lang, onLang] = React.useState(began), [mode, setMode] = React.useState(localStorage.mode ?? 'work'), enter = next => { localStorage.mode = next; setMode(next) }
-        return <><Login lang={lang} /><Setup start={start} lang={lang} onLang={onLang} desk={{ mode, enter, change: next => { enter(next); window.opened.push(next) } }} preferences={{ seasonal: true, reduced: true }} /></>
+        return <><Login lang={lang} /><Setup start={start} again={again} lang={lang} onLang={onLang} desk={{ mode, enter, change: next => { enter(next); window.opened.push(next) } }} preferences={{ seasonal: true, reduced: true }} /></>
       }
       root.render(<UIProvider><App /></UIProvider>)
       window.leave = () => root.unmount()
@@ -449,6 +449,49 @@ test('A release sends everybody through once more, whoever is signed in too, and
   assert.equal(window.localStorage.getItem('vora.tour.v1'), '{"seen":[]}')
   assert.equal(state.calls.filter(call => call === 'desktop/survey/submit').length, 1)
   assert.deepEqual(window.failures, [])
+})
+
+test('Asked for once more, all of it is shown, nothing is sent, and the next start is as before', async t => {
+  const kept = { 'vora.setup.v1': 'done', 'vora.tour.v1': '{"seen":["work","canvas"]}', mode: 'canvas' }
+  const shown = await open(t, { storage: kept }), { window, document, sent, account, text, press, stage } = shown
+  Object.assign(account, { status: 'signed-in', account: { email: 'a@b.c' } })
+  window.show({ first: false, again: true })
+  await answer(shown, '技术开发', ['编程与软件'], '熟悉编程工具', '朋友推荐')
+  assert.equal(window.localStorage.getItem('vora.setup.v1'), 'done', 'left half-way it does not come back')
+  await press('进入全能模式')
+  await until(() => text().includes('推荐先装'))
+  assert.equal(stage(), null)
+  await press('稍后设置')
+  await until(() => !document.querySelector('.setup'))
+  assert.deepEqual(sent, [], 'the answers are not counted twice')
+  assert.equal(window.localStorage.getItem('vora.tour.v1'), '{"seen":[]}', 'the tour of the window follows')
+  assert.deepEqual(window.opened, ['work'])
+  assert.deepEqual(window.failures, [])
+})
+
+test('A repeat is left with Escape or its cross, and the app is as it was', async t => {
+  const kept = { 'vora.setup.v1': 'done', 'vora.tour.v1': '{"seen":["work","canvas"]}', mode: 'canvas' }
+  for (const leave of [
+    ({ window }) => window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+    ({ document }) => document.querySelector('#setup-quit').click(),
+  ]) {
+    const shown = await open(t, { storage: kept }), { window, document } = shown
+    shown.account.guest = true
+    window.show({ first: false, again: true })
+    await answer(shown, '技术开发')
+    leave(shown)
+    await until(() => !document.querySelector('.setup'))
+    assert.notEqual(document.querySelector('.app-shell').inert, true)
+    assert.deepEqual([window.opened, window.localStorage.mode, window.localStorage.getItem('vora.tour.v1')], [[], 'canvas', kept['vora.tour.v1']])
+    assert.deepEqual(window.failures, [])
+  }
+  const first = await open(t)
+  first.window.show({ first: true })
+  await until(() => first.button('开始'))
+  assert.equal(first.document.querySelector('#setup-quit'), null, 'a new installation goes through')
+  first.window.dispatchEvent(new first.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  await new Promise(resolve => setTimeout(resolve, 400))
+  assert.ok(first.document.querySelector('.setup'))
 })
 
 test('Which installations a release sends through again', () => {

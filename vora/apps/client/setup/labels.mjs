@@ -3,7 +3,7 @@ const englishSteps = new Map([['检查版本', 'Checking version'], ['下载中'
 
 export const labels = {
   zh: {
-    title: '开始使用 Vora Agent', language: name => '语言：' + name, back: '返回', next: '继续', pickOne: '选一项才能继续', pickMode: '选一个模式才能进入', place: (at, all) => `第 ${at} 题，共 ${all} 题`,
+    title: '开始使用 Vora Agent', language: name => '语言：' + name, back: '返回', next: '继续', quit: '退出引导', pickOne: '选一项才能继续', pickMode: '选一个模式才能进入', place: (at, all) => `第 ${at} 题，共 ${all} 题`,
     modes: '从哪个模式开始', enterMode: name => '进入' + name, enterAny: '进入', sketch: { task: '把这些照片做成相册', file: '相册.html' },
     vora: 'Vora', builtin: '内置', best: '推荐', later: '稍后设置', enter: '开始使用', enterEarly: '先进入', join: '，',
     looking: '正在查找…', key: 'API 密钥', keyHint: '也可以填写 DeepSeek 的 API 密钥', save: '保存', keyFailed: '密钥没有保存，请重试', copied: '已复制', failed: '操作失败，请重试',
@@ -53,7 +53,7 @@ export const labels = {
     chat: { none: '先接一个模型，我们就能开始了。', installing: 'OpenCode 正在装，装好我们就能开始。', reading: '马上就好，读到模型我们就能开始。', signingIn: '登录好，我们就能开始了。' },
   },
   en: {
-    title: 'Get started with Vora Agent', language: name => 'Language: ' + name, back: 'Back', next: 'Next', pickOne: 'Choose an answer to go on', pickMode: 'Choose a mode to go on', place: (at, all) => `Question ${at} of ${all}`,
+    title: 'Get started with Vora Agent', language: name => 'Language: ' + name, back: 'Back', quit: 'Leave the tour', next: 'Next', pickOne: 'Choose an answer to go on', pickMode: 'Choose a mode to go on', place: (at, all) => `Question ${at} of ${all}`,
     modes: 'Mode to start in', enterMode: () => 'Go on', enterAny: 'Go on', sketch: { task: 'Make these photos an album', file: 'Album.html' },
     vora: 'Vora', builtin: 'Built in', best: 'Recommended', later: 'Set up later', enter: 'Get started', enterEarly: 'Continue now', join: ', ',
     looking: 'Looking…', key: 'API key', keyHint: 'A DeepSeek API key works too', save: 'Save', keyFailed: 'The key was not saved. Try again', copied: 'Copied', failed: 'Something went wrong. Try again',

@@ -134,9 +134,12 @@
 .setup-vora > * { position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
 .setup-vora[data-ready] { opacity:1 }
 /* In the window's top band, across from the system's own buttons, which Windows has on the right; it stays while a low window is scrolled. */
-.vora-button.setup-language { position:fixed; z-index:2; top:calc((var(--vora-band) - 28px) / 2); right:16px; height:28px; min-height:28px; padding:0 10px; gap:6px }
+.setup-corner { position:fixed; z-index:2; top:0; right:16px; display:flex; align-items:center; gap:4px; height:var(--vora-band) }
+.setup-corner > .vora-button { height:28px; min-height:28px }
+#setup-quit { width:28px; padding:0 }
+.setup-language { height:28px; min-height:28px; padding:0 10px; gap:6px }
 .setup-language[aria-expanded=true] .vora-chevron { transform:rotate(180deg) }
-:root[data-windows-titlebar] .setup-language { right:auto; left:38px }
+:root[data-windows-titlebar] .setup-corner { right:auto; left:38px }
 
 @keyframes setup-drift { from { transform:translate(.2px,.2px) } to { transform:translate(.9px,.7px) } }
 @keyframes setup-appear { from { opacity:0 } }

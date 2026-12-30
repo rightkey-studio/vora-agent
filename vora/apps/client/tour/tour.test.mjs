@@ -10,10 +10,8 @@ function storage() {
 }
 
 test('An installation that was there before is shown none; a new one is shown each mode once', () => {
-  const kept = storage(), old = createTour(kept)
-  assert.equal(old.getSnapshot().due('work'), false)
-  old.begin(); old.end('work')
-  assert.equal(createTour(kept).getSnapshot().due('canvas'), false, 'asking for one in an older installation arms nothing')
+  const kept = storage(), old = createTour(kept).getSnapshot()
+  assert.deepEqual([old.due('work'), old.due('canvas')], [false, false])
 
   const fresh = createTour(kept)
   fresh.arm()

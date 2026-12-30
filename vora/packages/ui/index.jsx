@@ -88,7 +88,7 @@ export function HelpTip({ label, children }) {
 }
 
 // The rows of `Menu` and `ContextMenu`: an action, one of several choices (`checked`), a menu of its own (`items`), a
-// group's title (`heading`) or a line (`separator`). `badge` is a small mark after the label, `note` a quiet remark, `keys` its shortcut's keycaps; `stay` leaves the menu open after it.
+// group's title (`heading`) or a line (`separator`). `badge` is a small mark after the label, `note` a quiet remark, `keys` its shortcut's keycaps, `outside` marks what opens in the browser; `stay` leaves the menu open after it.
 // `on` makes it a switch; `control` puts a slider or the like at its end, moved by `onStep(-1 | 1)` with the left and right keys. Both leave the menu open.
 function MenuItems({ kit: Kit, items }) {
   const mark = icon => typeof icon === 'string' ? <Icon name={icon} size={16} /> : icon
@@ -113,7 +113,7 @@ function MenuItems({ kit: Kit, items }) {
     </Kit.Item>
     : <Kit.Item key={item.id ?? index} id={item.id} className="vora-item" data-menu-row="" aria-current={item.checked || undefined}
       disabled={item.disabled} onSelect={item.stay ? event => { event.preventDefault(); item.onSelect() } : item.onSelect} data-danger={item.danger || undefined}>
-      {mark(item.icon)}<span>{item.label}</span>{item.badge}{item.note && <small>{item.note}</small>}{item.keys && <span className="vora-item-end"><Keys keys={item.keys} /></span>}{item.checked && <Icon name="check" size={14} className="vora-item-end" />}
+      {mark(item.icon)}<span>{item.label}</span>{item.badge}{item.note && <small>{item.note}</small>}{item.keys && <span className="vora-item-end"><Keys keys={item.keys} /></span>}{item.outside && <Icon name="openOutside" size={14} className="vora-item-end" />}{item.checked && <Icon name="check" size={14} className="vora-item-end" />}
     </Kit.Item>)
 }
 

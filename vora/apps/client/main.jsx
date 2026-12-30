@@ -161,7 +161,7 @@ function PartnerLabel({ item, t }) {
 
 // `openProject` is the project of the open chat, which `rows` does not know while that chat is still an empty draft; `renew` puts a new
 // chat in its place.
-function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, errandOf, hidden, visit, target, groupId, openGroup, openProject, renew, manage, showSettings, showVoice, update, setPortal, edit, setEdit, desk }) {
+function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, errandOf, hidden, visit, target, groupId, openGroup, openProject, renew, manage, showSettings, showVoice, showLog, restart, update, setPortal, edit, setEdit, desk }) {
   const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   const [rows, setRows] = useState({ partners: [], hidden: [], projects: [], dialogues: [] })
   const [failed, setFailed] = useState(false)
@@ -407,7 +407,7 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, erran
     <div className="rail-bottom">
       <UpdateRow lang={lang} />
       <Fetching lang={lang} open={showVoice} />
-      <AccountButton {...{ showSettings, update }} vora={rows.partners.find(row => row.kind === 'default')} />
+      <AccountButton {...{ showSettings, showLog, restart, update }} vora={rows.partners.find(row => row.kind === 'default')} />
     </div>
   </aside></CrewProvider>
 }
@@ -428,6 +428,8 @@ function Shell() {
   const [navError, setNavError] = useState(false)
   const [edit, setEdit] = useState(false)
   const [settings, setSettings] = useState(false)
+  // How often the user asked for the first-run pages again.
+  const [setupRound, setSetupRound] = useState(0)
   const [settingsTab, setSettingsTab] = useState('general')
   const [active, setActive] = useState(canvas.starts() ? 'canvas' : 'partners')
   const [target, setTarget] = useState(null)
@@ -701,7 +703,7 @@ function Shell() {
     setPointing(null)
     if (was.mode === 'canvas') { if (desk.mode !== 'canvas') desk.change('canvas') }
     else if (was.active !== active) was.active === 'partners' ? openTask() : visit(was.active)
-    if (how === 'log') { setSettingsTab('changes'); showSettings() }
+    if (how === 'log') showLog()
     else if (was.mode === 'work' && was.active === 'partners') focus(composer)
   }
   /** Leaves the user at the end of these words in the composer of a conversation; without one, of Vora's. */
@@ -830,6 +832,10 @@ function Shell() {
     document.getElementById('settings')?.focus({ preventScroll: true })
     setSettings(true)
   }
+  function showLog() {
+    setSettingsTab('changes')
+    showSettings()
+  }
   function showVoice() {
     setSettingsTab('voice')
     showSettings()
@@ -919,7 +925,7 @@ function Shell() {
     <div className={'app-shell' + (collapsed ? ' is-collapsed' : '')}>
     <Login lang={preferences.lang} />
     <div className="rail-top"><Tool id="collapse" icon="panelLeft" label={collapsed ? t.expand : t.collapse} action={() => update({ collapsed: !collapsed })} /></div>
-    <Sidebar {...{ t, search, setSearch, pages, prefs, save, visit, manage, showSettings, showVoice, update, setPortal, edit, setEdit, groupId, openGroup }} active={active !== 'partners' && !(workspaceOpen && split) ? active : groupId ? 'group' : 'partners'}
+    <Sidebar {...{ t, search, setSearch, pages, prefs, save, visit, manage, showSettings, showVoice, showLog, restart: () => setSetupRound(round => round + 1), update, setPortal, edit, setEdit, groupId, openGroup }} active={active !== 'partners' && !(workspaceOpen && split) ? active : groupId ? 'group' : 'partners'}
       desk={{ ...desk, place: active === 'canvas' ? desk.place : null }}
       lang={preferences.lang} target={targetChat} openProject={context.projectId} errandOf={context.chatId === localStorage.activeChat ? context.errandOf : null} renew={renew} hidden={collapsed} />
     {!collapsed && <RailDivider lang={preferences.lang} />}
@@ -975,7 +981,7 @@ function Shell() {
     <Tours mode={desk.mode} lang={preferences.lang} preferences={preferences} covered={settings || guiding} prepare={prepareTour} done={mode => { if (mode === 'work') focus('draft') }} />
     <UpdateGuide mode={desk.mode} lang={preferences.lang} preferences={preferences} covered={settings} tools={toolsAt} prepare={prepareGuide} done={leaveGuide} />
     {pointing === 'tools' && toolsAt === 'more' && <MoreShown look={developer.id} items={pages.filter(page => page.placement === 'more').map(page => ({ id: page.id, icon: page.icon, label: t[page.id], badge: pageBadge(page) }))} />}
-    <Setup start={setupStart} lang={preferences.lang} desk={desk} preferences={preferences} onLang={lang => update({ lang })} />
+    <Setup key={setupRound} start={setupRound ? 'open' : setupStart} again={setupRound > 0} lang={preferences.lang} desk={desk} preferences={preferences} onLang={lang => update({ lang })} />
     <Settings {...{ t, preferences, update, notify, refreshPlugins }} open={settings} setOpen={setSettings}
       tab={settingsTab} setTab={setSettingsTab} />
     <RequiredPage lang={preferences.lang} notify={notify} />

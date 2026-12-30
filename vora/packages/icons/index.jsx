@@ -11,7 +11,7 @@ import {
   Copy01Icon, DragDropVerticalIcon, FavouriteIcon, StarIcon, MusicNote01Icon, TextAlignLeftIcon,
   Analytics01Icon, BookOpen01Icon, Briefcase01Icon, Bug01Icon, Idea01Icon, Megaphone01Icon, PinIcon, Rocket01Icon, Shield01Icon, ShoppingBag01Icon, SmileIcon, TShirtIcon, ViewIcon, SourceCodeIcon, TestTube01Icon, Video01Icon,
   Key01Icon, SquareLock02Icon, SquareUnlock02Icon, Share03Icon, FoldersIcon, FrameIcon, GridViewIcon, LaptopIcon, Layers01Icon, LinkSquare02Icon, PictureInPictureOnIcon, SmartPhone01Icon, StackStarIcon,
-  Target02Icon, AiContentGenerator02Icon, AiHdResolutionIcon, AiImage01Icon, AiImageIcon, AiVideo01Icon, ArrowDataTransferHorizontalIcon, ArrowShrink02Icon, ArrowTurnForwardIcon, BendToolIcon, Cursor01Icon, DashboardSquare01Icon,
+  CustomerService01Icon, CommandIcon, LegalDocument01Icon, Mail01Icon, Target02Icon, AiContentGenerator02Icon, AiHdResolutionIcon, AiImage01Icon, AiImageIcon, AiVideo01Icon, ArrowDataTransferHorizontalIcon, ArrowShrink02Icon, ArrowTurnForwardIcon, BendToolIcon, Cursor01Icon, DashboardSquare01Icon,
   DashedLine02Icon, Delete02Icon, Heading01Icon, Heading02Icon, Heading03Icon, HierarchySquare02Icon, Hold03Icon, Image01Icon, ImageUpload01Icon, LeftToRightListBulletIcon, LeftToRightListNumberIcon, MagnetIcon,
   CropIcon, Grid3x3Icon, SquareSplitHorizontalIcon, VolumeHighIcon, VolumeMute02Icon, MinusSignIcon, Note01Icon, ParagraphIcon, ScissorIcon, SolidLine01Icon, TextBoldIcon, TextIcon, TextItalicIcon,
 } from '@hugeicons/core-free-icons'
@@ -46,6 +46,7 @@ const glyphs = {
   minus: MinusSignIcon, fit: ArrowShrink02Icon, scissors: ScissorIcon, trash: Delete02Icon, h1: Heading01Icon, h2: Heading02Icon, h3: Heading03Icon, paragraph: ParagraphIcon, bold: TextBoldIcon, italic: TextItalicIcon,
   bullets: LeftToRightListBulletIcon, numbers: LeftToRightListNumberIcon, rule: SolidLine01Icon,
   crop: CropIcon, split: Grid3x3Icon, compare: SquareSplitHorizontalIcon,
+  support: CustomerService01Icon, command: CommandIcon, legal: LegalDocument01Icon, mail: Mail01Icon,
   sound: VolumeHighIcon, soundOff: VolumeMute02Icon,
 }
 

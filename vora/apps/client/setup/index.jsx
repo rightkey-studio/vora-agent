@@ -77,16 +77,18 @@ function LanguageMenu({ lang, onLang }) {
 }
 
 /**
+ * Mounted anew each time the user asks for it: they may leave when they like, nothing is kept or sent, and the next start is as before.
  * @param {object} props
  * @param {ReturnType<typeof beginSetup>} props.start How far this installation has come.
+ * @param {boolean} [props.again] Whether the user asked to see it once more.
  * @param {{ mode: 'work' | 'canvas', enter: (mode: string) => void, change: (mode: string) => void }} props.desk The shell's modes.
  * @param {object} props.preferences The shell's own.
  * @param {(lang: 'zh' | 'en') => void} props.onLang Changes the language of the whole app.
  */
-export function Setup({ start, lang, desk, preferences, onLang }) {
+export function Setup({ start, again = false, lang, desk, preferences, onLang }) {
   const [step, setStep] = useState(start), [closing, setClosing] = useState(false), [behind, setBehind] = useState(false), left = useRef(false)
   const admitted = useAdmitted(), season = useSeason(preferences)?.id, open = step !== 'done'
-  const go = next => { keepStep(next); setStep(next) }
+  const go = next => { if (!again) keepStep(next); setStep(next) }
   // The pages stay under the login stage while it comes up; what follows it begins only once it has gone.
   const [shown, setShown] = useState(false)
   useEffect(() => { setShown(old => admitted || old && step === 'login') }, [admitted, step])
@@ -121,9 +123,26 @@ export function Setup({ start, lang, desk, preferences, onLang }) {
     settle()
     return session.subscribe(settle)
   }, [step])
+  /** Out of a repeat before its end; the mode chosen in it stands. */
+  function quit() {
+    if (left.current) return
+    left.current = true
+    if (step !== 'open') change(desk.mode)
+    setClosing(true)
+    go('done')
+  }
+  const escape = useRef(null)
+  escape.current = event => { if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) quit() }
+  const leaves = again && open && shown && step !== 'login'
+  useEffect(() => {
+    if (!leaves) return
+    const key = event => escape.current(event)
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [leaves])
   if (!open && !closing) return null
   function begin(mode, answers) {
-    window.vora.request('desktop/survey/submit', { version: VERSION, answers, lang }).catch(error => console.error('[setup] answers:', error))
+    if (!again) window.vora.request('desktop/survey/submit', { version: VERSION, answers, lang }).catch(error => console.error('[setup] answers:', error))
     const want = QUESTIONS.find(({ id }) => id === 'want')
     const wanted = want.options.filter(({ id }) => answers.want?.includes(id))
     keepWant({ zh: wanted.map(({ label }) => label.zh).join('，'), en: wanted.map(({ label }) => label.en).join(', ') })
@@ -146,7 +165,10 @@ export function Setup({ start, lang, desk, preferences, onLang }) {
   }
   return createPortal(<div className="setup" lang={lang} data-closing={closing || undefined} data-behind={behind || undefined} {...closing ? { inert: '' } : { role: 'dialog', 'aria-modal': 'true', 'aria-label': labels[lang].title }}>
     {shown && <Pages {...{ lang, season, begin, leave }} mode={desk.mode} engines={step === 'engines' || step === 'done'} />}
-    <LanguageMenu {...{ lang, onLang }} />
+    <div className="setup-corner">
+      <LanguageMenu {...{ lang, onLang }} />
+      {again && <Tooltip label={labels[lang].quit} side="bottom" keys={['Esc']}><Button id="setup-quit" size="icon" variant="ghost" aria-label={labels[lang].quit} onClick={quit}><Icon name="close" /></Button></Tooltip>}
+    </div>
   </div>, document.body)
 }
 
