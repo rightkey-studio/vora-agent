@@ -1,7 +1,7 @@
 /** One local installation queue shared by page windows and the partner confirmation flow. */
 import { spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, lstatSync, statfsSync } from 'node:fs'
+import { existsSync, lstatSync, statfsSync, statSync } from 'node:fs'
 import { rm, unlink } from 'node:fs/promises'
 import { basename, dirname, join, parse } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -22,6 +22,7 @@ const token = value => typeof value === 'string' && /^[a-f0-9-]{36}$/u.test(valu
 const partName = part => join(part.root, '.vora-' + part.token + '.part')
 const empty = path => !existsSync(path)
 const sizeOf = path => lstatSync(path, { throwIfNoEntry: false })?.size || 0
+const sharedFile = file => file.target.slice('models/'.length)
 
 function freeBytes(path) {
   while (empty(path)) {
@@ -154,33 +155,43 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
     return join(state.directory, engine === 'comfy' ? 'ComfyUI' : 'H3')
   }
 
-  function describe(id, config) {
+  function describe(id, config, connected) {
     const item = products[id]
     const { files, executable: entry, ...meta } = item
     const ref = state.owned[id]
     const managed = ref && (entry ? executable(id, ref) : ref.root)
-    let path, installed, owned
+    let path, installed, owned, shared = false
     if (entry) {
-      const configured = id === 'comfy' ? config.comfyuiDir : config.telaBin
-      const running = id === 'comfy' && candidates.some(c => c.url === config.comfyuiUrl)
       owned = !!managed && existsSync(managed) && selected(id, config)
-      installed = owned || !!configured && existsSync(configured) || running
-      path = owned ? ref.root : configured || state.directory
+      if (owned) {
+        path = ref.root
+        installed = true
+      } else if (id === 'comfy') {
+        path = config.comfyuiDir
+        installed = !!connected || !!path && existsSync(path)
+      } else {
+        path = config.telaBin || candidates.find(c => c.id === 'tela')?.path || ''
+        installed = !!path && statSync(path, { throwIfNoEntry: false })?.isFile()
+      }
     } else {
       const configured = item.engine === 'comfy' ? config.comfyuiDir : config.telaModelsDir || telaModelDirectory(env)
       const roots = [selected(item.engine, config) && managed, configured, target(item.engine, config)].filter(Boolean)
       path = [...new Set(roots)].find(root => files.every(file => existingModel(join(root, file.target), file)))
-      installed = !!path
-      owned = !!ref && !!ref.files?.length && managed === path
-      path ||= target(item.engine, config)
+      if (!path && item.engine === 'comfy' && configured && !existsSync(join(configured, 'models'))) {
+        shared = files.every(file => existingModel(join(configured, sharedFile(file)), file))
+        if (shared) path = configured
+      }
+      installed = !!path || item.engine === 'comfy' && connected?.models?.includes(id)
+      owned = !shared && !!ref?.files?.length && managed === path
+      path ||= installed ? '' : target(item.engine, config)
     }
     const bytes = sum(files, 'bytes')
     const expanded = sum(files, 'expanded') || bytes
-    return { ...meta, path, installed: !!installed, owned: !!owned, installedVersion: owned ? ref.version : '', bytes, expanded }
+    return { ...meta, path, shared, installed: !!installed, owned: !!owned, installedVersion: owned ? ref.version : '', bytes, expanded }
   }
 
   function selections(items) {
-    if (state.configured) return state.ids
+    if (state.configured) return state.ids.filter(id => !items[id].installed)
     if (items.tela.installed && !items.minimax_h3.installed && !items.comfy.installed) return ['minimax_h3']
     return ['comfy', 'krea2_turbo'].filter(id => !items[id].installed)
   }
@@ -203,10 +214,11 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
     if (failure) throw failure
     if (!lock) load()
     const config = values()
-    const items = Object.fromEntries(ids.map(id => [id, describe(id, config)]))
+    const connected = candidates.find(c => c.id === 'comfy' && c.url && c.url === config.comfyuiUrl)
+    const items = Object.fromEntries(ids.map(id => [id, describe(id, config, connected)]))
     const picked = selections(items)
     const pending = active() ? state.tasks.filter(t => t.state !== 'done')
-      : picked.filter(id => !items[id].installed && !items[id].manual).map(id => ({ id }))
+      : picked.filter(id => !items[id].manual).map(id => ({ id }))
     const engine = pending.length && products[pending[0].id].engine
     const firstRoot = engine ? target(engine, config) : state.directory
     const fixedDestination = !!engine && !selected(engine, config) &&
@@ -225,7 +237,6 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
       }
       bytes += cost.bytes
     }
-    const connected = candidates.some(c => c.url && c.url === config.comfyuiUrl)
     const comfy = opening ? 'starting' : connected || current?.url === config.comfyuiUrl ? 'running' : launchError ? 'failed'
       : items.comfy.installed ? 'stopped' : 'missing'
     return {
@@ -244,7 +255,7 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
   }
 
   function refresh() {
-    scanWork ??= scan(values(), env, lifetime.signal).then(found => {
+    scanWork ??= scan(values(), env, lifetime.signal, products).then(found => {
       candidates = found
       volumes = listDrives()
     }).finally(() => { scanWork = null })
@@ -604,8 +615,12 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
   function folder(id) {
     if (id !== undefined && !known(id)) throw invalid()
     const item = id && get().items[id]
+    if (item && !item.path) throw new WinAigcError('missing_directory', '请先在环境中填写本机安装目录')
     let path = item?.path || state.directory
-    if (item?.engine) path = dirname(join(path, products[id].files[0].target))
+    if (item?.engine) {
+      const file = products[id].files[0]
+      path = dirname(join(path, item.shared ? sharedFile(file) : file.target))
+    }
     if (id === 'tela' && !item.owned && item.installed) path = dirname(path)
     directory(path, true)
     const child = spawn(join(env.SystemRoot || 'C:\\Windows', 'explorer.exe'), [path], { windowsHide: true, stdio: 'ignore' })
@@ -615,6 +630,7 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
 
   async function dispatch(action, payload) {
     if (!supported) throw new WinAigcError('unsupported_platform', '本地安装需要 Windows x64 系统')
+    if (scanWork && (action === 'get' || action === 'plan')) await scanWork
     if (closed || failure) throw failure || invalid()
     if (action === 'get') return get()
     if (action === 'refresh') {
@@ -651,6 +667,8 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
         plan(payload)
         break
       case 'start': {
+        await refresh()
+        if (closed) throw invalid()
         const { items, ids, revision, needsComfyDir } = get()
         if (revision !== payload.revision) throw new WinAigcError('stale_plan', '安装内容或位置已改变，请重新确认')
         if (needsComfyDir) throw new WinAigcError('missing_directory', '请先在环境中填写现有 ComfyUI 的安装目录')
@@ -726,7 +744,10 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
 
   return {
     async guide(request, call) {
-      const { waiting } = await enqueue(() => ask(request, call))
+      const { waiting } = await enqueue(async () => {
+        if (scanWork) await scanWork
+        return ask(request, call)
+      })
       await waiting
       return get()
     },

@@ -10,13 +10,13 @@ export function Bar({ part }) {
   return <i className="we-bar" data-wait={part == null || undefined}><b style={part == null ? undefined : { width: part * 100 + '%' }} /></i>
 }
 
-export function Box({ setup, ids, name }) {
+export function Box({ setup, ids, name, scope }) {
   const { env, busy, change } = setup
   const available = ids.filter(id => !env.items[id].manual && !env.items[id].installed)
   if (!available.length) return null
   const count = available.filter(id => env.ids.includes(id)).length, all = count === available.length
   return <button type="button" role="checkbox" className="we-box" aria-checked={all ? true : count ? 'mixed' : false} aria-label={name}
-    disabled={busy} onClick={() => change('plan', { ids: pick(env, available, !all) })}>
+    disabled={busy} onClick={() => change('plan', { ids: pick(env, available, !all, scope) })}>
     <i>{all ? <Icon name="check" size={12} /> : count > 0 && <Icon name="minus" size={12} />}</i></button>
 }
 
@@ -80,11 +80,13 @@ export function Terms({ item }) {
     <Button size="sm" variant="ghost" onClick={() => openLicense(item.terms, notify)}>查看许可</Button></p>
 }
 
-/** @param {object} props The enclosing consent action must pass the revision displayed here. */
-export function InstallChoices({ setup, drivesOnly }) {
+/** @param {object} props A row action fixes the available ids. The setup page and partner card offer the full catalog. */
+export function InstallChoices({ setup, drivesOnly, ids }) {
   const { env } = setup
-  return <><ul className="we-choices">{Object.entries(env.items).map(([id, item]) => !item.installed && !item.manual &&
-    <li key={id} data-model={item.engine}><Box setup={setup} ids={[id]} name={item.name} /><b>{item.name}</b>
+  const choices = Object.entries(env.items).filter(([id, item]) => (!ids || ids.includes(id)) && !item.installed && !item.manual)
+  return <><ul className="we-choices">{choices.map(([id, item]) =>
+    <li key={id} data-model={item.engine && !env.items[item.engine].installed ? item.engine : undefined}>
+      <Box setup={setup} ids={[id]} name={item.name} scope={ids} /><b>{item.name}</b>
       <small>{notes[id]}</small><small>{gb(item.bytes)}</small></li>)}</ul>
     <Space setup={setup} drivesOnly={drivesOnly} />
     {env.needsComfyDir && <p role="alert">请先在环境页填写已有 ComfyUI 的安装目录。</p>}
@@ -92,17 +94,20 @@ export function InstallChoices({ setup, drivesOnly }) {
   </>
 }
 
-export function ConfirmInstall({ setup, update, close }) {
+export function ConfirmInstall({ setup, update, ids, close }) {
   const { env, change, busy } = setup
   const item = env.items[update]
+  const wanted = selected(env)
+  const changed = ids && (wanted.some(id => !ids.includes(id)) || ids.every(id => env.items[id].installed))
   const start = async () => {
     if (await change(update ? 'update' : 'start', update ? { id: update } : { revision: env.revision })) close()
   }
   return <Dialog open title={update ? '更新 ' + item.name : '确认安装'} className="we-card" onOpenChange={open => { if (!open && !busy) close() }}
     footer={<><Button disabled={busy} onClick={close}>取消</Button>
-      <Button variant="primary" busy={busy} disabled={!update && (!selected(env).length || env.needsComfyDir)} onClick={start}>
-        {update ? '同意并更新，' + gb(item.bytes) : '同意并安装，' + gb(env.bytes)}</Button></>}>
-    {update ? <><p>装到 {env.directory}</p><Terms item={item} /></> : <InstallChoices setup={setup} />}
+      {!changed && <Button variant="primary" busy={busy} disabled={!update && (!wanted.length || env.needsComfyDir)} onClick={start}>
+        {update ? '同意并更新，' + gb(item.bytes) : '同意并安装，' + gb(env.bytes)}</Button>}</>}>
+    {update ? <><p>装到 {env.directory}</p><Terms item={item} /></> : changed
+      ? <p role="alert">安装内容已改变，请关闭后重新选择。</p> : <InstallChoices setup={setup} ids={ids} />}
     {setup.error && <p role="alert">{setup.error}</p>}
   </Dialog>
 }

@@ -13,8 +13,8 @@ export const notes = {
   upscale: '图片放大', minimax_h3: '图生视频，带声音',
 }
 
-/** An engine suggests its default model. Unchecking the model keeps the engine selected. */
-export function pick(env, ids, on) {
+/** An engine suggests the first model in the dialog's scope. Unchecking the model keeps the engine selected. */
+export function pick(env, ids, on, scope) {
   const next = new Set(selected(env))
   for (const id of ids) {
     const { manual, installed, engine } = env.items[id]
@@ -24,8 +24,8 @@ export function pick(env, ids, on) {
       if (engine) {
         if (!env.items[engine].installed) next.add(engine)
       } else {
-        const models = modelsOf(env, id).filter(key => !env.items[key].manual)
-        if (!models.some(key => next.has(key) || env.items[key].installed)) next.add(models[0])
+        const models = modelsOf(env, id).filter(key => !env.items[key].manual && (!scope || scope.includes(key)))
+        if (models.length && !models.some(key => next.has(key) || env.items[key].installed)) next.add(models[0])
       }
     } else {
       next.delete(id)

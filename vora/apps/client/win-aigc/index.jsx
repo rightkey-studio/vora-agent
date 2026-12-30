@@ -122,7 +122,7 @@ export function WinAigc({ visible = true, talk, guide, canvas }) {
   const act = {
     shelves, send, again, notify, release, loraInfo, revision, setup, canvas, guide: talk && guide, place,
     recheck() { void setup.change('refresh'); recheck() },
-    confirm: update => ask({ update }),
+    confirm: (options = {}) => ask(options),
     make() {
       const kind = pc.doctor.capabilities.image.available ? 'image' : 'video'
       const target = flows.find(item => item.kind === kind && !issueOf(item) && !reason(pc, item, env))
@@ -215,7 +215,7 @@ export function WinAigc({ visible = true, talk, guide, canvas }) {
             : <div className="wn-start"><Prepare {...{ pc, act, canvas }} /></div>}
     </div>
     {visible && prepared && view === 'make' && ready(pc.doctor) && !issueOf(flow) && !pc.error && <Guide />}
-    {visible && confirm && env && !installing(env) && <ConfirmInstall setup={setup} update={confirm.update} close={() => ask(null)} />}
+    {visible && confirm && env && !installing(env) && <ConfirmInstall setup={setup} {...confirm} close={() => ask(null)} />}
     {visible && bringing && <Import given={bringing.flow} pictures={pictures} act={act} close={() => setBringing(null)}
       done={next => { setBringing(null); put(switchTo(draft, flow, next)); recheck() }}
       drop={id => {

@@ -13,7 +13,7 @@ import { catalog } from '../packages/app-win-aigc/catalog.js'
 import { createEnvironment } from '../packages/app-win-aigc/environment.js'
 import { createWinAigcApp } from '../packages/app-win-aigc/index.mjs'
 import { directory, download, finishPublish, removeFiles, unpack } from '../packages/app-win-aigc/install-files.js'
-import { stopIdle } from '../packages/app-win-aigc/engine-runtime.js'
+import { discover, stopIdle } from '../packages/app-win-aigc/engine-runtime.js'
 import { createRpcHandler } from '../packages/app-win-aigc/rpc.js'
 import { createAssistantTools } from '../packages/app-win-aigc/tools.js'
 import { PartnerConductor } from '../packages/partners/core/engine/conductor.js'
@@ -112,6 +112,105 @@ test('仅发现 ComfyUI 地址时，安装模型前必须明确目录', async t 
   assert.equal(current.needsComfyDir, false)
   assert.equal(current.fixedDestination, true)
   assert.equal(current.destination, scratch)
+})
+
+test('只认当前 ComfyUI 列出的完整模型，切换地址或清单改变时重新核对下载', async t => {
+  const url = 'http://127.0.0.1:8000'
+  const names = {}
+  for (const item of Object.values(catalog).filter(item => item.engine === 'comfy')) {
+    for (const { target } of item.files) {
+      const [, category, filename] = target.split('/')
+      names[category] ??= []
+      names[category].push(filename.toUpperCase())
+    }
+  }
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async address => {
+    requests.push(address)
+    const { pathname } = new URL(address)
+    if (pathname === '/system_stats') return Response.json({ system: { comfyui_version: '0.48.0' } })
+    return Response.json(names[pathname.split('/').at(-1)])
+  })
+  const { service, values } = fixture(t, 'server-models', { scan: discover, env: { USERPROFILE: scratch } })
+  const initial = await service.request('get')
+  assert.equal(requests.filter(r => r.includes('/models/')).length, 4)
+  assert.ok(requests.filter(r => r.includes('/models/')).every(r => r.startsWith(url + '/')))
+  for (const id of ['krea2_turbo', 'z_image_turbo', 'upscale']) {
+    assert.equal(initial.items[id].installed, true)
+    assert.equal(initial.items[id].owned, false)
+    assert.equal(initial.items[id].path, '')
+    await assert.rejects(service.request('remove', { id }), { code: 'external' })
+    await assert.rejects(service.request('folder', { id }), { code: 'missing_directory' })
+  }
+  assert.equal(initial.bytes, 0)
+  assert.equal(initial.needsComfyDir, false)
+  values.comfyuiUrl = 'http://127.0.0.1:8188'
+  assert.equal((await service.request('get')).items.krea2_turbo.installed, false)
+  values.comfyuiUrl = url
+  const vae = names.vae.shift()
+  names.vae.push('other/' + vae)
+  const partial = await service.request('refresh')
+  assert.equal(partial.items.krea2_turbo.installed, false)
+  assert.equal(partial.items.z_image_turbo.installed, true)
+  assert.equal(partial.needsComfyDir, true)
+  const plan = await service.request('plan', { ids: ['krea2_turbo', 'z_image_turbo'] })
+  assert.deepEqual(plan.ids, ['krea2_turbo'])
+  names.vae.push(vae)
+  await assert.rejects(service.request('start', { revision: plan.revision }), { code: 'stale_plan' })
+  assert.deepEqual((await service.request('get')).ids, [])
+  names.vae = { error: 'unavailable' }
+  assert.equal((await service.request('refresh')).items.z_image_turbo.installed, false)
+})
+
+test('ComfyUI 未启动时按配置的共享根目录识别完整文件，同名但大小不符不能算作已下载', async t => {
+  const krea = catalog.krea2_turbo
+  const products = { ...catalog, krea2_turbo: { ...krea, files: krea.files.map(file => ({ ...file, bytes: 1 })) } }
+  const { service, values } = fixture(t, 'shared-root', { products })
+  const root = values.comfyuiDir = join(scratch, 'shared')
+  for (const file of krea.files) {
+    const [, group, name] = file.target.split('/')
+    fs.mkdirSync(join(root, group), { recursive: true })
+    fs.writeFileSync(join(root, group, name), 'x')
+  }
+  const found = await service.request('get')
+  assert.equal(found.comfy, 'stopped')
+  assert.equal(found.items.krea2_turbo.path, root)
+  assert.equal(found.items.krea2_turbo.installed, true)
+  assert.equal(found.items.krea2_turbo.owned, false)
+  assert.equal(found.bytes, 0)
+  fs.writeFileSync(join(root, 'vae', 'qwen_image_vae.safetensors'), 'xx')
+  assert.equal((await service.request('get')).items.krea2_turbo.installed, false)
+  assert.equal(fs.existsSync(join(root, 'models')), false)
+})
+
+test('Tela 自动识别按显式配置、PATH、标准目录选择，外部程序不进入安装队列', async t => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 404 }))
+  const env = { USERPROFILE: scratch, LOCALAPPDATA: join(scratch, 'local'), PATH: join(scratch, 'path') }
+  const standard = join(env.LOCALAPPDATA, 'tela', 'bin')
+  fs.mkdirSync(standard, { recursive: true })
+  fs.mkdirSync(env.PATH)
+  const { service, values } = fixture(t, 'external-tela', { scan: discover, env })
+  await service.request('plan', { ids: ['tela'] })
+  const bin = join(standard, 'tela.exe')
+  fs.writeFileSync(bin, 'existing')
+  const found = await service.request('refresh')
+  assert.equal(found.items.tela.path, bin)
+  assert.equal(found.items.tela.installed, true)
+  assert.equal(found.items.tela.owned, false)
+  assert.equal(found.bytes, 0)
+  assert.deepEqual(found.ids, [])
+  assert.equal(values.telaBin, '')
+  for (const action of ['update', 'remove']) await assert.rejects(service.request(action, { id: 'tela' }))
+  const other = join(env.PATH, 'tela.exe')
+  fs.writeFileSync(other, 'other')
+  assert.equal((await service.request('refresh')).items.tela.path, other)
+  values.telaBin = bin
+  assert.equal((await service.request('refresh')).items.tela.path, bin)
+  values.telaBin = ''
+  fs.unlinkSync(bin)
+  fs.unlinkSync(other)
+  fs.mkdirSync(bin)
+  assert.equal((await service.request('refresh')).items.tela.installed, false)
 })
 
 test('macOS 启动忽略 Windows 安装记录，不加写锁或登记安装工具', async t => {

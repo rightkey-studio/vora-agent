@@ -78,7 +78,8 @@ export function Place({ pc, act, initial }) {
     items={[{ label: '打开文件夹', icon: 'folderOpen', onSelect: () => folder(id) },
       ...env.items[id].owned ? [{ label: '删除', icon: 'trash', danger: true, disabled: locked, onSelect: () => remove(id) }] : []]} />
   const choose = async ids => {
-    if (await change('plan', { ids })) act.confirm()
+    const plan = await change('plan', { ids })
+    if (plan?.ids.length) act.confirm({ ids: plan.ids })
   }
   const actionFor = task => task === tasks[0] ? <Handle setup={setup} /> : undefined
   const statusFor = task => task.error ? ['需要处理', 'warn'] : [task.state === 'paused' ? '已经暂停' : task.state === 'waiting' ? '等待安装' : '正在安装', 'off']
@@ -86,7 +87,7 @@ export function Place({ pc, act, initial }) {
     const item = env.items[id], { name, owned, installed } = item
     const image = id === 'comfy', task = tasks.find(task => task.id === id)
     const version = item.installedVersion || pc.status?.engines[image ? 'comfyui' : id]?.version
-    const newer = owned && version !== item.version
+    const newer = /^\d+\.\d+\.\d+$/u.test(version) && version.localeCompare(item.version, 'en', { numeric: true }) < 0
     const off = image && installed && !connected(pc), starting = image && opening(env)
     const models = modelsOf(env, id).filter(key => !env.items[key].manual)
     const bare = !models.some(key => env.items[key].installed) && !(image ? pc.doctor.capabilities.image : pc.doctor.capabilities.video).available
@@ -95,15 +96,15 @@ export function Place({ pc, act, initial }) {
     const status = task ? statusFor(task) : !installed ? ['还没安装', 'off'] : starting ? ['正在打开', 'off'] : off ? ['没有打开', 'warn'] :
       bare ? ['还差模型', 'warn'] : probe?.status === 'blocked' ? ['需要处理', 'warn'] : [image ? '已连接' : '已就绪', 'ok']
     const description = !installed ? notes[id] + '，' + gb(bytesOf(env, whole)) : off && !owned ? '请自行打开，再重新检查' :
-      [version, newer ? '可以更新到 ' + item.version : bare ? '还差' + (image ? '图片' : '视频') + '模型' : ''].filter(Boolean).join('，')
+      [version, owned ? '由 Vora 管理' : '外部安装', newer && '有新版本 ' + item.version].filter(Boolean).join('，')
     const action = task ? actionFor(task) : !installed ? { label: '安装', disabled: locked, run: () => choose(whole) }
       : starting ? undefined : off && owned ? { label: '打开', disabled: busy, run: () => change('launch') }
         : bare ? { label: '下载模型', disabled: locked, run: () => choose([models[0]]) }
-          : newer ? { label: '更新', disabled: locked, run: () => act.confirm(id) } : undefined
+          : owned && newer ? { label: '更新', disabled: locked, run: () => act.confirm({ update: id }) } : undefined
     return <SettingItem className="setting-item we-item" mark={<Icon name={icon} size={16} />} name={name}
       help={<What item={item} notify={act.notify} />} sub={task ? <Task task={task} /> : description} status={status} action={action}
       open={opened === id} onOpenChange={open => toggle(open ? id : null)}>
-      {installed && <SettingRow label="位置" hint={item.path}><Button size="sm" onClick={() => folder(id)}>打开文件夹</Button>
+      {installed && item.path && <SettingRow label="位置" hint={item.path}><Button size="sm" onClick={() => folder(id)}>打开文件夹</Button>
         {owned && <Button size="sm" disabled={locked} onClick={() => remove(id)}>删除</Button>}</SettingRow>}
       {image && owned && <SettingRow label="需要时自动打开"><Switch label="需要时自动打开" checked={env.autoStart} disabled={busy}
         onChange={autoStart => change('plan', { autoStart })} /></SettingRow>}
@@ -114,14 +115,14 @@ export function Place({ pc, act, initial }) {
     </SettingItem>
   }
   function model(id) {
-    const { installed, name, engine, bytes, manual, license } = env.items[id]
+    const { installed, name, engine, bytes, manual, license, path, owned } = env.items[id]
     const alone = !env.items[engine].installed, task = tasks.find(task => task.id === id)
-    const action = task ? actionFor(task) : installed ? more(id) : manual ? { label: '打开文件夹', run: () => folder(id) }
+    const action = task ? actionFor(task) : installed ? path && more(id) : manual ? { label: '打开文件夹', run: () => folder(id) }
       : { label: alone ? '一起安装' : '下载', disabled: locked, run: () => choose([id]) }
     return <SettingItem key={id} className="setting-item we-item" name={name}
       mark={<Icon name={id === 'upscale' ? 'hd' : engine === 'tela' ? 'makeVideo' : 'image'} size={16} />}
       sub={task ? <Task task={task} /> : manual && !installed ? license : notes[id] + '，' + gb(bytes)}
-      status={task ? statusFor(task) : installed ? ['已经下载', 'ok'] : manual ? ['手动放置', 'off'] :
+      status={task ? statusFor(task) : installed ? [owned ? '由 Vora 管理' : path ? '本机已有' : 'ComfyUI 已识别', 'ok'] : manual ? ['手动放置', 'off'] :
         alone ? ['要先装 ' + env.items[engine].name, 'off'] : ['还没下载', 'off']} action={action} />
   }
   const models = Object.keys(env.items).filter(id => env.items[id].engine)

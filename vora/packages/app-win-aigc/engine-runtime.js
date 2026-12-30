@@ -1,12 +1,13 @@
 /** Discovery never executes a candidate. Only a verified managed release can be launched here. */
 import { execFile, spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { appendFileSync, closeSync, existsSync, openSync, readFileSync } from 'node:fs'
+import { appendFileSync, closeSync, existsSync, openSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { homedir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
+import { catalog } from './catalog.js'
 import { WinAigcError } from './errors.js'
 import { directory, regular, saveJson } from './install-files.js'
 import { pathKey } from './paths.js'
@@ -28,12 +29,31 @@ async function probe(url, route, signal) {
   return null
 }
 
-export async function discover(settings, env, signal) {
+// The selected server can use several model directories. Only return complete catalog matches.
+async function comfyModels(url, products, signal) {
+  const models = Object.entries(products).filter(([, item]) => item.engine === 'comfy')
+  const categories = new Set(models.flatMap(([, item]) => item.files.map(file => file.target.split('/')[1])))
+  const available = new Set()
+  await Promise.all([...categories].map(async category => {
+    const names = await probe(url, '/models/' + category, signal)
+    if (!Array.isArray(names)) return
+    for (const name of names) {
+      if (typeof name === 'string') available.add('models/' + category + '/' + name.trim().replaceAll('\\', '/').toLowerCase())
+    }
+  }))
+  return models.filter(([, item]) => item.files.every(file => available.has(file.target.toLowerCase()))).map(([id]) => id)
+}
+
+/** Probe model names only on the selected loopback server. Never use its responses as file paths for model operations. */
+export async function discover(settings, env, signal, products = catalog) {
   const candidates = new Map()
-  function add(id, path, url) {
+  function add(id, path, url, models) {
     if (!path || (!url && !existsSync(path))) return
+    if (id === 'tela' && !statSync(path, { throwIfNoEntry: false })?.isFile()) return
     const key = id + pathKey(path)
-    if (url || !candidates.has(key)) candidates.set(key, { id, path, url })
+    if (!candidates.has(key) || url && (!candidates.get(key).url || url === settings.comfyuiUrl)) {
+      candidates.set(key, { id, path, url, models })
+    }
   }
   const home = env.USERPROFILE || homedir()
   const localData = env.LOCALAPPDATA || join(home, 'AppData', 'Local')
@@ -49,10 +69,10 @@ export async function discover(settings, env, signal) {
     if (dir && (existsSync(join(dir, 'main.py')) || existsSync(join(dir, 'models')))) add('comfy', dir)
   }
   add('tela', settings.telaBin)
-  add('tela', join(localData, 'tela', 'bin', 'tela.exe'))
   for (const dir of (env.PATH || env.Path || '').split(delimiter)) {
     if (dir) add('tela', join(dir, 'tela.exe'))
   }
+  add('tela', join(localData, 'tela', 'bin', 'tela.exe'))
   const urls = new Set([settings.comfyuiUrl, local(8000), local(8188)])
   await Promise.all([...urls].map(async url => {
     const stats = await probe(url, '/system_stats', signal)
@@ -61,7 +81,8 @@ export async function discover(settings, env, signal) {
     const at = args.indexOf('--base-directory')
     const base = at >= 0 && typeof args[at + 1] === 'string' ? args[at + 1] : null
     const path = base || (url === settings.comfyuiUrl && settings.comfyuiDir) || url
-    add('comfy', path, url)
+    const models = url === settings.comfyuiUrl ? await comfyModels(url, products, signal) : []
+    add('comfy', path, url, models)
   }))
   return Array.from(candidates.values())
 }

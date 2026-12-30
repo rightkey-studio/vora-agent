@@ -345,6 +345,15 @@ function makeFakeBackend() {
           return { ok: true, value: state.env }
         case 'environment/plan':
           Object.assign(state.env, payload, { revision: 'v2' })
+          if (payload.ids) {
+            const selected = new Set(payload.ids)
+            for (const id of payload.ids) {
+              const engine = state.env.items[id].engine
+              if (engine && !state.env.items[engine].installed) selected.add(engine)
+            }
+            state.env.ids = Object.keys(state.env.items).filter(id => selected.has(id) && !state.env.items[id].installed)
+            state.env.bytes = state.env.ids.reduce((sum, id) => sum + state.env.items[id].bytes, 0)
+          }
           if (payload.directory) Object.assign(state.env, { destination: payload.directory, remaining: 176e9, free: 200e9 })
           return { ok: true, value: state.env }
         case 'environment/start':
@@ -841,6 +850,45 @@ async function esc(node) {
   await press('开始生成')
   await click(find('.wn-examples button'))
   assert.equal(last(state, 'jobs/submit').params.ratio, '9:16')
+}
+{
+  const state = await mount({ prepare(env) {
+    env.items.comfy.installed = true
+    env.items.minimax_h3.installed = true
+    env.ids = ['krea2_turbo', 'z_image_turbo']
+  } })
+  await pointerClick(chip('环境'))
+  await press('管理环境')
+  await press('安装', all('.we-item')[1])
+  assert.deepEqual(state.env.ids, ['tela'])
+  assert.deepEqual(all('.we-choices b').map(textOf), ['Tela'])
+  assert.doesNotMatch(textOf(find('.we-card')), /ComfyUI|Krea|Z-Image/)
+  assert.match(textOf(find('.we-card')), /732 MB/)
+  await press('取消', find('.we-card'))
+  await press('下载', all('.we-item')[3])
+  assert.deepEqual(all('.we-choices b').map(textOf), ['Z-Image Turbo'])
+  await press('取消', find('.we-card'))
+  assert.equal(last(state, 'environment/start'), undefined)
+}
+{
+  const state = await mount({ prepare(env) {
+    env.items.comfy.installed = false
+    Object.assign(env.items.tela, { installed: true, path: 'D:\\Tela\\tela.exe' })
+    Object.assign(env.items.krea2_turbo, { installed: true, path: '' })
+  } })
+  await pointerClick(chip('环境'))
+  await press('管理环境')
+  assert.match(textOf(all('.we-item')[1]), /外部安装，有新版本 0\.6\.3/)
+  assert.doesNotMatch(textOf(all('.we-item')[1]), /还没安装|更新/)
+  assert.match(textOf(all('.we-item')[2]), /ComfyUI 已识别/)
+  assert.equal(document.querySelector('[aria-label="Krea-2 Turbo更多"]'), null)
+  await press('一起安装', all('.we-item')[3])
+  assert.deepEqual(all('.we-choices b').map(textOf), ['ComfyUI', 'Z-Image Turbo'])
+  await click(byLabel('ComfyUI', find('.we-choices')))
+  assert.deepEqual(state.env.ids, [])
+  await click(byLabel('ComfyUI', find('.we-choices')))
+  assert.deepEqual(state.env.ids, ['comfy', 'z_image_turbo'])
+  await press('取消', find('.we-card'))
 }
 {
   const state = await mount({ doctorOk: false, prepare(env) {
