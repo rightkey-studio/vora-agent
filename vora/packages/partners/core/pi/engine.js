@@ -349,6 +349,10 @@ class PiSession extends ProgramSession {
     this.history = true
     turn.ended = { stopReason, errorMessage }
     if (usage?.totalTokens) turn.usage = addUsage(turn.usage, { inputTokens: usage.input + usage.cacheWrite, cachedReadTokens: usage.cacheRead, outputTokens: usage.output })
+    if (!usage?.totalTokens) return
+    const { model } = this.spec.currentRoute()
+    const window = this.engine.listed?.models.find(row => row.id === model)?.window ?? null
+    this.emit({ type: 'usage', used: usage.totalTokens, window, input: usage.input + usage.cacheRead + usage.cacheWrite, cached: usage.cacheRead, output: usage.output })
   }
 
   // Pi waits for the answer. Only Vora's own extension is loaded, so any other dialog is Pi's own and is declined.
@@ -502,7 +506,7 @@ export class PiEngine extends ProgramEngine {
     const { client } = await this.launch({ args: ['--no-session', '--no-tools'], cwd: this.runDir(), setup: {}, onEvent: () => {} })
     try {
       const { models: offered } = await client.request('get_available_models', {}, { timeoutMs: this.timeouts.control })
-      const models = sources.flatMap(source => offered.filter(model => model.provider === nativeProvider(source)).map(({ id, name, ...model }) => ({ provider: source.id, native: model.provider, id, name: name || id, efforts: effortsOf(model) })))
+      const models = sources.flatMap(source => offered.filter(model => model.provider === nativeProvider(source)).map(({ id, name, ...model }) => ({ provider: source.id, native: model.provider, id, name: name || id, window: model.contextWindow ?? null, efforts: effortsOf(model) })))
       return { at: Date.now(), models, names: Object.fromEntries(sources.map(({ id, name }) => [id, name])) }
     } finally {
       await client.close().catch(error => this.logger.warn('pi did not exit', { message: error.message }))

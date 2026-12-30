@@ -9,6 +9,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { saidRow, sentBlocks, speakerKey } from '../engine/message-context.js'
 import { composePartnerPrompt } from '../engine/prompt.js'
 import { quoteReference, shortened } from '../engine/suggestion.js'
 import { tool } from '../engine/tool.js'
@@ -157,6 +158,9 @@ export function speakText({ kind, partnerId, group, messages, inputs, work, open
   return parts.filter(Boolean).join('\n\n')
 }
 
+// What a partner was given the word for, as a list of its turns names it.
+const speakTitle = ({ kind, messages, work }) => shortened(kind === 'answer' ? messages.at(-1)?.content.text ?? '' : work?.title ?? '', ROLE_MAX)
+
 /** One partner's session for one group. */
 class VoiceSession {
   constructor(voices, groupId, partnerId) {
@@ -166,7 +170,7 @@ class VoiceSession {
   /** @param {import('./interface.js').SpeakRequest} request @returns {Promise<import('./interface.js').Draft>} */
   async speak(request) {
     const { clock, retryMs } = this.voices
-    const turn = { request, said: [], earlier: [], silent: null, work: null, reviews: [], concluded: '', asks: null, reminded: false, retrying: null }
+    const turn = { request, clientId: randomUUID(), rows: [], said: [], earlier: [], silent: null, work: null, reviews: [], concluded: '', asks: null, reminded: false, retrying: null }
     turn.ended = new Promise((resolve, reject) => Object.assign(turn, { resolve, reject }))
     turn.ended.catch(() => {})
     turn.limited = retryAfterMs => {
@@ -205,6 +209,7 @@ class VoiceSession {
       clock.clearTimeout(turn.retrying)
       request.signal.removeEventListener('abort', stop)
       if (this.turn === turn) this.turn = null
+      this.keepSaid(turn)
       if (this.handle) this.idle = clock.setTimeout(() => this.drop(), this.voices.idleMs)
     }
   }
@@ -237,7 +242,10 @@ class VoiceSession {
     const closed = [pictures.length > images.length ? '图片' : '', brought('files').some(file => !file.conversation) ? '文件' : ''].filter(Boolean).join('和')
     const text = [speakText(request, unseen), closed && `（消息里的${closed}你在这里打不开，要看内容就用 start_work。）`].filter(Boolean).join('\n\n')
     const inputs = request.inputs.length ? request.inputs.map(({ text: words, grants, source }) => ({ text: words, grants, source })) : [{ text, grants: NOBODY, source: { kind: 'host' } }]
-    return { clientId: randomUUID(), text, inputs, timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone, ...(images.length ? { staged: { images, files: [] } } : {}) }
+    const { clientId } = turn
+    conductor.contexts.keep(this.key, { clientId, engine: this.route.engine, nativeId: this.handle.id, inputId: clientId, at: Date.now(), title: speakTitle(request) },
+      () => sentBlocks({ prompt: this.promptBlocks(), tools: this.tools(), text }))
+    return { clientId, text, inputs, timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone, ...(images.length ? { staged: { images, files: [] } } : {}) }
   }
 
   assertCurrent(turn) { if (this.turn !== turn || turn.request.signal.aborted) throw new PartnerError('voice-closed', '群里的会话已关闭') }
@@ -263,14 +271,26 @@ class VoiceSession {
     this.handle = handle
   }
 
-  prompt() {
+  get key() { return speakerKey(this.groupId, this.partnerId) }
+
+  // The session is kept nowhere else, so what it wrote is. A group that was deleted meanwhile keeps nothing.
+  keepSaid({ clientId, rows }) {
+    const { conductor, store } = this.voices
+    if (!store.has(this.groupId)) return
+    conductor.contexts.answered(this.key, clientId, rows)
+    conductor.contexts.settle(this.key)
+  }
+
+  prompt() { return composePartnerPrompt(this.promptBlocks()) }
+
+  promptBlocks() {
     const { conductor, store } = this.voices
     // No session of the partner's: a project or the user's main task has no part in a group.
     const { persona, memory } = conductor.promptBlocks(this.partnerId, null)
     const { name, members } = store.get(this.groupId)
     const projects = this.projects()
     const roles = members.map(member => ({ ...member, role: roleOf(conductor.registry.get(member.id)) }))
-    return composePartnerPrompt({ persona, memory: memory.filter(block => block.kind !== 'projects'), mainRules: [{ kind: 'group-rules', text: groupRules({ name, members: roles, partnerId: this.partnerId, projects, purpose: store.purpose(this.groupId) }) }], project: [] })
+    return { persona, memory: memory.filter(block => block.kind !== 'projects'), mainRules: [{ kind: 'group-rules', text: groupRules({ name, members: roles, partnerId: this.partnerId, projects, purpose: store.purpose(this.groupId) }) }], project: [] }
   }
 
   projects() {
@@ -420,6 +440,12 @@ class VoiceSession {
     if (event.type === 'limited') { turn.limited(event.retryAfterMs); return }
     if (event.type === 'resumed') { turn.resumed(); return }
     if (!turn.retrying) turn.request.alive()
+    if (event.type === 'usage') {
+      this.voices.conductor.contexts.count(this.key, { clientId: turn.clientId, engine: this.route.engine, model: this.route.model }, event)
+      return
+    }
+    const row = event.type === 'message' && saidRow(event)
+    if (row) turn.rows.push(row)
     if (event.type === 'turn-end') turn.resolve(event)
     else if (event.type === 'interaction') {
       const { id, kind, questions } = event.interaction

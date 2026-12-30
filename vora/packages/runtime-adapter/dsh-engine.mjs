@@ -7,7 +7,7 @@ import { quickModel } from '../partners/core/engine/program-engine.js'
 import { codedToolMessage } from '../partners/core/engine/tools.js'
 import { inputsOf } from '../partners/core/engine/turn-input.js'
 import { eventRows, userMessageKind } from '../partners/session-events.js'
-import { dshContext } from './dsh-context.mjs'
+import { dshContext, dshCount, dshUsage } from './dsh-context.mjs'
 import { SOURCE_NAMES } from './provider-keys.mjs'
 
 // The DSH engine: one partner session is one DSH Agent created or resumed by
@@ -539,9 +539,13 @@ class DshEngineHandle {
       }
       case 'assistant/message': {
         this.gotThrough()
-        const used = event.data.usage?.totalTokens
-        const window = used && this.agent.session.requestContext()?.contextWindow
+        const { usage } = event.data
+        if (!usage) return
+        const { used } = dshCount(usage)
+        if (!used) return
+        const window = this.agent.session.requestContext()?.contextWindow ?? null
         if (window) this.contextUse = { used, window }
+        this.emit({ type: 'usage', window, ...dshCount(usage) })
         return
       }
       case 'compaction/start':
@@ -937,6 +941,8 @@ export class DshEngine {
   async readContext(nativeId, { clientId }) {
     return dshContext(await this.sessionEvents(nativeId), clientId, { handoff: HANDOFF_SOURCE })
   }
+
+  async readUsage(nativeId) { return dshUsage(await this.sessionEvents(nativeId)) }
 
   agentOptions(route) {
     if (route.provider && route.model) return { provider: route.provider, model: route.model, ...(route.reasoningEffort ? { reasoningEffort: route.reasoningEffort } : {}) }

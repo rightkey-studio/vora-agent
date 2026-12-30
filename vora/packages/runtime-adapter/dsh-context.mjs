@@ -2,7 +2,18 @@
 // is the record of every request: system prompt, tools, history and what each
 // plugin added, with replacements where a compaction took a range's place.
 
+import { withRequest } from '../partners/core/engine/usage-log.js'
+
 const contentOf = message => (typeof message.content === 'string' ? [{ type: 'text', text: message.content }] : message.content ?? [])
+const tokens = value => (Number.isSafeInteger(value) && value > 0 ? value : 0)
+
+/** What one request took, from DSH's usage, whose `inputTokens` leave out what came from the cache. */
+export function dshCount({ inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, totalTokens }) {
+  const [cached, output] = [tokens(cacheReadTokens), tokens(outputTokens)]
+  const input = tokens(inputTokens) + cached + tokens(cacheWriteTokens)
+  return { used: tokens(totalTokens) || input + output, input, cached, output }
+}
+
 const textOf = blocks => blocks.map(block => (block.type === 'text' ? block.text : block.type === 'image' ? '[图片]' : block.type === 'file' ? '[附件]' : JSON.stringify(block))).join('\n')
 
 function entriesOf(event, { handoff, calls, replaced }) {
@@ -50,6 +61,22 @@ function surface(events) {
     }
   }
   return nodes
+}
+
+/**
+ * @param {readonly object[]} events - the session's log, whole.
+ * @returns {Map<string, import('../partners/core/engine/usage-log.js').MessageUsage>} by the input's message id.
+ */
+export function dshUsage(events) {
+  const rows = new Map()
+  let clientId = null
+  let config = {}
+  for (const event of events) {
+    if (event.type === 'user/message' && event.data.source?.kind === 'user') clientId = event.data.id
+    else if (event.type === 'request/header') config = event.data.header.config ?? {}
+    else if (event.type === 'assistant/message' && event.data.usage && clientId) rows.set(clientId, withRequest(rows.get(clientId), { clientId, engine: 'dsh', model: config.model ?? null, at: event.time ?? 0 }, dshCount(event.data.usage)))
+  }
+  return rows
 }
 
 /**

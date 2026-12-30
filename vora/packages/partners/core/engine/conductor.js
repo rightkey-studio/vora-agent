@@ -1407,6 +1407,7 @@ export class PartnerConductor {
   }
 
   keepContext(state, { clientId }, blocks) {
+    state.reading = clientId
     this.contexts.keep(state.chatId, { clientId, engine: this.routeOf(state).engine, nativeId: state.handle.id, inputId: clientId }, blocks)
   }
 
@@ -1829,6 +1830,9 @@ export class PartnerConductor {
 
   handle(state, route, event) {
     switch (event.type) {
+      case 'usage':
+        if (state.reading) this.contexts.count(state.chatId, { clientId: state.reading, engine: route.engine, model: this.routeOf(state).model }, event)
+        return
       case 'message':
         this.appendEvent(state, route, { ...event, content: event.role === 'plan' ? this.keepPlan(state, event.content) : this.engineContent(state.chatId, this.afterVoice(state, event)) })
         return
@@ -1928,6 +1932,9 @@ export class PartnerConductor {
 
   endTurn(state, route, event) {
     state.busy = false
+    // What it still counts by itself after this has no message to go to.
+    state.reading = null
+    this.contexts.settle(state.chatId)
     state.compacting = false
     const { waits, retryAfterMs } = failureOf(event.error ?? {})
     if (waits) state.slot?.limited(retryAfterMs)

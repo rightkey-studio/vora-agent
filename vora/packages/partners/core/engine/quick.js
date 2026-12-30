@@ -6,7 +6,7 @@ import { PartnerError } from '../partners/errors.js'
 import { failureOf } from './failure.js'
 import { buildHandoff } from './handoff.js'
 import { stamp } from './local-stamp.js'
-import { sentBlocks } from './message-context.js'
+import { saidRow, sentBlocks } from './message-context.js'
 import { composePartnerPrompt } from './prompt.js'
 import { partnerTools } from './tools.js'
 import { tool } from './tool.js'
@@ -233,7 +233,7 @@ export class QuickLane {
       slot?.release({ unused: true })
       return
     }
-    const turn = { batch, slot, said: false, handed: false, acknowledged: false, hidden: new Set() }
+    const turn = { batch, slot, rows: [], said: false, handed: false, acknowledged: false, hidden: new Set() }
     turn.ended = new Promise((resolve, reject) => Object.assign(turn, { resolve, reject }))
     turn.ended.catch(() => {})
     this.turn = turn
@@ -261,6 +261,9 @@ export class QuickLane {
     } finally {
       clearTimeout(this.silence)
       this.turn = null
+      // The session is kept nowhere else, so what it wrote is.
+      conductor.contexts.answered(partnerId, batch[0].message.clientId, turn.rows)
+      conductor.contexts.settle(partnerId)
       slot?.release()
       conductor.firstTalk?.ended({ chatId: partnerId, sessionId: conductor.sessionIdOf(partnerId) }, { outcome }, { quick: true })
     }
@@ -413,9 +416,15 @@ export class QuickLane {
       case 'delta':
         if (event.block === 'text' && !turn.acknowledged) conductor.emit(partnerId, event)
         return
-      case 'message':
+      case 'usage':
+        conductor.contexts.count(partnerId, { clientId: turn.batch.at(-1).message.clientId, engine: this.route.engine, model: this.route.model }, event)
+        return
+      case 'message': {
+        const row = saidRow(event)
+        if (row) turn.rows.push(row)
         this.keep(event, turn)
         return
+      }
       case 'interaction': {
         // It has nothing to ask permission for, and asks the user in words.
         const { id, kind, questions } = event.interaction

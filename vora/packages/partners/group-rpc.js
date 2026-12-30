@@ -1,3 +1,4 @@
+import { speakerKey } from './core/engine/message-context.js'
 import { PartnerError } from './core/partners/errors.js'
 import { fields, flag, page, text } from './rpc-fields.js'
 
@@ -7,14 +8,14 @@ import { fields, flag, page, text } from './rpc-fields.js'
 // (`attention`) and is answered in the chat it names, with that chat's own
 // endpoints: `partners/respond`, `partners/plan/start`, `partners/queue/resume`.
 const PAGE_SIZE = 100
-export const GROUP_ENDPOINTS = ['groups/list', 'groups/create', 'groups/open', 'groups/events', 'groups/send', 'groups/stop', 'groups/continue', 'groups/work/stop', 'groups/update', 'groups/delete', 'groups/avatar', 'groups/avatar/upload', 'groups/read/wrong', 'groups/search', 'groups/around', 'groups/attachment', 'groups/file']
+export const GROUP_ENDPOINTS = ['groups/list', 'groups/create', 'groups/open', 'groups/events', 'groups/send', 'groups/stop', 'groups/continue', 'groups/work/stop', 'groups/update', 'groups/delete', 'groups/avatar', 'groups/avatar/upload', 'groups/read/wrong', 'groups/search', 'groups/around', 'groups/context', 'groups/context/lanes', 'groups/attachment', 'groups/file']
 const SETTINGS = ['name', 'avatar', 'answers', 'answererId', 'waitMinutes', 'maxSpeakers', 'projectIds']
 
 /**
- * @param {{ groups: ReturnType<import('./core/groups/index.js').createGroups>, settings: import('./core/engine/settings.js').PartnerSettings, conversations: import('./core/conversations/index.js').Conversations }} partners
+ * @param {{ groups: ReturnType<import('./core/groups/index.js').createGroups>, conductor: import('./core/engine/conductor.js').PartnerConductor, settings: import('./core/engine/settings.js').PartnerSettings, conversations: import('./core/conversations/index.js').Conversations }} partners
  * @returns {Record<string, (payload: object, signal?: AbortSignal) => unknown>} by endpoint.
  */
-export function groupHandlers({ groups, settings, conversations }) {
+export function groupHandlers({ groups, conductor, settings, conversations }) {
   const { store, coordinator, work, feed, board } = groups
   const groupOf = (endpoint, payload, required = [], optional = []) => {
     const given = fields(endpoint, payload, ['groupId', ...required], optional)
@@ -103,6 +104,16 @@ export function groupHandlers({ groups, settings, conversations }) {
     'groups/around': payload => {
       const { groupId, messageId } = groupOf('groups/around', payload, ['messageId'])
       return { messages: store.around(groupId, text(messageId, 'messageId ')) }
+    },
+    // What the members' models read to speak here (engine/message-context.js): their turns, and one of them whole.
+    'groups/context/lanes': async payload => {
+      const { groupId } = groupOf('groups/context/lanes', payload)
+      return { members: await Promise.all(store.get(groupId).members.map(async ({ id }) => ({ partnerId: id, lanes: await conductor.contexts.lanes(speakerKey(groupId, id)) }))) }
+    },
+    'groups/context': payload => {
+      const { groupId, partnerId, messageId } = groupOf('groups/context', payload, ['partnerId', 'messageId'])
+      if (!store.get(groupId).members.some(member => member.id === partnerId)) throw new PartnerError('not-member', '群里没有这位伙伴')
+      return conductor.contexts.read(speakerKey(groupId, partnerId), text(messageId, 'messageId '))
     },
     'groups/attachment': payload => {
       const { groupId, id, mediaType } = groupOf('groups/attachment', payload, ['id', 'mediaType'])

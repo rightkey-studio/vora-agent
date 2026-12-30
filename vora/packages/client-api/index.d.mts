@@ -15,6 +15,13 @@ type Navigation = {
 }
 type Feedback = { rating: 'positive' | 'negative'; note: string; version: string }
 type Empty = Record<string, never>
+/** What a message took of its model. `used` is what the window held after its last request; the others are null or 0 for an engine that only says that. */
+export type MessageUsage = { clientId: string; engine: string; model: string | null; at: number; used: number; window: number | null; input: number | null; cached: number | null; output: number; requests: number; total: { input: number; cached: number } }
+/** One model of a chat, or of a partner in a group, and the messages it read. */
+export type ContextLane = { id: 'work' | 'quick' | 'speak'; engine: string | null; model: string | null; tidying: { afterMs: number; share: number } | null; messages: { id: string; number: number; title: string; at: number; usage: MessageUsage | null }[] }
+/** One text the model read. `stale` marks an older copy left in the history, `deferred` a tool the model is not told of yet. */
+export type ContextRow = { section: 'before' | 'now' | 'after'; kind: string; name?: string; text: string; length?: number; source: 'vora' | 'engine'; stale?: boolean; deferred?: boolean }
+export type MessageContext = { engine: string | null; model: string | null; recorded: boolean; readable: boolean; complete: boolean; usage: MessageUsage | null; rows: ContextRow[] }
 type Partner = { partnerId: string }
 type MemoryEntry = Partner & { filename: string; expectedUpdatedAt: string }
 type Chat = { chatId: string }
@@ -201,6 +208,8 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/permission/set': [Chat & { mode: string }, Detail]
   'partners/folders': [Chat, { folders: Detail[] }]
   'partners/steer': [Chat & { clientId: string; text: string }, Detail],
+  'partners/context': [Chat & { messageId: string }, MessageContext]
+  'partners/context/lanes': [Chat, { lanes: ContextLane[] }]
   'partners/suggestion': [Chat, { revision: number | null; text: string | null; more?: string[] }],
   /** With an engine instead of a chat: the skills a new partner on it would have. */
   'partners/skills': [Chat | { engine: Engine }, Detail],
@@ -255,6 +264,8 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'groups/avatar/upload': [GroupOf & { data: string; mediaType: Media }, Group]
   'groups/read/wrong': [GroupOf & { messageId: string; partnerId: string; wrong: boolean }, GroupRead]
   'groups/search': [GroupOf & { query?: string; kind?: 'text' | 'image' | 'video' | 'link' | 'file'; beforeSeq?: number; limit?: number }, GroupPage]
+  'groups/context': [GroupOf & { partnerId: string; messageId: string }, MessageContext]
+  'groups/context/lanes': [GroupOf, { members: { partnerId: string; lanes: ContextLane[] }[] }]
   'groups/around': [GroupOf & { messageId: string }, { messages: GroupMessage[] }]
   'groups/attachment': [GroupOf & { id: string; mediaType: Media }, { data: string }]
   'groups/file': [GroupOf & { id: string }, { data: string }]

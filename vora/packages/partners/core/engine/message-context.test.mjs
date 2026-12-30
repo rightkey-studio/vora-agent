@@ -5,7 +5,12 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { codexContext } from '../codex/context.js'
 import { piContext } from '../pi/context.js'
-import { SentContexts, arrange, sentBlocks } from './message-context.js'
+import { scriptedEngine } from '../../../../scripts/partner-scripted-engine.mjs'
+import { settled } from '../groups/test-kit.mjs'
+import { PartnerRegistry } from '../partners/registry.js'
+import { withQuickModel } from './capabilities.js'
+import { PartnerConductor } from './conductor.js'
+import { SentContexts, arrange, sentBlocks, speakerKey } from './message-context.js'
 
 const brief = rows => rows.map(({ section, kind, name, text }) => [section, kind, ...(name ? [name] : []), text])
 const lines = records => records.map(record => JSON.stringify(record)).join('\n')
@@ -91,4 +96,47 @@ test('a Pi session is read by the words and the time of the input', () => {
   assert.deepEqual(words(third), [['before', 'base', 'preamble', 'BASE2'], ['before', 'summary', 'SUM'], ['before', 'input', 'go on'], ['before', 'assistant', 'A2'], ['now', 'input', 'last'], ['after', 'assistant', 'A3']])
   assert.deepEqual([third.model, third.inputTokens], ['m1', 5])
   assert.equal(read('never said', 30), null)
+})
+
+test('a chat lists the messages of each of its models with what they took', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'vora-lanes-'))
+  const registry = new PartnerRegistry(root)
+  const engine = scriptedEngine({ steer: true })
+  const reports = []
+  const conductor = new PartnerConductor({ registry, engines: [engine], defaultRoute: { engine: engine.id, provider: 'hx-source', model: 'hx-model-a' }, rules: () => ({ partnerPersona: 'P', partnerMemory: 'M', mainRules: 'R' }), report: error => reports.push(error.message) })
+  t.after(async () => { await conductor.close(); registry.close(); rmSync(root, { recursive: true, force: true }) })
+  const { id } = registry.create({ name: '林舟' })
+  const { contexts } = conductor
+  assert.deepEqual(await contexts.lanes(id), [])
+  let count = 0
+  const say = async text => { void conductor.converse(id, { clientId: `c${count += 1}`, text }); await settled() }
+  const main = () => engine.handles.findLast(handle => !handle.spec.chatOnly)
+  const quick = () => engine.handles.findLast(handle => handle.spec.chatOnly)
+  const answer = async (handle, text, usage) => { handle.emit({ type: 'usage', ...usage }); handle.emit({ type: 'message', role: 'assistant', clientId: `r${count += 1}`, content: { text }, model: 'm' }); handle.finish(); await settled() }
+
+  await say('你好')
+  await answer(main(), '在的', { used: 110, window: 1000, input: 100, cached: 0, output: 10 })
+  // What the engine still counts after the turn belongs to no message.
+  main().emit({ type: 'usage', used: 5 })
+  await say('再看一下')
+  let [work] = await contexts.lanes(id)
+  assert.deepEqual([work.id, work.engine, work.model, work.tidying], ['work', engine.id, 'hx-model-a', null])
+  assert.deepEqual(work.messages.map(row => [row.number, row.title, row.usage?.used ?? null]), [[1, '你好', 110], [2, '再看一下', null]], 'the last one is there while its turn runs')
+  await answer(main(), '好了', { used: 220, input: 200, cached: 100, output: 20 })
+  const read = await contexts.read(id, work.messages[1].id)
+  assert.deepEqual([read.model, read.usage.used, read.recorded, read.complete], ['hx-model-a', 220, true, false])
+
+  registry.update(id, { capabilities: capabilities => withQuickModel(capabilities, { enabled: true, route: null }) })
+  await say('在吗')
+  await answer(quick(), '在', { used: 30, window: 500, input: 25, cached: 0, output: 5 })
+  await say('忙吗')
+  await answer(quick(), '不忙', { used: 50, window: 500, input: 45, cached: 30, output: 5 })
+  const lanes = await contexts.lanes(id)
+  assert.deepEqual(lanes.map(lane => [lane.id, lane.messages.map(row => row.title)]), [['work', ['你好', '再看一下']], ['quick', ['在吗', '忙吗']]])
+  const talk = await contexts.read(id, lanes[1].messages[1].id)
+  const words = talk.rows.filter(row => ['input', 'assistant', 'quick-rules'].includes(row.kind)).map(row => [row.section, row.kind, row.kind === 'quick-rules' ? '' : row.text])
+  assert.deepEqual([talk.complete, words], [true, [['now', 'quick-rules', ''], ['before', 'input', '在吗'], ['before', 'assistant', '在'], ['now', 'input', '忙吗'], ['after', 'assistant', '不忙']]])
+  assert.deepEqual(await contexts.lanes(speakerKey('0'.repeat(8), id)), [])
+  await conductor.clear(id)
+  assert.deepEqual([await contexts.lanes(id), reports], [[], []])
 })

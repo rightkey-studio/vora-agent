@@ -17,7 +17,7 @@ import { fields, flag, page, text, texts } from './rpc-fields.js'
 // rename and delete tasks; `conversations/*` find and hand on conversations of any
 // kind; `groups/*` are in group-rpc.js, `board/*` in board-rpc.js.
 const PAGE_SIZE = 200
-const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/clear', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/request/answer', 'partners/first-talk/begin', 'partners/first-talk/set', 'partners/attachment', 'partners/suggestion', 'partners/context', 'partners/compact', 'partners/continue', 'partners/plan/set', 'partners/plan/start']
+const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/clear', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/request/answer', 'partners/first-talk/begin', 'partners/first-talk/set', 'partners/attachment', 'partners/suggestion', 'partners/context', 'partners/context/lanes', 'partners/compact', 'partners/continue', 'partners/plan/set', 'partners/plan/start']
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/assign', 'tasks/rename', 'tasks/archive', 'tasks/delete']
 const CONVERSATION_ENDPOINTS = ['conversations/search', 'conversations/get', 'conversations/markdown']
 const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update', 'projects/delete']
@@ -278,6 +278,8 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       const { chatId, messageId } = chatOf('partners/context', payload, ['messageId'])
       return conductor.contexts.read(chatId, text(messageId, 'messageId '))
     },
+    // The models of the chat, each with the messages it read and what they took.
+    'partners/context/lanes': async payload => ({ lanes: await conductor.contexts.lanes(chatOf('partners/context/lanes', payload).chatId) }),
     'projects/list': payload => {
       const { archived = false } = fields('projects/list', payload, [], ['archived'])
       if (typeof archived !== 'boolean') throw new PartnerError('bad-request', 'archived 必须是布尔值')
@@ -555,7 +557,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     },
   }
 
-  if (groups) Object.assign(handlers, groupHandlers({ groups, settings, conversations }), boardHandlers({ board: groups.board }), scheduleHandlers({ schedules: groups.schedules }))
+  if (groups) Object.assign(handlers, groupHandlers({ groups, conductor, settings, conversations }), boardHandlers({ board: groups.board }), scheduleHandlers({ schedules: groups.schedules }))
 
   return async (endpoint, payload, signal) => {
     const result = await handlers[endpoint](payload, signal)
