@@ -31,9 +31,9 @@ async function setup(t) {
   await settled()
   let count = 0
   const say = async (text, extra = {}) => { await conductor.converse(lin, { text, ...extra }); await settled() }
-  const begin = async title => {
+  const begin = async (title, { continues, ...more } = {}) => {
     const { message } = groups.store.append(group.id, { clientId: `m${count += 1}`, text: title, authorId: null })
-    const added = groups.store.addWork({ groupId: group.id, partnerId: lin, messageId: message.id, assignedBy: null, title, request: { brief: '', messageIds: [message.id] } })
+    const added = groups.store.addWork({ groupId: group.id, partnerId: lin, messageId: message.id, assignedBy: null, title, request: { brief: '', messageIds: [message.id], ...(continues && { continues }) }, ...more })
     await groups.coordinator.launch(added)
     await settled()
     return added.id
@@ -70,13 +70,13 @@ test('a switch that fails keeps no place', async t => {
 })
 
 test('another source on the same engine leaves the line of the old one, group work too', async t => {
-  const { conductor, lin, say, begin, limit, running, last } = await setup(t)
+  const { conductor, begin, limit, running, last } = await setup(t)
   await limit(10 * MINUTE)
-  await begin('测登录')
-  assert.equal(last().sent.length, 1)
-  await conductor.changeRoute(lin, { ...route, provider: 'hx-second' })
+  const id = await begin('测登录')
+  assert.deepEqual([last().spec.sessionId, last().sent.length], [id, 0])
+  await conductor.changeRoute(id, { ...route, provider: 'hx-second' })
   await settled()
-  assert.equal(last().sent.length, 2)
+  assert.deepEqual([last().spec.sessionId, last().sent.length], [id, 1])
   assert.deepEqual([running(ONE), running(SECOND)], [0, 1])
   last().finish()
   await settled()
@@ -124,28 +124,32 @@ test('a quick model that ends limited pauses its account as well', async t => {
 })
 
 test('a message withdrawn while its picture is prepared takes no group work along when that fails', async t => {
-  const { conductor, registry, engine, lin, say, begin, running, last, work } = await setup(t)
+  const { conductor, engine, begin, running, last, work } = await setup(t)
+  const id = await begin('测登录')
+  last().finish()
+  await settled()
   let fail
   engine.stage = () => new Promise((_, reject) => { fail = reject })
-  await say('看图', { images: [{ mediaType: 'image/png', data: PIXEL }] })
-  const id = await begin('测登录')
-  assert.deepEqual(conductor.removeQueued(lin, registry.queue(conductor.sessionIdOf(lin)).inputs[0].id), { removed: true })
+  await conductor.converse(id, { text: '看图', images: [{ mediaType: 'image/png', data: PIXEL }] })
+  const more = await begin('测登录', { sessionId: id, continues: id })
+  assert.deepEqual(conductor.removeQueued(id, conductor.queue(id).inputs[0].id), { removed: true })
   fail(new Error('图片坏了'))
   await settled()
-  assert.deepEqual([work(id).state, last().sent.length, running(ONE)], ['running', 2, 1])
+  // The other place is of the partner that tells the group about the first.
+  assert.deepEqual([work(more).state, last().sent.length, running(ONE)], ['running', 2, 2])
 })
 
 test('what the user said behind group work that failed goes on', async t => {
-  const { conductor, lin, say, begin, last, work } = await setup(t)
-  await say('先做这个')
+  const { conductor, clock, begin, limit, last, work } = await setup(t)
+  await limit(1000)
   const id = await begin('测登录')
-  await say('再看看那个')
+  await conductor.converse(id, { text: '再看看那个' })
+  await settled()
   const handle = last()
   const { send } = handle
   handle.send = () => { handle.send = send; throw new Error('没送到') }
-  handle.finish()
-  await settled()
-  assert.deepEqual([work(id).state, handle.sent.length, conductor.queue(lin).paused], ['failed', 3, false])
+  await clock.advance(MINUTE)
+  assert.deepEqual([work(id).state, conductor.queue(id).paused], ['failed', false])
   assert.match(handle.sent.at(-1).text, /再看看那个/)
 })
 
@@ -178,11 +182,11 @@ test('a picture ready only after the context was rebuilt, or the chat deleted, l
 const asks = id => ({ type: 'interaction', interaction: { id, kind: 'approval', toolName: 'bash', reason: '' } })
 
 test('while an account recovers, work that waits for the user holds up nobody', async t => {
-  const { conductor, clock, engine, groups, lin, begin, limit, running, last } = await setup(t)
+  const { conductor, clock, engine, groups, begin, limit, running, last } = await setup(t)
   await limit(1000)
-  await begin('测登录')
+  const id = await begin('测登录')
   await clock.advance(16_000)
-  assert.deepEqual([last().sent.length, running(ONE), groups.limiter.state(ONE).allowed], [2, 1, 1])
+  assert.deepEqual([last().sent.length, running(ONE), groups.limiter.state(ONE).allowed], [1, 1, 1])
   last().emit(asks('a'))
   last().emit({ type: 'interaction', interaction: { id: 'b', kind: 'question', questions: [] } })
   assert.equal(running(ONE), 0)
@@ -192,10 +196,10 @@ test('while an account recovers, work that waits for the user holds up nobody', 
   await settled()
   const talker = engine.handles.filter(handle => handle.spec.chatOnly && handle.running).at(-1)
   assert.deepEqual([Boolean(talker), running(ONE)], [true, 1])
-  conductor.respond(lin, 'a', { decision: 'allow' })
+  conductor.respond(id, 'a', { decision: 'allow' })
   assert.equal(running(ONE), 1, 'something else still waits')
-  conductor.respond(lin, 'b', { answers: [] })
-  assert.deepEqual([running(ONE), last().sent.length, groups.limiter.state(ONE).allowed], [2, 2, 1])
+  conductor.respond(id, 'b', { answers: [] })
+  assert.deepEqual([running(ONE), last().sent.length, groups.limiter.state(ONE).allowed], [2, 1, 1])
   assert.deepEqual([groups.limiter.account(ONE).refusals, groups.limiter.account(ONE).quietFrom], [refusals, quietFrom])
   talker.emit({ type: 'message', role: 'assistant', clientId: 'w', content: { text: '在' } })
   talker.finish()

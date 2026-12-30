@@ -14,7 +14,7 @@ export const levels = (system, by = {}) => JSON.stringify(Object.fromEntries([..
  */
 export function scriptedPorts() {
   const script = {
-    judged: [], rechecked: [], replies: [], started: [], resumed: [], inspected: [], busy: new Set(), idle: new Set(), hold: false,
+    judged: [], rechecked: [], replies: [], started: [], resumed: [], changed: [], inspected: [], busy: new Set(), idle: new Set(), hold: false,
     judge: request => levels(request.system), recheck: () => '{"level":"send","reason":""}', speak: request => ({ text: `${request.partnerId}说` }), start: async () => {}, inspect: () => null, accounts: {},
   }
   const ports = {
@@ -38,6 +38,7 @@ export function scriptedPorts() {
     work: {
       async start(request) { script.started.push(request); return { sessionId: await script.start(request) ?? null } },
       async resume(request) { script.resumed.push(request) },
+      changed(work) { script.changed.push([work.id, work.state]) },
       async inspect(work) { script.inspected.push(work.id); return script.inspect(work) },
     },
     presence: {

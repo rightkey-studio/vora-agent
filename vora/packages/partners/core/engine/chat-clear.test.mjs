@@ -145,7 +145,7 @@ test('asked to, the partner clears it herself, once the user confirms and whatev
   assert.deepEqual([view.messages, view.interactions, view.replying, reports], [[], [], false, []])
 })
 
-test('only a partner’s own chat is cleared, and not while a group waits for work done in it', async t => {
+test('only a partner’s own chat is cleared, also while it works for a group', async t => {
   const { conductor, registry, engine, id, main, chat } = await setup(t)
   const task = registry.createTask({ kind: 'dialogue', title: '对话', route: { engine: engine.id } })
   await assert.rejects(conductor.clear(task.id), { code: 'access-denied' })
@@ -156,12 +156,8 @@ test('only a partner’s own chat is cleared, and not while a group waits for wo
   const { message } = groups.store.append(group.id, { clientId: 'm1', text: '测登录', authorId: null })
   await groups.coordinator.launch(groups.store.addWork({ groupId: group.id, partnerId: id, messageId: message.id, assignedBy: null, title: '测登录', request: { brief: '', messageIds: [message.id] } }))
   await settled()
-  await assert.rejects(conductor.clear(id), { code: 'clear-group-work' })
-  assert.ok((await chat()).messages.length)
-  main().finish()
-  await settled()
   await conductor.clear(id)
-  assert.deepEqual((await chat()).messages, [])
+  assert.deepEqual([(await chat()).messages, groups.store.work(group.id)[0].state], [[], 'running'])
 })
 
 test('a message sent during a compaction waits its turn and is never steered into it', async t => {

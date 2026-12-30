@@ -33,7 +33,6 @@ const messages = {
   'version-conflict': '内容在别处改过，请核对后重试',
   'invalid-group': '群聊的设置无效，请检查名称、成员和回答方式',
   'not-member': '这位伙伴不在群里',
-  'clear-group-work': '正在做群里交办的工作，做完再清空',
   'group-work': '这是群里交办的工作，请到群里处理',
   'conversation-opened': '这是伙伴自己开的对话，请直接发一条消息',
   'already-started': '这件任务已经开工，不能再换负责人',

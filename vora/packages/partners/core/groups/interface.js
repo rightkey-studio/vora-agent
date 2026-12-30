@@ -69,7 +69,7 @@
  * @property {string} workId - the same work never starts twice: a call that repeats an id yields the session it has.
  * @property {string} groupId
  * @property {string} partnerId
- * @property {string | null} projectId - a new conversation in this project; without one the work queues in the partner's own chat.
+ * @property {string | null} projectId - the project its conversation belongs to, if any.
  * @property {string} title
  * @property {string} brief - what the partner itself wrote about it.
  * @property {string | null} assignedBy - the partner who asked for it; null when the user did.
@@ -84,11 +84,12 @@
  */
 
 /**
- * The sessions work is done in. What happens in them comes back through GroupCoordinator.workProgress, workWaiting and workEnded.
+ * The sessions work is done in, each a conversation of its own. What happens in them comes back through GroupCoordinator.workProgress, workWaiting and workEnded.
  * @typedef {object} GroupWork
  * @property {(request: WorkRequest) => Promise<{ sessionId: string }>} start - resolves once the session holds the work; `sessionId` is a product session of the registry.
- * @property {(request: { workId: string, sessionId: string | null, groupId: string, partnerId: string, brief: string, inputs: SourcedInput[] }) => Promise<void>} resume -
+ * @property {(request: { workId: string, sessionId: string, groupId: string, partnerId: string, brief: string, inputs: SourcedInput[] }) => Promise<void>} resume -
  *   hands messages to work that waited, in the session it was done in; the same message is handed over once.
+ * @property {(work: object) => void} changed - work began, waits or is over; called before the group hears of it.
  * @property {(work: object) => Promise<WorkStatus | null>} inspect - asked after a restart; null when the session no longer works on it.
  */
 
@@ -99,7 +100,7 @@
  * @property {(listener: (partnerId: string) => void) => () => void} onIdle - told when a partner's work is over; returns how to stop being told.
  */
 
-const PORTS = Object.freeze({ voice: ['account', 'speak'], judge: ['account', 'complete'], work: ['start', 'resume', 'inspect'], presence: ['busy', 'onIdle'] })
+const PORTS = Object.freeze({ voice: ['account', 'speak'], judge: ['account', 'complete'], work: ['start', 'resume', 'inspect', 'changed'], presence: ['busy', 'onIdle'] })
 
 /** @param {{ voice: GroupVoice, judge: GroupJudge, work: GroupWork, presence: GroupPresence }} ports */
 export function assertGroupPorts(ports) {

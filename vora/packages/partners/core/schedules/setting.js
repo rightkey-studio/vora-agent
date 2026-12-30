@@ -122,7 +122,7 @@ export class ScheduleSetting {
   }
 
   want({ partnerId, sessionId }, content) {
-    const done = this.requests.act({ ability: 'schedules', partnerId, sessionId, workId: null, groupId: null, ...content })
+    const done = this.requests.act({ ability: 'schedules', partnerId, sessionId, groupId: null, ...content })
     return done ? { done: true, note: done.text } : { done: false, waiting: true, note: '还没有生效：要用户先点「允许」，请求卡片已经放在这段对话里，时间和内容都在上面。现在只用一句话请 TA 看一下，然后结束这一轮。有了结果你会收到。' }
   }
 }

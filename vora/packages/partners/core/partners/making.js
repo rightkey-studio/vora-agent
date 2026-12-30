@@ -33,7 +33,7 @@ class Making {
   // Asks for it, or does it: what the tool answers either way.
   want(state, { name, reason, quotes, ...rest }) {
     const { partnerId, sessionId } = state
-    const done = this.requests.act({ ability: this.ability, partnerId, sessionId, workId: null, groupId: null, name, reason: cut(reason, REASON_MAX), ...rest, said: saidOf(this.registry, sessionId, quotes) })
+    const done = this.requests.act({ ability: this.ability, partnerId, sessionId, groupId: null, name, reason: cut(reason, REASON_MAX), ...rest, said: saidOf(this.registry, sessionId, quotes) })
     return done ? { created: true, name, note: done.text } : { created: false, waiting: true, note: waitingNote(this.thing) }
   }
 }

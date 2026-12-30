@@ -68,7 +68,7 @@ export class Conversations {
   // Every conversation something was said in, newest first.
   all() {
     return this.db.all(`SELECT id FROM (
-      SELECT t.session_id AS id, s.updated_at AS at FROM tasks t JOIN sessions s ON s.id = t.session_id WHERE ${TASK_WRITTEN}
+      SELECT t.session_id AS id, s.updated_at AS at FROM tasks t JOIN sessions s ON s.id = t.session_id WHERE t.errand_json IS NULL AND ${TASK_WRITTEN}
       UNION ALL SELECT p.id, s.updated_at FROM partner_profiles p JOIN sessions s ON s.id = p.canonical_session_id
         WHERE p.status != 'deleting' AND EXISTS (SELECT 1 FROM messages m WHERE m.session_id = s.id AND m.role IN ('user', 'assistant'))
       UNION ALL SELECT g.id, g.updated_at FROM groups g WHERE EXISTS (SELECT 1 FROM group_messages m WHERE m.group_id = g.id AND m.origin != 'host')

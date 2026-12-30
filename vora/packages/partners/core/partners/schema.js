@@ -52,13 +52,17 @@ CREATE TABLE projects (
 );
 `
 
+// What a group had a partner do in a conversation made for it: which group and who asked, as they were called then. Such a
+// conversation outlives the group; it is the partner's, and never one the user began.
+const ERRAND_OF_TASK = `errand_json TEXT ${OPTIONAL_JSON_OBJECT('errand_json')}`
 const TASKS = String.raw`
 CREATE TABLE tasks (
   session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
   kind TEXT NOT NULL CHECK (kind IN (${list(TASK_KINDS)})),
   project_id TEXT REFERENCES projects(id),
   archived_at INTEGER,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  ${ERRAND_OF_TASK}
 );
 `
 
@@ -407,12 +411,18 @@ ALTER TABLE partner_profiles DROP COLUMN can_open_groups;
 ${SYSTEM_REQUESTS}`
 
 // The task board of versions 9 to 11 is gone: its tables stay where they were made, and nothing reads them. What a group
-// was opened for is the group's own from now on.
+// was opened for is the group's own from now on. And what a group gives a partner to do gets a conversation of its own.
 const GOALS_OF_GROUPS = String.raw`
 ALTER TABLE groups ADD COLUMN ${GROUP_GOAL};
 ALTER TABLE groups ADD COLUMN ${GROUP_OPENED_IN};
+ALTER TABLE tasks ADD COLUMN ${ERRAND_OF_TASK};
 UPDATE groups SET (goal, opened_in) = (SELECT COALESCE(NULLIF(goal, ''), title), session_id FROM board_tasks WHERE group_id = groups.id)
   WHERE id IN (SELECT group_id FROM board_tasks);
+UPDATE tasks SET errand_json = (SELECT json_object('groupId', g.id, 'groupName', g.name, 'by', json(CASE WHEN p.id IS NULL THEN NULL ELSE json_object('id', p.id, 'name', p.display_name) END))
+    FROM group_work w JOIN groups g ON g.id = w.group_id LEFT JOIN partner_profiles p ON p.id = w.assigned_by WHERE w.id = tasks.session_id)
+  WHERE session_id IN (SELECT w.id FROM group_work w JOIN partner_session_links l ON l.session_id = w.id AND l.partner_id = w.partner_id);
+UPDATE group_work SET state = 'stopped', ended_at = updated_at WHERE state IN (${list(OPEN_WORK)}) AND session_id IN (SELECT canonical_session_id FROM partner_profiles);
+UPDATE group_work SET session_id = NULL WHERE session_id IN (SELECT canonical_session_id FROM partner_profiles);
 `
 
 const PROJECTS_AND_ARCHIVE = String.raw`

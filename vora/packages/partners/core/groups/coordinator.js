@@ -61,6 +61,9 @@ export class GroupCoordinator {
     // Told of every group's events.
     this.observers = new Set()
     this.running = new Set()
+    // Partners whose next piece of work is being handed over, and the work that had not begun when the app last stopped.
+    this.starting = new Set()
+    this.leftPending = new Set()
     this.closed = false
     this.stopListening = presence.onIdle(partnerId => { for (const groupId of store.groupsOf(partnerId)) this.look(groupId) })
   }
@@ -247,6 +250,7 @@ export class GroupCoordinator {
     if (talk) this.quit(talk)
     this.emit(groupId, { type: 'deleted', groupId })
     this.listeners.delete(groupId)
+    for (const partnerId of this.store.waitingToWork()) this.takeNext(partnerId)
   }
 
   /** A partner was renamed, paused, brought back or deleted. */
@@ -294,9 +298,13 @@ export class GroupCoordinator {
     if (work && outcome !== 'stopped') this.kick(work.groupId, work.partnerId)
   }
 
+  // Whoever does it knows before the group is told: what it says next, here or elsewhere, fits.
   changeWork(workId, changes) {
     const work = this.store.updateWork(workId, changes)
-    if (work) this.emit(work.groupId, { type: 'work', work })
+    if (!work) return null
+    if (changes.state) this.working.changed(work)
+    this.emit(work.groupId, { type: 'work', work })
+    if (changes.state && changes.state !== 'running') this.takeNext(work.partnerId)
     return work
   }
 
@@ -314,11 +322,10 @@ export class GroupCoordinator {
       })
       this.settleResting(this.store.get(id))
       this.endWaits(this.store.get(id))
-      // A session may have got it just before the app stopped, and stopped with it.
-      for (const work of this.store.work(id, { states: ['pending'] })) this.launch(work).then(() => {
-        const now = !this.closed && this.store.exists(id) && this.store.getWork(work.id)
-        if (now?.state === 'running') return this.catchUp(now)
-      }).catch(error => { if (!this.closed) this.report(error, '接着做群聊工作失败') })
+      for (const work of this.store.work(id, { states: ['pending'] })) {
+        this.leftPending.add(work.id)
+        this.takeNext(work.partnerId)
+      }
       for (const work of this.store.work(id, { states: ['running'] })) this.catchUp(work)
       this.look(id)
       this.wake(id)
@@ -757,13 +764,40 @@ export class GroupCoordinator {
 
   // ── work ──
 
-  // Starts pending work, or hands work that waited the messages it waited for. Not finished when the app closes, it is done again by `recover`.
+  /**
+   * Work of a partner waits as `pending` while it is at another piece, of whatever group: all of it is done among the same files.
+   * Its own chat and its talk go on beside.
+   */
   async launch(work) {
+    const { partnerId } = work
+    if (this.starting.has(partnerId) || this.store.atWork(partnerId)) return
+    this.starting.add(partnerId)
+    try { await this.begin(work) } finally {
+      this.starting.delete(partnerId)
+      this.takeNext(partnerId)
+    }
+    // A session may have got it just before the app stopped, and stopped with it.
+    if (this.leftPending.delete(work.id) && !this.closed && this.store.exists(work.groupId)) {
+      const now = this.store.getWork(work.id)
+      if (now.state === 'running') await this.catchUp(now)
+    }
+  }
+
+  // Not within what is being written just now.
+  takeNext(partnerId) {
+    queueMicrotask(() => {
+      const next = this.closed ? null : this.store.nextWork(partnerId)
+      if (next) this.launch(next).catch(error => { if (!this.closed) this.report(error, '接着做群聊工作失败') })
+    })
+  }
+
+  // Starts pending work, or hands work that waited the messages it waited for. Not finished when the app closes, it is done again by `recover`.
+  async begin(work) {
     const { id: workId, groupId, partnerId, sessionId, title, assignedBy, request } = work
     const { handed, continues } = request
     const { brief, messageIds } = handed ?? request
-    const inputs = messageIds.map(id => sourcedInput(this.store.message(id)))
     try {
+      const inputs = messageIds.map(id => sourcedInput(this.store.message(id)))
       if (handed) await this.working.resume({ workId, sessionId, groupId, partnerId, brief, inputs })
       const started = handed ? { sessionId } : await this.working.start({ workId, groupId, partnerId, projectId: this.placeOf(groupId, request.projectId), title, brief, assignedBy, inputs, ...(continues && { sessionId }) })
       if (!this.closed && this.store.exists(groupId)) this.workStarted(workId, started.sessionId)
@@ -786,7 +820,9 @@ export class GroupCoordinator {
     if (state === 'pending' && !request.handed) this.store.progressed(groupId)
     // It may have ended before its start was confirmed.
     if (this.changeWork(workId, { sessionId, ...(state === 'pending' ? { state: 'running' } : {}) })) return
-    this.emit(groupId, { type: 'work', work: this.store.keepSession(workId, sessionId) })
+    const kept = this.store.keepSession(workId, sessionId)
+    this.working.changed(kept)
+    this.emit(groupId, { type: 'work', work: kept })
   }
 }
 

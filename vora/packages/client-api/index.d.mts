@@ -38,6 +38,8 @@ type Conversation = { id: string; kind: 'partner' | 'task' | 'group'; title: str
 type Answer = { decision: 'allow' | 'reject' } | { answers: { id: string; selected?: string[]; custom?: string }[] }
 type Draft = Chat & { text: string; revision: number }
 type Task = { id: string; kind: 'dialogue' | 'project'; title: string; project: null | { name: string; path: string } }
+/** A conversation a group had a partner do something in, as the partner's chat lists it (`errands` of `partners/chat`, and the event of that name). `state` is that of the last work in it, null once the group is gone; `asks` says that it waits for the user. */
+export type Errand = { id: string; title: string; project: string | null; group: { id: string; name: string; gone: boolean }; by: { id: string; name: string } | null; state: GroupWork['state'] | null; done: number | null; total: number | null; asks: boolean; updatedAt: number }
 type Detail = Record<string, unknown>
 type GroupOf = { groupId: string }
 type GroupSettings = {
@@ -85,7 +87,7 @@ type GroupWork = {
   id: string; groupId: string; partnerId: string; messageId: string; assignedBy: string | null; title: string
   /** `continues` names the work it takes up again. */
   request: { brief: string; messageIds: string[]; continues?: string }; reportId: string | null
-  /** Where it is done: a project conversation, or the main session of the partner's chat. */
+  /** The conversation it is done in, once it began. */
   sessionId: string | null
   state: 'pending' | 'running' | 'waiting' | 'done' | 'failed' | 'stopped'
   done: number | null; total: number | null; now: string; waitingFor: string | null
@@ -93,7 +95,7 @@ type GroupWork = {
   createdAt: number; updatedAt: number; endedAt: number | null
 }
 /** What a work's session asks the user (an approval with the `call` it is about, when the engine names one); answered in the chat it names with `partners/respond`, `partners/plan/start` or `partners/queue/resume`. */
-type GroupAttention = { chatId: string; interactions: Detail[]; plan: { id: string; title: string; summary: string } | null; held: { reason: string | null } | null; requests: SystemRequest[] }
+type GroupAttention = { chatId: string; interactions: Detail[]; plan: { id: string; title: string; summary: string } | null; held: { reason: string | null } | null }
 /** How far a partner may go with each system ability: not at all, after asking, or always. */
 type SystemLeaves = Record<'groups' | 'conversations' | 'projects' | 'partners' | 'schedules', 'off' | 'ask' | 'always'>
 /** What a partner asks for with a system ability; answered with `partners/request/answer`. `groups`: to open a group, or to bring others into the one `groupId` names. `conversations`: to open a conversation of its own in a project. `projects`: to make a project, which `members` work in. `partners`: to make another partner. `schedules`: to set a scheduled task, or change one; of a change only what is another is given. `always` says that it may do so unasked, but is asking because the user is not there. */

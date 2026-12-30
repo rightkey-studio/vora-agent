@@ -22,7 +22,7 @@ import { fileFinder } from './Attached.jsx'
 import { Brief, Line, Mine } from './Line.jsx'
 import { CrewProvider, Face, GroupFaceOf, namePlugins, useCrew } from './parts.jsx'
 import { groupSession } from './session.mjs'
-import { asksOf, chatOf, isBusy, mentionAt, namesOf, plain, referAt, rowsOf, workOf } from './state.mjs'
+import { asksOf, isBusy, mentionAt, namesOf, plain, referAt, rowsOf, workOf } from './state.mjs'
 import { Waiting } from './Waiting.jsx'
 import { Quoted } from '../talk/Quoted.jsx'
 import { useTalkMotion } from '../talk/motion.mjs'
@@ -142,7 +142,7 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
       node?.setSelectionRange(node.value.length, node.value.length)
     })
     const nameOf = (id, message) => crew.get(id)?.name ?? names.get(id) ?? message?.author.name ?? ''
-    const chatName = work => chatOf(work) === work.id ? work.title : nameOf(work.partnerId)
+    const chatName = work => work.title
     const report = error => now.current.notify(error?.message || now.current.t.failed)
     const show = (id, flash) => {
       const node = document.getElementById('m-' + id)
@@ -169,9 +169,9 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
       },
       wrong: (messageId, partnerId, wrong) => void session.current.request('groups/read/wrong', { messageId, partnerId, wrong }).then(session.current.marked, report),
       roomy,
-      openWork: work => now.current.onOpenChat(chatOf(work)),
-      openBeside: work => now.current.onOpenBeside(chatOf(work), { name: chatName(work), partner: crew.get(work.partnerId) }),
-      openWindow: work => now.current.onOpenWindow(chatOf(work), chatName(work)),
+      openWork: work => now.current.onOpenChat(work.sessionId),
+      openBeside: work => now.current.onOpenBeside(work.sessionId, { name: chatName(work), partner: crew.get(work.partnerId) }),
+      openWindow: work => now.current.onOpenWindow(work.sessionId, chatName(work)),
       /** Goes to a message, however long ago it was said. */
       async jump(id, flash = false) {
         const loaded = Boolean(document.getElementById('m-' + id))

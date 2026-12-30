@@ -138,15 +138,11 @@ export function asksOf(state) {
       }
     }
     if (attention.plan) ask(attention.plan.id, 'plan', { plan: attention.plan })
-    asks.push(...requestsOf(attention.requests).map(row => ({ ...row, work })))
     if (attention.held) ask('held', 'held', { held: attention.held })
   }
   if (state.asking) asks.push({ id: 'asking', kind: 'asking', partners: state.asking.partners, count: state.asking.count })
   return asks
 }
-
-/** The chat a piece of work is done in: a conversation of its own in a project, else the partner's own chat. */
-export const chatOf = work => work.sessionId === work.id ? work.id : work.partnerId
 
 /** The work a partner is at now, or null. */
 export const workOf = (state, partnerId) => [...state.work.values()].findLast(row => row.partnerId === partnerId && row.state === 'running') ?? null

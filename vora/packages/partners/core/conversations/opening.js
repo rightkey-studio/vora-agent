@@ -44,7 +44,7 @@ export class ConversationOpening {
     const { conductor, registry } = this
     const id = randomUUID()
     const from = this.origin(sessionId, partnerId)
-    conductor.startInProject({ id, projectId, partnerId, title: name })
+    conductor.startConversation({ id, projectId, partnerId, title: name })
     const text = openedText({ name, goal, said, from })
     const input = {
       clientId: `conversation-opened:${id}`, timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -93,7 +93,7 @@ export class ConversationOpening {
     if (twin) throw new PartnerError('conversation-exists', `已经有做这件事的对话：${linkTo(twin)}。不要重复开，告诉用户到那里接着说`)
 
     const done = requests.act({
-      ability: 'conversations', partnerId, sessionId, workId: null, groupId: null, name, goal: cut(goal, GOAL_MAX), reason: cut(reason, REASON_MAX),
+      ability: 'conversations', partnerId, sessionId, groupId: null, name, goal: cut(goal, GOAL_MAX), reason: cut(reason, REASON_MAX),
       projectId: place.id, said: saidOf(registry, sessionId, quotes),
     })
     if (!done) return { opened: false, waiting: true, note: '还没有开：要用户先点「允许」，请求卡片已经放在这段对话里。现在用一句话告诉用户你想单独开什么、为什么，等 TA 点「允许」，然后结束这一轮。有了结果你会收到。' }

@@ -9,7 +9,7 @@ import { MarkdownText, SentText } from '../conversation/Text.jsx'
 import { usePreviewed } from '../conversation/Preview.jsx'
 import { Attached, Drafted } from './Attached.jsx'
 import { Face, Small, Words } from './parts.jsx'
-import { chatOf, namesOf, plain, readersOf } from './state.mjs'
+import { namesOf, plain, readersOf } from './state.mjs'
 
 // How long the faces stay after everyone made up their mind.
 const DECIDED_MS = 1300
@@ -89,7 +89,7 @@ export function Job({ work, t, act }) {
   const held = Boolean(attention?.held)
   const words = held ? t.work.held : state === 'waiting' ? t.waitingFor(act.nameOf(work.waitingFor)) : state === 'running' && total ? `${done}/${total}` : t.work[state]
   const verb = work.sessionId && work.sessionId !== work.id ? t.sentToOwnChat : t.sentToNewChat
-  const shown = usePreviewed(chatOf(work))
+  const shown = usePreviewed(work.sessionId)
   const inside = <><Icon name={state === 'done' ? 'check' : state === 'failed' || held ? 'alert' : 'message'} size={14} absoluteStrokeWidth={false} /><em>{verb}</em><span>{title}</span><small>{words}</small></>
   const tone = state === 'failed' ? 'error' : held ? 'warning' : undefined
   if (!work.sessionId) return <span className="gc-job" data-tone={tone}>{inside}</span>

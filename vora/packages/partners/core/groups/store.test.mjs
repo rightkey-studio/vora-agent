@@ -30,7 +30,7 @@ function setup(t) {
 // Before version 8 a partner had no job title.
 // Before version 9 no partner asked for anything by itself. Before version 11 nothing was scheduled, and before version 12 a group did not know what it was opened for.
 const BEFORE_9 = `PRAGMA foreign_keys = OFF; DROP TABLE scheduled_runs; DROP TABLE scheduled_tasks; DROP TRIGGER system_request_partner_rests; DROP TRIGGER system_request_group_deleted; DROP TRIGGER system_request_work_over;
-  ALTER TABLE groups DROP COLUMN goal; ALTER TABLE groups DROP COLUMN opened_in; ALTER TABLE partner_profiles DROP COLUMN system_json; DROP TABLE system_requests;`
+  ALTER TABLE groups DROP COLUMN goal; ALTER TABLE groups DROP COLUMN opened_in; ALTER TABLE partner_profiles DROP COLUMN system_json; DROP TABLE system_requests; ALTER TABLE tasks DROP COLUMN errand_json;`
 function toVersion8(path) {
   const db = new DatabaseSync(path)
   db.exec(`${BEFORE_9} PRAGMA user_version = 8`)
@@ -76,6 +76,7 @@ test('a version 5 database gains the groups and keeps everything it had', t => {
   toVersion5(path)
   const old = contentOf(path)
   for (const table of ['partner_profiles', 'partner_profile_versions']) for (const row of old[table]) row.job_title = ''
+  for (const row of old.tasks) row.errand_json = null
   for (const row of old.partner_profiles) row.system_json = '{}'
 
   const registry = new PartnerRegistry(root)
@@ -151,7 +152,8 @@ test('a version 8 database keeps every row, and every partner asks first', t => 
   const old = contentOf(path, GROUP_TABLES)
   for (const table of [...KEPT_TABLES, ...GROUP_TABLES]) assert.ok(old[table].length || table === 'tasks', `${table} has something to keep`)
   for (const row of old.partner_profiles) row.system_json = '{}'
-  for (const row of old.group_work) row.task_id = null
+  // Work done in the partner's own chat, as it was then, cannot go on there.
+  for (const row of old.group_work) Object.assign(row, { task_id: null, state: 'stopped', session_id: null, ended_at: row.updated_at })
   for (const row of old.groups) Object.assign(row, { goal: '', opened_in: null })
   const registry = new PartnerRegistry(root)
   assert.equal(registry.db.one('PRAGMA user_version').user_version, SCHEMA_VERSION)
@@ -159,7 +161,7 @@ test('a version 8 database keeps every row, and every partner asks first', t => 
   assert.deepEqual(withoutBoard(schemaOf(path)), withoutBoard(fresh))
   assert.deepEqual(registry.db.all('PRAGMA foreign_key_check'), [])
   const store = new GroupStore(registry)
-  assert.deepEqual([store.getWork(workId).title, store.updateWork(workId, { state: 'done', result: { text: '好了' } }).state], ['测登录', 'done'], 'work from before goes on')
+  assert.deepEqual([store.getWork(workId).title, store.getWork(workId).state], ['测登录', 'stopped'])
   assert.equal(store.get(groupId).goal, null)
   registry.close()
 })

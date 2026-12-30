@@ -53,7 +53,11 @@ export function createOffer(host) {
     if (known.has(id)) return
     const { partners, hidden } = await host.request('partners/list')
     for (const partner of [...partners, ...hidden]) known.add(partner.id)
-    if (!known.has(id)) throw new ApiError('access-denied')
+    if (known.has(id)) return
+    // Of the other conversations only those a group had a partner do something in, which its rows and the partner's list open.
+    const { task } = await host.request('partners/chat', { chatId: id, limit: 1 }).catch(() => ({}))
+    if (!task?.errand) throw new ApiError('access-denied')
+    known.add(id)
   }
 
   /** Waits for the Host to run; `timeoutMs` null waits as long as `signal` lets it. */
@@ -83,7 +87,7 @@ export function createOffer(host) {
   async function workOf({ groupId, workId }) {
     const work = (await groupPage({ groupId, limit: 1 })).work.find(row => row.id === workId)
     if (!work?.sessionId) throw new ApiError('not-found')
-    return { ...work, chatId: work.sessionId === work.id ? work.id : work.partnerId }
+    return { ...work, chatId: work.sessionId }
   }
 
   async function readMessage(chatId, seq) {
@@ -240,10 +244,6 @@ export function createOffer(host) {
       if (!attention?.interactions.some(row => row.id === interactionId)) throw new ApiError('not-found')
       return respond({ chatId: attention.chatId, interactionId, answer }, phone)
     },
-    'groups/decide': async params => {
-      const { groupId, workId, ...answer } = record(params)
-      return decide((await workOf({ groupId, workId })).attention?.requests, answer)
-    },
     /** The whole of a plan; the group brings its beginning alone. */
     'groups/plan': async params => {
       const { chatId, plan } = await plannedBy(record(params))
@@ -267,7 +267,7 @@ export function createOffer(host) {
     'groups/work': async params => {
       const { id, chatId } = await workOf(record(params))
       const newest = await host.request('partners/chat', { chatId, limit: LARGEST_PAGE })
-      const found = rows => workSteps(rows, { id, own: chatId === id, tasks: newest.work })
+      const found = rows => workSteps(rows, id)
       let rows = newest.messages
       let page = newest
       for (let n = 1; n < WORK_PAGES && page.hasMore && page.messages.length && !found(rows).whole; n++) {

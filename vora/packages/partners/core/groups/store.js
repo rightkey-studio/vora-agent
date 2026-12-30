@@ -469,6 +469,24 @@ export class GroupStore {
     return this.db.all(`SELECT * FROM group_work WHERE group_id = ? AND state IN (${marks(states)}) AND (? IS NULL OR partner_id = ?) ORDER BY created_at, rowid`, groupId, ...states, partnerId, partnerId).map(toWork)
   }
 
+  /** Whether a partner is at a piece of work now, for whatever group. */
+  atWork(partnerId) { return Boolean(this.db.one("SELECT 1 FROM group_work WHERE partner_id = ? AND state = 'running' LIMIT 1", partnerId)) }
+
+  /** The work a partner is to begin next, of whatever group: what has waited longest. */
+  nextWork(partnerId) {
+    const row = this.db.one("SELECT * FROM group_work WHERE partner_id = ? AND state = 'pending' ORDER BY updated_at, rowid LIMIT 1", partnerId)
+    return row ? toWork(row) : null
+  }
+
+  /** Who has work that did not begin yet. */
+  waitingToWork() { return this.db.all("SELECT DISTINCT partner_id FROM group_work WHERE state = 'pending'").map(row => row.partner_id) }
+
+  /** The last piece of work done in a session, over or not; null once its group is gone. */
+  lastWorkIn(sessionId) {
+    const row = this.db.one('SELECT * FROM group_work WHERE session_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1', sessionId)
+    return row ? toWork(row) : null
+  }
+
   /** The work done in a session that is not over, for passing on what the session reports. */
   workOfSession(sessionId) {
     return this.db.all(`SELECT * FROM group_work WHERE session_id = ? AND state IN (${marks(OPEN_WORK)}) ORDER BY created_at, rowid`, sessionId, ...OPEN_WORK).map(toWork)

@@ -1,9 +1,10 @@
-// The sessions a group's work is done in (GroupWork). In a group that belongs
-// to a project the partner does it in a new conversation of that project; in
-// any other it queues in the partner's own chat, as a task of its primary
-// model (engine/quick.js). Either way it is an input of the queue like any
-// other, so holds, stops, failures and restarts treat it the same; the
-// conductor tells here how its turn goes, and the group hears of it.
+// The sessions a group's work is done in (GroupWork): a conversation of its
+// own for each matter (`errand` of the registry), in the group's project if it
+// has one, which the partner goes on in when there is more to do on the same.
+// The work is an input of its queue like any other, so holds, stops, failures
+// and restarts treat it the same; the conductor tells here how its turn goes,
+// and the group hears of it. The partner's own chat only keeps that it began
+// and what came of it (engine/errand.js), written before the group is told.
 //
 // What the session is handed says whose words are whose, and the engine is told
 // for every message what it lets tools do (`inputs`). What the partner wrote
@@ -14,6 +15,7 @@
 // session's own chat, which it names.
 import { statSync } from 'node:fs'
 import { basename, isAbsolute } from 'node:path'
+import { errandContent } from '../engine/errand.js'
 import { failureOf } from '../engine/failure.js'
 import { countOf, listOf, taskList } from '../engine/step-list.js'
 import { quoteReference, shortened } from '../engine/suggestion.js'
@@ -28,6 +30,8 @@ import { systemClock } from './limiter.js'
 
 const RESULT_MAX = 20_000
 const FILES_MAX = 20
+const ERRANDS_MAX = 200
+const ERRAND_STATES = new Set(['running', 'done', 'failed', 'stopped'])
 const CUT_OFF = '应用关闭时这件工作还没做完'
 // What the partner keeps of itself: it outlives the work, so only the user's own words change it.
 const KEPT = new Set(['memory_write', 'memory_delete', 'skill_save', 'self_profile_update', 'user_name_set'])
@@ -69,7 +73,6 @@ export class GroupWork {
     Object.assign(this, { store, conductor, clock, report, tells: null, requests: null, closed: false })
     // workId → what the group was last told the user is asked.
     this.asked = new Map()
-    this.grouped = new Set(this.inGroups())
     this.looking = new Set()
     this.stopObserving = conductor.observe((chatId, event) => { if (TELLING.has(event.type)) this.lookSoon(chatId) })
     conductor.attachGroups(this)
@@ -85,9 +88,8 @@ export class GroupWork {
     this.tells = coordinator
     this.requests = requests
     this.stopListening = coordinator.observe((_groupId, event) => {
-      if (['group', 'deleted'].includes(event.type)) this.membersChanged()
       // Known by its session only from now on, or over without the chat having said anything.
-      else if (event.type === 'work' && event.work.sessionId) this.lookSoon(this.chatOf(event.work.sessionId, event.work.partnerId))
+      if (event.type === 'work' && event.work.sessionId) this.lookSoon(event.work.sessionId)
     })
   }
 
@@ -104,20 +106,17 @@ export class GroupWork {
     const main = registry.session(conductor.sessionOf(partnerId))
     const work = { workId, groupId, partnerId, title, brief, assignedBy, inputs, clientId: `group-work:${workId}`, again: false }
     // More of the same goes on where it was done, as long as that conversation is there and still the partner's.
-    if (this.known(before) && registry.session(before).partnerId === partnerId) {
-      await this.hand({ ...work, more: true, chatId: this.chatOf(before, partnerId), sessionId: before })
+    if (this.ownConversation(before, partnerId)) {
+      await this.hand({ ...work, more: true, sessionId: before })
       return { sessionId: before }
-    }
-    if (projectId === null) {
-      await this.hand({ ...work, chatId: partnerId, sessionId: main.id })
-      return { sessionId: main.id }
     }
     if (!registry.isTask(workId)) {
       await this.assertRunnable(conductor.nextRoute(main))
-      conductor.startInProject({ id: workId, projectId, partnerId, title })
+      const { name: groupName } = this.store.get(groupId)
+      conductor.startConversation({ id: workId, projectId, partnerId, title, errand: { groupId, groupName, by: assignedBy && { id: assignedBy, name: registry.get(assignedBy).name } } })
     }
     try {
-      await this.hand({ ...work, chatId: workId, sessionId: workId })
+      await this.hand({ ...work, sessionId: workId })
     } finally {
       registry.dropEmptyTask(workId)
     }
@@ -130,36 +129,36 @@ export class GroupWork {
     const fresh = inputs.filter(input => !given.has(input.messageId))
     if (!fresh.length) return
     const { title, assignedBy } = this.store.getWork(workId)
-    await this.hand({ workId, groupId, partnerId, title, brief, assignedBy, inputs: fresh, clientId: `group-work:${workId}:${fresh.at(-1).messageId}`, again: true, chatId: this.chatOf(sessionId, partnerId), sessionId })
+    await this.hand({ workId, groupId, partnerId, title, brief, assignedBy, inputs: fresh, clientId: `group-work:${workId}:${fresh.at(-1).messageId}`, again: true, sessionId })
   }
 
   async inspect({ id, sessionId }) {
     if (this.turnOn(id, sessionId)) return { state: 'running' }
-    const inputs = this.known(sessionId) ? this.registry.groupInputs(sessionId, id) : []
+    if (!this.known(sessionId)) return null
+    const inputs = this.registry.groupInputs(sessionId, id)
     if (!inputs.length) return null
-    if (inputs.at(-1).queued || this.asking(id, sessionId) || this.planning(sessionId, inputs.at(-1).seq)) return { state: 'running' }
+    if (inputs.at(-1).queued || this.planning(sessionId, inputs.at(-1).seq)) return { state: 'running' }
     return { state: 'failed', text: CUT_OFF }
   }
 
   /** The user's stop on one piece of work, wherever it stands. */
   async stop(workId) {
-    const { sessionId, partnerId } = this.store.getWork(workId)
+    const { sessionId } = this.store.getWork(workId)
     if (!this.open(workId)) return { stopped: false }
-    const chatId = sessionId && this.known(sessionId) ? this.chatOf(sessionId, partnerId) : null
-    if (chatId) {
-      for (const { id, queued } of this.registry.groupInputs(sessionId, workId)) if (queued) this.conductor.removeQueued(chatId, id)
-      if (this.turnOn(workId, sessionId)) return { stopped: (await this.conductor.interrupt(chatId, { holdQueue: false })).interrupted }
+    if (this.known(sessionId)) {
+      for (const { id, queued } of this.registry.groupInputs(sessionId, workId)) if (queued) this.conductor.removeQueued(sessionId, id)
+      if (this.turnOn(workId, sessionId)) return { stopped: (await this.conductor.interrupt(sessionId, { holdQueue: false })).interrupted }
     }
     if (this.open(workId)) this.tells.workEnded(workId, { outcome: 'stopped' })
     return { stopped: true }
   }
 
   // Puts the work in line in its session, once.
-  async hand({ workId, groupId, partnerId, chatId, sessionId, clientId, title, brief, assignedBy, inputs, again, more = false }) {
+  async hand({ workId, groupId, partnerId, sessionId, clientId, title, brief, assignedBy, inputs, again, more = false }) {
     const { conductor, registry, store } = this
     if (registry.groupInputs(sessionId, workId).some(input => input.clientId === clientId)) return
     const { capabilities } = await this.assertRunnable(conductor.nextRoute(registry.session(sessionId)))
-    const chat = conductor.chat(chatId)
+    const chat = conductor.chat(sessionId)
     const [source, target] = [store.attachments(groupId), chat.attachments()]
     const pictures = capabilities.imageInput ? [...new Map(inputs.flatMap(input => input.images).map(image => [image.id, image])).values()].slice(-IMAGES_PER_INPUT) : []
     const images = pictures.map(image => target.save({ ...image, data: source.read(image) }))
@@ -179,7 +178,7 @@ export class GroupWork {
     // The user may have stopped it, or deleted the group or the conversation, while the files were copied.
     if (!this.open(workId) || !this.known(sessionId)) return
     const group = store.get(groupId)
-    conductor.takeGroupWork(chatId, sessionId, {
+    conductor.takeGroupWork(sessionId, sessionId, {
       clientId, timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
       content: {
         title, summary: `群聊「${group.name}」${again || more ? '接着做' : '交办'}：${title}`,
@@ -189,8 +188,6 @@ export class GroupWork {
         by: assignedBy && { id: assignedBy, name: [...group.members, ...said.map(row => row.author)].find(row => row.id === assignedBy)?.name ?? '' }, said, again: again || more,
         inputs: inputs.map(({ text, grants, source: from }) => ({ text, grants, source: from })),
         ...(images.length ? { images } : {}),
-        // In the partner's own chat it is a task beside the conversation.
-        ...(registry.isTask(sessionId) ? {} : { handed: { messageIds: [], text: title } }),
       },
     })
   }
@@ -202,6 +199,42 @@ export class GroupWork {
     return engine
   }
 
+  // ── what the partner itself knows of it ──
+
+  /** Its own chat keeps that work began and what came of it, for the partner to know when it is asked; nothing is said there. */
+  changed({ id, partnerId, sessionId, state, title, request, result, groupId }) {
+    const { registry, conductor } = this
+    if (!this.ownConversation(sessionId, partnerId)) return
+    const { canonicalSessionId: own } = registry.get(partnerId)
+    // What waited and goes on had begun before.
+    if (own && ERRAND_STATES.has(state) && !(state === 'running' && request.handed)) {
+      registry.appendMessage(own, { clientId: `errand:${id}:${state}`, role: 'notice', source: 'host', quiet: true,
+        content: errandContent({ workId: id, sessionId, title, groupName: this.store.get(groupId).name, state, text: result?.text }) })
+    }
+    conductor.emit(partnerId, { type: 'errands', errands: this.errandsOf(partnerId) })
+  }
+
+  /**
+   * The conversations in which a partner did what groups gave it, for its own page: how the last piece of work in each stands.
+   * @returns {{ id: string, title: string, project: string | null, group: { id: string, name: string, gone: boolean }, by: { id: string, name: string } | null,
+   *   state: string | null, done: number | null, total: number | null, asks: boolean, updatedAt: number }[]} the newest activity first; `state` is null once the group is gone.
+   */
+  errandsOf(partnerId) {
+    return this.registry.errands(partnerId, ERRANDS_MAX).map(({ id, title, projectId, errand, updatedAt }) => {
+      const work = this.store.lastWorkIn(id)
+      return {
+        id, title, project: projectId ? this.registry.project(projectId).name : null, group: { id: errand.groupId, name: work ? this.store.get(errand.groupId).name : errand.groupName, gone: !work }, by: errand.by,
+        state: work?.state ?? null, done: work?.done ?? null, total: work?.total ?? null, asks: Boolean(work && this.attentionOf(work)), updatedAt,
+      }
+    })
+  }
+
+  /** What a partner is at for groups just now, as its quick model tells it. */
+  errandsUnderWay(partnerId) {
+    return this.store.db.all("SELECT id FROM group_work WHERE partner_id = ? AND state = 'running' ORDER BY created_at", partnerId).map(({ id }) => this.store.getWork(id))
+      .filter(work => this.ownConversation(work.sessionId, partnerId)).map(work => ({ title: work.title, sessionId: work.sessionId, groupName: this.store.get(work.groupId).name, now: work.now }))
+  }
+
   // ── what the conductor tells ──
 
   /** Whether an input is still to be done: its work may have ended, or its group be gone, while it waited. */
@@ -209,7 +242,7 @@ export class GroupWork {
 
   /** An input goes to the engine; `state.group` is the work its turn is on, null for any other. */
   began(state, { content }) {
-    const workId = content.group?.workId ?? (content.answered?.workId && this.open(content.answered.workId)?.id) ?? this.planned(state.sessionId)
+    const workId = content.group?.workId ?? this.planned(state.sessionId)
     // Still so for a turn the engine opens by itself afterwards, e.g. when a command it left running ends.
     state.forGroup = Boolean(workId)
     state.group = workId ? { workId, since: this.conductor.latestSeq(state.sessionId) ?? 0, wait: null, files: new Map(), progress: '' } : null
@@ -232,7 +265,7 @@ export class GroupWork {
     const { group, sessionId } = state
     state.group = null
     if (!group || this.closed || !this.open(group.workId)) return
-    if (this.planning(sessionId, group.since) || outcome === 'completed' && this.asking(group.workId, sessionId)) return
+    if (this.planning(sessionId, group.since)) return
     if (outcome !== 'completed') this.settle(group.workId, sessionId, { outcome, error })
     else if (group.wait) this.wait(group.workId, group.wait)
     else {
@@ -253,9 +286,6 @@ export class GroupWork {
     for (const input of this.registry.queue(sessionId).inputs) if (input.content.group) this.registry.removeInput(sessionId, input.id)
     for (const work of this.store.workOfSession(sessionId)) this.tells.workEnded(work.id, { outcome: 'stopped' })
   }
-
-  /** Whether work that is not over stands in this session. */
-  holds(sessionId) { return this.store.workOfSession(sessionId).length > 0 }
 
   settle(workId, sessionId, { outcome, error }) {
     if (outcome === 'interrupted') { this.tells.workEnded(workId, { outcome: 'stopped' }); return }
@@ -282,17 +312,15 @@ export class GroupWork {
     } }
   }
 
-  /** What a partner has besides: the system abilities; and in a group, what its turns on the group's work need. */
+  /** What a partner has besides: what its work for a group needs where it does that, the system abilities everywhere else. */
   tools(state) {
-    const system = this.requests?.tools(state) ?? []
-    if (!this.store.groupsOf(state.partnerId).length) return system
+    if (!state.errand) return this.requests?.tools(state) ?? []
     const working = () => {
       const work = state.group && this.open(state.group.workId)
       if (!work) throw new PartnerError('not-now', '现在做的不是群里交办的工作')
       return work
     }
     return [
-      ...system,
       tool('group_wait', '停下群里交办的这件工作，等群里另一位伙伴。只在缺 TA 手里的东西、自己做不下去时用。这一轮说完就停，群里会 @ TA，TA 给出来后你接着做。', {
         partner: { type: 'string', description: '那位伙伴的名字' },
         reason: { type: 'string', description: '要 TA 给你什么，为什么没有它做不下去' },
@@ -319,37 +347,25 @@ export class GroupWork {
     ]
   }
 
-  // The tools above come with a partner's first group and go with its last.
-  membersChanged() {
-    const now = new Set(this.inGroups())
-    const changed = [...now].filter(id => !this.grouped.has(id)).concat([...this.grouped].filter(id => !now.has(id)))
-    this.grouped = now
-    for (const id of changed) this.conductor.refresh(id)
-  }
-
-  inGroups() { return this.store.db.all('SELECT DISTINCT partner_id FROM group_members WHERE left_at IS NULL').map(row => row.partner_id) }
-
   // ── what the user is asked ──
 
   /**
    * What work waits for from the user, and in which chat the answer goes (partners/respond, partners/plan/start, partners/queue/resume).
    * An approval brings the `call` it is about, which the group's page does not have.
-   * @returns {{ chatId: string, interactions: object[], plan: { id: string, title: string, summary: string } | null, held: { reason: string | null } | null, requests: object[] } | null}
+   * @returns {{ chatId: string, interactions: object[], plan: { id: string, title: string, summary: string } | null, held: { reason: string | null } | null } | null}
    */
-  attentionOf({ id, state, sessionId, partnerId }) {
+  attentionOf({ id, state, sessionId }) {
     if (state !== 'running' || !this.known(sessionId)) return null
-    const chatId = this.chatOf(sessionId, partnerId)
     const { paused, inputs } = this.registry.queue(sessionId)
     const on = this.turnOn(id, sessionId)
-    const queued = inputs.some(input => (input.content.group ?? input.content.answered)?.workId === id)
+    const queued = inputs.some(input => input.content.group?.workId === id)
     const plan = !on && !queued && this.planning(sessionId, 0) ? this.registry.openPlan(sessionId) : null
     const asks = {
-      chatId, interactions: on ? this.conductor.pendingInteractions(chatId).map(row => this.withCall(sessionId, row)) : [],
+      chatId: sessionId, interactions: on ? this.conductor.pendingInteractions(sessionId).map(row => this.withCall(sessionId, row)) : [],
       plan: plan && { id: plan.id, title: plan.content.title, summary: plan.content.summary },
       held: paused && queued ? { reason: this.conductor.holdReasons.get(sessionId) ?? null } : null,
-      requests: this.requests?.requestsOfWork(id) ?? [],
     }
-    return asks.interactions.length || asks.plan || asks.held || asks.requests.length ? asks : null
+    return asks.interactions.length || asks.plan || asks.held ? asks : null
   }
 
   withCall(sessionId, interaction) {
@@ -358,19 +374,16 @@ export class GroupWork {
   }
 
   // Once the conductor is done with what it is doing.
-  lookSoon(chatId) {
-    if (this.closed || this.looking.has(chatId)) return
-    this.looking.add(chatId)
+  lookSoon(sessionId) {
+    if (this.closed || this.looking.has(sessionId) || !this.registry.isTask(sessionId)) return
+    this.looking.add(sessionId)
     queueMicrotask(() => {
-      this.looking.delete(chatId)
-      if (!this.closed && this.tells) this.look(chatId)
+      this.looking.delete(sessionId)
+      if (!this.closed && this.tells) this.look(sessionId)
     })
   }
 
-  look(chatId) {
-    const { registry } = this
-    const sessionId = registry.isTask(chatId) ? chatId : registry.db.one('SELECT canonical_session_id AS id FROM partner_profiles WHERE id = ?', chatId)?.id
-    if (!sessionId) return
+  look(sessionId) {
     const open = this.store.workOfSession(sessionId)
     for (const [workId, asked] of this.asked) if (asked.sessionId === sessionId && !open.some(work => work.id === workId)) this.tell(asked.groupId, workId, sessionId, null)
     for (const work of open) this.tell(work.groupId, work.id, sessionId, this.attentionOf(work))
@@ -382,6 +395,8 @@ export class GroupWork {
     if (attention) this.asked.set(workId, { key, groupId, sessionId })
     else this.asked.delete(workId)
     this.tells.emit(groupId, { type: 'attention', workId, attention })
+    const { partnerId } = this.registry.session(sessionId)
+    if (partnerId) this.conductor.emit(partnerId, { type: 'errands', errands: this.errandsOf(partnerId) })
   }
 
   // ── where things stand ──
@@ -393,11 +408,11 @@ export class GroupWork {
 
   known(sessionId) { return Boolean(sessionId && this.registry.db.one('SELECT 1 FROM sessions WHERE id = ?', sessionId)) }
 
-  chatOf(sessionId, partnerId) { return this.registry.isTask(sessionId) ? sessionId : partnerId }
-
-  // Whether it goes on once the user said whether others may join, or with what the user said.
-  asking(workId, sessionId) {
-    return Boolean(this.requests?.requestsOfWork(workId).length) || this.registry.queue(sessionId).inputs.some(input => input.content.answered?.workId === workId)
+  // Work goes on only in a conversation of its own that is still the partner's.
+  ownConversation(sessionId, partnerId) {
+    if (!this.known(sessionId)) return false
+    const session = this.registry.session(sessionId)
+    return session.errand !== null && session.partnerId === partnerId
   }
 
   turnOn(workId, sessionId) { return this.conductor.live.get(sessionId)?.group?.workId === workId }
@@ -408,7 +423,6 @@ export class GroupWork {
   // Whether the user is to say what becomes of a plan. An older one still stands while the conversation plans; once the
   // user let it work without, a turn that ends is the work's.
   planning(sessionId, since) {
-    if (!this.registry.isTask(sessionId)) return false
     const plan = this.registry.openPlan(sessionId)
     return Boolean(plan && (plan.seq > since || this.conductor.nextRoute(this.registry.session(sessionId)).plan))
   }
@@ -416,8 +430,7 @@ export class GroupWork {
   // The work of a conversation of its own that is neither in line nor in a turn waits for the user, so what the user says
   // next, or the plan let go ahead, goes on with it.
   planned(sessionId) {
-    if (!this.registry.isTask(sessionId)) return null
-    const queued = new Set(this.registry.queue(sessionId).inputs.map(input => (input.content.group ?? input.content.answered)?.workId))
+    const queued = new Set(this.registry.queue(sessionId).inputs.map(input => input.content.group?.workId))
     return this.store.workOfSession(sessionId).find(work => work.state === 'running' && !queued.has(work.id))?.id ?? null
   }
 }

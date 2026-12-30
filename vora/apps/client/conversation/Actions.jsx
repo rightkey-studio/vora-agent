@@ -47,7 +47,7 @@ function ClearChat({ chat, t, close, run, call, notify }) {
       restoreScreen(chat.partner.id)
       run('refresh')
       rosterChanged()
-    } catch (error) { notify(error.code === 'clear-group-work' ? t.clearBusy(chat.partner.name) : t.failed) }
+    } catch (error) { notify(t.failed) }
     close()
   }
   return <Dialog open onOpenChange={close} title={t.clearChat} closeLabel={t.cancel} description={t.clearWarning(chat.partner.name)} footer={<>

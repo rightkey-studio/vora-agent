@@ -12,6 +12,7 @@ import { assertEngine } from './interface.js'
 import { ProductCapabilities } from './products.js'
 import { MessageContexts, sentBlocks } from './message-context.js'
 import { composePartnerPrompt, composeProjectPrompt, composeUserPrompt, partnerPromptBlocks, partnerPromptParts } from './prompt.js'
+import { errandLead } from './errand.js'
 import { LEAD_MESSAGES, QuickLane, handedContent, quickChatLead, stoppedWorkLead } from './quick.js'
 import { failureOf } from './failure.js'
 import { Conversations } from '../conversations/index.js'
@@ -240,7 +241,7 @@ export class PartnerConductor {
     }
     const partner = this.registry.get(chatId)
     const home = this.registry.home(chatId)
-    const workingDir = (partner.canonicalSessionId ? this.registry.session(partner.canonicalSessionId).workingDir : null) ?? home.workspace
+    const workingDir = this.registry.partnerWorkingDir(chatId)
     return {
       id: chatId, partnerId: chatId, sessionId: partner.canonicalSessionId, projectId: null, status: partner.status, workingDir,
       writableRoots: this.registry.partnerFolders(chatId),
@@ -348,7 +349,7 @@ export class PartnerConductor {
     const session = this.registry.session(this.sessionOf(chatId))
     const existing = this.live.get(session.id)
     if (existing) return existing
-    const state = { chatId, partnerId: session.partnerId, task: session.taskKind !== null, sessionId: session.id, handle: null, token: null, busy: false, turn: null, work: null, group: null, forGroup: false, slot: null, asking: new Set(), entering: null, rebuilding: null, staging: null, interactions: new Map(), answeredBy: new Map(), approvals: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null, tidying: false, yielding: false, compacting: false, tidyTimer: null }
+    const state = { chatId, partnerId: session.partnerId, task: session.taskKind !== null, errand: session.errand !== null, sessionId: session.id, handle: null, token: null, busy: false, turn: null, work: null, group: null, forGroup: false, slot: null, asking: new Set(), entering: null, rebuilding: null, staging: null, interactions: new Map(), answeredBy: new Map(), approvals: new Map(), steering: new Map(), steers: Promise.resolve(), failureStreak: 0, completedSeq: null, tidying: false, yielding: false, compacting: false, tidyTimer: null }
     const target = this.pendingSwitch(session)
     if (session.engineSessionId && target && !this.engines.has(session.engine)) {
       // The engine the session ran on is gone, and the user chose another: it opens there now.
@@ -891,7 +892,7 @@ export class PartnerConductor {
       const from = this.registry.task(taskId)
       const { inputs, messages } = this.refusedInputs(taskId)
       const route = this.nextRoute(from)
-      const task = this.registry.createTask({ kind: from.taskKind, projectId: from.projectId, title: continuedTitle(from.title), route })
+      const task = this.registry.createTask({ kind: from.taskKind, projectId: from.projectId, title: continuedTitle(from.title), route, errand: from.errand })
       if (from.partnerId) this.registry.assignTask(task.id, from.partnerId)
       const note = this.registry.appendMessage(taskId, { role: 'notice', source: 'host', engine: route.engine, content: { kind: 'continued-in', chatId: task.id, title: task.title } })
       const handoff = this.handoff(taskId, 'continued', from.partnerId, from.partnerId, { messages, record }).text
@@ -1269,7 +1270,6 @@ export class PartnerConductor {
   /** Refuses while the partner's own chat holds work of a group's: the group still waits for what stands there. */
   assertClearable(chatId) {
     if (this.registry.isTask(chatId)) throw new PartnerError('access-denied', '只有和伙伴的聊天可以清空')
-    if (this.groups?.holds(this.sessionOf(chatId))) throw new PartnerError('clear-group-work', '正在做群里交办的工作，做完再清空')
   }
 
   // Begins a partner's own chat anew: its messages, its queue and what was kept for them go, and so does the engine's
@@ -1783,11 +1783,11 @@ export class PartnerConductor {
 
   // What was said without the primary model since it last took an input, in a voice call or by the quick model; it leads
   // that input. What the user asked for and still waits its turn is no part of it. An input that opens a turn also says
-  // when the task before it stopped halfway.
+  // when the task before it stopped halfway. Work groups gave the partner, done elsewhere, is told as well.
   lead(sessionId, input, { opens = false } = {}) {
     const asked = new Set([input, ...this.registry.queue(sessionId).inputs].flatMap(({ content }) => (content.handed ?? content.relay)?.messageIds ?? []))
     const stopped = opens ? this.registry.stoppedWork(sessionId) : null
-    return voiceCallLead(this.registry.voiceCallsSince(sessionId, LEAD_NOTES)) + (stopped ? stoppedWorkLead(stopped) : '') + quickChatLead(this.registry.quickChatSince(sessionId, LEAD_MESSAGES).filter(row => !asked.has(row.id)))
+    return voiceCallLead(this.registry.voiceCallsSince(sessionId, LEAD_NOTES)) + errandLead(this.registry.errandsSince(sessionId)) + (stopped ? stoppedWorkLead(stopped) : '') + quickChatLead(this.registry.quickChatSince(sessionId, LEAD_MESSAGES).filter(row => !asked.has(row.id)))
   }
 
   // One stretch of a voice call in Vora's timeline. The voice model answered it
@@ -2028,13 +2028,13 @@ export class PartnerConductor {
   }
 
   /**
-   * A conversation of a project that a partner does, on the model its own chat runs on. Whether that one plans first stays there.
-   * Its other sessions work in the project's folders too from now on.
+   * A conversation that a partner does, on the model its own chat runs on. Whether that one plans first stays there. In a project,
+   * its other sessions work in the project's folders too from now on; without one it is an `errand`, what a group gave the partner to do.
    */
-  startInProject({ id, projectId, partnerId, title }) {
+  startConversation({ id, projectId = null, partnerId, title, errand = null }) {
     const { plan: _plan, ...route } = this.nextRoute(this.registry.session(this.sessionOf(partnerId)))
     const task = this.registry.db.transaction(() => {
-      const { id: chatId } = this.registry.createTask({ id, kind: 'project', projectId, title, route })
+      const { id: chatId } = this.registry.createTask({ id, kind: projectId ? 'project' : 'dialogue', projectId, title, route, errand })
       return this.registry.assignTask(chatId, partnerId)
     })
     this.refresh(partnerId)
@@ -2067,6 +2067,7 @@ export class PartnerConductor {
   async assign(taskId, partnerId, route) {
     const task = this.registry.task(taskId)
     if (task.partnerId === partnerId) return
+    if (task.errand) throw new PartnerError('group-work', '这是群里交办给 TA 的事，不能换人做。要换人就在群里说')
     const idle = () => { if (this.activity(taskId).running) throw new PartnerError('busy', '这一轮还没结束，结束后再交接') }
     idle()
     await this.reassign([task], partnerId, 'chosen', { route, check: idle })

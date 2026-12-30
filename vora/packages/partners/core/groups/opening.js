@@ -86,14 +86,12 @@ export class GroupOpening {
     const { partnerId, sessionId } = state
     const partner = registry.get(partnerId)
     if (!this.requests.welcome(state, 'groups')) return { opened: false, refused: true, note: '用户刚刚没有同意拉群。用户没有再说话之前不要再提：自己能做的先做，做不了就告诉用户缺什么。' }
-    // Work a group handed out is done for that group: whoever is missing comes there.
-    const work = state.group ? store.getWork(state.group.workId) : null
     const led = store.led(partnerId)
     const chosen = packed(into) ? led.find(group => packed(group.name) === packed(into)) : null
-    if (packed(into) && !work && !chosen) throw new PartnerError('not-found', `你没有拉过叫「${into}」的群${led.length ? `。你拉的群有：${named(led)}` : ''}`)
+    if (packed(into) && !chosen) throw new PartnerError('not-found', `你没有拉过叫「${into}」的群${led.length ? `。你拉的群有：${named(led)}` : ''}`)
     const before = store.led(partnerId, sessionId)
-    const here = work || chosen || another ? [] : before.slice(0, NAMED)
-    const groupId = work?.groupId ?? chosen?.id ?? null
+    const here = chosen || another ? [] : before.slice(0, NAMED)
+    const groupId = chosen?.id ?? null
     // The same matter under the same name is no other matter, whatever the model makes of it.
     const twin = !groupId && before.find(group => packed(group.name) === packed(name) || group.goal && packed(group.goal) === packed(goal))
     if (here.length || twin) throw new PartnerError('group-exists', `这段对话里已经拉过群：${(twin ? [twin] : here).map(group => `「${group.name}」${group.goal ? `（${shortened(group.goal, 80)}）` : ''}`).join('、')}。是同一件事，就填 group 往里加人，或者直接在群里说；${twin ? '' : '确实是另一件不相干的事，才填 new_matter: true。'}`)
@@ -109,12 +107,12 @@ export class GroupOpening {
     const said = groupId ? [] : saidOf(registry, sessionId, quotes)
     const content = {
       name: groupId ? store.get(groupId).name : cut(name.replace(/\s+/g, ' '), GROUP_NAME_MAX), goal: groupId ? store.get(groupId).goal ?? '' : cut(goal, GOAL_MAX), reason: cut(reason, REASON_MAX),
-      members: fresh, own: work ? '' : own, said, projectId: groupId ? null : this.place({ partnerId, sessionId, project, said }),
+      members: fresh, own, said, projectId: groupId ? null : this.place({ partnerId, sessionId, project, said }),
     }
-    const done = this.requests.act({ ability: 'groups', partnerId, sessionId, workId: work?.id ?? null, groupId, ...content })
+    const done = this.requests.act({ ability: 'groups', partnerId, sessionId, groupId, ...content })
     if (!done) return { opened: false, waiting: true, note: '还没有拉：要用户先点「允许」，请求卡片已经放在这段对话里。现在用一句话告诉用户你想拉谁、为什么，等 TA 点「允许」，然后结束这一轮。有了结果你会收到。' }
     const group = store.get(done.made.id)
-    return { opened: true, groupName: group.name, members: group.members.map(member => member.name), note: groupId ? doneNote(work) : `群已经拉好，目标和分工已经发到群里，大家在群里推进。${AFTERWARDS}` }
+    return { opened: true, groupName: group.name, members: group.members.map(member => member.name), note: groupId ? JOINED : `群已经拉好，目标和分工已经发到群里，大家在群里推进。${AFTERWARDS}` }
   }
 
   // The partners a call names, and what the caller does itself.
@@ -153,9 +151,9 @@ export class GroupOpening {
 }
 
 const AFTERWARDS = '接下来的事都在群里说、在群里推进，不要在这里重做一遍。现在在这里用一句话告诉用户，然后结束这一轮。'
-const doneNote = work => work ? 'TA 已经进群，也看到了要做什么。接着做你手上的工作；要等 TA 的结果就用 group_wait。' : `TA 已经进群，也看到了要做什么。${AFTERWARDS}`
+const JOINED = `TA 已经进群，也看到了要做什么。${AFTERWARDS}`
 
 function grantedText(request, group, members, missing) {
   const who = named(members.map(member => ({ name: quoteReference(member.name) })))
-  return `用户同意了。${request.groupId ? `${who}已经进了群「${quoteReference(group.name)}」。` : `群「${quoteReference(group.name)}」已经拉好，进群的有${who}，目标和分工已经发到群里。`}${missing ? `另外 ${missing} 位已经暂停或删除，没有拉。` : ''}${request.groupId ? doneNote(request.workId) : AFTERWARDS}`
+  return `用户同意了。${request.groupId ? `${who}已经进了群「${quoteReference(group.name)}」。` : `群「${quoteReference(group.name)}」已经拉好，进群的有${who}，目标和分工已经发到群里。`}${missing ? `另外 ${missing} 位已经暂停或删除，没有拉。` : ''}${request.groupId ? JOINED : AFTERWARDS}`
 }

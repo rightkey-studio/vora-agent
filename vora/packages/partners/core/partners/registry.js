@@ -167,7 +167,7 @@ function inputRow({ id, content }) {
   if (scheduled) return { role: 'notice', source: 'host', content: { kind: 'schedule-fired', ...(handed ? { work: id } : {}), ...scheduled, text: content.text } }
   if (opened) return { role: 'notice', source: 'host', content: { kind: 'conversation-opened', ...opened, text: content.text } }
   if (answered) return { role: 'notice', source: 'host', content: { kind: 'request-answer', ...(handed ? { work: id } : {}), ...answered, text: content.text } }
-  if (group) return { role: 'notice', source: 'host', content: { kind: 'group-work', ...(handed ? { work: id } : {}), group, by: content.by, said: content.said, again: content.again, title: content.title, summary: content.summary, text: content.text } }
+  if (group) return { role: 'notice', source: 'host', content: { kind: 'group-work', group, by: content.by, said: content.said, again: content.again, title: content.title, summary: content.summary, text: content.text } }
   if (approved) return { role: 'notice', source: 'host', content: { kind: 'plan-approved', planId: approved.planId } }
   if (handed) return { role: 'notice', source: 'host', content: { kind: 'work', work: id, messageId: handed.messageIds.at(-1), text: handed.text } }
   if (relay) return { role: 'notice', source: 'host', content: { kind: 'relay', messageId: relay.messageIds.at(-1) } }
@@ -555,7 +555,7 @@ export class PartnerRegistry {
 
   session(sessionId) {
     const row = this.db.one(`SELECT s.*, l.partner_id, l.role, l.profile_version, l.route_key, l.archived_at,
-      t.kind AS task_kind, t.project_id AS task_project_id, t.archived_at AS task_archived_at
+      t.kind AS task_kind, t.project_id AS task_project_id, t.archived_at AS task_archived_at, t.errand_json
       FROM sessions s LEFT JOIN partner_session_links l ON l.session_id = s.id LEFT JOIN tasks t ON t.session_id = s.id WHERE s.id = ?`, sessionId)
     if (!row) throw new PartnerError('not-found', '会话不存在')
     return {
@@ -563,7 +563,7 @@ export class PartnerRegistry {
       route: row.route_json === null ? null : JSON.parse(row.route_json),
       pendingSwitch: row.pending_switch_json === null ? null : JSON.parse(row.pending_switch_json),
       workspace: row.workspace_json === null ? null : JSON.parse(row.workspace_json),
-      partnerId: row.partner_id, taskKind: row.task_kind, projectId: row.task_project_id ?? null,
+      partnerId: row.partner_id, taskKind: row.task_kind, projectId: row.task_project_id ?? null, errand: row.errand_json ? JSON.parse(row.errand_json) : null,
       role: row.role, profileVersion: row.profile_version, routeKey: row.route_key,
       archivedAt: row.task_kind ? row.task_archived_at : row.archived_at,
       createdAt: row.created_at, updatedAt: row.updated_at,
@@ -688,8 +688,8 @@ export class PartnerRegistry {
   }
 
   // A project task belongs to a project (working_dir stays null); a dialogue task has none and works in a directory of its own.
-  // `id` names one that must not be made twice.
-  createTask({ kind, title = '', projectId = null, route, id: sessionId = this.generateId() }) {
+  // `id` names one that must not be made twice; `errand` says which group has a partner do it (`{ groupId, groupName, by }`).
+  createTask({ kind, title = '', projectId = null, route, id: sessionId = this.generateId(), errand = null }) {
     if (!TASK_KINDS.includes(kind)) throw new PartnerError('invalid-session', '任务种类无效')
     if (kind === 'project') {
       if (typeof projectId !== 'string' || !projectId) throw new PartnerError('invalid-session', '项目任务必须指定项目')
@@ -700,7 +700,7 @@ export class PartnerRegistry {
     try {
       this.db.transaction(() => {
         this.db.run('INSERT INTO sessions (id, title, working_dir, route_json, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, ?)', sessionId, taskTitle(title), plainObject(route, '路由'), now, now)
-        this.db.run('INSERT INTO tasks (session_id, kind, project_id, created_at) VALUES (?, ?, ?, ?)', sessionId, kind, projectId, now)
+        this.db.run('INSERT INTO tasks (session_id, kind, project_id, created_at, errand_json) VALUES (?, ?, ?, ?, ?)', sessionId, kind, projectId, now, errand && plainObject(errand, '交办'))
       })
     } catch (error) { throw this.translate(error) }
     return this.task(sessionId)
@@ -712,7 +712,8 @@ export class PartnerRegistry {
   }
 
   // Newest activity first, as the sidebar lists them. A task the user has not written to yet is the new
-  // conversation's draft (taskDraft), not a task: it is listed once its first message is sent.
+  // conversation's draft (taskDraft), not a task: it is listed once its first message is sent. What a group had a partner
+  // do is found with that partner and in the group (errands), not here.
   tasks({ archived = false } = {}) {
     const filter = archived
       ? 't.archived_at IS NOT NULL AND (t.project_id IS NULL OR p.archived_at IS NULL)'
@@ -720,7 +721,7 @@ export class PartnerRegistry {
     return this.db.all(`SELECT t.session_id FROM tasks t
       JOIN sessions s ON s.id = t.session_id
       LEFT JOIN projects p ON p.id = t.project_id
-      WHERE ${filter} AND ${TASK_WRITTEN}
+      WHERE ${filter} AND t.errand_json IS NULL AND ${TASK_WRITTEN}
       ORDER BY s.updated_at DESC, s.id`).map(row => this.session(row.session_id))
   }
 
@@ -728,7 +729,7 @@ export class PartnerRegistry {
   // written to, so coming back to the new conversation finds the same draft instead of piling up empty tasks.
   taskDraft({ kind, projectId = null }) {
     const row = this.db.one(`SELECT t.session_id FROM tasks t JOIN sessions s ON s.id = t.session_id
-      WHERE t.kind = ? AND t.project_id IS ? AND t.archived_at IS NULL
+      WHERE t.kind = ? AND t.project_id IS ? AND t.archived_at IS NULL AND t.errand_json IS NULL
         AND NOT ${TASK_WRITTEN}
       ORDER BY s.created_at DESC, s.id LIMIT 1`, kind, projectId)
     return row ? this.session(row.session_id) : null
@@ -738,12 +739,12 @@ export class PartnerRegistry {
   // their own. A partner that did not work in the project does from now on.
   assignTask(sessionId, partnerId) {
     const task = this.task(sessionId)
-    if (task.taskKind !== 'project') throw new PartnerError('invalid-session', '只有项目里的会话可以关联伙伴')
+    if (task.taskKind !== 'project' && !task.errand) throw new PartnerError('invalid-session', '只有项目里的会话可以关联伙伴')
     try {
       this.db.transaction(() => {
         this.db.run('DELETE FROM partner_session_links WHERE session_id = ?', sessionId)
         if (partnerId !== null) {
-          this.setPartnerProject(partnerId, task.projectId, true)
+          if (task.projectId) this.setPartnerProject(partnerId, task.projectId, true)
           this.insertLink(partnerId, sessionId, 'thread', null, this.require(partnerId).current_version, this.now())
         }
         this.db.run('UPDATE sessions SET engine_session_id = NULL, workspace_json = NULL WHERE id = ?', sessionId)
@@ -752,10 +753,10 @@ export class PartnerRegistry {
     return this.task(sessionId)
   }
 
-  // The project tasks a partner does now, drafts and archived ones included; of one project when it is named.
+  // The tasks a partner does now, drafts and archived ones included; of one project when it is named.
   partnerTasks(partnerId, projectId = null) {
     return this.db.all(`SELECT t.session_id FROM tasks t JOIN partner_session_links l ON l.session_id = t.session_id
-      WHERE l.partner_id = ? AND t.project_id = COALESCE(?, t.project_id) ORDER BY t.created_at, t.session_id`, partnerId, projectId).map(row => this.session(row.session_id))
+      WHERE l.partner_id = ? AND (? IS NULL OR t.project_id = ?) ORDER BY t.created_at, t.session_id`, partnerId, projectId, projectId).map(row => this.session(row.session_id))
   }
 
   /** Whether a partner opened this conversation for itself (conversations/opening.js): its first input says so, taken or still waiting. */
@@ -791,7 +792,20 @@ export class PartnerRegistry {
     if (this.isTask(sessionId) && !this.messages(sessionId).length && !this.queue(sessionId).inputs.length) this.deleteTask(sessionId)
   }
 
+  /** The conversations in which a partner did what groups gave it, the newest activity first. */
+  errands(partnerId, limit) {
+    return this.db.all(`SELECT t.session_id FROM tasks t JOIN partner_session_links l ON l.session_id = t.session_id JOIN sessions s ON s.id = t.session_id
+      WHERE l.partner_id = ? AND t.errand_json IS NOT NULL ORDER BY s.updated_at DESC, s.id LIMIT ?`, partnerId, limit).map(row => this.session(row.session_id))
+  }
+
+  /** Where a partner's engine works in its own chat. */
+  partnerWorkingDir(partnerId) {
+    const { canonicalSessionId } = this.get(partnerId)
+    return (canonicalSessionId ? this.session(canonicalSessionId).workingDir : null) ?? this.home(partnerId).workspace
+  }
+
   // Where a task's engine works: its project's primary folder (or Vora private dir if empty), or its dialogue directory.
+  // What a partner does for a group outside any project it does among its own files, as in its own chat.
   taskWorkingDir(sessionId) {
     const task = this.task(sessionId)
     if (task.taskKind === 'project') {
@@ -801,6 +815,7 @@ export class PartnerRegistry {
       mkdirSync(dir, { recursive: true, mode: 0o700 })
       return dir
     }
+    if (task.partnerId) return this.partnerWorkingDir(task.partnerId)
     const dir = this.dialogueRoot(task)
     mkdirSync(dir, { recursive: true, mode: 0o700 })
     return dir
@@ -808,7 +823,7 @@ export class PartnerRegistry {
 
   taskWritableRoots(sessionId) {
     const task = this.task(sessionId)
-    if (task.taskKind !== 'project') return []
+    if (task.taskKind !== 'project') return task.partnerId ? this.partnerFolders(task.partnerId) : []
     const project = this.project(task.projectId)
     return project.folders.slice(1)
   }
@@ -846,7 +861,7 @@ export class PartnerRegistry {
   // Appends to the product timeline. `clientId` makes delivery idempotent: the
   // same engine event written twice yields the first row, not a duplicate.
   // Migration passes the original `id` and `createdAt` so imported rows keep them.
-  appendMessage(sessionId, { id = randomUUID(), clientId = id, role, content, toolUseId = null, source, engine = null, model = null, createdAt = this.now() }) {
+  appendMessage(sessionId, { id = randomUUID(), clientId = id, role, content, toolUseId = null, source, engine = null, model = null, createdAt = this.now(), quiet = false }) {
     if (!MESSAGE_ROLES.includes(role)) throw new PartnerError('invalid-role', `消息角色无效：${role}`)
     if (typeof source !== 'string' || !source) throw new PartnerError('invalid-source', '消息来源不能为空')
     const contentJson = plainObject(content, '消息内容')
@@ -858,7 +873,7 @@ export class PartnerRegistry {
         const seq = Number(this.db.one('SELECT COALESCE(MAX(seq), 0) + 1 AS seq FROM messages WHERE session_id = ?', sessionId).seq)
         this.db.run(`INSERT INTO messages (id, session_id, seq, client_id, role, content_json, tool_use_id, source, engine, model, created_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, sessionId, seq, clientId, role, contentJson, toolUseId, source, engine, model, createdAt)
-        this.db.run('UPDATE sessions SET updated_at = ? WHERE id = ?', this.now(), sessionId)
+        if (!quiet) this.db.run('UPDATE sessions SET updated_at = ? WHERE id = ?', this.now(), sessionId)
         return toMessage(this.db.one('SELECT * FROM messages WHERE id = ?', id))
       })
     } catch (error) { throw this.translate(error) }
@@ -870,9 +885,10 @@ export class PartnerRegistry {
 
   // The newest `limit` rows before `beforeSeq` (or the newest of all), oldest
   // first; `roles` keeps only rows of those roles, `exceptWork` leaves out those of one task
-  // (quick.js), but for what a group handed over: that is what was asked, not a step of it.
+  // (quick.js), but for what a group handed over: that is what was asked, not a step of it. What only the models are to
+  // know (errand.js) is never among them.
   messagePage(sessionId, { beforeSeq = null, limit = 200, roles = null, exceptWork = null } = {}) {
-    const where = [beforeSeq === null ? '' : 'AND seq < ?', roles ? `AND role IN (${roles.map(() => '?').join(', ')})` : '', exceptWork ? "AND (json_extract(content_json, '$.work') IS NOT ? OR json_extract(content_json, '$.kind') IN ('group-work', 'request-answer', 'schedule-fired'))" : ''].join(' ')
+    const where = [`AND json_extract(content_json, '$.kind') IS NOT 'errand'`, beforeSeq === null ? '' : 'AND seq < ?', roles ? `AND role IN (${roles.map(() => '?').join(', ')})` : '', exceptWork ? "AND (json_extract(content_json, '$.work') IS NOT ? OR json_extract(content_json, '$.kind') IN ('group-work', 'request-answer', 'schedule-fired'))" : ''].join(' ')
     const rows = this.db.all(`SELECT * FROM messages WHERE session_id = ? ${where} ORDER BY seq DESC LIMIT ?`,
       sessionId, ...(beforeSeq === null ? [] : [beforeSeq]), ...(roles ?? []), ...(exceptWork ? [exceptWork] : []), limit + 1)
     return { messages: rows.slice(0, limit).reverse().map(toMessage), hasMore: rows.length > limit }
@@ -893,10 +909,9 @@ export class PartnerRegistry {
     return this.db.all("SELECT * FROM messages WHERE session_id = ? AND role = 'user' AND source = 'user' ORDER BY seq DESC LIMIT ?", sessionId, limit).map(toMessage).reverse()
   }
 
-  // Whether the user said anything in a session after `seq`, in a group whose work it does included.
+  // Whether the user said anything in a session after `seq`.
   userSpokeAfter(sessionId, seq) {
-    return Boolean(this.db.one(`SELECT 1 FROM messages WHERE session_id = ? AND seq > ? AND ((role = 'user' AND source = 'user')
-      OR (json_extract(content_json, '$.kind') = 'group-work' AND EXISTS (SELECT 1 FROM json_each(content_json, '$.said') WHERE json_extract(value, '$.author.kind') = 'user'))) LIMIT 1`, sessionId, seq))
+    return Boolean(this.db.one("SELECT 1 FROM messages WHERE session_id = ? AND seq > ? AND role = 'user' AND source = 'user' LIMIT 1", sessionId, seq))
   }
 
   // The rows after `seq`, oldest first.
@@ -934,6 +949,12 @@ export class PartnerRegistry {
   voiceCallsSince(sessionId, limit) {
     return this.db.all(`SELECT * FROM messages WHERE session_id = ? AND role = 'notice' AND json_extract(content_json, '$.kind') = 'voice-call'
       AND seq > COALESCE((SELECT MAX(seq) FROM messages WHERE session_id = ? AND ${TURN_INPUT}), 0) ORDER BY seq DESC LIMIT ?`, sessionId, sessionId, limit).map(toMessage).reverse()
+  }
+
+  /** What the partner's own chat was told of its work for groups after `seq`, oldest first; without `seq`, since the primary model's latest input. */
+  errandsSince(sessionId, seq = null) {
+    return this.db.all(`SELECT * FROM messages WHERE session_id = ? AND role = 'notice' AND json_extract(content_json, '$.kind') = 'errand'
+      AND seq > COALESCE(?, (SELECT MAX(seq) FROM messages WHERE session_id = ? AND (role = 'agent_switch' OR ${TURN_INPUT})), 0) ORDER BY seq`, sessionId, seq, sessionId).map(toMessage)
   }
 
   // The newest message a person would recognise as the conversation: the user's or the partner's words. What the
@@ -1099,12 +1120,12 @@ export class PartnerRegistry {
   searchMessages(partnerId, query, { limit = 10 } = {}) {
     this.require(partnerId)
     if (typeof query !== 'string' || !query.trim()) throw new PartnerError('invalid-query', '检索词不能为空')
-    return this.db.all(`SELECT m.*, l.role AS link_role, p.name AS project_name, s.title AS session_title FROM messages m
+    return this.db.all(`SELECT m.*, l.role AS link_role, p.name AS project_name, s.title AS session_title, t.session_id AS task_id FROM messages m
       JOIN partner_session_links l ON l.session_id = m.session_id JOIN sessions s ON s.id = m.session_id
       LEFT JOIN tasks t ON t.session_id = m.session_id LEFT JOIN projects p ON p.id = t.project_id
       WHERE l.partner_id = ? AND m.role IN ('user', 'assistant') AND instr(lower(json_extract(m.content_json, '$.text')), lower(?)) > 0
       ORDER BY m.created_at DESC, m.seq DESC LIMIT ?`, partnerId, query.trim(), limit)
-      .map(row => ({ ...toMessage(row), linkRole: row.link_role, task: row.project_name === null ? null : { project: row.project_name, title: row.session_title } }))
+      .map(row => ({ ...toMessage(row), linkRole: row.link_role, task: row.task_id === null ? null : { project: row.project_name, title: row.session_title } }))
   }
 
   messageWindow(partnerId, sessionId, seq, { before = 2, after = 2 } = {}) {

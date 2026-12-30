@@ -278,15 +278,6 @@ test('a deleted group ends the session and leaves nothing behind', async () => {
   assert.equal(start().now().state, null)
 })
 
-const wanted = { id: 'q', ability: 'groups', partnerId: 'lin', chatId: 'w', groupId: null, name: '登录测试', goal: '给出结论', reason: '一个人做不完', members: [{ id: 'ming', name: '周明澈', duty: '修 Bug' }], createdAt: 1 }
-
-test('a partner that asks to open a group waits with its work, until the user has answered', () => {
-  const attention = { chatId: 'w', interactions: [], plan: null, held: null, requests: [wanted] }
-  const asking = after(fromSnapshot(snapshot([said(1, lin, '一')], { work: [job('w', 'lin', 'm1')] })), { type: 'attention', workId: 'w', attention })
-  assert.deepEqual(asksOf(asking).map(ask => [ask.id, ask.kind, ask.partnerId, ask.work.id, ask.asked.name]), [['request:q', 'request', 'lin', 'w', '登录测试']])
-  assert.deepEqual(asksOf(after(asking, { type: 'attention', workId: 'w', attention: { ...attention, requests: [] } })), [])
-})
-
 test('who opened the group and what the user had said before stand apart from what is said in it', () => {
   const host = { kind: 'host' }
   const state = fromSnapshot(snapshot([said(1, host, '', { content: { kind: 'opened', by: lin, members: [ming] } }), said(2, host, '', { content: { kind: 'brief', said: [{ id: 's', text: '今天测完' }] } }), said(3, lin, '好')]))

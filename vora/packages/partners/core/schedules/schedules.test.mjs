@@ -223,7 +223,7 @@ test('one that no engine takes has failed, says so in the conversation, and hold
 test('in a conversation of its own it is done there, and rests while that is put away', async t => {
   const { registry, conductor, rpc, schedules, lin, use, handle, clock } = await setup(t)
   const site = registry.createProject({ name: '官网', folders: [], partners: [lin] }).id
-  const { id } = conductor.startInProject({ projectId: site, partnerId: lin, title: '首页改版' })
+  const { id } = conductor.startConversation({ projectId: site, partnerId: lin, title: '首页改版' })
   await conductor.send(id, { text: '每天看一下首页' })
   await settled()
   await use('scheduled_task_create', DAILY, { id })

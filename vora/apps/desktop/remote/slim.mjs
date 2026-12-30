@@ -84,7 +84,7 @@ export function waitOf({ work, asking }) {
   for (const { partnerId, attention } of [...work].sort((a, b) => a.createdAt - b.createdAt)) {
     if (!attention) continue
     const [interaction] = attention.interactions
-    const kind = interaction?.kind ?? (attention.plan ? 'plan' : attention.requests?.length ? 'request' : attention.held ? 'held' : null)
+    const kind = interaction?.kind ?? (attention.plan ? 'plan' : attention.held ? 'held' : null)
     if (kind) return { kind, by: partnerId }
   }
   return asking ? { kind: 'asking', by: null } : null
@@ -107,33 +107,22 @@ export function slimGroupPage({ messages, work, ...page }) {
 /** @returns {object[]} Events of `groups/events` as a phone gets them. */
 export const slimGroupEvents = entries => entries.map(({ event }) => event.type === 'work' ? { ...event, work: slimWork(event.work) } : event)
 
-/** Notices that set a partner to something (partners/core/partners/registry.js). */
-const STARTS = new Set(['work', 'request-answer', 'conversation-opened', 'schedule-fired'])
-
 /**
- * @param {object[]} rows Messages of the conversation the work is done in, first to last.
- * @param {{ id: string, own: boolean, tasks?: object[] }} work `own` says that the conversation is the work's alone; `tasks` is
- *   what is under way there, whose steps are no messages yet.
+ * @param {object[]} rows Messages of the conversation the work is done in, first to last. More than one piece of work may be done there, one after another.
+ * @param {string} id The work.
  * @returns {{ steps: object[], whole: boolean }} What was done for it, however often it was taken up; `whole` says that its beginning is among the rows.
  */
-export function workSteps(rows, { id, own, tasks = [] }) {
+export function workSteps(rows, id) {
   const steps = []
-  // Where a quick model talks beside the work, the rows of the work name it.
-  const named = new Set()
-  let whole = false
-  let on = false
+  let [whole, on, earlier] = [false, false, false]
   for (const row of rows) {
-    const { kind, group, again, work, steer } = row.content
+    const { kind, group, again } = row.content
     if (row.role === 'notice' && kind === 'group-work') {
-      const mine = group.workId === id
-      if (mine && work) named.add(work)
-      if (mine && !again) whole = true
-      on = mine && !work
-    } else if (work) { if (named.has(work)) steps.push(row) }
-    else if (row.role === 'user') on &&= own || Boolean(steer)
-    else if (row.role === 'notice' && STARTS.has(kind)) on = false
-    else if (on) steps.push(row)
+      on = group.workId === id
+      // One that goes on with what was done before begins after that.
+      if (on) whole ||= !again || earlier
+      else earlier = true
+    } else if (on && row.role !== 'user') steps.push(row)
   }
-  for (const task of tasks) if (named.has(task.id)) steps.push(...(task.steps ?? []).filter(step => !steps.some(row => row.id === step.id)))
   return { steps, whole }
 }

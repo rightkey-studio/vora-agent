@@ -18,13 +18,13 @@ import { alike } from './matter.js'
 const DECISIONS = Object.freeze(['once', 'always', 'refuse'])
 
 const toRequest = row => ({
-  id: row.id, ability: row.ability, partnerId: row.partner_id, sessionId: row.session_id, workId: row.work_id, groupId: row.group_id, state: row.state,
+  id: row.id, ability: row.ability, partnerId: row.partner_id, sessionId: row.session_id, groupId: row.group_id, state: row.state,
   made: row.made_json && JSON.parse(row.made_json), answeredSeq: row.answered_seq, createdAt: row.created_at, ...JSON.parse(row.content_json),
 })
 
 /**
  * What a partner wants. The rest of it is the ability's own; `name` is what the user calls the thing.
- * @typedef {{ ability: string, partnerId: string, sessionId: string, workId: string | null, groupId: string | null, name: string }} Wanted - `workId`: the work of a group it is for; `groupId`: the group it is about.
+ * @typedef {{ ability: string, partnerId: string, sessionId: string, groupId: string | null, name: string }} Wanted - `groupId`: the group it is about.
  */
 /**
  * What an ability made: where the user is led to.
@@ -76,7 +76,8 @@ export class SystemRequests {
   // Nobody is there while a scheduled task is done, so what it would make waits for the user, whatever is allowed otherwise.
   mayGoAhead({ partnerId, sessionId, ability }) { return this.leave(partnerId, ability) === 'always' && !this.conductor.live.get(sessionId)?.scheduled }
 
-  tools(state) { return [...this.provided].flatMap(([ability, provider]) => this.leave(state.partnerId, ability) === 'off' ? [] : provider.tools(state)) }
+  // What a group gave the partner to do is that one thing: it begins nothing else from there.
+  tools(state) { return state.errand ? [] : [...this.provided].flatMap(([ability, provider]) => this.leave(state.partnerId, ability) === 'off' ? [] : provider.tools(state)) }
 
   /**
    * Whether a partner may bring it up now. An engine may still hold the tool of an ability that was switched off meanwhile.
@@ -89,7 +90,7 @@ export class SystemRequests {
   }
 
   /**
-   * The same for every ability that makes something of its own: not in work a group handed out, only where the user spoke in this turn, and one request at a time.
+   * The same for every ability that makes something of its own: only where the user spoke in this turn, and one request at a time.
    * @param {object} state
    * @param {string} ability
    * @param {string} name - what is to be made.
@@ -99,7 +100,6 @@ export class SystemRequests {
   mayMake(state, ability, name, call) {
     if (!this.welcome(state, ability)) return false
     const what = ABILITIES[ability].name
-    if (state.group) throw new PartnerError('not-now', `你在做群里交办的工作，不能${what}，就在这里做完`)
     if (!call.turn().inputs.some(input => input.grants.userTask)) throw new PartnerError('user-only', `这一轮里没有用户自己说的话，不能${what}。你觉得值得做的，先告诉用户`)
     // Another one would take the place of what the user has not answered.
     const waiting = this.open().find(request => request.sessionId === state.sessionId && request.ability === ability)
@@ -140,10 +140,7 @@ export class SystemRequests {
   /** What a chat waits for the user to answer. */
   requestsOf(chatId) { return this.open().filter(request => this.chatOf(request) === chatId).map(request => this.shown(request)) }
 
-  /** What a group's work waits for the user to answer. */
-  requestsOfWork(workId) { return this.open().filter(request => request.workId === workId).map(request => this.shown(request)) }
-
-  ask({ ability, partnerId, sessionId, workId = null, groupId = null, ...content }) {
+  ask({ ability, partnerId, sessionId, groupId = null, ...content }) {
     const same = this.open().find(request => request.sessionId === sessionId && request.ability === ability)
     const wanted = JSON.stringify(content)
     if (same && same.groupId === groupId && JSON.stringify(Object.fromEntries(Object.keys(content).map(key => [key, same[key]]))) === wanted) return same
@@ -151,7 +148,7 @@ export class SystemRequests {
     // Something else than what the user is looking at is another request: nobody agrees to what they did not read.
     this.db.transaction(() => {
       this.db.run("UPDATE system_requests SET state = 'void', updated_at = ? WHERE session_id = ? AND ability = ? AND state = 'open'", now, sessionId, ability)
-      this.db.run('INSERT INTO system_requests (id, ability, partner_id, session_id, work_id, group_id, content_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', id, ability, partnerId, sessionId, workId, groupId, wanted, now, now)
+      this.db.run('INSERT INTO system_requests (id, ability, partner_id, session_id, group_id, content_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', id, ability, partnerId, sessionId, groupId, wanted, now, now)
     })
     this.look()
     return this.get(id)
@@ -196,11 +193,11 @@ export class SystemRequests {
 
   // Closes a request and puts word of it in line in its session, in the transaction it is called in.
   settle(request, state, { text, made = null, name = request.name }) {
-    const { id, ability, sessionId, partnerId, workId, said } = request
+    const { id, ability, sessionId, partnerId, said } = request
     this.db.run('UPDATE system_requests SET state = ?, made_json = ?, answered_seq = ?, updated_at = ? WHERE id = ?', state, made && JSON.stringify(made), this.conductor.latestSeq(sessionId) ?? 0, this.registry.now(), id)
-    const answered = { requestId: id, ability, state, made, name, ...(workId ? { workId } : {}) }
+    const answered = { requestId: id, ability, state, made, name }
     // Where a quick model answers the user, the primary one goes on with it as with any task it was given.
-    const beside = !this.registry.isTask(sessionId) && (workId || quickModel(this.registry.capabilities(partnerId)).enabled)
+    const beside = !this.registry.isTask(sessionId) && quickModel(this.registry.capabilities(partnerId)).enabled
     const input = {
       clientId: `system-request:${id}`, timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
       content: { text: `<host-notice>\n${text}\n</host-notice>`, answered, inputs: [{ text, grants: { userTask: false, todo: false }, source: { kind: 'host' } }], ...(beside ? { handed: { messageIds: (said ?? []).map(row => row.id), text: labelOf(answered) } } : {}) },

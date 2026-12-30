@@ -276,69 +276,28 @@ test('the user\'s words are the user\'s: a quote nobody said brings the last mes
 })
 
 test('the lead\'s own part begins with the group', async t => {
-  const { store, ask, lin, main } = await setup(t, { allowed: true })
+  const { store, ask, lin } = await setup(t, { allowed: true })
   await ask({ members: [...LOGIN.members, { name: '林一', duty: '准备测试账号' }] })
   await settled()
   const [group] = store.list()
   assert.match(store.lastMessage(group.id).content.text, /我来做：准备测试账号$/)
   const [work] = store.work(group.id)
-  assert.deepEqual([work.partnerId, work.title, work.assignedBy, work.sessionId], [lin, '准备测试账号', null, main])
+  assert.deepEqual([work.partnerId, work.title, work.assignedBy, work.sessionId], [lin, '准备测试账号', null, work.id])
 })
 
-test('work of a group brings others into that group, and waits meanwhile', async t => {
-  const { registry, conductor, coordinator, store, asked, groups, lin, ming, man, end, of, call, events } = await setup(t)
+test('work a group handed out begins nothing else: what the partner may do by itself it does where the user talks to it', async t => {
+  const { registry, coordinator, store, lin, ming, of, main, end } = await setup(t, { allowed: true })
   await end()
-  const project = registry.createProject({ name: '商城' })
-  for (const projectIds of [[project.id], []]) {
-    const group = coordinator.create({ name: '平台测试', members: [lin, ming], answers: 'mentioned', projectIds })
-    const said = store.append(group.id, { clientId: 'u', text: '@林一 测登录' }).message
-    const work = store.addWork({ groupId: group.id, partnerId: lin, messageId: said.id, assignedBy: null, title: '测登录', request: { brief: '', messageIds: [said.id] } })
-    await coordinator.launch(work)
-    await settled()
-    const { sessionId } = store.getWork(work.id)
-    const chatId = projectIds.length ? sessionId : lin
-    assert.equal((await call(of(sessionId), 'group_open', { members: [{ name: '小满', duty: '执行' }], reason: '要有人执行' })).waiting, true)
-    of(sessionId).emit({ type: 'message', role: 'assistant', clientId: `w${work.id}`, content: { text: '在等你同意' } })
-    await end(undefined, of(sessionId))
-    assert.equal(store.getWork(work.id).state, 'running', 'its turn ended, its work did not')
-    const { requests, chatId: where } = groups.work.attentionOf(store.getWork(work.id))
-    assert.deepEqual([requests.map(row => [row.groupId, row.name]), where], [[[group.id, '平台测试']], chatId])
-    assert.deepEqual([await groups.work.inspect(store.getWork(work.id)), asked.requestsOf(chatId).length], [{ state: 'running' }, 1])
-    const before = store.list().length
-    assert.deepEqual(asked.answer(requests[0].id, 'once'), { state: 'granted', made: { kind: 'group', id: group.id } })
-    await settled()
-    assert.deepEqual([store.list().length, store.get(group.id).members.map(member => member.id), store.get(group.id).goal, store.get(group.id).openedBy], [before, [lin, ming, man], null, null])
-    assert.equal(groups.work.attentionOf(store.getWork(work.id)), null)
-    assert.match(of(sessionId).sent.at(-1).text, /「小满」已经进了群[\s\S]*接着做你手上的工作/)
-    of(sessionId).emit({ type: 'message', role: 'assistant', clientId: `d${work.id}`, content: { text: '测完了' } })
-    await end(undefined, of(sessionId))
-    assert.deepEqual([store.getWork(work.id).state, store.getWork(work.id).result.text], ['done', '测完了'])
-  }
-  assert.ok(events.length)
-  assert.equal(conductor.closed, false)
-})
-
-test('stopping the work, or deleting its group, takes the request with it', async t => {
-  const { coordinator, store, asked, groups, lin, ming, end, of, call, main } = await setup(t)
-  await end()
-  const begin = async () => {
-    const group = coordinator.create({ name: '平台测试', members: [lin, ming], answers: 'mentioned' })
-    const said = store.append(group.id, { clientId: 'u', text: '@林一 测登录' }).message
-    const work = store.addWork({ groupId: group.id, partnerId: lin, messageId: said.id, assignedBy: null, title: '测登录', request: { brief: '', messageIds: [said.id] } })
-    await coordinator.launch(work)
-    await settled()
-    await call(of(main), 'group_open', { members: [{ name: '小满', duty: '执行' }], reason: '要有人执行' })
-    await end(undefined, of(main))
-    return { group, work, request: asked.requestsOf(lin)[0] }
-  }
-  const stopped = await begin()
-  await groups.work.stop(stopped.work.id)
+  registry.setSystem(lin, { partners: 'always', projects: 'always', conversations: 'always', schedules: 'always' })
+  const group = coordinator.create({ name: '平台测试', members: [lin, ming], answers: 'mentioned' })
+  const said = store.append(group.id, { clientId: 'u', text: '@林一 测登录' }).message
+  await coordinator.launch(store.addWork({ groupId: group.id, partnerId: lin, messageId: said.id, assignedBy: null, title: '测登录', request: { brief: '', messageIds: [said.id] } }))
   await settled()
-  assert.deepEqual([store.getWork(stopped.work.id).state, asked.requestsOf(lin)], ['stopped', []])
-  const deleted = await begin()
-  coordinator.delete(deleted.group.id)
-  await settled()
-  assert.deepEqual([asked.requestsOf(lin), asked.answer(deleted.request.id, 'once')], [[], VOID])
+  const names = sessionId => of(sessionId).spec.tools().map(tool => tool.name)
+  const [own, there] = [names(main), names(store.work(group.id)[0].sessionId)]
+  assert.deepEqual([own.includes('group_open'), own.includes('group_wait')], [true, false])
+  assert.deepEqual(there.filter(name => !own.includes(name)), ['group_wait', 'group_share_files'])
+  assert.equal(there.some(name => ['group_open', 'partner_create', 'project_create', 'conversation_open', 'schedule_create'].includes(name)), false)
 })
 
 test('deleting the partner that opened a group leaves the group, with nobody to lead it', async t => {
@@ -353,30 +312,6 @@ test('deleting the partner that opened a group leaves the group, with nobody to 
   assert.equal(store.getWork(work.id).state, 'stopped')
   await settings.remove(lin)
   assert.deepEqual([store.get(group.id).goal, store.get(group.id).leadId, registry.db.all('PRAGMA foreign_key_check')], [LOGIN.goal, null, []])
-})
-
-test('after a no, a word in the group is the user\'s as well, another partner\'s is not', async t => {
-  const { registry, coordinator, store, asked, lin, ming, end, of, call, main } = await setup(t)
-  await end()
-  const group = coordinator.create({ name: '平台测试', members: [lin, ming], answers: 'mentioned' })
-  const begin = async authorId => {
-    const said = store.append(group.id, { clientId: `m${store.latestSeq(group.id)}`, text: '@林一 接着测', authorId }).message
-    await coordinator.launch(store.addWork({ groupId: group.id, partnerId: lin, messageId: said.id, assignedBy: authorId, title: '测登录', request: { brief: '', messageIds: [said.id] } }))
-    await settled()
-  }
-  const ask = () => call(of(main), 'group_open', { members: [{ name: '小满', duty: '执行' }], reason: '要有人执行' })
-  await begin(null)
-  await ask()
-  await end()
-  asked.answer(asked.requestsOf(lin)[0].id, 'refuse')
-  await settled()
-  await end()
-  await begin(ming)
-  assert.equal((await ask()).refused, true)
-  await end()
-  await begin(null)
-  assert.equal((await ask()).waiting, true)
-  assert.equal(registry.get(lin).system.groups, 'ask')
 })
 
 test('without a word of it, it is the project of the conversation', async t => {

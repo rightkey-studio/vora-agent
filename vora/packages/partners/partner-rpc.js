@@ -67,6 +67,8 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
   }
 
   // A task as the sidebar and the chat show it: a dialogue has no project, and `partner` is who does it, null for the plain Agent.
+  // `group` is the group it was begun for while that is there; `errand` says that it is no conversation of the user's but one a
+  // group had the partner do, by whom.
   function taskSummary(session) {
     let project = null
     if (session.taskKind === 'project' && session.projectId) {
@@ -80,7 +82,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
     return {
       id: session.id, kind: session.taskKind, title: session.title, project,
       partner: session.partnerId ? { ...conductor.face(session.partnerId), status: registry.get(session.partnerId).status } : null,
-      archived: session.archivedAt !== null, group: groups?.store.origin(session.id) ?? null,
+      archived: session.archivedAt !== null, group: groups?.store.origin(session.id) ?? null, errand: session.errand && { groupName: session.errand.groupName, by: session.errand.by },
       running: conductor.activity(session.id).running, waiting: waitingFor(session.id), engine: conductor.engineStatus(session.id),
       updatedAt: session.updatedAt, preview: preview(registry.lastConversationMessage(session.id)),
     }
@@ -181,7 +183,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       return {
         ...subject, ...shown(registry.messagePage(sessionId, { limit, exceptWork: conductor.runningWork(chatId)?.id })), cleared, queue: conductor.queue(chatId),
         quick: conductor.quickActive(chatId), replying: conductor.replying(chatId), compacting: conductor.compacting(chatId), work: conductor.work(chatId),
-        interactions: conductor.pendingInteractions(chatId), requests: groups?.requests.requestsOf(chatId) ?? [], ...(subject.task ? { plan: settings.plan(chatId) } : { first: conductor.firstTalk?.view(chatId) ?? null, noted: conductor.firstTalk?.noted(chatId) ?? null }), ...live,
+        interactions: conductor.pendingInteractions(chatId), requests: groups?.requests.requestsOf(chatId) ?? [], ...(subject.task ? { plan: settings.plan(chatId) } : { errands: groups?.work.errandsOf(chatId) ?? [], first: conductor.firstTalk?.view(chatId) ?? null, noted: conductor.firstTalk?.noted(chatId) ?? null }), ...live,
       }
     },
     'partners/events': (payload, signal) => {

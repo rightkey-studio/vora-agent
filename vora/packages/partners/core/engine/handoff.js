@@ -9,6 +9,7 @@
 // any reading of 「字」. No cut splits a surrogate pair.
 
 import { stamp } from './local-stamp.js'
+import { errandText, isErrand } from './errand.js'
 import { isVoiceCall, voiceCallText } from './voice-call.js'
 
 // The rows by which the host hands over what is nobody's message here: a group's work, what became of a request, and what a conversation a partner opened is for.
@@ -72,7 +73,10 @@ function excerpt(text, max) {
   return head(text, Math.ceil(room / 2)) + OMITTED + tail(text, Math.floor(room / 2))
 }
 
-const textOf = message => (isVoiceCall(message) ? voiceCallText(message.content) : typeof message.content?.text === 'string' ? message.content.text : '')
+// Rows that belong to no turn of the primary model: a stretch of a voice call, and what it did for a group elsewhere.
+const standsAlone = message => isVoiceCall(message) || isErrand(message)
+const aloneName = message => (isErrand(message) ? '在子会话里做的事' : '语音通话')
+const textOf = message => (isErrand(message) ? errandText(message.content) : isVoiceCall(message) ? voiceCallText(message.content) : typeof message.content?.text === 'string' ? message.content.text : '')
 
 // A turn starts at a user message and runs until the next one; a stretch of a
 // voice call is a turn of its own. Earlier handoffs, reasoning and other
@@ -88,7 +92,7 @@ function turnsOf(messages, current, nobody) {
   const works = new Map()
   for (const message of messages) {
     if (changes.includes(message)) speaker = nameOf(message.content.to)
-    if (isVoiceCall(message)) {
+    if (standsAlone(message)) {
       turns.push({ at: message.createdAt, rows: [message], speaker })
       continue
     }
@@ -105,7 +109,7 @@ function turnsOf(messages, current, nobody) {
     }
     const approved = message.role === 'notice' && ['plan-approved', ...HANDED].includes(kind)
     if (!approved && ['agent_switch', 'thinking', 'notice'].includes(message.role)) continue
-    if (message.role === 'user' || approved || turns.length === 0 || isVoiceCall(turns.at(-1).rows[0])) turns.push({ at: message.createdAt, rows: [], speaker })
+    if (message.role === 'user' || approved || turns.length === 0 || standsAlone(turns.at(-1).rows[0])) turns.push({ at: message.createdAt, rows: [], speaker })
     turns.at(-1).rows.push(message)
   }
   for (const turn of works.values()) {
@@ -128,7 +132,7 @@ function toolLine(row) {
 function verbatim(turn) {
   const lines = []
   for (const row of turn.rows) {
-    if (isVoiceCall(row)) lines.push(`### 语音通话（${stamp(row.createdAt)}）\n${textOf(row)}`)
+    if (standsAlone(row)) lines.push(`### ${aloneName(row)}（${stamp(row.createdAt)}）\n${textOf(row)}`)
     else if (row.content.kind === 'group-work') lines.push(`### 群里交办的工作（${stamp(row.createdAt)}）\n${textOf(row)}`)
     else if (['request-answer', 'conversation-opened', 'schedule-fired'].includes(row.content.kind)) lines.push(`### 宿主通知（${stamp(row.createdAt)}）\n${textOf(row)}`)
     else if (row.role === 'notice') lines.push(`### 用户（${stamp(row.createdAt)}）\n${PLAN_APPROVED}`)
@@ -144,7 +148,7 @@ function verbatim(turn) {
 }
 
 function digest(turn) {
-  if (isVoiceCall(turn.rows[0])) return clip(`- ${stamp(turn.at)} 语音通话：${oneLine(textOf(turn.rows[0]))}`, DIGEST_LINE_MAX)
+  if (standsAlone(turn.rows[0])) return clip(`- ${stamp(turn.at)} ${aloneName(turn.rows[0])}：${oneLine(textOf(turn.rows[0]))}`, DIGEST_LINE_MAX)
   const user = turn.rows.find(row => row.role === 'user')
   const reply = turn.rows.findLast(row => row.role === 'assistant')
   const plan = turn.rows.findLast(row => row.role === 'plan')
