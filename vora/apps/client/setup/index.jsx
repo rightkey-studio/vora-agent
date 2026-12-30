@@ -21,7 +21,7 @@ import { Modes, Question } from './Questions.jsx'
 import { engineSetup } from './session.mjs'
 import { MODES, QUESTIONS, START, VERSION, lineOf, moodsOf, recommend } from './survey.mjs'
 import { Vora } from './Vora.jsx'
-import { Warm, whenDrawn } from './Warm.jsx'
+import { Prepare, whenDrawn } from './Warm.jsx'
 import './setup.css'
 
 const LEAVE = 240
@@ -35,7 +35,7 @@ function Pages({ lang, mode, season, engines: connecting, begin, leave }) {
   const [answers, setAnswers] = useState({}), [picked, setPicked] = useState(null), [nods, setNods] = useState(0)
   const question = QUESTIONS[page], place = PAGES.indexOf(page), chosen = picked ?? recommend(answers).mode
   const engines = useEngines({ active: connecting, lang, mode })
-  const [talking, setTalking] = useState(false), [there, setThere] = useState(false)
+  const [talking, setTalking] = useState(false)
   // Pages turn forwards or back, by their order.
   const turned = useRef({ place, way: 1 })
   if (turned.current.place !== place) turned.current = { place, way: place > turned.current.place ? 1 : -1 }
@@ -62,8 +62,7 @@ function Pages({ lang, mode, season, engines: connecting, begin, leave }) {
         </footer>
       </>}
     </section>
-    <aside className="setup-right"><Vora label={t.vora} talking={talking} moods={connecting ? engines.moods : moodsOf(page)} nod={nods + engines.pleased} page={page} season={season} onReady={() => setThere(true)} /></aside>
-    <Warm lang={lang} mode={mode} page={page} ready={there} />
+    <aside className="setup-right"><Vora label={t.vora} talking={talking} moods={connecting ? engines.moods : moodsOf(page)} nod={nods + engines.pleased} page={page} season={season} /></aside>
   </div>
 }
 
@@ -83,15 +82,23 @@ function LanguageMenu({ lang, onLang }) {
  * @param {boolean} [props.again] Whether the user asked to see it once more.
  * @param {{ mode: 'work' | 'canvas', enter: (mode: string) => void, change: (mode: string) => void }} props.desk The shell's modes.
  * @param {object} props.preferences The shell's own.
+ * @param {boolean} props.collapsed Whether the sidebar is folded, for the loading window.
  * @param {(lang: 'zh' | 'en') => void} props.onLang Changes the language of the whole app.
  */
-export function Setup({ start, again = false, lang, desk, preferences, onLang }) {
+export function Setup({ start, again = false, lang, desk, preferences, collapsed, onLang }) {
   const [step, setStep] = useState(start), [closing, setClosing] = useState(false), [behind, setBehind] = useState(false), left = useRef(false)
   const admitted = useAdmitted(), season = useSeason(preferences)?.id, open = step !== 'done'
   const go = next => { if (!again) keepStep(next); setStep(next) }
   // The pages stay under the login stage while it comes up; what follows it begins only once it has gone.
   const [shown, setShown] = useState(false)
   useEffect(() => { setShown(old => admitted || old && step === 'login') }, [admitted, step])
+  // Everything is drawn once before the first page is shown. Without motion nothing can stutter, and a repeat finds it drawn.
+  const [cover, setCover] = useState(() => !again && start === 'open' && !still() ? 'up' : null)
+  useEffect(() => {
+    if (cover !== 'leaving') return
+    const timer = setTimeout(() => setCover(null), LEAVE)
+    return () => clearTimeout(timer)
+  }, [cover])
   // Here because this stands as long as the app: the steps go on in the chats.
   const notify = useToast()
   useEffect(() => engineSetup.tell(kind => notify(labels[lang][kind])), [lang, notify])
@@ -164,8 +171,9 @@ export function Setup({ start, again = false, lang, desk, preferences, onLang })
     go('done')
   }
   return createPortal(<div className="setup" lang={lang} data-closing={closing || undefined} data-behind={behind || undefined} {...closing ? { inert: '' } : { role: 'dialog', 'aria-modal': 'true', 'aria-label': labels[lang].title }}>
-    {shown && <Pages {...{ lang, season, begin, leave }} mode={desk.mode} engines={step === 'engines' || step === 'done'} />}
-    <div className="setup-corner">
+    {shown && cover !== 'up' && <Pages {...{ lang, season, begin, leave }} mode={desk.mode} engines={step === 'engines' || step === 'done'} />}
+    {shown && cover && <Prepare {...{ lang, season, collapsed }} mode={desk.mode} leaving={cover === 'leaving'} onDone={() => setCover('leaving')} />}
+    <div className="setup-corner" hidden={cover === 'up'}>
       <LanguageMenu {...{ lang, onLang }} />
       {again && <Tooltip label={labels[lang].quit} side="bottom" keys={['Esc']}><Button id="setup-quit" size="icon" variant="ghost" aria-label={labels[lang].quit} onClick={quit}><Icon name="close" /></Button></Tooltip>}
     </div>

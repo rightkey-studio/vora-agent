@@ -1,6 +1,6 @@
 # Vora 独立客户端
 
-[启动页](startup.html)先显示[窗口外壳](StartupShell.jsx)，沿用语言、配色、侧栏宽度和折叠偏好。内容区显示加载提示，等待较久时显示文件检查或引擎启动进度。Host 就绪后，同一窗口进入[业务页面](index.html)。读取账号状态时保留外壳，需要登录时才显示登录面板。打包程序从 [main.jsx](main.jsx) 构建业务页面。所有 Host 操作经[桌面主进程](../desktop/README.md)提供的 `window.vora` 执行。
+[启动页](startup.html)先显示[窗口外壳](StartupShell.jsx)，沿用语言、配色、侧栏宽度和折叠偏好。内容区显示加载提示，等待较久时显示文件检查或引擎启动进度。Host 就绪后，同一窗口进入[业务页面](index.html)。读取账号状态时保留外壳，需要登录时才显示登录面板。全新安装在外壳后面提前绘制引导和主界面，再露出[新手引导](setup/index.jsx)。打包程序从 [main.jsx](main.jsx) 构建业务页面。所有 Host 操作经[桌面主进程](../desktop/README.md)提供的 `window.vora` 执行。
 
 ## 页面与导航
 

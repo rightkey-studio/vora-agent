@@ -424,44 +424,46 @@ test('From the questions to an engine without an account', async t => {
   assert.deepEqual(window.failures, [])
 })
 
-test('Upcoming controls are drawn during quiet frames, once per part and out of reach', async t => {
-  const { window, document, press } = await open(t, { motion: 'full' })
+test('A new installation draws everything once under the loading window, before its first page', async t => {
+  const { window, document, text, press } = await open(t, { motion: 'full' })
   // jsdom schedules frames with system timers, whose resolution can be coarser than a frame.
   const frame = window.requestAnimationFrame
   let busy = true, stamp = window.performance.now()
   window.requestAnimationFrame = run => frame.call(window, () => run(stamp += busy ? 50 : 16))
-  const warm = () => document.querySelector('.setup-warm')
-  const see = async part => {
-    await until(() => warm()?.dataset.part === part, part)
-    assert.ok(warm().hasAttribute('inert') && warm().getAttribute('aria-hidden') === 'true')
-    await until(() => !warm())
-  }
+  const cover = () => document.querySelector('.setup-cover'), warm = () => document.querySelector('.setup-warm'), parts = []
   window.show({ first: true })
-  await until(() => document.querySelector('.setup-vora[data-ready]'))
-  await new Promise(resolve => setTimeout(resolve, 600))
-  assert.equal(warm(), null, 'busy frames defer background work')
+  await until(() => warm())
+  new window.MutationObserver(() => { const part = warm()?.dataset.part; if (part && part !== parts.at(-1)) parts.push(part) }).observe(cover(), { subtree: true, attributes: true, attributeFilter: ['data-part'] })
+  assert.match(cover().querySelector('.startup-detail').textContent, /正在准备界面/)
+  assert.ok(warm().hasAttribute('inert') && warm().getAttribute('aria-hidden') === 'true')
+  parts.push(warm().dataset.part)
+  await new Promise(resolve => setTimeout(resolve, 300))
+  assert.equal(parts.length, 1, 'a part stays until the window keeps up')
+  assert.equal(document.querySelector('.setup-stage'), null, 'no page is shown yet')
+  assert.ok(document.querySelector('.setup-corner').hidden)
   busy = false
-  const act = setInterval(() => window.dispatchEvent(new window.Event('pointermove')), 50)
-  try {
-    await until(() => !warm())
-    await new Promise(resolve => setTimeout(resolve, 600))
-    assert.equal(warm(), null, 'the mouse is moving')
-  } finally { clearInterval(act) }
-  await until(() => warm()?.dataset.part === 'question')
-  window.dispatchEvent(new window.Event('keydown'))
-  await until(() => !warm())
-  await new Promise(resolve => setTimeout(resolve, 600))
-  assert.equal(warm(), null, 'the welcome page has no other work')
+  await until(() => document.querySelector('.setup-stage'))
+  assert.deepEqual(parts, ['app', 'question', 'canvas', 'work', 'glow', 'sweep', 'engines', 'tour'])
+  assert.equal(warm(), null)
+  await until(() => !cover())
   await press('开始')
-  for (const [answer, parts] of [['技术开发', ['app', 'glow']], ['编程与软件', ['canvas']], ['熟悉编程工具', ['work']], ['朋友推荐', ['sweep']]]) {
-    for (const part of parts) await see(part)
-    await press(answer)
-    await press('继续')
-  }
-  await see('engines')
-  await press('进入全能模式')
-  await see('tour')
+  await until(() => text().includes('哪些领域'))
+  assert.equal(cover(), null)
   assert.deepEqual(window.failures, [])
+})
+
+test('Nothing is drawn ahead without motion or for a repeat', async t => {
+  for (const [motion, options] of [['reduced', { first: true }], ['full', { first: false, again: true }]]) {
+    const { window, document, account } = await open(t, { motion })
+    if (options.again) account.guest = true
+    window.show(options)
+    // jsdom runs no animations, so the loading shell never says that it has faded.
+    await until(() => {
+      document.querySelector('.vora-stage[data-closing]')?.dispatchEvent(new window.Event('animationend', { bubbles: true }))
+      return document.querySelector('.setup-stage')
+    })
+    assert.equal(document.querySelector('.setup-cover'), null, motion)
+  }
 })
 
 test('A release sends everybody through once more, whoever is signed in too, and shows both tours again', async t => {

@@ -12,6 +12,7 @@
   position:absolute; top:calc(100% + 6px); white-space:nowrap; font-size:var(--vora-caption);
   animation:startup-detail-in 180ms ease-out 2s backwards;
 }
+.startup-detail[data-stage=drawing] { animation-delay:0s }
 @keyframes startup-detail-in { from { opacity:0 } }
 :root[data-verified] .startup-check, :root:not([data-verified]) .startup-engine { display:none }
 .startup-row { display:flex; align-items:center; gap:10px; height:36px; padding:0 10px }

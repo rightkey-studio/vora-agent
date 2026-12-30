@@ -1,20 +1,20 @@
 /* The pages of a new installation (docs/onboarding): four questions, the mode, 接引擎. They lie under dialogs, menus and notices, which may open on it. */
 .setup { position:fixed; inset:0; z-index:calc(var(--vora-z-scrim) - 1); display:grid; overflow:hidden auto; background:var(--vora-canvas); color:var(--vora-ink); font-size:var(--vora-text); line-height:1.5; transition:opacity 240ms ease-out }
 .setup[data-closing] { opacity:0; pointer-events:none }
-/* The app under them is not laid out while they are up. */
-:root[data-setup]:not(:has(.setup-warm[data-part=app],.setup[data-behind])) .app-shell { content-visibility:hidden }
-/* What is drawn ahead (Warm.jsx), too faint to be seen: by one of the 256 steps a colour has. What lies under something opaque is not drawn, so the page lets the app through as much; pages that turn need the window drawn like that too.
-   Pieces move by less than a pixel. A loose one is not faint itself, but each thing in it is: that is how a page comes, straight onto the window, and it takes other programs than a group. */
+/* The app under them is not laid out while they are up. The loading window is no part of it. */
+:root[data-setup]:not(:has(.setup-warm[data-part=app],.setup[data-behind])) .app-shell:not(.startup-shell) { content-visibility:hidden }
+/* What is drawn ahead (Warm.jsx) lies under the loading window. What lies under something opaque is not drawn, so that window and the page under it let through one of the 256 steps a colour has: nothing of it can be seen. */
 .setup:is([data-behind],:has(.setup-warm)) { background:color-mix(in srgb,var(--vora-canvas) 99.6%,transparent) }
-.setup-warm { position:absolute; z-index:1; inset:0; overflow:hidden; pointer-events:none }
-.setup-warm > * { position:absolute; inset:0 auto auto 0; width:632px; height:300px; overflow:hidden; opacity:.004; will-change:transform,opacity; animation:setup-drift 500ms linear infinite alternate !important }
+.setup-cover { position:fixed; z-index:3; inset:0; transition:opacity 240ms ease-out }
+.setup-cover:not([data-leaving]) > .startup-shell { opacity:.996 }
+.setup-cover[data-leaving] { opacity:0; pointer-events:none }
+.setup-warm { position:absolute; inset:0; overflow:hidden; pointer-events:none }
+.setup-warm > * { position:absolute; inset:0 auto 0 0; width:632px; overflow:hidden; opacity:.99; will-change:transform,opacity; animation:setup-drift 500ms linear infinite alternate !important }
 .setup-warm > * + * { left:auto; right:0; width:300px }
+.setup-warm > .setup-warm-vora { top:auto; width:350px; height:600px }
 .setup-warm:is([data-part=glow],[data-part=sweep]) .setup-around { width:240px; height:240px; left:60px; top:30px; animation:none; box-shadow:none }
 .setup-warm[data-part=glow] .setup-around::after,.setup-warm[data-part=sweep] .setup-around::before { display:none }
 .setup-warm * { animation-delay:0s !important }
-.setup-warm > [data-loose] { opacity:1; will-change:auto; animation:none !important }
-.setup-warm > [data-loose] :is(.setup-option,.setup-note,.setup-foot,.setup-bubble) { opacity:.004; animation:setup-drift 500ms linear infinite alternate; will-change:transform,opacity }
-.setup-warm .setup-words { animation:setup-appear 500ms linear infinite alternate }
 /* One size on every page, so Vora stands where she stood. The questions need less height than the engines and lie in the middle. */
 .setup-stage { box-sizing:border-box; display:grid; grid-template:minmax(0,1fr) / 632px minmax(0,1fr); width:min(1040px,100%); height:760px; margin:auto }
 .setup-left { position:relative; z-index:1; display:grid; box-sizing:border-box; align-self:center; grid-template-rows:auto minmax(0,1fr) 36px; gap:20px; min-width:0; min-height:0; height:min(480px,100%); padding:52px 0 36px 48px }
@@ -137,6 +137,7 @@
 .setup-vora[data-ready] { opacity:1 }
 /* In the window's top band, across from the system's own buttons, which Windows has on the right; it stays while a low window is scrolled. */
 .setup-corner { position:fixed; z-index:2; top:0; right:16px; display:flex; align-items:center; gap:4px; height:var(--vora-band) }
+.setup-corner[hidden] { display:none }
 .setup-corner > .vora-button { height:28px; min-height:28px }
 #setup-quit { width:28px; padding:0 }
 .setup-language { height:28px; min-height:28px; padding:0 10px; gap:6px }

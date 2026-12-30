@@ -1,19 +1,23 @@
-/** Draw upcoming controls once during quiet frames so the driver can compile their shaders before the page turns. */
-import React, { useEffect, useState } from 'react'
+/**
+ * What a new installation shows before its first page: the loading window, while everything the pages, the tour and the app
+ * need is drawn once under it. The first time something is drawn on a computer its graphics driver compiles programs for it,
+ * and all of the window stands still meanwhile. Here nobody is reading or clicking yet.
+ */
+import React, { useEffect, useRef, useState } from 'react'
 import { Button } from '../../../packages/ui/index.jsx'
-import { still } from '../../../packages/ui/motion.mjs'
 import { Panels } from '../tour/Tour.jsx'
 import '../tour/tour.css'
 import { useEngines } from './Engines.jsx'
 import { labels } from './labels.mjs'
 import { Modes, Question } from './Questions.jsx'
 import { MODES, QUESTIONS } from './survey.mjs'
+import { StartupShell } from '../StartupShell.jsx'
+import { Vora } from './Vora.jsx'
 
 /** A part is drawn when this many frames came in time one after the other. */
-const CALM = 8, IN_TIME = 45, SPARE = 22
-/** The user has to have left the mouse and the keys alone for this long. */
-const IDLE = 300
-const ACTS = ['pointermove', 'pointerdown', 'keydown', 'wheel']
+const CALM = 8, IN_TIME = 45
+/** A driver this slow draws the rest when it is first shown. */
+const LONGEST = 8000
 
 const noop = () => {}, LIT = { left: 60, top: 40, right: 240, bottom: 90, x: 150, y: 65 }
 function Ring() { return <div><div className="setup-around" /></div> }
@@ -22,8 +26,8 @@ function Engines({ lang, mode }) { return <div className="setup-page">{useEngine
 /** The app underneath draws itself (setup.css). */
 const PARTS = {
   app: () => null,
-  question: ({ lang }) => <><div className="setup-page" data-loose=""><Question question={QUESTIONS[0]} chosen={[QUESTIONS[0].options[0].id]} onChange={noop} lang={lang} /></div>
-    <div data-loose=""><footer className="setup-foot"><Button>{labels[lang].back}</Button><span className="setup-steps"><i data-on="" /><i /></span><Button variant="secondary" aria-disabled="true">{labels[lang].next}</Button></footer>
+  question: ({ lang }) => <><div className="setup-page"><Question question={QUESTIONS[0]} chosen={[QUESTIONS[0].options[0].id]} onChange={noop} lang={lang} /></div>
+    <div><footer className="setup-foot"><Button>{labels[lang].back}</Button><span className="setup-steps"><i data-on="" /><i /></span><Button variant="secondary" aria-disabled="true">{labels[lang].next}</Button></footer>
       <div className="setup-bubble"><div className="setup-words"><p><em>{labels[lang].title}</em></p></div><svg className="setup-tail" viewBox="0 0 26 28"><path d="M-1 0H0C2 10 11 18 26 21 15 25 6 25 0 22H-1Z" /><path d="M0 0C2 10 11 18 26 21 15 25 6 25 0 22" /></svg></div></div></>,
   // Two drawings, each long by itself: a click may have to wait for one, not for both.
   ...Object.fromEntries(MODES.map(row => [row.id, ({ lang }) => <div className="setup-page"><Modes modes={[row]} mode="work" onChange={noop} lang={lang} t={labels[lang]} /></div>])),
@@ -36,23 +40,13 @@ const PARTS = {
     <div className="tour-rim" style={{ left: 300, top: 40, width: 120, height: 40, borderRadius: 14 }} /></div>
     <div><Panels box={LIT} round={14} lighted /></div></>,
 }
-// Skip work for pages already on screen. A quick answer leaves the next page another chance.
-function ahead(page) {
-  if (page === 'welcome') return ['question']
-  if (page === 'engines') return ['tour', 'app']
-  if (page === 'choose') return ['glow', 'sweep', 'engines', 'app']
-  if (page === 0) return ['app', 'glow']
-  const modes = MODES.slice(0, page).map(row => row.id)
-  if (page >= QUESTIONS.length - 2) modes.push('glow')
-  if (page === QUESTIONS.length - 1) modes.push('sweep')
-  return modes
-}
+const ORDER = Object.keys(PARTS)
 
 /** Calls `then` once the window keeps up with what was just put into it, and returns what calls that off. */
-export function whenDrawn(then, longest = Infinity, budget = IN_TIME) {
+export function whenDrawn(then, longest = Infinity) {
   const begun = performance.now()
   let calm = 0, last = begun, frame = requestAnimationFrame(function tick(now) {
-    calm = now - last < budget ? calm + 1 : 0
+    calm = now - last < IN_TIME ? calm + 1 : 0
     last = now
     if (calm < CALM && now - begun < longest) return void (frame = requestAnimationFrame(tick))
     then()
@@ -60,37 +54,25 @@ export function whenDrawn(then, longest = Infinity, budget = IN_TIME) {
   return () => cancelAnimationFrame(frame)
 }
 
-/** @param {{ lang: string, mode: string, page: string | number, ready: boolean }} props Wait for the figure before doing optional work. */
-export function Warm({ lang, mode, page, ready }) {
-  const [done, setDone] = useState(() => new Set()), [drawing, setDrawing] = useState(null)
-  const part = ready && !still() ? ahead(page).find(name => !done.has(name)) : null
-  const active = drawing?.page === page && drawing.part === part
+/** @param {{ lang: string, mode: string, season?: string, collapsed: boolean, leaving: boolean, onDone: () => void }} props `onDone` hears once, when all is drawn and Vora is there. While it is `leaving` the first page stands under it. */
+export function Prepare({ lang, mode, season, collapsed, leaving, onDone }) {
+  const [at, setAt] = useState(0), [there, setThere] = useState(false), part = ORDER[at], ready = !part && there
+  const done = useRef(onDone)
+  done.current = onDone
+  useEffect(() => part && !leaving ? whenDrawn(() => setAt(at + 1)) : undefined, [at, leaving])
   useEffect(() => {
-    if (!part) return
-    let timer, cancel
-    const wait = () => {
-      clearTimeout(timer)
-      cancel?.()
-      timer = setTimeout(() => {
-        cancel = whenDrawn(() => setDrawing({ page, part }), Infinity, SPARE)
-      }, IDLE)
-    }
-    // Once mounted, even an interrupted preview has submitted its drawing work.
-    const finish = () => {
-      setDone(old => new Set(old).add(part))
-      setDrawing(null)
-    }
-    const interrupt = active ? finish : wait
-    if (active) cancel = whenDrawn(finish)
-    else wait()
-    for (const act of ACTS) window.addEventListener(act, interrupt)
-    return () => {
-      clearTimeout(timer)
-      cancel?.()
-      for (const act of ACTS) window.removeEventListener(act, interrupt)
-    }
-  }, [active, part, page])
-  if (!active) return null
+    if (leaving) return
+    if (ready) return done.current()
+    const timer = setTimeout(() => done.current(), LONGEST)
+    return () => clearTimeout(timer)
+  }, [ready, leaving])
   const Part = PARTS[part]
-  return <div className="setup-warm" data-part={part} inert="" aria-hidden="true"><Part lang={lang} mode={mode} /></div>
+  return <div className="setup-cover" data-leaving={leaving || undefined}>
+    {!leaving && <div className="setup-warm" data-part={part} inert="" aria-hidden="true">
+      {Part && <Part lang={lang} mode={mode} />}
+      {/* The first page takes her over as she stands (Vora.jsx). */}
+      <div className="setup-warm-vora"><div className="setup-right"><Vora talking moods={[]} nod={0} season={season} label="" onReady={() => setThere(true)} /></div></div>
+    </div>}
+    <StartupShell lang={lang} collapsed={collapsed} stage="drawing" />
+  </div>
 }

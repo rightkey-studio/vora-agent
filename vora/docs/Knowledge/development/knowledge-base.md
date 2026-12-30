@@ -3959,3 +3959,9 @@ Windows 上的 ComfyUI 0.48.0 通过 `--extra-model-paths-config` 加载共享�
 ## KB-425：新手引导的页面帧和伙伴重绘需要分别测量
 
 Windows 上用 Chromium 和 NVIDIA D3D11 测试[开屏引导](../../../apps/client/setup/Warm.jsx)，关闭着色器磁盘缓存，按同样的节奏从欢迎页走到全屏导览。页面的 `requestAnimationFrame` 仍在运行时，伙伴也可能因为预绘主动暂停。要同时记录帧回调和播放器 `drawArrays` 的间隔，并与预绘开始、结束和实际点击时间对齐。单独预绘引擎圆环的径向和锥形渐变，能拆开首次绘制时叠加的长帧。计量图集时按 `texStorage2D` 分配和 `deleteTexture` 释放统计 RGBA8 字节数，这项数据只覆盖图集，不包含解码缓冲、窗口和驱动开销。macOS 的图形后端需另测。
+
+## KB-426：macOS 首次打开要等系统扫描，预绘要放在启动外壳后面
+
+在 M5 Pro 上启动新复制的未签名应用，窗口要 4.2～4.5 秒才出现，日常启动约 0.34 秒。用 `ELECTRON_RUN_AS_NODE=1` 运行同一份新复制的程序、不加载任何应用代码，第一次也要 4.2 秒，第二次 0.03 秒，日志里对应的是 `syspolicyd` 和 `XprotectService` 的扫描。应用代码无法缩短全新安装的这段时间。扫描结果在应用包改名移动后仍有效，所以[应用内更新](../../../apps/desktop/mac-install.mjs)在替换前先运行一次新版本的空进程。签名并公证的安装包没有测过。
+
+清空本应用的 Metal 缓存后走完新手引导，把[预绘](../../../apps/client/setup/Warm.jsx)分散在各页时，画面超过 50 毫秒没有更新的时间合计约 2.7 秒，第一题出现后会停约 0.6 秒。全部移到启动外壳后面以后合计约 0.33 秒，欢迎页为 0，代价是首次安装多等约 3.7 秒。剩下的停顿在选模式、接引擎和离开引导时，各约 0.1 秒。测量时给测试包单独的 bundle id，每次清空 `$(getconf DARWIN_USER_CACHE_DIR)/<bundle id>`，新旧版本交替运行。Windows 未重测。

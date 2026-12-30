@@ -982,7 +982,7 @@ function Shell() {
     <Tours mode={desk.mode} lang={preferences.lang} preferences={preferences} covered={settings || guiding} prepare={prepareTour} done={mode => { if (mode === 'work') focus('draft') }} />
     <UpdateGuide mode={desk.mode} lang={preferences.lang} preferences={preferences} covered={settings} tools={toolsAt} prepare={prepareGuide} done={leaveGuide} />
     {pointing === 'tools' && toolsAt === 'more' && <MoreShown look={developer.id} items={pages.filter(page => page.placement === 'more').map(page => ({ id: page.id, icon: page.icon, label: t[page.id], badge: pageBadge(page) }))} />}
-    <Setup key={setupRound} start={setupRound ? 'open' : setupStart} again={setupRound > 0} lang={preferences.lang} desk={desk} preferences={preferences} onLang={lang => update({ lang })} />
+    <Setup key={setupRound} start={setupRound ? 'open' : setupStart} again={setupRound > 0} lang={preferences.lang} desk={desk} preferences={preferences} collapsed={collapsed} onLang={lang => update({ lang })} />
     <Settings {...{ t, preferences, update, notify, refreshPlugins }} open={settings} setOpen={setSettings}
       tab={settingsTab} setTab={setSettingsTab} />
     <RequiredPage lang={preferences.lang} notify={notify} />

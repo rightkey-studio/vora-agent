@@ -20,6 +20,6 @@ root.dataset.motion = saved?.reduced ? 'reduced' : 'system'
 applyPalette(root, readPalettes(saved?.palettes)[root.dataset.theme])
 const page = createRoot(document.getElementById('root'))
 const narrow = matchMedia(rail.narrow)
-const draw = () => page.render(<StartupShell lang={root.lang} collapsed={saved?.collapsed === true || narrow.matches} starting />)
+const draw = () => page.render(<StartupShell lang={root.lang} collapsed={saved?.collapsed === true || narrow.matches} stage="starting" />)
 flushSync(draw)
 narrow.addEventListener('change', draw)
