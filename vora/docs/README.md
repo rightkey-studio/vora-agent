@@ -8,6 +8,7 @@
 - [归档](archive/README.md)：已经删除或被替换的功能，只作查历史用。
 - [数据目录](../packages/data-home/README.md)：用户的数据放在哪里，旧位置怎么搬过来。
 - [群聊设计方案](group-chat/README.md)：群聊怎么运作、为什么这样定，不懂技术也能看。
+- [群聊派活重做方案](group-rework/README.md)：2026-12-29 消息风暴的复盘，砍掉任务看板、派出去的活进子会话、审批在派活的那段对话里谈、遇到真问题停住；设计稿 2026-12-30 定稿，正在 `feat/group-rework` 分支上开发。
 - [把一段对话交给别人接着用](conversation-share/README.md)：复制链接和 Markdown、用 `@` 引用以前的对话、伙伴自己新建对话。
 - [定时任务方案](scheduled-tasks/README.md)：定时任务的规则、出现在哪些地方，它怎么运转，以及旧「自动化」页的功能去向；已做完
 - [伙伴聊天](partner-chat/README.md)：私聊和群聊像和真人聊天，气泡、输入框、发送动效与发送的保证。
