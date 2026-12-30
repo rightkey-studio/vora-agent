@@ -66,6 +66,24 @@
 .pc-side-body>:is(.pc-card,.pc-work){align-self:stretch}
 .pc-side-body>.pc-pending{min-height:28px}
 .pc-assistant :is(pre,table){max-width:100%;overflow-x:auto}
+/* Code (CodeBlock.jsx). The button is on the first line, stays in view beside a long block, and has a column of its own, so no line runs under it. */
+.pc-fence{--inset:8px;--inline:14px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;min-width:0;margin:12px 0;border-radius:var(--vora-radius-card);background:var(--vora-control);white-space:normal}
+.pc-fence>pre.pc-fence-text{display:block;min-width:0;max-width:none;max-height:none;margin:0;padding:calc(var(--inset) + 4px) 4px calc(var(--inset) + 4px) var(--inline);border-radius:0;background:none;font-size:var(--vora-text);line-height:1.6;white-space:pre;overflow:auto hidden}
+.pc-fence>pre::-webkit-scrollbar-track{margin-inline:var(--inline) 0}
+.pc-fence>pre.pc-fence-text>code{display:block;width:max-content;min-width:100%;font-size:inherit;overflow-wrap:normal}
+.pc-fence>pre[data-wrap]>code{width:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.pc-fence>pre.pc-fence-text[data-folded]{max-height:calc(14lh + var(--inset));padding-bottom:0;mask-image:linear-gradient(to top,transparent,#000 3lh)}
+.pc-fence-copy.vora-button{position:sticky;top:var(--inset);margin:var(--inset) var(--inset) var(--inset) 4px;border-radius:calc(var(--vora-radius-card) - var(--inset));color:var(--vora-muted)}
+.pc-fence-copy.vora-button:hover{color:var(--vora-ink)}
+.pc-fence-more.vora-button{grid-column:1/-1;justify-self:start;margin:4px var(--inset) var(--inset) calc(var(--inline) - 8px);color:var(--vora-muted)}
+.pc-fence-more.vora-button:hover{color:var(--vora-ink)}
+/* Within a bubble the corners follow the bubble's. */
+.gc-bubble .pc-fence{--inset:4px;--inline:10px;border-radius:var(--vora-radius-sm)}
+.gc-bubble .pc-fence-copy.vora-button{border-radius:var(--vora-radius-xs)}
+/* Code alone is the bubble. */
+.gc-bubble:has(>.pc-assistant:only-child>.pc-fence:only-child){padding:0;background:none}
+.gc-bubble>.pc-assistant:only-child>.pc-fence:only-child{--inset:8px;--inline:14px;border-radius:var(--vora-radius-card)}
+.gc-bubble>.pc-assistant:only-child>.pc-fence:only-child>.pc-fence-copy.vora-button{border-radius:var(--vora-radius-sm)}
 .pc-assistant img{max-width:100%}
 .pc-row[data-flash="true"] :is(.pc-user,.pc-assistant){box-shadow:0 0 0 2px var(--pc-line2)}
 .pc-meta{color:var(--pc-t3);font-size:var(--vora-caption)}

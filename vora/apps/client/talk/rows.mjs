@@ -5,34 +5,55 @@ import { describeTool, toolKind } from '../conversation/work-text.mjs'
 import { failedAt } from '../schedules/words.mjs'
 
 const MOST_BUBBLES = 5
+const MOST_CODE = 2
 const PAUSE_MS = 30 * 60_000
 
 // What belongs to the paragraph before it: lists, tables, quotes, code, rules and indented lines.
 const BELONGS = /^(?:\s*(?:[-*+]|\d+[.)])\s|\s*\||>| {2,}|\t| {0,3}(?:`{3}|~{3})|\s*(?:-{3,}|\*{3,}|_{3,})\s*$)/u
 const TABLE = /\n\s*\|?[ \t]*:?-{3,}[ \t|:-]*(?:\n|$)/u
+// Closed code at the start of a line, with its fences.
+const CODE = /^((`|~)\2{2,})[^\n`]*\n(?:[^]*?\n)??\1\2*[ \t]*$/gmu
 // A line that only leads to what follows it.
 const LEADS = /[:：]\s*(?:\*\*)?\s*$|^\*\*[^*\n]+\*\*\s*$/u
 
+/** @returns {{ text: string, alone: boolean }[]} The paragraphs of a reply, with files and code apart from the words around them. A reply with more code than MOST_CODE is a manual, whose code stays where it is. */
+function piecesOf(text) {
+  const parts = partsOf(text), cuts = (text.match(CODE)?.length ?? 0) <= MOST_CODE
+  return parts.flatMap(({ text, media }) => {
+    if (media || !cuts) return [{ text, alone: Boolean(media) }]
+    const pieces = []
+    let from = 0
+    const words = to => { const piece = text.slice(from, to).replace(/^\n+|\n+$/gu, ''); if (piece.trim()) pieces.push({ text: piece, alone: false }) }
+    for (const { 0: code, index } of text.matchAll(CODE)) {
+      words(index)
+      pieces.push({ text: code, alone: true })
+      from = index + code.length
+    }
+    words()
+    return pieces
+  })
+}
+
 /**
- * A reply the way a person would send it: a few bubbles, pictures and videos by themselves. What is a document, with headings or links defined
- * apart from where they stand, stays whole. A line that only links to a picture the reply shows is left out.
+ * A reply the way a person would send it: a few bubbles, with pictures, videos and code by themselves. What is a document, with headings or links
+ * defined apart from where they stand, stays whole. A line that only links to a picture the reply shows is left out.
  * @param {string} text Markdown.
  * @returns {string[]} The bubbles; joined by blank lines they are the reply.
  */
 export function bubblesOf(text) {
-  const parts = partsOf(text)
-  if (parts.length < 2 && !parts[0]?.media || parts.some(({ text }) => /^ {0,3}(?:#{1,6}\s|\[[^\]\n]+\]:\s)/mu.test(text) && !isCode(text))) return [text]
+  const parts = piecesOf(text)
+  if (parts.length < 2 && !parts[0]?.alone || parts.some(({ text }) => !isCode(text) && /^ {0,3}(?:#{1,6}\s|\[[^\]\n]+\]:\s)/mu.test(text.replace(CODE, '')))) return [text]
   const bubbles = []
   for (const part of parts) {
     const last = bubbles.at(-1)
-    if (last && !last.media && !part.media && (BELONGS.test(part.text) || TABLE.test(part.text) || LEADS.test(last.text))) last.text += '\n\n' + part.text
+    if (last && !last.alone && !part.alone && (BELONGS.test(part.text) || TABLE.test(part.text) || LEADS.test(last.text))) last.text += '\n\n' + part.text
     else bubbles.push({ ...part })
   }
-  // The shortest neighbours join until there are few enough; pictures and videos stay by themselves.
+  // The shortest neighbours join until there are few enough; what stands alone stays so.
   while (bubbles.length > MOST_BUBBLES) {
     let at = -1, least = Infinity
     for (let index = 1; index < bubbles.length; index++) {
-      if (bubbles[index - 1].media || bubbles[index].media) continue
+      if (bubbles[index - 1].alone || bubbles[index].alone) continue
       const length = bubbles[index - 1].text.length + bubbles[index].text.length
       if (length < least) [at, least] = [index, length]
     }

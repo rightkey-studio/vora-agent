@@ -7,6 +7,7 @@ import { slashed } from '../../../packages/client-api/reply-files.mjs'
 import { maskText } from '../../../packages/client-api/tool-details.mjs'
 import { linkedConversation } from '../../../packages/partners/core/conversations/link.js'
 import { isFile, linkConversations, markAlone, replyAddress } from './files.mjs'
+import { CodeBlock } from './CodeBlock.jsx'
 import { ConversationLink } from './references.jsx'
 import { ReplyContext, ReplyFile, WebLink } from './ReplyFile.jsx'
 
@@ -30,6 +31,7 @@ const WORDS = [remarkGfm, linkConversations]
 export function MarkdownText({ text, messageId, plugins = PLUGINS }) {
   const { t, fileOf } = useContext(ReplyContext)
   const components = useMemo(() => ({
+    pre: CodeBlock,
     a({ node, href, children }) {
       const conversation = linkedConversation(href)
       if (conversation) return <ConversationLink id={conversation}>{children}</ConversationLink>

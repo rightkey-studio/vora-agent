@@ -18,7 +18,17 @@ const kinds = ({ rows }) => rows.map(item => item.kind)
 test('a reply is a few bubbles; what belongs together and documents stay whole', () => {
   assert.deepEqual(bubblesOf('好。\n\n我看看。'), ['好。', '我看看。'])
   assert.deepEqual(bubblesOf('有三个：\n\n- 甲\n- 乙\n\n选哪个？'), ['有三个：\n\n- 甲\n- 乙', '选哪个？'])
-  assert.deepEqual(bubblesOf('看这里：\n\n```js\na\n\nb\n```\n\n完'), ['看这里：\n\n```js\na\n\nb\n```', '完'])
+  // Code by itself, whether or not blank lines are around it; what looks like a heading in it is none.
+  const code = '```sh\n# 装\nnpm i\n\nnpm test\n```'
+  assert.deepEqual(bubblesOf('看这里：\n\n' + code + '\n\n完'), ['看这里：', code, '完'])
+  assert.deepEqual(bubblesOf('看这里：\n' + code + '\n完'), ['看这里：', code, '完'])
+  assert.deepEqual(bubblesOf(code), [code])
+  const outer = '````md\n```js\na\n```\n````'
+  assert.deepEqual(bubblesOf('给你\n' + outer), ['给你', outer])
+  // Within a list, in a manual or not finished it stays where it is.
+  for (const whole of ['1. 先装\n\n   ```sh\n   npm i\n   ```\n2. 再跑', '没写完：\n```js\na']) assert.deepEqual(bubblesOf(whole), [whole])
+  const manual = [1, 2, 3].map(n => `第 ${n} 步：\n\n${code}`)
+  assert.deepEqual(bubblesOf(manual.join('\n\n')), manual)
   assert.deepEqual(bubblesOf('给你\n\n![图](/a.png)\n\n怎么样'), ['给你', '![图](/a.png)', '怎么样'])
   // Files on lines of their own, whatever stands in the next line; what only repeats them goes.
   const five = [1, 2, 3, 4, 5]

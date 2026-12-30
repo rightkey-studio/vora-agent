@@ -189,7 +189,6 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
   messages.current = state?.messages ?? []
   const fileOf = useMemo(() => fileFinder(id => messages.current.find(row => row.id === id)), [groupId])
   const count = messages.current.length
-  const reply = useMemo(() => ({ t, notify, fileOf, revision: count }), [t, notify, fileOf, count])
   const rows = useMemo(() => state ? rowsOf(state, view.outbox) : [], [state, view?.outbox])
   const busy = Boolean(state) && isBusy(state)
   const holds = useMemo(() => state ? holdsOf(state) : [], [state])
@@ -197,6 +196,7 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
 
   const empty = ready && !rows.length
   const free = useTalkMotion({ view: scroll, list: column, dock }, { rows, sent, chat: groupId, visible })
+  const reply = useMemo(() => ({ t, notify, fileOf, onUnfold: free, revision: count }), [t, notify, fileOf, free, count])
   now.current.free = free
   const away = useUnseen({ view: scroll, dock, asks, rows: count, jump: id => act.jump(id) })
 

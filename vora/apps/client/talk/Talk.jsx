@@ -226,7 +226,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
   const asks = Boolean(requests)
   const moving = useMemo(() => asks ? [...rows, 'requests'] : rows, [rows, asks])
   const hid = useRef(false)
-  useTalkMotion({ view: refs.view, list, dock: refs.dock }, { rows: moving, sent: refs.sent, chat: chatId, visible, returned: hid.current && !given.hidden })
+  const free = useTalkMotion({ view: refs.view, list, dock: refs.dock }, { rows: moving, sent: refs.sent, chat: chatId, visible, returned: hid.current && !given.hidden })
   useLayoutEffect(() => { hid.current = Boolean(given.hidden) }, [given.hidden])
 
   useEffect(() => { if (!visible) hush() }, [visible])
@@ -249,7 +249,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
       void rateAnswer(chatId, task?.seq ?? row.message.seq, rating, words).then(() => { if (rating === 'negative' && !words) note(row); else notify(copy[lang].thanks) }, () => notify(feedbackCopy[lang].error))
     },
   }), [chatId, t, lang, notify])
-  const reply = useMemo(() => ({ chatId, t, notify, onGrow() {}, revision: chat.messages.length }), [chatId, t, notify, chat.messages.length])
+  const reply = useMemo(() => ({ chatId, t, notify, onGrow() {}, onUnfold: free, revision: chat.messages.length }), [chatId, t, notify, free, chat.messages.length])
   const parts = useMemo(() => ({ canvas, store, chatId, t, lang, notify, onJump: does.jump }), [canvas, store, chatId, t, lang, notify])
   const times = useMemo(() => new Map(chat.messages.map((row, index) => [row.id, chat.messages[index - 1]?.createdAt])), [chat.messages])
 

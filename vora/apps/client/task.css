@@ -155,7 +155,7 @@
 :is(.task-page, .workspace-markdown) .pc-assistant { white-space: normal; }
 :is(.task-page, .workspace-markdown) .pc-assistant > :first-child { margin-top: 0; }
 :is(.task-page, .workspace-markdown) .pc-assistant > :last-child { margin-bottom: 0; }
-:is(.task-page, .workspace-markdown) .pc-assistant :is(table,pre) { display: block; overflow: auto; }
+:is(.task-page, .workspace-markdown) .pc-assistant table { display: block; overflow: auto; }
 :is(.task-page, .workspace-markdown) .pc-assistant :is(td,th) { border-bottom: 1px solid var(--vora-line); padding: 4px 8px; }
 :is(.task-page, .workspace-markdown) .pc-assistant code { font-family: var(--vora-font-mono); font-size: var(--vora-text); }
 :is(.task-page, .workspace-markdown) .pc-assistant :not(pre) > code { padding: 2px 4px; border-radius: var(--vora-radius-xs); background: var(--vora-control); -webkit-box-decoration-break: clone; box-decoration-break: clone; }

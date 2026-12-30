@@ -10,7 +10,7 @@ import { GalleryContext } from './files.mjs'
 const request = (...args) => window.vora.request(...args)
 
 /**
- * What every file of the conversation needs: `{ chatId, t, notify, onGrow, revision }`. In a group `fileOf(messageId, href)`
+ * What every file of the conversation needs: `{ chatId, t, notify, onGrow, revision }`; a talk adds `onUnfold`, told before long code is unfolded. In a group `fileOf(messageId, href)`
  * says which attachment of the message an address names, null for none; only those are opened there.
  */
 export const ReplyContext = createContext(null)

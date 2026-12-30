@@ -3,6 +3,7 @@ import React, { useMemo } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Button, Message, ScrollArea } from '../../../packages/ui/index.jsx'
+import { CodeBlock } from '../conversation/CodeBlock.jsx'
 import { useGeneral } from '../general/index.jsx'
 
 const web = /^https?:\/\//iu
@@ -18,6 +19,7 @@ export function MarkdownFile({ children, alerts }) {
   const components = useMemo(() => ({
     a: ({ href, children }) => web.test(href) ? <Button variant="ghost" size="sm" className="pc-link" onClick={() => openLink(href)}>{children}</Button> : <>{children}</>,
     img: ({ alt }) => alt || null,
+    pre: CodeBlock,
   }), [openLink])
   return <ScrollArea className="workspace-markdown"><div><Message role="assistant">
     <Markdown skipHtml remarkPlugins={[remarkGfm]} components={components}>{shown(children, alerts)}</Markdown>
