@@ -190,6 +190,7 @@ const server = http.createServer(async (req, res) => {
     return json(200, { job: j })
   }
   if (url.pathname === '/v1/assets/import' && req.method === 'POST') {
+    if (url.searchParams.has('trial')) return json(400, { code: 'invalid_params', message: '试跑已结束，请重新导入', details: {} })
     const id = 'ast_' + (++state.seq)
     const files = writeAssetFile(id, 'image', rawBody)
     const asset = { id, job_id: null, kind: 'image', origin: 'imported', sha256: id, width: 1, height: 1, duration_ms: null, has_thumb: true, created_at: Date.now() / 1000, deleted_at: null, rel: files.rel, thumbRel: files.thumbRel }
