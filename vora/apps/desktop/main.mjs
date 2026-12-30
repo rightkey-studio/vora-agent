@@ -23,6 +23,7 @@ import { createKeychain, inspectKeychain } from './keychain.mjs'
 import { DATA_DIRECTORY, FORMER_DATA_HOME, resolveDataHome } from '../../packages/data-home/index.mjs'
 import { settleDataHome } from '../../packages/migration/data-home.mjs'
 import { voraOrigin } from '../../packages/account/config.js'
+import { LEGAL } from '../../packages/account/legal.js'
 import { createVoraProvider } from '../../packages/account/vora-provider.js'
 import { cleanStagedBundles, macAppBundle, macInstallBlocker, markLaunchHealthy, prepareMacInstall, readSwapResult, startMacSwap } from './mac-install.mjs'
 import { pageScheme } from './local-page.mjs'
@@ -417,7 +418,7 @@ function createWindow() {
   }
   const contents = primary.webContents
   contents.setWindowOpenHandler(({ url }) => {
-    if (['https://vora.rightkey.studio/legal/terms', 'https://vora.rightkey.studio/legal/privacy'].includes(url)) {
+    if (Object.values(LEGAL).includes(url)) {
       void shell.openExternal(url).catch(() => send({ type: 'desktop.error' }))
     }
     return { action: 'deny' }

@@ -22,10 +22,11 @@ function account() {
     "import { createCall, createSessionStore } from './session-store.js'",
     "import { BOOT_MIN_MS, BRAND_INNER, STAGE_CSS } from 'vora-account:stage'",
     "import { WORDS, Words, said, useWords } from './words.js'",
+    "import { LEGAL } from './legal.js'",
     "import { STYLES } from 'vora-account:styles'",
     "import { mountSide } from '../theme/live2d/figure.js'",
     "import { mountSeason } from '../theme/season/scene.js'",
-    between(client, 'const LEGAL', null)
+    between(client, '// Agreeing once', null)
       .replace("onClick: store.requestSignIn", "onClick: () => { close(); store.requestSignIn() }")
       .replace("function AccountRow({ store, lang = 'zh' })", "function AccountRow({ store, close, lang = 'zh' })")
       .replace("if (phase === 'gone') return null", "useEffect(() => { if (phase !== 'closing') return; const timer = setTimeout(() => setPhase('gone'), 600); return () => clearTimeout(timer) }, [phase])\n  if (phase === 'gone') return null"),

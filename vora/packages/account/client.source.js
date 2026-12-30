@@ -17,11 +17,11 @@ import { mountSide } from '../theme/live2d/figure.js'
 import { mountSeason } from '../theme/season/scene.js'
 import { STYLES } from './styles.js'
 import { WORDS, Words, said, useWords } from './words.js'
+import { LEGAL } from './legal.js'
 
 export const inject = ['slots', 'connection']
 const LAUNCHER_PRIORITY = -1
 
-const LEGAL = { terms: 'https://vora.rightkey.studio/legal/terms', privacy: 'https://vora.rightkey.studio/legal/privacy' }
 // Agreeing once is remembered on this device, as on Vora's own sign-in page.
 const CONSENT_KEY = 'dsh-vora.consent'
 const consent = {
