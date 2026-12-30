@@ -20,6 +20,8 @@ process.env.DSH_HOME = path.join(SCRATCH, '.dsh')
 process.env.VORA_DATA_HOME = path.join(SCRATCH, 'data')
 process.env.WIN_AIGC_ENGINE = 'mock'
 
+await import('./check-win-aigc-environment.mjs')
+
 const { CoreProcess } = await import('../packages/app-win-aigc/core-process.js')
 const {
   adoptPluginSettings,
@@ -78,6 +80,8 @@ const state = fs.existsSync(stateFile)
   ? JSON.parse(fs.readFileSync(stateFile, 'utf8'))
   : { paused: false, jobs: {}, assets: {}, batches: {}, requests: {}, seq: 0 }
 const save = () => fs.writeFileSync(stateFile, JSON.stringify(state))
+const loras = ['demo.safetensors', 'styles\\\\portrait.safetensors']
+state.library ??= loras.map(name => ({ name, tags: [], uses: 0, sample: null, family: null, incompatible: [] }))
 const MP4 = Buffer.from('00000018667479706d703432000000006d70343269736f6d000000086d6461740102030405060708090a0b0c0d0e0f10', 'hex')
 const WEBP = Buffer.from('524946461800000057454250565038200c0000003001009d012a010001000000', 'hex')
 const PNG = Buffer.from('${TINY_PNG_BASE64}', 'base64')
@@ -121,7 +125,16 @@ const server = http.createServer(async (req, res) => {
       { id: 'upscale', kind: 'image', inputs: [{ key: 'source', type: 'image', required: true }], prompt: null, params: [{ key: 'scale', type: 'choice', options: [[2, '2 倍'], [4, '4 倍']] }] },
       { id: 'minimax_h3_i2v', kind: 'video', inputs: [{ key: 'frame', type: 'image', required: true }], prompt: { required: true }, params: [] },
     ]
-    return json(200, { api_version: 'v1', engines: { mock: { workflows, models: {}, loras: [] } }, workflows, models: {}, loras: [] })
+    return json(200, { api_version: 'v1', engines: { mock: { workflows, models: {}, loras } }, workflows, models: {}, loras, lora_info: state.library })
+  }
+  if (url.pathname === '/v1/loras/update') {
+    const { names, patch: { add = [], ...fields } } = JSON.parse(rawBody)
+    for (const row of state.library) if (names.includes(row.name)) Object.assign(row, fields, { tags: [...row.tags, ...add] })
+    save()
+    return json(200, state.library)
+  }
+  if (url.pathname === '/v1/loras/list') {
+    return json(200, { loras, lora_info: state.library, lora_pending: false })
   }
   if (url.pathname === '/v1/queue/pause' && req.method === 'POST') { state.paused = true; save(); return json(200, { paused: true }) }
   if (url.pathname === '/v1/queue/resume' && req.method === 'POST') { state.paused = false; save(); return json(200, { paused: false }) }
@@ -146,6 +159,10 @@ const server = http.createServer(async (req, res) => {
       if (!state.paused) {
         assetId = 'ast_' + (++state.seq)
         const files = writeAssetFile(assetId, kind, kind === 'video' ? MP4 : PNG)
+        for (const { name, weight } of body.params.loras ?? []) {
+          const row = state.library.find(item => item.name === name)
+          if (row) Object.assign(row, { strength: weight, uses: row.uses + 1, sample: row.sample ?? assetId })
+        }
         state.assets[assetId] = { id: assetId, job_id: id, kind: kind, origin: 'generated', sha256: assetId, width: 768, height: 1344, duration_ms: kind === 'video' ? 4000 : null, has_thumb: true, created_at: Date.now() / 1000, deleted_at: null, prompt: body.prompt, workflow_id: body.workflow_id, inputs: body.inputs, params: body.params, source: body.source, rel: files.rel, thumbRel: files.thumbRel }
       }
       state.jobs[id] = { id, request_id: body.request_id + ':' + i, batch_id: batchId, kind: kind, engine: 'mock', workflow_id: body.workflow_id, prompt: body.prompt, params: body.params, inputs: body.inputs, source: body.source || null, status, progress: status === 'succeeded' ? 100 : 0, engine_ref: null, asset_id: assetId, queue_reason: null, error_code: null, error_detail: null, created_at: Date.now() / 1000, started_at: null, finished_at: null, updated_at: Date.now() / 1000 }
@@ -185,6 +202,7 @@ const server = http.createServer(async (req, res) => {
     const match = (key, value) => !url.searchParams.has(key) || url.searchParams.get(key) === value
     const items = Object.values(state.assets).reverse()
       .filter(a => match('kind', a.kind) && match('source', a.source?.by) && match('workflow_id', a.workflow_id)
+        && (!url.searchParams.has('lora') || a.params?.loras?.some(item => match('lora', item.name)))
         && match('origin', a.origin) && (!q || String(a.prompt || '').includes(q)))
       .slice(0, Number(url.searchParams.get('limit') || 20))
       .map(({ rel: _r, thumbRel: _t, ...pub }) => pub)
@@ -562,6 +580,12 @@ test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 6 个 
       ['models/folder', { engine: 'comfyui', category: '../loras' }],
       ['models/folder', { engine: 'tela', category: 'vae', path: 'D:\\' }],
       ['loras/sample', { name: 'style.safetensors', asset_id: '../secret' }],
+      ['loras/update', { names: [], patch: { star: true } }],
+      ['loras/update', { names: ['demo.safetensors'], patch: { uses: 10 } }],
+      ['loras/update', { names: ['demo.safetensors'], patch: { strength: NaN } }],
+      ['loras/update', { names: ['demo.safetensors'], patch: { add: ['x'], drop: ['x'] } }],
+      ['loras/reveal', { name: 'bad/../demo.safetensors' }],
+      ['loras/list', { refresh: 'yes' }],
     ]) {
       const res = await rpc(endpoint, payload)
       assert.equal(res.ok, false, `${endpoint} should reject invalid payload`)
@@ -571,6 +595,14 @@ test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 6 个 
     }
 
     const lora = { name: 'styles\\portrait.safetensors', weight: 0.8 }
+    const batchEdit = { names: ['demo.safetensors', lora.name], patch: { star: true, add: ['人像'] } }
+    const updated = await host('win-aigc/loras/update', batchEdit)
+    assert.ok(updated.value.length === 2 && updated.value.every(row => row.star && row.tags[0] === '人像'))
+    await host('win-aigc/loras/update', { names: [lora.name], patch: { alias: '胶片', note: '私有备注', strength: -2 } })
+    const library = (await host('win-aigc/loras/list', { refresh: true })).value
+    assert.equal(library.lora_info[1].alias, '胶片')
+    assert.equal(library.lora_info[1].strength, -2)
+    assert.equal(library.lora_pending, false)
     const submitted = await rpc('jobs/submit', { request_id: 'local_style', workflow_id: 'krea2_turbo', prompt: '山谷', params: { loras: [lora] } })
     assert.deepEqual(submitted.value.jobs[0].params.loras, [lora])
 
@@ -590,6 +622,7 @@ test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 6 个 
 
     const options = await byName.get('win_aigc_options').execute({}, call)
     assertLosslessJson(options, 'win_aigc_options')
+    assert.ok(options.lora_info.every(row => !('note' in row) && !('words' in row)))
     assertNoLeak(options, { forbiddenPaths, token: coreToken })
     assert.doesNotMatch(JSON.stringify(options), /"(?:engines|bind|graph|graph_file|required_nodes|required_models|lora_chain|class_type|path)":/u)
     const flow = id => options.workflows.find(w => w.id === id)
@@ -640,6 +673,11 @@ test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 6 个 
     assert.equal(imgWaited.all_terminal, true)
     assert.ok(imgWaited.jobs.every((j) => j.status === 'succeeded' && j.asset_id))
     const firstImgAssetId = imgWaited.jobs[0].asset_id
+    const used = (await host('win-aigc/loras/list', {})).value.lora_info[1]
+    assert.equal(used.uses, 1)
+    assert.equal(used.strength, lora.weight)
+    assert.equal(used.alias, '胶片')
+    assert.equal((await rpc('assets/list', { lora: lora.name })).value.items[0].id, used.sample)
 
     const vidSub = await generate.execute({
       workflow_id: 'minimax_h3_i2v', inputs: { frame: firstImgAssetId },
@@ -827,7 +865,7 @@ test('App 打开、保存设置、关闭再打开：工具登记与撤回、设�
   const first = open()
   assert.equal(first.app.core.child, null, 'a first launch leaves the core stopped')
   assert.equal(first.provided.owner, '本地 AI 创作')
-  assert.equal(first.provided.tools.length, 6)
+  assert.equal(first.provided.tools.length, process.platform === 'win32' && process.arch === 'x64' ? 9 : 6)
   assert.equal(first.app.dataDir, path.join(dataHome, 'win-aigc'))
   const status1 = await first.app.dispatch('status/get', {})
   assert.equal(status1.ok, true)
@@ -841,6 +879,8 @@ test('App 打开、保存设置、关闭再打开：工具登记与撤回、设�
   const saved = await first.app.dispatch('settings/update', { values: { comfyuiUrl: 'http://127.0.0.1:8188', telaModelsDir: telaModels } })
   assert.equal(saved.ok, true)
   assert.equal(saved.value.values.comfyuiUrl, 'http://127.0.0.1:8188')
+  const partial = await first.app.dispatch('settings/update', { values: { telaModelsDir: telaModels } })
+  assert.equal(partial.value.values.comfyuiUrl, 'http://127.0.0.1:8188')
   assert.equal(first.app.core.child?.settings.telaModelsDir, telaModels, 'an engine change restarts the running core with the new value')
   await first.app.close()
   assert.equal(first.provided.withdrawn, true)

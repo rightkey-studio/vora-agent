@@ -29,7 +29,7 @@ export function buildTimeline(messages) {
   for (const message of messages) {
     const start = message.role === 'notice' && message.content.kind === 'plan-approved'
     if (start || message.role === 'user' && !message.content.steer || PASSED_ON.has(message.content.kind)) atWork.clear()
-    if ((work || atWork.size) && message.role === 'approval' && message.content.outcome === 'allowed' && !message.content.by) {
+    if ((work || atWork.size) && message.role === 'approval' && message.content.outcome === 'allowed' && !message.content.by && !message.content.receipt) {
       items.at(-1).seqs.push(message.seq)
       continue
     }

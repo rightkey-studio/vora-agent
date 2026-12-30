@@ -1,4 +1,6 @@
 /** Display and edit the public declarations. Submission and validation belong to the core. */
+import { bare } from './loras.mjs'
+
 const controls = new Set(['number', 'count', 'ratio', 'text', 'choice', 'switch', 'seed', 'loras'])
 export const issueOf = flow => flow.reason || (flow.inputs.some(input => input.type !== 'image') || flow.params.some(spec => !controls.has(spec.type)) ? '更新 Vora 后可用' : flow.disabled ? '工作流不可用' : '')
 export const titleOf = flow => [flow.model?.name, flow.name].filter(Boolean).join(' ')
@@ -14,8 +16,8 @@ export function shelvesOf(flows) {
 }
 
 export const placeOf = spec => spec.group ?? 'main'
-export const loraName = file => file.split(/[\\/]/).at(-1).replace(/\.[^.]+$/, '')
-export function loraLabels(names) {
+export function loraLabels(names, info) {
+  const loraName = file => info.get(file)?.alias || bare(file)
   const counts = new Map()
   for (const file of names) {
     const name = loraName(file)
@@ -70,6 +72,19 @@ export function switchTo(draft, previous, flow) {
   return keep(select(draft, flow), flow, { inputs })
 }
 
+/** Prefer the current workflow, retaining its other choices up to its declared limit. */
+export function withLora(draft, flows, row) {
+  for (const target of new Set([current(flows, draft), ...flows])) {
+    if (!target || issueOf(target) || row.incompatible.includes(target.model?.id)) continue
+    const { params } = savedOf(draft, target)
+    const spec = target.params.find(one => one.type === 'loras' && placeOf(one) !== 'hidden' && applies(target, one, params))
+    if (!spec) continue
+    const had = valueOf(spec, params).filter(one => one.name !== row.name)
+    const next = [...had, { name: row.name, weight: row.strength ?? 0.8 }].slice(-spec.max)
+    return keep(select(draft, target), target, { params: { ...params, [spec.key]: next } })
+  }
+}
+
 function accepts(spec, value) {
   switch (spec.type) {
     case 'choice':
@@ -102,7 +117,7 @@ export function restore(draft, item, flows, loras) {
     else if (!accepts(spec, value)) lost.push(old.label + (old.type === 'loras' ? '' : ' ' + wordOf(old, value)))
     else if (old.type === 'loras') params[old.key] = value.filter(row => {
       if (loras.includes(row.name)) return true
-      lost.push(loraName(row.name))
+      lost.push(bare(row.name))
       return false
     })
     else params[old.key] = value

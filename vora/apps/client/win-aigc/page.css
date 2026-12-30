@@ -1,13 +1,28 @@
-/* The shell supplies the window insets. The heading and state chip share the title bar. */
+/* The shell supplies the window insets. */
 .wn-band { position:relative; z-index:3; container:wn-band/inline-size }
 .wn-band > .wn-views { flex:none }
-@container wn-band (width < 320px) { .wn-band > h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) } }
-@container wn-band (width < 270px) { .wn-end .wn-state > span { display:none } }
 .app-stage[data-lead]:has(> .wn-page:not([hidden])) { grid-template-columns:clamp(260px,var(--chat-width,66%),100% - 340px) 0 minmax(0,1fr) }
 .wn-end { display:flex; align-items:center; gap:4px; margin-left:auto }
 .app-shell .content-band > .wn-end { padding:0; background:none }
+.wn-end .vora-button.wn-notice { color:var(--vora-error); gap:6px }
 .wn-stage { position:relative; min-width:0; min-height:0; container:wn/inline-size }
 .app-stage > .wn-page > .wn-stage { border-color:transparent; background:transparent }
+
+/* Copyright and usage notice */
+.vora-dialog.wn-notice-dialog { width:min(640px,100vw - 32px); max-height:min(88dvh,860px); padding:0 }
+.wn-notice-dialog > header { flex:none; min-height:56px; margin:0; padding:0 16px 0 20px }
+.wn-notice-dialog h2 { flex:none }
+.wn-notice-dialog [role=alert] { color:var(--vora-error); font-size:var(--vora-caption) }
+.wn-notice-dialog > .vora-dialog-body { padding:0 20px 20px; overscroll-behavior:contain; line-height:1.7 }
+.wn-notice-dialog section + section, .wn-notice-dialog li { border-top:1px solid var(--vora-edge-inner); margin-top:12px; padding-top:12px }
+.wn-notice-dialog :is(h3,p,ul) { margin:0; padding:0 }
+.wn-notice-dialog p { margin-top:4px; font-size:var(--vora-body) }
+.wn-notice-dialog ul { list-style:none }
+.wn-notice-dialog section div { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; font-size:var(--vora-caption); color:var(--vora-muted) }
+.wn-notice-dialog li b { margin-right:auto; font-size:var(--vora-body); font-weight:500; color:var(--vora-ink) }
+.wn-notice-dialog li p { font-size:var(--vora-text); color:var(--vora-muted) }
+.wn-notice-dialog a { color:var(--vora-ink); text-decoration:underline var(--vora-line-strong); text-underline-offset:3px }
+.wn-notice-dialog a:is(:hover,:focus-visible) { text-decoration-color:var(--vora-ink) }
 
 /* This computer */
 .wn-state > i { flex:none; width:8px; height:8px; border-radius:50%; background:var(--vora-success) }
@@ -42,9 +57,6 @@
 .wn-prepare { display:grid; gap:16px; width:min(480px,100%) } .wn-prepare > h2 { text-align:center }
 .wn-prepare ol { display:grid; gap:4px; margin:0; padding:0; list-style:none }
 .wn-prepare li { display:flex; align-items:center; gap:12px; min-height:60px; padding:10px 14px; border-radius:var(--vora-radius-card); color:var(--vora-muted) }
-.wn-prepare li[data-now] { background:var(--vora-raised); box-shadow:inset 0 0 0 1px var(--vora-edge-card),var(--vora-shadow); color:var(--vora-ink) }
-.wn-prepare li > i { flex:none; display:grid; place-items:center; width:24px; height:24px; border-radius:50%; background:var(--vora-hover); font-size:var(--vora-caption); font-style:normal }
-.wn-prepare li[data-done] > i { background:color-mix(in srgb,var(--vora-success) 16%,transparent); color:var(--vora-success) }
 .wn-prepare li > div { flex:1; display:grid; gap:2px; min-width:0 } .wn-prepare li b { font-weight:500 } .wn-prepare li small { color:var(--vora-muted); font-size:var(--vora-caption) }
 .wn-load { margin-top:6px } .wn-share { font-variant-numeric:tabular-nums }
 .wn-aside { margin:0; color:var(--vora-muted); font-size:var(--vora-caption); text-align:center } .wn-aside button { padding:0; border:0; background:none; color:var(--vora-ink); font:inherit; text-decoration:underline; text-underline-offset:3px; cursor:pointer }
@@ -144,24 +156,8 @@
   .wn-called .vora-input { max-width:100% }
 }
 
-/* LoRA: chosen by eye */
-.wn-lora-sheet { display:flex; flex-direction:column; width:500px; max-height:calc(var(--room) - 50px); padding:12px }
-.wn-lora-sheet > header b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.wn-lora-sheet > header small + .vora-button { margin-left:auto }
-.wn-lora-sheet > header { display:flex; align-items:center; gap:8px; min-height:28px; margin-bottom:8px } .wn-lora-sheet > header b { font-weight:500 } .wn-lora-sheet > header small { color:var(--vora-muted); font-variant-numeric:tabular-nums }
-.wn-more .wn-lora-sheet { width:auto; padding:0; max-height:none }
-.wn-loras { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(90px,100%),1fr)); gap:8px; overflow-y:auto; margin:-4px; padding:4px }
-.wn-lora { position:relative } button.wn-lora, .wn-lora > button:first-child { position:relative; display:grid; gap:6px; width:100%; padding:0; border:0; background:none; color:var(--vora-ink); text-align:left; cursor:pointer }
 .wn-lora-face { display:grid; place-items:center; aspect-ratio:3/4; overflow:hidden; border-radius:var(--vora-radius-button); background:var(--vora-hover); color:var(--vora-faint) } .wn-lora-face > :is(img,video) { width:100%; height:100%; object-fit:cover }
-.wn-lora > button > span:last-child:not(.wn-lora-face) { overflow:hidden; font-size:var(--vora-caption); text-overflow:ellipsis; white-space:nowrap }
-.wn-lora > button[aria-checked] > .wn-lora-face { box-shadow:0 0 0 0 var(--vora-ink); transition:box-shadow var(--vora-duration-feedback) } .wn-lora > button[aria-checked=true] > .wn-lora-face { box-shadow:0 0 0 2px var(--vora-raised),0 0 0 3.5px var(--vora-ink) }
-.wn-lora > button > i { position:absolute; top:6px; right:6px; display:grid; place-items:center; width:20px; height:20px; border-radius:50%; background:var(--vora-ink); color:var(--vora-raised) }
-.wn-lora[data-off] > button { opacity:.4; cursor:default }
-.wn-lora > .vora-button { position:absolute; left:50%; top:calc((100% - 26px) / 2 + 22px); translate:-50% 0; height:26px; min-height:26px; font-size:var(--vora-caption) }
-.wn-lora:not(:hover,:has(:focus-visible)) > [data-change] { opacity:0; pointer-events:none }
-.wn-lora-sheet > .vora-button { align-self:center; margin-top:8px }
-.wn-weights { display:grid; grid-template-columns:minmax(0,1fr); flex:none; gap:4px; margin:12px 0 0; padding:8px 0 0; border-top:1px solid var(--vora-edge-inner); list-style:none }
-.wn-weights li { display:flex; align-items:center; gap:10px; min-height:36px } .wn-weights .wn-lora-face, .wn-used .wn-lora-face { flex:none; width:28px; height:28px; aspect-ratio:auto; border-radius:var(--vora-radius-sm) } .wn-weights li > span:nth-child(2) { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.wn-used .wn-lora-face { flex:none; width:28px; height:28px; aspect-ratio:auto; border-radius:var(--vora-radius-sm) }
 
 /* 作品 */
 .wn-works { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); height:100%; font-size:var(--vora-text) }
@@ -193,7 +189,6 @@
 @container wn (width < 1080px) {
   .wn-box > footer .board-anchor:has(> :is(.board-params,.wn-lora-sheet)) { position:static }
   .wn-box > footer .board-anchor > :is(.board-params,.wn-lora-sheet) { right:0; left:auto; max-width:100%; max-height:calc(var(--room) - 136px) }
-  .wn-lora .wn-lora-face { aspect-ratio:1 }
 }
 .wn-box > footer > .board-anchor:not(:has(> .wn-flow-chip)) { flex:none; max-width:32% }
 @container wn (width >= 600px) {
@@ -221,13 +216,9 @@
 .wn-dock > .wn-pill:not(.vora-button), .wn-stage .wn-gone { height:auto; min-height:36px }
 .wn-bad { overflow-y:auto; align-content:safe center }
 .wn-batch > footer, .wn-given { flex-wrap:wrap }
-.wn-weights .setting-slider { max-width:55% }
 .wn-used li span:nth-child(2) { min-width:0 }
 .wn-lora-chip { max-width:160px }
-.wn-settings .setting-control { flex:1; width:auto }
-.wn-settings .setting-control .vora-input { width:100% }
 .wn-end .wn-state { height:28px; font:inherit }
-.wn-end .wn-computer { max-width:calc(100vw - 180px) }
 .wn-end .board-sheet button { font-family:inherit }
 .wn-inputs .board-reference-add { max-width:120px; overflow:hidden }
 .wn-inputs .board-list-host { font-size:var(--vora-text) }
@@ -235,9 +226,6 @@
 .wn-box .board-sheet { overscroll-behavior:contain }
 .wn-box .wn-name { min-width:0; overflow-wrap:anywhere }
 .wn-sheet, .wn-about { font-size:var(--vora-text) }
-.wn-box .wn-lora { min-width:0 }
-.wn-lora > button:first-child { grid-template-columns:minmax(0,1fr) }
-.wn-weights li > span:nth-child(2) { overflow-wrap:anywhere }
 .wn-flows .board-model small { white-space:normal; overflow-wrap:anywhere }
 .wn-start .board-sheet { max-height:min(var(--room),45vh) }
 @container wn (width < 560px) {

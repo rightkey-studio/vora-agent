@@ -71,6 +71,23 @@ def test_tela_probe_missing_binary_and_missing_ffmpeg() -> None:
     assert "FFmpeg" in p1.message
 
 
+def test_tela_gpu_warning_preserves_model_checks_and_submission(tmp_path):
+    data = _healthy_tela_doctor()
+    data.update(ok=False, gpu={"ok": False})
+    engine = TelaEngine(
+        tela_bin="tela.exe",
+        doctor_runner=lambda _c, _e: subprocess.CompletedProcess(
+            args=[], returncode=1, stdout=json.dumps(data), stderr=""
+        ),
+    )
+    probe = engine.probe()
+    assert probe.available and probe.reason_code == "gpu_unsupported"
+    request = GenerateRequest(get_workflow("minimax_h3_i2v"), "云", tmp_path, inputs={"frame": _make_first_frame(tmp_path)})
+    assert engine.validate(request).ok
+    data["models"]["checkpoints"].clear()
+    assert engine.validate(request).error.code == "model_missing"
+
+
 def test_tela_validate_missing_model_and_invalid_frames(tmp_path: pathlib.Path) -> None:
     first = _make_first_frame(tmp_path)
     eng = TelaEngine(

@@ -184,7 +184,7 @@ function sleepSync(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 }
 
-function withWindowsRetry(operation, retries = 5) {
+export function withWindowsRetry(operation, retries = 5) {
   let lastError
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
