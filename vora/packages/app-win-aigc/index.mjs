@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { CoreProcess } from './core-process.js'
+import { createEnvironment } from './environment.js'
 import {
   SETTING_DEFAULTS,
   SETTING_KEYS,
@@ -32,7 +33,7 @@ const CAPABILITY = { id: 'win-aigc', description: '用本机模型生成图片�
  * @param {NodeJS.ProcessEnv} [options.env] Environment passed to the core (`WIN_AIGC_ENGINE=mock` for development).
  * @param {NodeJS.Platform} [options.platform] Platform override for tests.
  * @param {object} [options.core] Pre-created core for tests.
- * @returns {{ dataDir: string, core: CoreProcess, dispatch: Function, openMedia: Function, capabilities: object, close: () => Promise<void> }}
+ * @returns {{ dataDir: string, core: CoreProcess, environment: object, dispatch: Function, openMedia: Function, capabilities: object, close: () => Promise<void> }}
  */
 export function createWinAigcApp({ dataHome, capabilities = null, env = process.env, platform = process.platform, core: providedCore } = {}) {
   const { dataHome: root, dataDir } = resolveDataDir(dataHome)
@@ -52,12 +53,18 @@ export function createWinAigcApp({ dataHome, capabilities = null, env = process.
     get: () => present(readStoredSettings(dataDir)),
     update(raw) {
       const run = async () => {
-        const value = validateSettings(raw)
+        const patch = validateSettings(raw)
         const previous = readStoredSettings(dataDir)
+        const value = { ...previous, ...Object.fromEntries(Object.keys(raw).map(key => [key, patch[key]])) }
         writeSettings(dataDir, value)
-        await core.applySettingsChange({ previous, value }, {
-          revertAssetsDir: (assetsDir) => writeSettings(dataDir, { ...value, assetsDir }),
-        })
+        try {
+          await core.applySettingsChange({ previous, value }, {
+            revertAssetsDir: (assetsDir) => writeSettings(dataDir, { ...value, assetsDir }),
+          })
+        } catch (error) {
+          if (previous.assetsDir === value.assetsDir) writeSettings(dataDir, previous)
+          throw error
+        }
         return present(readStoredSettings(dataDir))
       }
       const result = settingsQueue.then(run, run)
@@ -66,7 +73,8 @@ export function createWinAigcApp({ dataHome, capabilities = null, env = process.
     },
   }
 
-  const dispatch = createRpcHandler(core, settings)
+  const environment = createEnvironment({ dataDir, core, settings, env, platform })
+  const dispatch = createRpcHandler(core, settings, environment)
   // Tools are offered only where the core can run; on macOS every call would fail.
   const tools = core.isSupportedPlatform() ? createAssistantTools(core) : []
   const withdrawCapabilities = tools.length && typeof capabilities?.provideCapabilities === 'function'
@@ -80,6 +88,7 @@ export function createWinAigcApp({ dataHome, capabilities = null, env = process.
   return {
     dataDir,
     core,
+    environment,
     dispatch,
     openMedia: (path, options) => core.openMedia(path, options),
     capabilities: { owner: OWNER, tools },
@@ -87,6 +96,7 @@ export function createWinAigcApp({ dataHome, capabilities = null, env = process.
       if (closed) return
       closed = true
       withdrawCapabilities?.()
+      await environment.close()
       await core.dispose()
     },
   }

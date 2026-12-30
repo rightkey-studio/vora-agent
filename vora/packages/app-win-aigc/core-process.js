@@ -10,6 +10,7 @@ import { toWebStream } from '../client-api/web-stream.mjs'
 import { WinAigcError, sanitizeText } from './errors.js'
 import { ensureOwnedDirectory, migrateAssetsDir, normalizeSettings, readSettings, samePath } from './paths.js'
 import { resolveUv } from './uv.js'
+import { mediaEnv } from './engine-runtime.js'
 
 /** Page media paths: `/win-aigc/media/<asset id>/<file|thumb>`, with `/deleted` for assets in the trash. */
 export const MEDIA_PATH_RE = /^\/win-aigc\/media\/([A-Za-z0-9_-]{4,64})\/(file|thumb)(\/deleted)?$/u
@@ -96,6 +97,7 @@ export class CoreProcess {
     this.stopping = null
     this.settingsQueue = Promise.resolve()
     this.disposed = false
+    this.runtime = { state: 'idle' }
   }
 
   engineMode() {
@@ -130,7 +132,13 @@ export class CoreProcess {
       return Promise.reject(new WinAigcError('unsupported_platform', '本地生成需要 Windows x64 系统'))
     }
     if (this.child?.ready) return Promise.resolve(this.child)
-    this.starting ??= this.start().finally(() => { this.starting = null })
+    this.starting ??= this.start().then(child => {
+      this.runtime = { state: 'ready' }
+      return child
+    }, error => {
+      this.runtime = { state: 'failed', error: sanitizeText(error.message) }
+      throw error
+    }).finally(() => { this.starting = null })
     return this.starting
   }
 
@@ -144,7 +152,12 @@ export class CoreProcess {
     const venvDir = join(runtimeDir, 'venv')
     const settings = this.readConfig()
 
-    const uvInfo = await this.resolveUvFn({ dataDir: this.dataDir, env: this.env, platform: this.platform })
+    this.runtime = { state: 'checking' }
+    const uvInfo = await this.resolveUvFn({
+      dataDir: this.dataDir, env: this.env, platform: this.platform,
+      progress: (done, bytes) => { this.runtime = { state: 'downloading', done, bytes } },
+    })
+    this.runtime = { state: 'starting' }
     if (this.disposed) throw new WinAigcError('unavailable', '本地生成已关闭')
 
     const token = randomBytes(32).toString('hex')
@@ -161,7 +174,10 @@ export class CoreProcess {
     else delete childEnv.WIN_AIGC_ASSETS_DIR
     if (settings.comfyuiDir) childEnv.WIN_AIGC_COMFY_DIR = settings.comfyuiDir
     else delete childEnv.WIN_AIGC_COMFY_DIR
-    if (settings.telaBin) childEnv.WIN_AIGC_TELA_BIN = settings.telaBin
+    if (settings.telaBin) {
+      childEnv.WIN_AIGC_TELA_BIN = settings.telaBin
+      Object.assign(childEnv, mediaEnv(settings.telaBin))
+    }
     else delete childEnv.WIN_AIGC_TELA_BIN
     if (settings.telaModelsDir) childEnv.WIN_AIGC_TELA_MODELS = settings.telaModelsDir
     else delete childEnv.WIN_AIGC_TELA_MODELS

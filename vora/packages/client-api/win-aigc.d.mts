@@ -5,6 +5,18 @@ type Stream = { streamId: string }
 type Settings = { comfyuiUrl: string; comfyuiDir: string; telaBin: string; telaModelsDir: string; assetsDir: string }
 type Operation<T> = [T, { ok: true; value: unknown } | { ok: false; error: { code: string; message: string; details: Record<string, unknown> } }]
 export interface WinAigcCalls {
+  'win-aigc/environment/get': Operation<Empty>
+  'win-aigc/environment/refresh': Operation<Empty>
+  'win-aigc/environment/plan': Operation<{ ids?: string[]; directory?: string; autoStart?: boolean }>
+  'win-aigc/environment/start': Operation<{ revision: string }>
+  'win-aigc/environment/pause': Operation<Empty>
+  'win-aigc/environment/resume': Operation<Empty>
+  'win-aigc/environment/cancel': Operation<Empty>
+  'win-aigc/environment/launch': Operation<Empty>
+  'win-aigc/environment/update': Operation<Id>
+  'win-aigc/environment/remove': Operation<Id>
+  'win-aigc/environment/use': Operation<{ id: string; path: string }>
+  'win-aigc/environment/folder': Operation<{ id?: string }>
   'win-aigc/status/get': Operation<Empty>
   'win-aigc/doctor/run': Operation<Empty>
   'win-aigc/options/get': Operation<Empty>

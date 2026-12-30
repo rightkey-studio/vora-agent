@@ -3862,3 +3862,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 现象：模型写「标题、换行、图片、换行、文件链接」时，桌面和手机都把图显示成文字链接。原来的三处判断都要求图片独占一段，而且各写一份：桌面读 react-markdown 的树，气泡拆分用正则读文字，手机读 marked 的 token。
 - 做法：[pictures.mjs](../../../apps/client/conversation/pictures.mjs) 的 `showMedia` 只认「文字、换行、链接、图片、包着别的内容」这几种节点，由调用方说明怎么读自己的树。手机原样复制这个文件。测试同时核对网页的树和纯文字两种读法，结论必须一致。
 - 远程连接一条消息要么完整到达要么没有，中途没有进度。需要进度的大内容要在应用层分段：每段长度是 3 的倍数，各段的 base64 可以直接相连；每段带文件的版本标记，前后不同就作废重读。断网时进行中的一段会等连上后继续，已读到的不用重来。见 [pictures.mjs](../../../apps/desktop/remote/pictures.mjs)。
+
+## KB-408：Tela 的媒体库不能替代 FFmpeg 命令行程序
+
+核对 [Tela 0.6.3 的 Windows x64 发布包](https://github.com/sfumato-ai/tela/releases/tag/v0.6.3)发现，压缩目录含 `avcodec-59.dll` 等动态库，缺少 `ffmpeg.exe` 与 `ffprobe.exe`。[doctor](https://github.com/sfumato-ai/tela/blob/v0.6.3/native/apps/tela/doctor.h) 另外调用这两个程序检测版本，未安装视频模型时即使能返回 JSON，退出码也可能非零。[安装检查](../../../packages/app-win-aigc/engine-runtime.js)与生成核心使用相同的 `TELA_FFMPEG`、`TELA_FFPROBE` 绝对路径，独立检查 JSON 中的 `media.ffmpeg` 和 `media.ffprobe`。

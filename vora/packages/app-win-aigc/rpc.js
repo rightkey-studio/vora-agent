@@ -106,10 +106,17 @@ function buildQuery(params) {
 /**
  * @param {object} core The running `CoreProcess`.
  * @param {{ get(): object, update(values: object): Promise<object> }} settings App-owned engine settings.
+ * @param {object} environment App-owned installation queue.
  * @returns {(endpoint: string, raw: unknown, signal?: AbortSignal) => Promise<{ ok: boolean }>} Envelope dispatcher.
  */
-export function createRpcHandler(core, settings) {
+export function createRpcHandler(core, settings, environment) {
   async function dispatch(endpoint, raw, signal) {
+    if (endpoint.startsWith('environment/')) {
+      const action = endpoint.slice('environment/'.length)
+      const fields = { start: ['revision'], plan: ['ids', 'directory', 'autoStart'], use: ['id', 'path'], remove: ['id'], update: ['id'], folder: ['id'] }
+      const allowed = Object.hasOwn(fields, action) ? fields[action] : []
+      return environment.request(action, checkFields(raw, endpoint, allowed))
+    }
     switch (endpoint) {
       case 'settings/get':
         checkFields(raw, endpoint, [])

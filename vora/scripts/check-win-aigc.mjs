@@ -20,6 +20,8 @@ process.env.DSH_HOME = path.join(SCRATCH, '.dsh')
 process.env.VORA_DATA_HOME = path.join(SCRATCH, 'data')
 process.env.WIN_AIGC_ENGINE = 'mock'
 
+await import('./check-win-aigc-environment.mjs')
+
 const { CoreProcess } = await import('../packages/app-win-aigc/core-process.js')
 const {
   adoptPluginSettings,
@@ -841,6 +843,8 @@ test('App 打开、保存设置、关闭再打开：工具登记与撤回、设�
   const saved = await first.app.dispatch('settings/update', { values: { comfyuiUrl: 'http://127.0.0.1:8188', telaModelsDir: telaModels } })
   assert.equal(saved.ok, true)
   assert.equal(saved.value.values.comfyuiUrl, 'http://127.0.0.1:8188')
+  const partial = await first.app.dispatch('settings/update', { values: { telaModelsDir: telaModels } })
+  assert.equal(partial.value.values.comfyuiUrl, 'http://127.0.0.1:8188')
   assert.equal(first.app.core.child?.settings.telaModelsDir, telaModels, 'an engine change restarts the running core with the new value')
   await first.app.close()
   assert.equal(first.provided.withdrawn, true)
