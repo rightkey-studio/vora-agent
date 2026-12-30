@@ -4,6 +4,7 @@ import { Button, ClippedText, ContextMenu, Dialog, Input, Menu, Segmented, Toolt
 import { attachMenuHighlight } from '../../../packages/ui/menu-highlight.mjs'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { session } from '../account/index.jsx'
+import { Beta } from '../beta.jsx'
 import { AvatarCache, createAvatarCache } from '../../../packages/partners/ui/avatars.js'
 import { askKeychain, needKeychain, useKeychain } from '../keychain/store.mjs'
 import { shortcutLabel, useGeneral } from '../general/index.jsx'
@@ -153,9 +154,9 @@ function Rename({ t, title, name: before, save, close }) {
 /** Icons in the window-button row; the names are in the tooltip and the accessible label. */
 function ModeSwitch({ lang, mode, onChange }) {
   const t = text[lang]
-  const face = (icon, label) => <Tooltip label={label} side="bottom"><span className="mode-face"><Icon name={icon} size={16} /><b>{label}</b></span></Tooltip>
+  const face = (icon, label, badge) => <Tooltip label={<>{label}{badge}</>} side="bottom"><span className="mode-face"><Icon name={icon} size={16} /><b>{label}</b></span></Tooltip>
   return <Segmented className="mode-switch" label={t.mode} value={mode} onValueChange={onChange}
-    options={[{ value: 'canvas', label: face('canvas', t.canvasMode) }, { value: 'work', label: face('work', t.workMode) }]} />
+    options={[{ value: 'canvas', label: face('canvas', t.canvasMode, <Beta of="canvas" />) }, { value: 'work', label: face('work', t.workMode) }]} />
 }
 
 function Rows({ lang, place, go, assets, showAssets }) {

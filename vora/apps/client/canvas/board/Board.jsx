@@ -5,6 +5,7 @@ import '@xyflow/react/dist/base.css'
 import { pictureSource } from '../../../../packages/client-api/canvas.mjs'
 import { Button, Dialog, Input, Tooltip, useToast } from '../../../../packages/ui/index.jsx'
 import { still } from '../../../../packages/ui/motion.mjs'
+import { Beta } from '../../beta.jsx'
 import { nodesOf } from '../carry.mjs'
 import { createActions } from './actions.mjs'
 import { BandEnd } from './Band.jsx'
@@ -181,7 +182,7 @@ export default function Board({ canvasId, lang, visible, balance, name, rename, 
   const answer = act => () => { forgo(); act() }
   return <BoardContext.Provider value={board}>
     <header className="content-band board-band">
-      <Title {...{ rename }} listed={name} /><Saving /><Transfers /><BandEnd talk={talk} />
+      <Title {...{ rename }} listed={name} /><Beta of="canvas" note={say('beta')} /><Saving /><Transfers /><BandEnd talk={talk} />
     </header>
     <div className="board-page">
       {phase === 'loading' ? <div className="board-wait canvas-field" role="status" aria-label={say('loading')} />

@@ -11,7 +11,7 @@ const step = (lang, { kind, count }) => (steps[lang][kind] ?? steps[lang].edit)(
 export const text = {
   zh: {
     ...generating.zh, ...tools.zh,
-    board: '画布', loading: '正在打开画布', failed: '画布没有读到，检查网络后重试', gone: '画布已不存在，或者你没有权限查看', retry: '重试', back: '返回项目', empty: '双击空白处添加节点',
+    board: '画布', beta: '画布是实验性功能，可能不稳定。制作应用、发布作品，请在网页中打开。', loading: '正在打开画布', failed: '画布没有读到，检查网络后重试', gone: '画布已不存在，或者你没有权限查看', retry: '重试', back: '返回项目', empty: '双击空白处添加节点',
     unsaved: '未保存', retrying: '正在重试保存', saveFailed: '画布没有保存，请重试', name: '画布名称', renameFailed: '画布名称没有保存，请重试', save: '保存', cancel: '取消',
     locked: '编组正在运行，结构已锁定，改动已撤回', invalid_reference: '有文件的来源不可用，画布未保存。请移除显示“来源不可用”的节点', too_large: '画布超过大小上限，未保存。请删除部分节点或缩短过长的文字', textNotMade: '文本没有存进资产库，请重新打开画布',
     tools: '画布工具', add: '添加节点', select: '选择', hand: '拖动画布', undo: '撤销', redo: '重做', snap: '网格吸附', hideEdges: '隐藏连线', tidy: '整理画布', tidySelection: ({ count }) => `整理选中的 ${count} 个节点`, more: '更多',
@@ -58,7 +58,7 @@ export const text = {
   },
   en: {
     ...generating.en, ...tools.en,
-    board: 'Canvas', loading: 'Opening the canvas', failed: 'Could not read the canvas. Check the network and try again.', gone: 'This canvas no longer exists, or you cannot view it', retry: 'Retry', back: 'Back to projects', empty: 'Double-click anywhere to add a node',
+    board: 'Canvas', beta: 'The canvas is experimental and may be unstable. To make an app or publish work, open the canvas on the web.', loading: 'Opening the canvas', failed: 'Could not read the canvas. Check the network and try again.', gone: 'This canvas no longer exists, or you cannot view it', retry: 'Retry', back: 'Back to projects', empty: 'Double-click anywhere to add a node',
     unsaved: 'Not saved', retrying: 'Saving again', saveFailed: 'The canvas was not saved. Try again', name: 'Canvas name', renameFailed: 'The canvas name was not saved. Try again', save: 'Save', cancel: 'Cancel',
     locked: 'The group is running, so its structure is locked. Your change was taken back', invalid_reference: 'A source is unavailable, so the canvas was not saved. Remove the nodes that say so', too_large: 'The canvas is over its size limit and was not saved. Remove some nodes or shorten long text', textNotMade: 'The text was not added to the library. Open the canvas again',
     tools: 'Canvas tools', add: 'Add node', select: 'Select', hand: 'Move the canvas', undo: 'Undo', redo: 'Redo', snap: 'Snap to grid', hideEdges: 'Hide connections', tidy: 'Tidy canvas', tidySelection: ({ count }) => `Tidy ${count} selected nodes`, more: 'More',

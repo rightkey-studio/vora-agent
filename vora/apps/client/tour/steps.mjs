@@ -1,28 +1,27 @@
 /**
  * What the tour shows, one part of the window after the other. `at` names the parts that are lit, `side` where the card stands, `moods`
- * what Vora does once she has spoken; `==this==` in a line is the part that is marked. The canvas itself is still the website's: once the
- * app has its own, the sentence that says so goes.
+ * what Vora does once she has spoken; `==this==` in a line is the part that is marked.
  */
 const copy = {
   zh: {
     skip: '跳过', back: '上一步', next: '下一步', start: '开始使用', chat: '开始聊天', place: (at, all) => `第 ${at} 步，共 ${all} 步`,
-    canvas: ['画布模式', '做图、做视频用它，资产都存在==云端==。\n画布暂时要在==网页==里操作。\n需登录 ==Vora 账号==，消耗 ==Vora 积分==。'],
+    canvas: ['画布模式', '做图、做视频用它，资产都存在==云端==。\n画布是==实验性功能==，可能不稳定。\n需登录 ==Vora 账号==，消耗 ==Vora 积分==。'],
     work: ['全能模式', '其他事都在这里办，它是==本机模式==。\n直接操作你的电脑，数据都存在==本地==。'],
     fresh: ['新建对话', '单独做一件事，就==新建对话==。要用电脑里的文件，就建在==项目==里。'],
     partners: ['伙伴', '我们一直在这==一个聊天==里聊，我会记住你。'],
     assets: ['资产和精选', '你的文件都在==资产==里，找灵感看==精选==。'],
     first: ['第一张画布', '点==加号==自己新建，或者在下面说要做什么，我来排。'],
-    bare: ['第一张画布', '点==加号==新建，在浏览器里打开。'],
+    bare: ['第一张画布', '点==加号==新建，建好就能编辑。'],
   },
   en: {
     skip: 'Skip', back: 'Back', next: 'Next', start: 'Get started', chat: 'Start chatting', place: (at, all) => `Step ${at} of ${all}`,
-    canvas: ['Canvas mode', 'For images and videos. Everything is kept in the ==cloud==.\nFor now, canvases open on the ==website==.\nNeeds a ==Vora account== and uses ==Vora credits==.'],
+    canvas: ['Canvas mode', 'For images and videos. Everything is kept in the ==cloud==.\n==Experimental==: may be unstable.\nNeeds a ==Vora account== and uses ==Vora credits==.'],
     work: ['General mode', 'For everything else. It works ==on this computer==.\nIt acts on your computer directly, and data stays ==local==.'],
     fresh: ['New chat', 'For one separate task, start a ==new chat==. To use files on your computer, start it in a ==project==.'],
     partners: ['Partners', 'You and I always talk in this ==one chat==, and I remember you.'],
     assets: ['Assets and Featured', 'Your files are all in ==Assets==. For ideas, look at ==Featured==.'],
     first: ['Your first canvas', 'Press the ==plus== to make one, or say below what you want and I’ll lay it out.'],
-    bare: ['Your first canvas', 'Press the ==plus== to make one. It opens in the browser.'],
+    bare: ['Your first canvas', 'Press the ==plus== to make one, and start editing right away.'],
   },
 }
 
