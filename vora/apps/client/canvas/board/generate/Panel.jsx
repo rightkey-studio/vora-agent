@@ -144,7 +144,7 @@ export const Panel = memo(function Panel({ id }) {
       ...(!unsupported.includes('model') && { action: { label: say('dropParams'), run: () => edit({ parameters: Object.fromEntries(Object.entries(stored.parameters).filter(([name]) => !unsupported.includes(name))) }) } }) }
     : null
 
-  const body = <section className="board-editor nodrag nopan" data-expanded={expanded || undefined} aria-label={say(video ? 'videoNode' : 'imageNode')} onDoubleClick={event => event.stopPropagation()}>
+  const body = <section className="board-editor vora-composer-surface nodrag nopan" data-expanded={expanded || undefined} aria-label={say(video ? 'videoNode' : 'imageNode')} onDoubleClick={event => event.stopPropagation()}>
     {notice && <Notice closeLabel={say('close')} {...notice} />}
     <References {...{ references, issues, pinned, places }} model={name} onSwap={() => actions.swapFrames(id)}>
       {mode !== 'frames' && <Adder label={say(video ? 'addFile' : 'addReference')} others={() => others(readable)} onPick={item => take(item)} onUpload={room.length ? () => upload(room) : undefined} none={room.length ? undefined : say('canvas.video.limitTotal', { count: Math.min(limits.total, limits.images + limits.videos + limits.audios + (editing ? 1 : 0)) })} />}

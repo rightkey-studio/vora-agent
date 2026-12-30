@@ -5,12 +5,13 @@ import { MenuHighlight, Tooltip } from '../../../../../packages/ui/index.jsx'
 const GAP = 16
 const LEAST = 160
 
-/** A card over its parent element, or under it where there is more room. Rows marked `data-menu-row` share one highlight. */
+/** A card above its positioning container, or below it where there is more room. Rows marked `data-menu-row` share one highlight. */
 export function Sheet({ label, className = '', end = false, rows = false, children, ...props }) {
   const sheet = useRef(null)
   useLayoutEffect(() => {
     const element = sheet.current
-    const anchor = element.parentElement.getBoundingClientRect()
+    // Narrow composers position the sheet against the entire input instead of the chip.
+    const anchor = (element.offsetParent ?? element.parentElement).getBoundingClientRect()
     const frame = (element.closest('.board-editor-stage') ?? element.closest('.board-frame')).getBoundingClientRect()
     const over = anchor.top - frame.top - GAP
     const under = frame.bottom - anchor.bottom - GAP
