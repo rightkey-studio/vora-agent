@@ -1,6 +1,6 @@
 /** Page-owned reads. Queue polling never owns a request for works or references. */
 import { useEffect, useRef, useState } from 'react'
-import { call, isAbort } from './api.mjs'
+import { call, isAbort, readImageFileForImport } from './api.mjs'
 
 const inactive = { batches: [], cursor: null, loaded: false }
 const running = batch => batch.jobs.some(job => job.status === 'running' || job.status === 'queued')
@@ -18,6 +18,13 @@ export function useComputer({ visible, notify }) {
   const latest = useRef(history), loadingPast = useRef(null)
   latest.current = history
   const patch = value => setPc(old => ({ ...old, ...value }))
+  // All three endpoints return the entire library. Publish in request order so a slow scan cannot undo an edit.
+  const library = useRef(Promise.resolve())
+  function ordered(action) {
+    const result = library.current.then(action, action)
+    library.current = result
+    return result
+  }
   useEffect(() => {
     if (!visible) return
     const abort = new AbortController(), { signal } = abort
@@ -27,8 +34,7 @@ export function useComputer({ visible, notify }) {
         const settings = await call('settings/get', {}, signal)
         if (settings.supported === false) return patch({ checking: false, unsupported: true })
         patch({ settings })
-        const options = await call('options/get', {}, signal)
-        patch({ options })
+        await ordered(async () => patch({ options: await call('options/get', {}, signal) }))
         const doctor = await call('doctor/run', {}, signal)
         patch({ doctor, checkedAt: Date.now(), checking: false, error: null, failed: false })
       } catch (error) {
@@ -88,10 +94,23 @@ export function useComputer({ visible, notify }) {
     finally { setLoading(false) }
   }
   const refresh = () => update(value => value + 1)
-  async function sample(name, asset_id) {
-    await call('loras/sample', { name, asset_id })
-    setPc(old => ({ ...old, options: { ...old.options, lora_info: old.options.lora_info.map(item =>
-      item.name === name ? { ...item, sample: asset_id } : item) } }))
+  function listLoras(payload, signal) {
+    return ordered(async () => {
+      const snapshot = await call('loras/list', payload, signal)
+      setPc(old => ({ ...old, options: { ...old.options, ...snapshot } }))
+      return snapshot.lora_pending
+    })
+  }
+  function changeLoras(names, patch, file) {
+    return ordered(async () => {
+      if (file) {
+        const { asset } = await call('assets/import', await readImageFileForImport(file))
+        patch = { sample: asset.id }
+        bump(value => value + 1)
+      }
+      const rows = await call('loras/update', { names, patch })
+      setPc(old => ({ ...old, options: { ...old.options, loras: rows.map(row => row.name), lora_info: rows } }))
+    })
   }
   function changeAsset(asset) {
     bump(value => value + 1)
@@ -101,7 +120,22 @@ export function useComputer({ visible, notify }) {
     refresh()
   }
   const revision = mutation + ':' + history.batches.flatMap(row => row.jobs.filter(job => job.asset_id && !job.asset?.deleted_at).map(job => job.asset_id)).join(',')
-  return { pc, history: { ...history, batches: history.batches.toReversed(), loading, older }, changeAsset, sample, revision, refresh, recheck: () => recheck(value => value + 1) }
+  const loaded = active && history.loaded && Boolean(pc.options)
+  useEffect(() => {
+    if (!loaded) return
+    const abort = new AbortController()
+    let timer
+    async function poll() {
+      try {
+        const pending = await listLoras({}, abort.signal)
+        if (pending && !abort.signal.aborted) timer = setTimeout(poll, 1000)
+      } catch (error) { if (!isAbort(error)) notify(error.message) }
+    }
+    void poll()
+    return () => { clearTimeout(timer); abort.abort() }
+  }, [loaded, revision, pc.options?.lora_pending])
+  return { pc, history: { ...history, batches: history.batches.toReversed(), loading, older }, changeAsset, changeLoras,
+    rescan: () => listLoras({ refresh: true }), revision, refresh, recheck: () => recheck(value => value + 1) }
 }
 
 /** @param {object} props A change of filter discards the previous cursor. Refreshing keeps the loaded page count. */

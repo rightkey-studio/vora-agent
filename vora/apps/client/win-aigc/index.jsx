@@ -9,7 +9,9 @@ import { Prepare } from './Prepare.jsx'
 import { installing, useEnvironment } from './environment.mjs'
 import { Create, records } from './Create.jsx'
 import { useAssets, useComputer } from './data.jsx'
-import { current, emptyDraft, issueOf, keep, restore, savedOf, select, shelvesOf, submission, switchTo } from './flows.mjs'
+import { current, emptyDraft, issueOf, keep, restore, savedOf, select, shelvesOf, submission, switchTo, withLora } from './flows.mjs'
+import { Library } from './Library.jsx'
+import { bare } from './loras.mjs'
 import { Import } from './Import.jsx'
 import { Guide } from './Guide.jsx'
 import { clock, Small } from './parts.jsx'
@@ -19,14 +21,15 @@ import '../canvas/featured.css'
 import '../canvas/board/generate/generate.css'
 import './page.css'
 import './environment.css'
+import './lora.css'
 
-const views = [{ value: 'make', label: '生成' }, { value: 'works', label: '作品' }]
+const views = [{ value: 'make', label: '生成' }, { value: 'works', label: '作品' }, { value: 'loras', label: 'LoRA' }]
 const requestId = () => 'ui_' + crypto.randomUUID()
 
 /** @param {object} props The shell mounts this page once and pauses its reads while hidden. */
 export function WinAigc({ visible = true, talk, guide, canvas }) {
   const notify = useToast()
-  const { pc, history, refresh, recheck, revision, changeAsset, sample } = useComputer({ visible, notify })
+  const { pc, history, refresh, recheck, revision, changeAsset, changeLoras, rescan } = useComputer({ visible, notify })
   const [view, setView] = useState('make'), [draft, setDraft] = useState(emptyDraft), [focus, setFocus] = useState(0)
   const [query, setQuery] = useState(''), [filter, setFilter] = useState(allOf), [gone, setGone] = useState(false)
   const [viewer, setViewer] = useState(null), [hint, setHint] = useState(null)
@@ -104,7 +107,6 @@ export function WinAigc({ visible = true, talk, guide, canvas }) {
     await run(async () => {
       const { asset } = await call(deleted ? 'assets/delete' : 'assets/restore', { id: item.id })
       changeAsset(asset)
-      if (!deleted || [...loraInfo.values()].some(row => row.sample === asset.id)) recheck()
       setViewer(null)
       if (deleted) tell('已移到回收站', () => change(item, false))
     })
@@ -131,7 +133,23 @@ export function WinAigc({ visible = true, talk, guide, canvas }) {
       return { label: '管理环境', run: () => place(flow.engine === 'comfyui' ? 'comfy' : 'tela') }
     },
     bring: flow => setBringing({ flow }),
-    sample: (name, assetId) => run(() => sample(name, assetId)),
+    loraName: name => loraInfo.get(name)?.alias || bare(name),
+    tune: (names, patch) => run(() => changeLoras(names, patch)),
+    sample: (name, file) => run(() => changeLoras([name], null, file)),
+    rescan: () => run(rescan),
+    revealLora: name => run(() => call('loras/reveal', { name })),
+    manage: () => setView('loras'),
+    worksOf(name) {
+      setFilter({ ...allOf, lora: name })
+      setQuery('')
+      setGone(false)
+      setView('works')
+    },
+    withLora(row) {
+      const next = withLora(draft, flows, row)
+      if (next) put(next)
+      else notify('没有适用的工作流，请检查模型和工作流')
+    },
     folder: (engine, category) => run(async () => {
       try { await call('models/folder', { engine, category }) }
       catch (error) {
@@ -189,7 +207,8 @@ export function WinAigc({ visible = true, talk, guide, canvas }) {
     </header>
     <div className="share-stage wn-stage">
       {pc.unsupported ? <Intro canvas={canvas} />
-        : view === 'works' && history.loaded ? <><Works {...{ page, act, filter, setFilter, query, setQuery, gone, setGone, loras, workflows }} create={() => setView('make')} />{undo}</>
+        : view === 'works' && history.loaded ? <><Works {...{ page, act, filter, setFilter, query, setQuery, gone, setGone, workflows }} loras={loras.filter(name => loraInfo.get(name)?.uses)} create={() => setView('make')} />{undo}</>
+          : view === 'loras' && history.loaded && pc.options ? <Library rows={pc.options.lora_info} act={act} visible={visible} />
           : view === 'env' && env && pc.doctor ? <Place {...{ pc, act, initial }} />
           : prepared && view === 'make' ? <Create {...{ act, history, flow, flows, draft, setDraft, focus, pictures, loras, sending }} paused={pc.status?.paused} blocked={reason(pc, flow, env)} hint={undo} />
             : <div className="wn-start"><Prepare {...{ pc, act, canvas }} /></div>}

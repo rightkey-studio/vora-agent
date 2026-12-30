@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Button } from '../../../packages/ui/index.jsx'
 import { Viewer, ViewerPicture } from '../../../packages/ui/viewer.jsx'
 import { Player } from '../../../packages/ui/player.jsx'
-import { placeOf, wordOf, loraName } from './flows.mjs'
+import { placeOf, wordOf } from './flows.mjs'
 import { clock, dayOf, fileOf, givenOf, lasted, lengthOf, LoraFace, lorasOf, Next, promptOf, Shot, Small } from './parts.jsx'
 
 function About({ item, act, close }) {
@@ -23,7 +23,7 @@ function About({ item, act, close }) {
     {prompt && <header><h3><button type="button" aria-expanded={open} aria-label={open ? '收起提示词' : '显示提示词'} onClick={() => toggle(!open)}>提示词</button></h3><Small icon="copy" size={14} label="复制提示词" onClick={() => act.copy(prompt)} /></header>}
     <div className="canvas-about-prompt wn-about-prompt">{prompt && open && <p>{prompt}</p>}
       {givenOf(item).length > 0 && <div className="wn-given">{givenOf(item).map(input => <div key={input.key}><h3>{input.label}</h3><button type="button" className="wn-frame" aria-label={'查看' + input.label} onClick={() => act.look(input.item.id)}><Shot item={input.item} /></button></div>)}</div>}
-      {loras.length > 0 && <><h3>LoRA</h3><ul className="wn-used">{loras.map(({ name, weight }, index) => <li key={index}><LoraFace sample={act.loraInfo.get(name)?.sample} /><span>{loraName(name)}</span><small>{weight}</small></li>)}</ul></>}
+      {loras.length > 0 && <><h3>LoRA</h3><ul className="wn-used">{loras.map(({ name, weight }, index) => <li key={index}><LoraFace sample={act.loraInfo.get(name)?.sample} /><span>{act.loraName(name)}</span><small>{weight}</small></li>)}</ul></>}
       <h3>参数</h3><dl className="wn-facts">{rows.map(([name, value], index) => <div key={index}><dt>{name}</dt><dd>{value}</dd></div>)}</dl></div>
     <footer>{item.deleted_at ? <Button variant="primary" onClick={() => act.restore(item)}>恢复成品</Button> : <>{flow && <Button variant="primary" onClick={() => act.again(item)}>再次编辑</Button>}
       {flow && <Small icon="refresh" variant="secondary" label="再来一次" onClick={() => act.repeat(item)} />}

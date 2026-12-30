@@ -1,14 +1,13 @@
 /** The composer renders the selected declaration and remembers each workflow's settings. */
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { Button, Tooltip } from '../../../packages/ui/index.jsx'
-import { Slider } from '../../../packages/ui/settings.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { Popup } from '../canvas/board/generate/Popup.jsx'
 import { ReferenceButton, ReferenceRow } from '../canvas/board/generate/References.jsx'
 import { shake } from '../canvas/board/generate/Notice.jsx'
 import { call, readImageFileForImport } from './api.mjs'
-import { useAssets } from './data.jsx'
-import { applies, current, issueOf, keep, loraLabels, loraName, placeOf, savedOf, switchTo, titleOf, valueOf } from './flows.mjs'
+import { Loras } from './Picker.jsx'
+import { applies, current, issueOf, keep, placeOf, savedOf, switchTo, titleOf, valueOf } from './flows.mjs'
 import { MainParams, MoreParams } from './Fields.jsx'
 import { glyph, LoraFace, Shot, Small } from './parts.jsx'
 
@@ -35,42 +34,6 @@ function Flows({ shelves, flow, onPick, bring }) {
         <Icon name={glyph(row.icon)} size={18} /><span><b><span>{row.name}</span></b><small>{off || row.about}</small></span>{row.id === flow.id && <Icon name="check" size={14} />}</button>
         {row.editable && <Small icon="edit" size={14} label="编辑" onClick={() => { close(); bring(row) }} />}</div> })}</section>)}</div>
       <footer><button type="button" className="board-row" data-menu-row="" onClick={() => { close(); bring(null) }}><Icon name="upload" size={16} /><span>导入工作流</span></button></footer></>}</Popup>
-}
-
-function Samples({ name, act, back }) {
-  const { items, cursor, more, loading } = useAssets({ enabled: true, criteria: { kind: 'image', origin: 'generated' }, revision: act.revision, notify: act.notify, limit: 12 })
-  const [saving, setSaving] = useState(false)
-  async function pick(item) {
-    if (saving) return
-    setSaving(true)
-    if (await act.sample(name, item.id)) back()
-    else setSaving(false)
-  }
-  return <><header><Small icon="chevronLeft" label="返回" onClick={back} /><b>给 {loraName(name)} 选示例图</b></header>
-    {items.length ? <div className="wn-loras" aria-busy={saving}>{items.map(item => <button key={item.id} type="button" className="wn-lora" aria-label="用这张" aria-disabled={saving || undefined} onClick={() => pick(item)}><span className="wn-lora-face"><Shot item={item} /></span></button>)}</div>
-      : !loading && <p className="board-none">还没有图片，先用它生成一张</p>}
-    {cursor && <Button size="sm" busy={loading} onClick={more}>加载更多</Button>}</>
-}
-
-function Loras({ loras, model, act, most, chosen, onChange }) {
-  const [sampling, setSampling] = useState(null)
-  if (sampling) return <Samples name={sampling} act={act} back={() => setSampling(null)} />
-  const labels = loraLabels(loras), info = name => act.loraInfo.get(name)
-  const mismatch = name => info(name)?.incompatible?.includes(model?.id) ?? false
-  const full = chosen.length >= most, has = id => chosen.some(row => row.name === id)
-  return <><header><b>LoRA</b><small>{chosen.length} / {most}</small><Small icon="folderOpen" size={14} label="打开 LoRA 文件夹" onClick={() => act.folder('comfyui', 'loras')} /></header>
-    {!loras.length && <p className="board-none">没有可用的 LoRA</p>}
-    <div className="wn-loras">{loras.toSorted((a, b) => mismatch(a) - mismatch(b)).map(id => {
-      const on = has(id), sample = info(id)?.sample, label = labels.get(id)
-      const why = mismatch(id) ? `只能配 ${info(id).family}` : full && !on ? `最多选 ${most} 个` : null
-      return <div key={id} className="wn-lora" data-off={why ? '' : undefined}>
-        <Tooltip label={why || id}><button type="button" role="checkbox" aria-checked={on} aria-disabled={why ? true : undefined} aria-label={label} aria-description={why} onClick={() => { if (!why) onChange(on ? chosen.filter(row => row.name !== id) : [...chosen, { name: id, weight: 0.8 }]) }}>
-          <LoraFace sample={sample} />{on && <i><Icon name="check" size={12} /></i>}<span>{label}</span></button></Tooltip>
-        {!why && <Button size="sm" data-change={sample ? '' : undefined} onClick={() => setSampling(id)}>{sample ? '换示例图' : '选示例图'}</Button>}
-      </div> })}</div>
-    {chosen.length > 0 && <ul className="wn-weights">{chosen.map(({ name: id, weight }) => <li key={id}><LoraFace sample={info(id)?.sample} /><span>{labels.get(id) ?? loraName(id)}</span>
-      <Slider label={(labels.get(id) ?? loraName(id)) + '强度'} value={weight} min={-4} max={4} step={0.1} onChange={value => onChange(chosen.map(row => row.name === id ? { name: id, weight: value } : row))} />
-      <Small icon="close" size={14} label="移除" onClick={() => onChange(chosen.filter(row => row.name !== id))} /></li>)}</ul>}</>
 }
 
 const labels = { searchNodes: '搜索图片', onCanvas: '最近的图片', nothingToAdd: '还没有图片', referenceNone: '没有符合的图片', upload: '从电脑选择', locate: '查看图片', swapFrames: '交换两张图' }
@@ -153,8 +116,13 @@ export function Composer({ flows, flow, draft, setDraft, loras, pictures, focus,
     })
   }
   const lora = flow.params.find(spec => spec.type === 'loras' && placeOf(spec) !== 'hidden' && applies(flow, spec, params))
-  const chosen = lora ? valueOf(lora, params) : [], names = chosen.map(row => loraName(row.name))
-  const editor = lora && <Loras loras={loras} model={flow.model} act={act} most={lora.max} chosen={chosen} onChange={next => param(lora.key, next)} />
+  const chosen = lora ? valueOf(lora, params) : [], names = chosen.map(row => act.loraName(row.name))
+  function addWords(words) {
+    const prompt = draft.prompt.trim() ? draft.prompt.trimEnd().replace(/[，,]$/, '') + '，' + words : words
+    if (prompt.length > 10000) return act.notify('加上触发词后提示词超过 10000 字，请先缩短提示词')
+    setDraft(old => ({ ...old, prompt }))
+  }
+  const editor = lora && <Loras prompt={draft.prompt} addWords={flow.prompt && addWords} loras={loras} model={flow.model} act={act} most={lora.max} chosen={chosen} onChange={next => param(lora.key, next)} />
   const accepts = event => flow.inputs.length && !issue && event.dataTransfer.types.includes('Files')
   return <div className="wn-box" data-over={over || undefined}
     onDragOver={event => { if (accepts(event)) { event.preventDefault(); setOver(true) } }}

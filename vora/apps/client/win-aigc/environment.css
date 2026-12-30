@@ -56,11 +56,16 @@
   .wn-end .board-anchor { position:static }
   .wn-end .wn-computer[data-end] { right:8px; top:100%; max-width:calc(100% - 16px) }
 }
-@container wn-band (width < 280px) {
+@container wn-band (width < 320px) {
   .wn-views > button { padding-inline:6px }
   .wn-end .wn-state { gap:4px; padding-inline:4px }
 }
-@container wn-band (width < 380px) { .wn-band > h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) } }
+@container wn-band (width < 450px) { .wn-band > h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) } }
+@container wn-band (width < 220px) {
+  .wn-band > .wn-views { margin-inline:-18px -12px }
+  .wn-band > .wn-views > button { padding-inline:3px }
+  .wn-end { flex:none; gap:0 }
+}
 @container wn (width < 480px) {
   .we-place .vora-scroll-view > div > div { padding-inline:12px }
   .we-place > * > div > div > header { flex-wrap:wrap }

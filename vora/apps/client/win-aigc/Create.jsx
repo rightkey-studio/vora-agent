@@ -42,7 +42,7 @@ function Batch({ jobs, last, act, paused }) {
     try { await run() } finally { setChanging(false) }
   }
   const [open, setOpen] = useState(false), [long, setLong] = useState(false), words = useRef(null)
-  const item = jobs[0], { prompt, created_at: at } = item, { title, ratio, rest } = factsOf(item)
+  const item = jobs[0], { prompt, created_at: at } = item, { title, ratio, rest } = factsOf(item, act.loraName)
   const busy = jobs.some(pending), stopped = jobs.filter(job => ['failed', 'canceled'].includes(job.status))
   const shown = jobs.filter(job => !job.asset?.deleted_at)
   const size = item.workflow.params.find(spec => spec.type === 'ratio')?.options.find(([name]) => name === ratio)

@@ -3878,3 +3878,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 ## KB-411：等待 ComfyUI 启动的任务在提交时才能核对 LoRA 文件名
 
 Windows 上的 [ComfyUI 启动回归](../../../packages/app-win-aigc/core/tests/test_queue_recovery.py)用模拟引擎重现了分隔符差异。启动期间入队时，调用方可能传入 `styles/ink.safetensors`，而真正提交时引擎清单返回 `styles\ink.safetensors`。只用入队参数做作品筛选和计数会漏掉这张图片。队列保存引擎任务编号时同步保存实际提交的 LoRA 参数，再由成品入库事务记入用量。
+
+## KB-412：点击浮层外可能先卸载控件，再触发失焦
+
+在 Windows Chrome 中，给 LoRA 强度输入 −3.2，直接点提示词，再打开浮层，原先只靠失焦保存时仍是 0.8。[共享浮层](../../../apps/client/canvas/board/generate/Popup.jsx)在外部按下指针时关闭，输入框可能无法收到失焦事件。[强度控件](../../../apps/client/win-aigc/LoraFields.jsx)把有效数字即时写进生成草稿，整理页的持久化仍按一次编辑提交。回归时模拟直接点生成，不先按回车或主动移走焦点。

@@ -7,7 +7,8 @@ import { compileFunction } from 'node:vm'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import { catalog } from '../packages/app-win-aigc/catalog.js'
-import { emptyDraft, restore, savedOf, submission } from '../apps/client/win-aigc/flows.mjs'
+import { emptyDraft, restore, savedOf, submission, withLora } from '../apps/client/win-aigc/flows.mjs'
+import { ago, matches, sized, sorted } from '../apps/client/win-aigc/loras.mjs'
 import { checkSource } from '../independent/client.mjs'
 
 const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', {
@@ -84,7 +85,7 @@ const bundled = await build({
 for (const file of Object.keys(bundled.metafile.inputs)) if (file.startsWith('apps/client/win-aigc/') && /\.(mjs|jsx|css)$/.test(file)) {
   checkSource(file, readFileSync(new URL('../' + file, import.meta.url), 'utf8'))
 }
-const pageCss = ['page', 'environment'].map(name => readFileSync(new URL('../apps/client/win-aigc/' + name + '.css', import.meta.url), 'utf8')).join('\n')
+const pageCss = ['page', 'environment', 'lora'].map(name => readFileSync(new URL('../apps/client/win-aigc/' + name + '.css', import.meta.url), 'utf8')).join('\n')
 const pageCode = bundled.outputFiles.find((file) => file.path.endsWith('.js')).text
 assert.match(pageCss, /\.wn-box \{/)
 assert.doesNotMatch(pageCss, /--(?:dsw|dsh|sdsh)-/, 'the page reads only Vora tokens')
@@ -158,6 +159,12 @@ function makeFakeBackend() {
   const now = Math.floor(Date.now() / 1000)
   const state = {
     unsupportedPlatform: false,
+    library: loras.map((name, index) => ({
+      name, alias: '', words: '', note: '', tags: [], uses: 0, star: false, incompatible: [],
+      ...(index === 0 && { uses: 1, used_at: now - 120, strength: 0.8 }),
+      ...(index === 1 && { words: 'ink brush', tags: ['画风'], strength: -0.35 }),
+      ...(index === 2 && { family: 'Z-Image', incompatible: ['krea2_turbo'] }),
+    })),
     settings: { comfyuiUrl: 'http://127.0.0.1:8000', comfyuiDir: '', telaBin: '', telaModelsDir: '', assetsDir: '' },
     doctorOk: true,
     env: {
@@ -453,13 +460,22 @@ function makeFakeBackend() {
           }
         }
         case 'options/get':
-          return { ok: true, value: { workflows: state.workflows ?? workflows, loras, lora_info: [
-            { name: loras[1], sample: state.sample },
-            { name: loras[2], family: 'Z-Image', incompatible: ['krea2_turbo'] },
-          ] } }
-        case 'loras/sample':
-          state.sample = payload.asset_id
-          return { ok: true, value: { ok: true } }
+        case 'loras/list':
+          return { ok: true, value: {
+            ...(endpoint === 'options/get' && { workflows: state.workflows ?? workflows }),
+            loras: state.library.map(row => row.name), lora_info: state.library, lora_pending: Boolean(state.pending),
+          } }
+        case 'loras/update': {
+          const { names, patch } = payload
+          if (state.editError) return { ok: false, error: { message: state.editError } }
+          const { add = [], drop = [], ...values } = patch
+          for (const row of state.library) if (names.includes(row.name)) {
+            Object.assign(row, values)
+            row.tags = [...new Set([...row.tags, ...add])].filter(tag => !drop.includes(tag))
+          }
+          return { ok: true, value: state.library }
+        }
+        case 'loras/reveal':
         case 'models/folder':
           return { ok: true, value: { ok: true } }
         case 'batches/list': {
@@ -544,6 +560,7 @@ function makeFakeBackend() {
             return { ok: true, value: { items: [state.extraPageAsset], next_cursor: null } }
           }
           let items = state.assets.filter(item => !payload.origin || payload.origin === item.origin).filter((a) => (trash ? a.deleted_at !== null : a.deleted_at === null))
+          if (payload.lora) items = items.filter(item => state.jobDetails[item.job_id]?.params.loras?.some(one => one.name === payload.lora))
           if (payload.kind) items = items.filter((a) => a.kind === payload.kind)
           if (payload.q) items = items.filter((a) => (a.prompt || '').includes(payload.q))
           const nextCursor = (!trash && !payload.kind && !payload.q) ? 'page_2' : null
@@ -816,24 +833,62 @@ async function esc(node) {
   const state = await mount()
   await typeInto(byLabel('提示词'), '晴天的山谷')
   await tap('LoRA')
-  await tap('打开 LoRA 文件夹')
-  assert.deepEqual(last(state, 'models/folder'), { engine: 'comfyui', category: 'loras' })
+  assert.equal(document.querySelector('button[aria-label="watercolor"]'), null)
+  await click(find('.wl-others'))
   const mismatch = button('watercolor')
   assert.equal(mismatch.getAttribute('aria-disabled'), 'true')
   assert.match(mismatch.getAttribute('aria-description'), /只能配 Z-Image/)
   await click(mismatch)
   assert.equal(mismatch.getAttribute('aria-checked'), 'false')
-  await press('选示例图', button('ink').closest('.wn-lora'))
+  const order = () => all('.wl-item [role=checkbox]').map(node => node.getAttribute('aria-label'))
+  assert.match(textOf(find('.wl-list')), /最近用过.*还没用过/)
+  await tap('收藏 ink')
+  await tap('ink')
+  assert.deepEqual(order(), ['anime_line', 'ink', 'watercolor'])
+  assert.equal(byLabel('提示词').value, '晴天的山谷')
+  assert.equal(byLabel('ink强度数值').value, '-0.35')
+  await press('加触发词')
+  assert.equal(byLabel('提示词').value, '晴天的山谷，ink brush')
+  assert.doesNotMatch(textOf(find('.wl-chosen')), /加触发词/)
+  await typeInto(byLabel('搜索 LoRA'), 'BRUSH styles 画风')
+  assert.deepEqual(order(), ['ink'])
+  await press('管理 LoRA')
+  await tap('更多', find('.wl-library'))
+  await click(find('[role=menuitem]', '打开文件夹'))
+  assert.deepEqual(last(state, 'models/folder'), { engine: 'comfyui', category: 'loras' })
+  await tap('ink')
+  await tap('打开文件位置')
+  assert.deepEqual(last(state, 'loras/reveal'), { name: loras[1] })
+  await press('选示例图')
+  await click(find('[role=menuitem]', '从作品选择'))
+  await settle(3, 8)
+  assert.equal(last(state, 'assets/list').lora, loras[1])
+  await press('看全部作品')
   await settle(3, 8)
   assert.equal(last(state, 'assets/list').origin, 'generated')
   assert.equal(last(state, 'assets/list').kind, 'image')
   await tap('用这张')
-  await settle(3, 8)
-  assert.deepEqual(last(state, 'loras/sample'), { name: loras[1], asset_id: 'ast_img_1' })
+  assert.deepEqual(last(state, 'loras/update'), { names: [loras[1]], patch: { sample: 'ast_img_1' } })
   assert.match(find('img', undefined, button('ink')).src, /ast_img_1\/thumb$/)
-  await tap('ink')
-  await click(find('.wn-go'))
-  assert.deepEqual(last(state, 'jobs/submit').params.loras, [{ name: loras[1], weight: 0.8 }])
+  const enter = async (label, value) => {
+    const node = byLabel(label)
+    await act(async () => node.focus())
+    await typeInto(node, value)
+    await act(async () => node.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+    await settle()
+  }
+  await enter('名称', '水墨')
+  await enter('常用强度数值', '-3.75')
+  await enter('备注', '河流')
+  assert.equal(state.library[1].alias, '水墨')
+  assert.equal(state.library[1].note, '河流')
+  await press('用它生成')
+  await pointerClick(chip('LoRA: 水墨'))
+  assert.equal(byLabel('水墨强度数值').value, '-3.75')
+  await typeInto(byLabel('水墨强度数值'), '6')
+  await pointerClick(find('.wn-go'))
+  assert.deepEqual(last(state, 'jobs/submit').params.loras, [{ name: loras[1], weight: 4 }])
+  assert.match(textOf(find('.wn-batch[data-busy]')), /水墨/)
 }
 const openWorks = async () => {
   await press('作品', find('.wn-views'))
@@ -842,6 +897,81 @@ const openWorks = async () => {
 const openWork = async id => {
   await pointerClick(find('[data-work="' + id + '"]'))
   return find('.vora-viewer')
+}
+{
+  const state = await mount({ pending: true })
+  await press('LoRA', find('.wn-views'))
+  state.library[0].alias = '线稿'
+  state.pending = false
+  await settle(6, 190)
+  await tap('线稿')
+  assert.doesNotMatch(textOf(find('.wl-about')), /NaN|1970/)
+  const file = find('.wl-about input[type=file]')
+  Object.defineProperty(file, 'files', { value: [new File(['png'], 'sample.png', { type: 'image/png' })] })
+  await act(async () => file.dispatchEvent(new Event('change', { bubbles: true })))
+  await settle(4, 8)
+  assert.equal(last(state, 'assets/import').media_type, 'image/png')
+  assert.deepEqual(last(state, 'loras/update'), { names: [loras[0]], patch: { sample: state.assets[0].id } })
+  await press('查看全部')
+  await settle(4, 8)
+  assert.equal(last(state, 'assets/list').lora, loras[0])
+  await pointerClick(byLabel('全部 LoRA'))
+  assert.deepEqual(all('[role=option]').map(textOf), ['全部 LoRA', '线稿', '没用 LoRA'])
+  await click(find('[role=option]', '线稿'))
+  assert.match(textOf(await openWork('ast_img_1')), /线稿/)
+}
+{
+  const state = await mount()
+  await press('LoRA', find('.wn-views'))
+  await pointerClick(byLabel('排序'))
+  await click(find('[role=option]', '按名称'))
+  await click(find('.wl-layout [data-value=grid]'))
+  await tap('批量整理')
+  await press('全选')
+  await press('打标签')
+  const tag = byLabel('添加标签')
+  await typeInto(tag, '画风')
+  await act(async () => tag.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+  await settle()
+  assert.deepEqual(last(state, 'loras/update'), { names: [loras[0], loras[1], loras[2]], patch: { add: ['画风'] } })
+  await tap('去掉 画风')
+  assert.ok(state.library.every(row => !row.tags.length))
+  state.editError = '无法保存'
+  await press('收藏')
+  assert.match(textOf(document.body), /无法保存/)
+  assert.doesNotMatch(textOf(document.body), /已收藏 3 个/)
+  state.editError = ''
+  await press('收藏')
+  assert.ok(state.library.every(row => row.star))
+  await tap('退出选择')
+  await press('生成', find('.wn-views'))
+  await press('LoRA', find('.wn-views'))
+  find('.wl-entries[data-view=grid]')
+  assert.equal(textOf(byLabel('排序')), '按名称')
+  await click(find('.wl-layout [data-value=list]'))
+  await tap('watercolor')
+  await press('用它生成')
+  assert.match(textOf(find('.wn-flow-chip')), /Z-Image/)
+  assert.match(textOf(find('.wn-lora-chip')), /watercolor/)
+  localStorage.removeItem('wl-sort')
+}
+{
+  const state = await mount({ library: [] })
+  await press('LoRA', find('.wn-views'))
+  await press('重新检查')
+  assert.deepEqual(last(state, 'loras/list'), { refresh: true })
+  const rows = Array.from({ length: 125 }, (_, i) => ({
+    name: 'folder' + i + '/ink.safetensors', alias: '水墨 ' + i, uses: i, tags: ['画风'], incompatible: [],
+  }))
+  assert.equal(sorted(rows, 'often')[0].name, rows[124].name)
+  assert.equal(sorted(rows, 'name')[9].name, rows[9].name)
+  assert.deepEqual(rows.filter(row => matches(row, '画风 水墨 FOLDER17/ink')), [rows[17]])
+  assert.equal(sized(null), '')
+  assert.equal(ago(null), '')
+  const custom = { ...workflows[0], params: [{ key: 'adapter', type: 'loras', max: 1, group: 'more' }] }
+  const draft = withLora(emptyDraft, [custom], { ...rows[17], strength: 0 })
+  assert.deepEqual(savedOf(draft, custom).params.adapter, [{ name: rows[17].name, weight: 0 }])
+  assert.equal(withLora(emptyDraft, [], rows[3]), undefined)
 }
 {
   const state = await mount()
@@ -929,11 +1059,14 @@ const openWork = async id => {
   await click(find('.wn-go'))
   const active = state.jobs[0]
   await openWorks()
+  const reads = () => state.calls.filter(call => call.endpoint === 'loras/list').length
+  const before = reads()
   active.status = 'succeeded'
   active.asset_id = 'ast_auto_done_1'
   state.assets.unshift({ ...state.assets[0], id: active.asset_id, prompt: active.prompt, job_id: active.id })
   await settle(6, 230)
   find('[data-work="ast_auto_done_1"]')
+  assert.ok(reads() > before)
 }
 {
   const flow = workflows[0], before = { ...flow, params: [...flow.params, { type: 'number', key: 'lost', label: '锐化' }] }
