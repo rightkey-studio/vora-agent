@@ -35,8 +35,8 @@ export function wantOf({ reason, toolName, call }) {
 /** The partner's own words for it, where it has any. */
 const gistOf = ({ want, aim, why }) => aim || (want === 'other' ? why : '')
 
-/** What was allowed or refused, as short as it was asked for. */
-const nameOf = row => { const wanted = wantOf(row); return gistOf(wanted) || wanted.what.split('\n', 1)[0] }
+/** What was allowed or refused, on one line: a reason says more of it than a path does. */
+const nameOf = row => { const { aim, why, what } = wantOf(row); return aim || why || what.split('\n', 1)[0] }
 
 /** What the work under a message waits for, and what became of what it asked before. */
 export function Asked({ work, t, act, request }) {

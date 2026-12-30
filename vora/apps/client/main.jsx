@@ -151,7 +151,7 @@ function PartnerLabel({ item, t }) {
 
 // `openProject` is the project of the open chat, which `rows` does not know while that chat is still an empty draft; `renew` puts a new
 // chat in its place.
-function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidden, visit, target, groupId, openGroup, openProject, renew, manage, showSettings, showVoice, update, setPortal, edit, setEdit, desk }) {
+function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, errandOf, hidden, visit, target, groupId, openGroup, openProject, renew, manage, showSettings, showVoice, update, setPortal, edit, setEdit, desk }) {
   const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
   const [rows, setRows] = useState({ partners: [], hidden: [], projects: [], dialogues: [] })
   const [failed, setFailed] = useState(false)
@@ -279,6 +279,8 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
     </div>
   }
   const isOpen = task => active === 'partners' && localStorage.activeChat === task.id
+  // A conversation done for a group has no row of its own: its partner's stands for it.
+  const openPartner = active === 'partners' ? errandOf ?? localStorage.activeChat : null
   const view = useRef(null)
   useRevealed(view, desk.mode === 'canvas' ? null : active === 'partners' ? localStorage.activeChat : active === 'group' ? groupId : null, () => {
     // A folded list of groups or partners still shows the open one, as a face.
@@ -320,10 +322,10 @@ function Sidebar({ t, lang, search, setSearch, pages, prefs, save, active, hidde
         {!groups.length && <p className="no-chats">{t.noGroups}</p>}
       </Group>}
       <Group id="partners" {...{ t, prefs, save }} action={<Tool id="add-partner" label={t.createPartner} icon="plus" action={() => manage({ createPartner: true })} />}
-        strip={rows.partners.length > 0 && <FaceStrip current={active === 'partners' ? localStorage.activeChat : null} open={target} t={t} items={rows.partners.map(item => ({ id: item.id, name: item.name, face: <PartnerAvatar partner={item} />, running: item.running }))} />}>
+        strip={rows.partners.length > 0 && <FaceStrip current={openPartner} open={target} t={t} items={rows.partners.map(item => ({ id: item.id, name: item.name, face: <PartnerAvatar partner={item} />, running: item.running }))} />}>
         {rows.partners.map((item, index) =>
           <div key={item.id} className="partner-item">
-          <ContextMenu items={[{ label: t.manage, onSelect: () => manage({ managePartner: item.id }) }, copyMenu({ id: item.id, t: t.references, notify })]}><Button aria-current={active === 'partners' && localStorage.activeChat === item.id ? 'page' : undefined} id={index ? undefined : 'nav-partners'} variant="ghost" className="partner-row"
+          <ContextMenu items={[{ label: t.manage, onSelect: () => manage({ managePartner: item.id }) }, copyMenu({ id: item.id, t: t.references, notify })]}><Button aria-current={openPartner === item.id ? 'page' : undefined} id={index ? undefined : 'nav-partners'} variant="ghost" className="partner-row"
             onClick={() => target(item.id)}>
             <PartnerAvatar partner={item} />
             <PartnerLabel item={item} t={t} />
@@ -840,7 +842,7 @@ function Shell() {
     <div className="rail-top"><Tool id="collapse" icon="panelLeft" label={collapsed ? t.expand : t.collapse} action={() => update({ collapsed: !collapsed })} /></div>
     <Sidebar {...{ t, search, setSearch, pages, prefs, save, visit, manage, showSettings, showVoice, update, setPortal, edit, setEdit, groupId, openGroup }} active={active !== 'partners' && !(workspaceOpen && split) ? active : groupId ? 'group' : 'partners'}
       desk={{ ...desk, place: active === 'canvas' ? desk.place : null }}
-      lang={preferences.lang} target={targetChat} openProject={context.projectId} renew={renew} hidden={collapsed} />
+      lang={preferences.lang} target={targetChat} openProject={context.projectId} errandOf={context.chatId === localStorage.activeChat ? context.errandOf : null} renew={renew} hidden={collapsed} />
     {!collapsed && <RailDivider lang={preferences.lang} />}
     <canvas.Area {...{ desk, active, workspaceOpen }} lang={preferences.lang}><main className="app-stage" data-panel={compact && !leads} data-split={split || beside} data-lead={beside || undefined} data-full={(workspaceOpen && !split) || undefined} data-banded={active === 'schedules' || active === 'remote' || workspaceOpen || studio || active === 'canvas' || undefined}>
       {desk.opened && <section className="content-page canvas-page" hidden={active !== 'canvas'}>

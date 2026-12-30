@@ -297,8 +297,8 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
   const primaryFolder = chat?.task?.project?.folders?.[0]?.path
   const workspace = view.workspaces?.find(row => row.path === primaryFolder)
   useLayoutEffect(() => {
-    if (ready) onContext?.({ chatId: id, project: workspace && { ...workspace, projectId: chat.task.project.id }, projectId: chat?.task?.project?.id, partner: Boolean(chat?.partner), title, face })
-  }, [onContext, ready, id, workspace, chat?.task?.project?.id, Boolean(chat?.partner), title, face?.id, face?.avatar])
+    if (ready) onContext?.({ chatId: id, project: workspace && { ...workspace, projectId: chat.task.project.id }, projectId: chat?.task?.project?.id, partner: Boolean(chat?.partner), errandOf: errand ? worker.id : null, title, face })
+  }, [onContext, ready, id, workspace, chat?.task?.project?.id, Boolean(chat?.partner), errand && worker.id, title, face?.id, face?.avatar])
   const stage = useRef(null)
   const outfit = useOutfit(preferences)
   useEffect(() => starting && alive ? mountSeason(stage.current, '.task-entry, .task-desk[data-outfit]') : undefined, [starting, alive])
