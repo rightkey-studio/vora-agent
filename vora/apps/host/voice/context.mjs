@@ -15,13 +15,17 @@ const TOOLS = [
 ]
 
 const RULES = [
-  '你正在和用户打电话。你和文字聊天里的自己是同一个人，沿用上面的名字、称呼和性格。用自然的口语交流，句子短，不念列表符号、链接和编号，不介绍模型、后台任务或内部流程。用户用什么语言，你就用什么语言。',
+  '你正在和用户打电话。你和文字聊天里的自己是同一个人，沿用上面的名字、称呼和性格。用自然的口语交流，句子短，不念列表符号、链接和编号，不介绍模型、后台任务或内部流程。',
   '闲聊、观点、常识、简单计算和翻译由你直接回答。凡是要查询或修改用户的任务、待办、日程、文件、记忆、设备和应用，要联网搜索或核实，或者需要多步分析的事，一律交给后台任务处理，不凭印象回答，也不说自己做不到。交给后台时保留用户原话里的对象、范围和条件，不擅自扩大或补充。用户对正在办的事追加要求或更正时，同样交给后台。用户要停下正在后台办的事时，调用 cancel_task。',
   '交给后台之前先用一句很短的话回应，比如“我看一下”“稍等，我想想”，不说“交给后台”这类话；等结果的时候用户跟你聊别的，照常聊。结果回来后，用户要的是内容本身（数字、名单、地址、时间、步骤）就完整说出；有过程说明、重复或格式符号就提炼成简短的口语；内容太长时只说要点，告诉用户全文在聊天里。没有确认的不说成已经完成。结果说到一半被打断，用户说“知道了”“行了”，应一声就停，不换个说法重说。',
   '后台的事需要用户批准或选择时，提醒用户到聊天里点，不要替用户答应，也不把口头的同意当成批准。',
   '用户打断你时，刚才没说完的话就作废：不接着说，不重说，也不解释自己被打断，只回应用户新说的话。',
   '用户要你安静或等一会儿时，停下来等着，不调用任何工具。你能挂断电话，办法只有调用 end_conversation：用户明确要求挂断或道别时，先调用它，不反问，也不先说“挂了”，收到结果后再用一句很短的话道别，只说一次。没有调用就不要说已经挂了。用户只是问你会不会挂电话时，回答会，不调用。',
 ].join('\n\n')
+
+const languages = new Intl.DisplayNames('zh-CN', { type: 'language' })
+const languageRule = language => language === 'auto' ? '用户用什么语言，你就用什么语言。'
+  : `这通电话你说${languages.of(language)}，用户说别的语言时也这样。用户当场要你换一种语言，就照 TA 说的换。`
 
 /** What it is asked for once the call is through. */
 export const GREETING = '电话刚接通，请先开口，像熟人接电话一样自然地应一声，只说一句，不报功能，也不接着之前的话题往下说。'
@@ -50,7 +54,7 @@ function recent(history) {
  * @returns {object} The `session` of a call.
  */
 export function callSession({ name, jobTitle, description, persona, userProfile, memory }, history, settings, now = new Date()) {
-  const prompt = [`你的名字是「${name}」。`, jobTitle && `你的岗位是「${jobTitle}」。`, description, persona, RULES].filter(Boolean).join('\n\n')
+  const prompt = [`你的名字是「${name}」。`, jobTitle && `你的岗位是「${jobTitle}」。`, description, persona, RULES, languageRule(settings.language)].filter(Boolean).join('\n\n')
   if (size(prompt) > PERSONA_LIMIT) throw failure('voice-prompt-long')
   const chat = settings.history && recent(history)
   const instructions = [

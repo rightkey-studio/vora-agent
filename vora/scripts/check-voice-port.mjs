@@ -30,10 +30,12 @@ try {
   const eva = registry.create({ name: 'Vora', kind: 'default', soul: '# Vora\n温和、直接。' })
   const other = registry.create({ name: 'hx-别的伙伴', jobTitle: '测试', soul: '话少。' })
   registry.user.update({ about: '用户住在上海。' })
-  assert.deepEqual(voice.identity(eva.id), { name: 'Vora', jobTitle: '', description: '', persona: '# Vora\n温和、直接。', userProfile: '用户住在上海。', memory: '', voice: null })
+  assert.deepEqual(voice.identity(eva.id), { name: 'Vora', jobTitle: '', description: '', persona: '# Vora\n温和、直接。', userProfile: '用户住在上海。', memory: '', voice: null, language: null })
   assert.deepEqual(voice.setVoice(other.id, { id: 'v1', name: '暖暖' }), { id: 'v1', name: '暖暖' })
   assert.deepEqual([voice.identity(other.id).name, voice.identity(other.id).jobTitle, voice.identity(other.id).voice, voice.identity(eva.id).voice], ['hx-别的伙伴', '测试', { id: 'v1', name: '暖暖' }, null], 'each partner has its own voice')
   assert.equal(voice.setVoice(other.id, null), null)
+  assert.deepEqual([voice.setLanguage(other.id, 'ja'), voice.identity(other.id).language, voice.language(eva.id)], ['ja', 'ja', null], 'each partner has its own language')
+  assert.equal(voice.setLanguage(other.id, null), null)
   assert.deepEqual(voice.recentConversation(eva.id), [], 'a fresh Vora has no chat to tell')
 
   const handle = () => engine.handles.find(row => row.spec.partnerId === eva.id)

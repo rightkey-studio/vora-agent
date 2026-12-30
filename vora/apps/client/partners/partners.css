@@ -112,6 +112,25 @@ body > .vora-dialog ~ .vora-scrim { z-index: var(--vora-z-modal); }
 .partner-capabilities > .vora-input { margin: 4px 0; }
 .partner-capabilities .setting-item:last-child { border-bottom: 0; }
 
+/* What answers, chosen in one line (docs/partner-model): a frame like the composer's, its controls 28px high. The engine comes first, set apart from what depends on it. */
+.model-line { display: flex; align-items: center; gap: 4px; box-sizing: border-box; min-width: 0; height: 44px; padding: 0 7px; border: 1px solid var(--vora-line); border-radius: var(--vora-radius-input); }
+.model-line > i { flex: none; width: 1px; height: 16px; background: var(--vora-line-strong); }
+.model-line > .pc-select-trigger { flex: none; }
+.model-line > .pc-select-trigger:first-child { color: var(--vora-ink); }
+.model-line > .pc-model-trigger { flex: 0 1 auto; min-width: 0; }
+.engine-mark { display: inline-grid; flex: none; place-items: center; width: 16px; height: 16px; color: var(--vora-ink); }
+.engine-mark svg { width: 16px; height: 16px; }
+.model-note { margin: 8px 0 0; color: var(--vora-muted); font-size: var(--vora-caption); line-height: 1.5; text-wrap: pretty; }
+.model-none { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 7px 0 16px; border: 1px solid var(--vora-line); border-radius: var(--vora-radius-input); color: var(--vora-muted); font-size: var(--vora-text); }
+/* The line stands as close to its title in the first group as in the next. */
+.setting-group:first-child > header:has(+ .model-line) { min-height: 32px; }
+.vora-dialog.partner-settings { overflow: clip; }
+.vora-dialog > .model-layer { z-index: 2; height: 0; }
+.model-layer .pc-menu.pc-model-panel[data-line] { width: max(480px, var(--anchor-width)); max-width: var(--available-width); }
+/* A narrow window: the engine keeps its mark, its name goes to the tooltip, and the model has the room. */
+.partner-page, .partner-choices { container: partner-page / inline-size; }
+@container partner-page (max-width: 480px) { .model-line:has(> i) > .pc-select-trigger:first-child .pc-select-value { display: none; } }
+
 .partner-page > .setting-row + :is(.partner-capabilities, .partner-search) { margin-top: 16px; }
 .partner-settings .partner-form { gap: 24px; }
 .partner-page[data-page="profile"] { padding-top: 24px; }

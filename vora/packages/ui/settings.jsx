@@ -103,9 +103,9 @@ export function Slider({ label, unit = '', value, min, max, step = 1, track, onC
  * One object in a list of like objects (U-090): mark, name, status and one fixed action. Clicking anywhere on the row
  * except the action and the help opens `children` in place.
  * @param {object} props `status` is `[text, tone]` with tone `ok | off | warn | error`; `action` is
- * `{ label, run, busy, disabled, hint }` or a rendered control. `help` is a question mark after the name.
+ * `{ label, run, busy, disabled, hint }` or a rendered control. `help` is a question mark after the name. `lead` is a control of its own in the place of the mark.
  */
-export function SettingItem({ mark, name, help, sub, status, action, children, open: controlled, onOpenChange, label, ...props }) {
+export function SettingItem({ mark, lead, name, help, sub, status, action, children, open: controlled, onOpenChange, label, ...props }) {
   const [own, setOwn] = useState(false)
   const { mark: kept, follow } = useSaveMark()
   const id = useId()
@@ -121,6 +121,7 @@ export function SettingItem({ mark, name, help, sub, status, action, children, o
       onClick={() => action.run()}>{action.label}</Button> : action
   return <div className="setting-item" data-open={open || undefined} {...props}>
     <div className="setting-item-row" data-expandable={expandable || undefined}>
+      {lead && <span className="setting-item-lead">{lead}</span>}
       {expandable && !help ? <button {...toggle} className="setting-item-head">{head}</button>
         // A button cannot hold another: beside a question mark, the one that opens the row lies under it.
         : <div className="setting-item-head">{head}{expandable && <button {...toggle} className="setting-item-toggle" aria-labelledby={label ? undefined : id + '-name'} />}</div>}

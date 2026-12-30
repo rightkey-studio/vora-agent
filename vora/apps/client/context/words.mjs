@@ -16,7 +16,7 @@ const kinds = {
   zh: {
     base: '基础提示词', permissions: '权限说明', environment: '运行环境', instructions: '附加指令', engine: '引擎附加',
     tool: '工具', skill: '技能', 'engine-skills': '技能清单',
-    identity: '身份与边界', name: '名字', 'job-title': '岗位', description: '岗位职责', origin: '来历', soul: '人格', 'partner-instructions': '补充说明',
+    identity: '身份与边界', name: '名字', 'job-title': '岗位', description: '岗位职责', origin: '来历', soul: '人格', 'partner-instructions': '补充说明', 'spoken-language': '说话语言',
     'memory-rules': '记忆规则', memory: '记忆索引', 'task-rules': '工作规则', 'quick-rules': '快速回复规则', 'group-rules': '群聊发言规则',
     profile: '关于你', projects: '关联的项目', project: '当前项目', 'project-rules': '说明文件',
     summary: '压缩后的摘要', assistant: '回答', thinking: '思考', 'tool-call': '调用', 'tool-result': '返回的内容',
@@ -25,7 +25,7 @@ const kinds = {
   en: {
     base: 'Base prompt', permissions: 'Permissions', environment: 'Environment', instructions: 'Added instructions', engine: 'Added by the engine',
     tool: 'Tool', skill: 'Skill', 'engine-skills': 'Skill list',
-    identity: 'Identity and limits', name: 'Name', 'job-title': 'Job title', description: 'Responsibilities', origin: 'Where it comes from', soul: 'Personality', 'partner-instructions': 'Extra instructions',
+    identity: 'Identity and limits', name: 'Name', 'job-title': 'Job title', description: 'Responsibilities', origin: 'Where it comes from', soul: 'Personality', 'partner-instructions': 'Extra instructions', 'spoken-language': 'Spoken language',
     'memory-rules': 'Memory rules', memory: 'Memory index', 'task-rules': 'Working rules', 'quick-rules': 'Quick reply rules', 'group-rules': 'Group speaking rules',
     profile: 'About you', projects: 'Linked projects', project: 'Current project', 'project-rules': 'Instruction file',
     summary: 'Compaction summary', assistant: 'Answer', thinking: 'Reasoning', 'tool-call': 'Call', 'tool-result': 'Returned content',
@@ -64,7 +64,7 @@ const zh = {
   saved: '已保存，下一条消息生效', savedShipped: '已保存，下次更新会被覆盖', wasReset: '已恢复默认', blank: '不能为空', missingSlots: names => `少了 ${names.join('、')}，补上再保存`,
   reply: { openOutside: '在默认浏览器打开', copyLink: '复制链接', copied: '已复制', failed: '复制失败，请再试一次', image: '图片' },
   body: name => name + '的正文', cut: count => `只显示前 ${count} 个字符`,
-  places: { about: '个性化，关于我', rules: '个性化，规则', profile: '伙伴设置，资料', memory: '伙伴设置，记忆', environment: '伙伴设置，环境', capabilities: '伙伴设置，能力', group: '群聊设置' },
+  places: { about: '个性化，关于我', rules: '个性化，规则', profile: '伙伴设置，资料', memory: '伙伴设置，记忆', voice: '伙伴设置，音色', environment: '伙伴设置，环境', capabilities: '伙伴设置，能力', group: '群聊设置' },
   scopes: { everyone: '所有伙伴都用这一份', vora: '只有 Vora 用', partner: name => `只影响${/^[!-~]/.test(name) ? ' ' : ''}${name}`, seen: '所有伙伴都看得到', folder: '在这个文件夹里干活的伙伴都会读到', noted: '伙伴自己记下的，你也可以改', listed: '只有名字和一句说明，用到时才读全文', loaded: '用到哪个才读哪个的说明', again: '每条消息都重新取一次' },
   help: {
     usage: '这段对话占了多少 tokens，分别被什么占用。', parts: '发给模型的全部内容，从上到下就是发送顺序。能改的可以直接在正文里改。',
@@ -76,7 +76,7 @@ const zh = {
     copies: '规则或记忆改动后，引擎会再存一整份，旧的不删。新开一段对话就没有了。', voraTools: 'Vora 给伙伴的工具。用到时才读说明的不计入占用。', engineTools: '引擎自己带的工具，名字和参数由它决定。',
     learned: 'Vora 每天看一次你最近写的话，记下来的内容。', identity: '说明伙伴是谁，哪些事要先问你。', 'memory-rules': '告诉伙伴什么值得记、怎么查以前的事。', memory: '每条记忆一行，每次对话都会带上。', soul: '伙伴的性格和说话方式，存在 SOUL.md。',
     base: '引擎写好的系统提示词，每次都带上。', permissions: '引擎允许伙伴做什么、不允许做什么。', environment: '当前文件夹、系统和日期。', instructions: '引擎另外附上的指令。',
-    name: '伙伴叫什么。', 'job-title': '伙伴的岗位名。', description: '伙伴负责什么，写在伙伴设置的资料里。', origin: '哪位伙伴建的、什么时候、为什么。新建时自动记下。', 'partner-instructions': '另外附给这位伙伴的说明。', 'task-rules': '用工作模型做事时附带的规则。',
+    name: '伙伴叫什么。', 'job-title': '伙伴的岗位名。', description: '伙伴负责什么，写在伙伴设置的资料里。', origin: '哪位伙伴建的、什么时候、为什么。新建时自动记下。', 'partner-instructions': '另外附给这位伙伴的说明。', 'spoken-language': '发语音消息和通话时说的语言，写在伙伴设置的音色里。', 'task-rules': '用工作模型做事时附带的规则。',
     profile: '你的称呼、习惯和偏好，加上 Vora 了解到的。', projects: '这位伙伴默认在哪些项目里干活。', project: '这段对话在哪个项目里、项目有哪些文件夹。',
     summary: '聊得太长时，引擎把前面的内容整理成的一份摘要。', handoff: '换引擎或新开会话时，带过去的前情。', lead: '发消息时自动附上的项目和任务状态。', clock: '发消息时自动附上的时间。', attachment: '这条消息带的图片和文件，不计入估算。',
     'group-rules': '伙伴在群里说话时读的提示词。', 'quick-rules': '快速模型先回应时用的提示词。', 'engine-skills': '每个技能只带名字和一句说明，全文用到时才读。', 'project-rules': '项目根目录的 AGENTS.md。在这个项目里干活的伙伴每次都会读。',
@@ -114,7 +114,7 @@ const en = {
   saved: 'Saved. Applies from your next message', savedShipped: 'Saved. The next update overwrites it', wasReset: 'Default restored', blank: 'This cannot be empty', missingSlots: names => `Put back ${names.join(', ')} before saving`,
   reply: { openOutside: 'Open in default browser', copyLink: 'Copy link', copied: 'Copied', failed: 'Copy failed. Try again', image: 'Image' },
   body: name => name + ' text', cut: count => `Showing the first ${count} characters`,
-  places: { about: 'Personalization, About me', rules: 'Personalization, Rules', profile: 'Partner settings, Profile', memory: 'Partner settings, Memory', environment: 'Partner settings, Environment', capabilities: 'Partner settings, Capabilities', group: 'Group settings' },
+  places: { about: 'Personalization, About me', rules: 'Personalization, Rules', profile: 'Partner settings, Profile', memory: 'Partner settings, Memory', voice: 'Partner settings, Voice', environment: 'Partner settings, Environment', capabilities: 'Partner settings, Abilities', group: 'Group settings' },
   scopes: { everyone: 'Every partner uses this one', vora: 'Only Vora', partner: name => `Only ${name}`, seen: 'Every partner sees it', folder: 'Every partner working in this folder reads it', noted: 'Written by the partner. You can edit it too', listed: 'Name and one line each. The full text is read when used', loaded: 'A tool is described only once it is needed', again: 'Read again for every message' },
   help: {
     usage: 'How many tokens this chat takes, and what takes them.', parts: 'Everything sent to the model, top to bottom in the order it is sent. What can be edited is edited right in the text.',
@@ -126,7 +126,7 @@ const en = {
     copies: 'After rules or memory change, the engine keeps a whole new copy beside the old ones. A new chat starts without them.', voraTools: 'Tools Vora gives the partner. Those described on demand are not counted.', engineTools: 'The engine’s own tools, named and defined by it.',
     learned: 'What Vora noted from your recent messages, looked at once a day.', identity: 'Who the partner is, and what it asks you first.', 'memory-rules': 'What to remember and how to look up the past.', memory: 'One line per memory, sent every time.', soul: 'The partner’s character and way of speaking, kept in SOUL.md.',
     base: 'The engine’s own system prompt, sent every time.', permissions: 'What the engine lets the partner do.', environment: 'The current folder, system and date.', instructions: 'Further instructions from the engine.',
-    name: 'What the partner is called.', 'job-title': 'The partner’s job title.', description: 'What the partner is responsible for, from its profile.', origin: 'Which partner made it, when and why. Noted when it was made.', 'partner-instructions': 'Further instructions for this partner.', 'task-rules': 'Rules for work done by the work model.',
+    name: 'What the partner is called.', 'job-title': 'The partner’s job title.', description: 'What the partner is responsible for, from its profile.', origin: 'Which partner made it, when and why. Noted when it was made.', 'partner-instructions': 'Further instructions for this partner.', 'spoken-language': 'What it speaks in voice messages and calls, set with its voice.', 'task-rules': 'Rules for work done by the work model.',
     profile: 'What to call you, your habits and preferences, and what Vora learned.', projects: 'The projects this partner works in by default.', project: 'The project of this chat and its folders.',
     summary: 'When a chat grows too long, the engine sums up its earlier part.', handoff: 'What came before, brought along to a new engine or session.', lead: 'The state of the project and tasks, added when you send.', clock: 'The time, added when you send.', attachment: 'Pictures and files of this message, not estimated.',
     'group-rules': 'The prompt a partner reads when speaking in a group.', 'quick-rules': 'The prompt of the quick model that answers first.', 'engine-skills': 'Each skill has its name and one line. The full text is read when used.', 'project-rules': 'AGENTS.md in the project folder, read by every partner working there.',

@@ -4,9 +4,11 @@ import { SettingAlert, SettingRow } from '../../../packages/ui/settings.jsx'
 import { reason } from '../../../packages/ui/saving.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { GALLERY } from '../../../packages/partners/ui/avatars.js'
+import { workModes } from '../models/work-modes.mjs'
+import { ModelLine } from './ModelLine.jsx'
 import { Templates, submitKeys } from './Templates.jsx'
 import { fromTemplate } from './templates.mjs'
-import { DUTIES, DUTIES_HINT, DUTIES_MAX, JOB, JOB_HINT, JOB_MAX, SOUL_HINT, Capabilities, SYSTEM, EffortSelect, EngineSelect, Identity, LinkChips, ModelSelect, capabilityLine, newProject, useConnectorList, useEfforts, useProjects, useRead } from './parts.jsx'
+import { DUTIES, DUTIES_HINT, DUTIES_MAX, JOB, JOB_HINT, JOB_MAX, SOUL_HINT, Capabilities, SYSTEM, Identity, LinkChips, capabilityLine, newProject, useConnectorList, useProjects, useRead } from './parts.jsx'
 
 const randomFace = () => 'gallery:' + GALLERY[Math.floor(Math.random() * GALLERY.length)].id
 
@@ -17,7 +19,7 @@ const PAGES = { capabilities: '能力', soul: '性格与说话习惯' }
  * new tasks take. A template fills in who it is and leaves the rest of the form alone.
  * @param {object} props `onCreated` gets the partner before the dialog closes; `projectId` is a project it starts with.
  */
-export function CreatePartner({ call, projectId, onClose, onCreated }) {
+export function CreatePartner({ lang, call, projectId, onClose, onCreated }) {
   const notify = useToast()
   const [page, setPage] = useState('form')
   const [choosing, setChoosing] = useState(false)
@@ -29,7 +31,9 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
   const projects = useProjects(call)
   const models = useRead(() => call('partners/model', {}))
   const route = form.route ?? models.value?.route ?? null
-  const detail = useEfforts(call, route)
+  const modes = workModes((models.value?.workModes ?? []).filter(row => row.engine === route?.engine), lang)
+  // Within one engine the way of working stays; another starts on its own.
+  const modeOf = engine => engine === route.engine ? route.preset : models.value.workModes.find(row => row.engine === engine && row.isDefault)?.id
   const appList = useRead(async () => (await call('partners/apps', {})).apps)
   const skillList = useRead(async () => route ? (await call('partners/skills', { engine: route.engine })).skills : null, route?.engine)
   const connectorList = useConnectorList(call)
@@ -95,11 +99,10 @@ export function CreatePartner({ call, projectId, onClose, onCreated }) {
             items={(projects.value ?? []).filter(row => form.projects.includes(row.id)).map(chip)} options={(projects.value ?? []).filter(row => !form.projects.includes(row.id)).map(chip)}
             onRemove={id => setForm(old => ({ ...old, projects: old.projects.filter(row => row !== id) }))} /></SettingRow>
           <SettingRow label="能力"><Button variant="ghost" className="partner-value" disabled={!known} onClick={() => setPage('capabilities')}>{known ? capabilityLine(apps, skills, connectors) : '读取中'}<Icon name="chevronRight" size={14} /></Button></SettingRow>
-          <SettingRow label="模型">{route ? <>
-            <EngineSelect catalog={models.value.catalog} route={route} onChange={route => change({ route })} />
-            <ModelSelect catalog={models.value.catalog} route={route} onChange={route => change({ route })} />
-            {detail?.efforts.length !== 0 && <EffortSelect detail={detail} route={route} onChange={route => change({ route })} />}
-          </> : <span className="partner-note">{models.value ? '暂无可用模型，可以创建后再选' : '读取中'}</span>}</SettingRow>
+          <SettingRow label="模型">{route
+            ? <ModelLine {...{ call, lang, modes, route }} catalog={models.value.catalog} picks={models.value.picks} onPicks={picks => models.set(old => ({ ...old, picks }))}
+              onRoute={next => { const preset = modeOf(next.engine); change({ route: { ...next, ...(preset ? { preset } : {}) } }) }} onMode={mode => change({ route: { ...route, preset: mode.id } })} />
+            : <span className="partner-note">{models.value ? '暂无可用模型，可以创建后再选' : '读取中'}</span>}</SettingRow>
         </div>
       </div>}
     {choosing && <Templates onClose={() => setChoosing(false)} onUse={template => {

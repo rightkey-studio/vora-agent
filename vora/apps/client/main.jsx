@@ -509,7 +509,7 @@ function Shell() {
   /** @param {string} [view] The part of the page to open at, where it has several. */
   function visit(id, view) {
     if (view) setPart({ view })
-    if (id === 'connectors') {
+    if (['connectors', 'providers'].includes(id)) {
       setSettingsTab(id)
       setSettings(true)
       return

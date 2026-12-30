@@ -156,6 +156,8 @@ test('a partner asks to open a group, the user says yes, and the group goes to w
   const { rpc, partners, warnings, workers } = open(t, root, script)
   const [lin, ming] = await Promise.all(['林一', '周明澈'].map(async name => (await rpc('partners/create', { name })).id))
   assert.equal((await rpc('partners/profile', { partnerId: lin })).system.groups, 'ask')
+  // Its work model takes the message itself.
+  await rpc('partners/quick-model/set', { partnerId: lin, enabled: false })
   await rpc('partners/send', { chatId: lin, clientId: 'c1', text: '登录今天测完' })
   await until(() => workers().length === 1, 'the turn')
   const [worker] = workers()

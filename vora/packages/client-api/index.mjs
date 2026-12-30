@@ -192,7 +192,7 @@ const validators = {
   'partners/list': empty,
   'partners/create': shape({ name: id }, {
     avatar: text, jobTitle: text, description: text, soul: text, projects: list(id), disabledApps: list(id), disabledSkills: list(id, 512), disabledConnectors: list(id), speaker: id, system: leaves,
-    model: shape({ engine, provider: id, model: id }, { reasoningEffort: id }),
+    model: shape({ engine, provider: id, model: id }, { reasoningEffort: id, preset: id }),
   }),
   'partners/chat': shape(chat, { beforeSeq: positive, limit: value => positive(value) && value <= 200 }),
   'partners/status': shape({ ...chat, clientId: id }),

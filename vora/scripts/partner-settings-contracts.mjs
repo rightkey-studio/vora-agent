@@ -47,6 +47,11 @@ export async function checkSettingsContracts() {
     await assert.rejects(rpc('partners/create', { name: 'x', color: 'y' }), /不接受参数 color/)
     const created = await rpc('partners/create', { name: 'hx-test-新' })
     assert.equal(created.name, 'hx-test-新')
+    // It answers right away from the start, however it was made.
+    assert.equal((await rpc('partners/quick-model', { partnerId: created.id })).enabled, true)
+    const answering = { engine: engine.id, provider: 'hx-source', model: 'hx-model-a' }
+    await assert.rejects(rpc('partners/create', { name: 'hx-方式', model: { ...answering, preset: 'hx-gone' } }), { code: 'invalid-route' })
+    assert.ok(!registry.list().some(row => row.name === 'hx-方式'), 'a way of working that is gone creates nothing')
     assert.deepEqual((await rpc('partners/list', {})).partners.map(row => row.name), ['Vora', 'hx-test-新'])
     const id = created.id
     const home = registry.home(id).root

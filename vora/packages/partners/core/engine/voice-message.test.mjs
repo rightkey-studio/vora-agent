@@ -7,7 +7,7 @@ import { settled, temporary } from '../groups/test-kit.mjs'
 import { buildTimeline } from '../../ui/timeline.js'
 import { PartnerRegistry } from '../partners/registry.js'
 import { DEFAULT_SPEAKER, spokenWords } from './spoken.js'
-import { partnerSpeaker, withPartnerSpeaker, withQuickModel } from './capabilities.js'
+import { partnerLanguage, partnerSpeaker, withPartnerLanguage, withPartnerSpeaker, withQuickModel } from './capabilities.js'
 import { PartnerConductor } from './conductor.js'
 import { PartnerFeed } from './feed.js'
 import { quickRules } from './quick.js'
@@ -65,6 +65,22 @@ test('the message is said by the voice chosen for the partner, and one that is g
   registry.update(id, { capabilities: capabilities => ({ ...capabilities, speaker: 'retired' }) })
   await assert.rejects(async () => voice(main(), '在呢。'), { code: 'speaker-gone' })
   assert.equal(rows().filter(row => row.content.spoken).length, 1)
+})
+
+test('a partner held to one language is told so in its own chat, by both models, until it follows the chat again', async t => {
+  const { registry, conductor, id, say, quick } = await setup(t, { quick: true })
+  const held = /用户设定你发语音消息时说日语.*用户当场要你用别的语言说.*打字不受影响/su
+  assert.equal(partnerLanguage(registry.capabilities(id)), null)
+  assert.throws(() => withPartnerLanguage({}, 'fr'), { code: 'invalid-language' })
+  await say('在吗')
+  assert.doesNotMatch(quick().spec.prompt().persona, /发语音消息时说/)
+  registry.update(id, { capabilities: capabilities => withPartnerLanguage(capabilities, 'ja') })
+  assert.match(conductor.prompt(id).persona, held)
+  assert.match(quick().spec.prompt().persona, held)
+  assert.doesNotMatch(conductor.prompt(id, null).persona, held, 'elsewhere it has no voice')
+  registry.update(id, { capabilities: capabilities => withPartnerLanguage(capabilities, null) })
+  assert.doesNotMatch(conductor.prompt(id).persona, held)
+  assert.ok(!('spokenLanguage' in registry.capabilities(id)))
 })
 
 test('the quick model sends it itself, and that is its reply', async t => {

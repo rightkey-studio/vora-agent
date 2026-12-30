@@ -1,5 +1,6 @@
 import { originText } from '../greeting/words.js'
-import { memoryEnabled } from './capabilities.js'
+import { memoryEnabled, partnerLanguage } from './capabilities.js'
+import { LANGUAGE_NAMES } from './spoken.js'
 
 // The partner's model-facing identity: editable framing rules from
 // prompts/rules.json around the partner's own files. Read on every request, so
@@ -26,6 +27,8 @@ export function partnerPromptParts(registry, partnerId, sessionId) {
     soul: home.readSoul().trim(),
     systemPrompt: home.readSystemPrompt().trim(),
     user: registry.user.text(),
+    // Only its own chat has the tool that says something aloud (voice-message.js).
+    spokenLanguage: sessionId && !registry.isTask(sessionId) ? partnerLanguage(registry.capabilities(partnerId)) : null,
     // With memory switched off the index and its rule stay out of the prompt.
     memoryEnabled: memoryEnabled(registry.capabilities(partnerId)),
     memoryIndex: home.memory.index().trim(),
@@ -59,6 +62,7 @@ export function partnerPromptBlocks(parts, rules) {
       { kind: 'origin', text: parts.origin },
       { kind: 'soul', text: `<soul>\n${parts.soul}\n</soul>` },
       { kind: 'partner-instructions', text: parts.systemPrompt ? `<partner-instructions>\n${parts.systemPrompt}\n</partner-instructions>` : '' },
+      { kind: 'spoken-language', text: parts.spokenLanguage ? `用户设定你发语音消息时说${LANGUAGE_NAMES[parts.spokenLanguage]}：不管打字聊的是哪种语言，语音里的话都写成${LANGUAGE_NAMES[parts.spokenLanguage]}。用户当场要你用别的语言说，就照那一次说的来。打字不受影响。` : '' },
     ]),
     memory: written([
       { kind: 'memory-rules', text: parts.memoryEnabled ? rules.partnerMemory : '' },

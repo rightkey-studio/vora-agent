@@ -53,6 +53,7 @@ button.setting-item-head::after { content: ""; position: absolute; inset: 0 -8px
 .setting-item[data-open] .setting-item-head small { white-space: normal; }
 .setting-item-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .setting-item-mark { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: var(--vora-radius-sm); background: var(--vora-hover); color: var(--vora-ink); }
+.setting-item-lead { flex: none; margin-right: -4px; }
 .setting-item-row > .setting-status { pointer-events: none; }
 .setting-status { display: inline-flex; flex: none; align-items: center; gap: 6px; color: var(--vora-muted); font-size: var(--vora-caption); white-space: nowrap; }
 .setting-status i { width: 7px; height: 7px; border-radius: 50%; background: var(--vora-faint); }

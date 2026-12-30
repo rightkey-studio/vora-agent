@@ -1,0 +1,13 @@
+/* The Vora mark with a light going round it. It waits a moment before it shows, so that a quick answer never flashes it. */
+.vora-loader { display: grid; flex: 1; place-items: center; animation: vora-fade 200ms 160ms backwards; }
+.vora-loader svg { width: 48px; height: 48px; overflow: visible; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--vora-glow) 55%, transparent)); }
+.vora-loader-mark { fill: color-mix(in srgb, var(--vora-ink) 14%, transparent); }
+.vora-loader-run { fill: none; stroke: var(--vora-glow); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; animation: vora-loader-run 2.4s linear infinite; }
+.vora-loader-run[data-part="head"] { stroke: var(--vora-glow-hot); }
+@keyframes vora-loader-run { from { stroke-dashoffset: calc(var(--from) * 1px); } to { stroke-dashoffset: calc((var(--from) - 100) * 1px); } }
+:root[data-motion="reduced"] .vora-loader-run { visibility: hidden; }
+:root[data-motion="reduced"] .vora-loader-mark { fill: color-mix(in srgb, var(--vora-ink) 40%, transparent); }
+@media (prefers-reduced-motion: reduce) {
+  .vora-loader-run { visibility: hidden; }
+  .vora-loader-mark { fill: color-mix(in srgb, var(--vora-ink) 40%, transparent); }
+}

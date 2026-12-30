@@ -14,6 +14,8 @@ const call = { callId: id }
 const within = (least, most) => value => typeof value === 'number' && value >= least && value <= most
 const maybe = check => value => value === null || check(value)
 const oneOf = (...choices) => value => choices.includes(value)
+/** The languages a partner can be held to in its voice messages and calls. */
+const spoken = oneOf('zh', 'en', 'ja', 'ko')
 const yes = value => typeof value === 'boolean'
 /** The languages MOSS can be held to; `auto` follows the user. */
 export const CALL_LANGUAGES = ['auto', 'zh', 'en', 'ja', 'ko', 'de', 'fr', 'es', 'ru', 'it', 'pt', 'tr', 'el', 'id', 'ms']
@@ -44,10 +46,12 @@ export const voiceOperations = {
   'voice/dictation/audio': shape({ id, audio: value => value instanceof Uint8Array && value.byteLength > 0 && value.byteLength % 2 === 0 && value.byteLength <= SOUND_BYTES }),
   'voice/dictation/finish': shape({ id }),
   'voice/dictation/cancel': shape({ id }),
-  'voice/voices': shape({}, { keyword: text(100), after: id }),
+  'voice/voices': shape({}, { keyword: text(100), after: id, language: spoken }),
   'voice/preview': shape({ id }),
   'voice/partner': shape({ partnerId: id }),
   'voice/partner/set': shape({ partnerId: id, voice: value => value === null || shape({ id, name: text(200) })(value) }),
+  'voice/language': shape({ partnerId: id }),
+  'voice/language/set': shape({ partnerId: id, language: maybe(spoken) }),
   'voice/speaker': shape({ partnerId: id }),
   'voice/speaker/set': shape({ partnerId: id, speaker: text(100) }),
   'voice/speech': shape(),
@@ -85,6 +89,8 @@ export const voiceExamples = {
   'voice/preview': { id: 'v' },
   'voice/partner': { partnerId: 'p' },
   'voice/partner/set': { partnerId: 'p', voice: { id: 'v', name: '暖暖' } },
+  'voice/language': { partnerId: 'p' },
+  'voice/language/set': { partnerId: 'p', language: 'ja' },
   'voice/speaker': { partnerId: 'p' },
   'voice/speaker/set': { partnerId: 'p', speaker: 'serena' },
   'voice/speech': {},

@@ -13,7 +13,7 @@ import { CALL_DEFAULTS, openCallSettings } from './settings.mjs'
 
 const live = new AbortController().signal
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
-const identity = { name: '小测', jobTitle: '测试', description: '', persona: '话少。', userProfile: '住在上海。', memory: '- 喜欢短句', voice: { id: 'v1', name: '暖暖' } }
+const identity = { name: '小测', jobTitle: '测试', description: '', persona: '话少。', userProfile: '住在上海。', memory: '- 喜欢短句', voice: { id: 'v1', name: '暖暖' }, language: null }
 
 const homes = []
 const makeHome = () => { homes.push(mkdtempSync(join(tmpdir(), 'vora-voice-'))); return homes.at(-1) }
@@ -57,18 +57,34 @@ test('what MOSS refuses becomes a code the pages have words for', async () => {
   await assert.rejects(ask('voice/transcribe', { audio: new Uint8Array([1]) }), { code: 'voice-offline' })
 })
 
-test('a recording is sent whole, and a voice is heard from the address it was listed with, without the key', async () => {
+test('a recording is sent whole, a voice is listed in the language asked for and heard from the address it was listed with, without the key', async () => {
   const { stored, sent, ask } = setUp(url => url.includes('/transcriptions') ? json({ text: ' 你好。 ' })
-    : url.includes('/voices/') ? json({ data: [{ id: 'v1', name: '暖暖', gender: 'female', voice_tags: [{ label_zh: '温柔' }], preview_audio_url: 'https://media.test/v1.mp3' }], has_more: true, next_cursor: 'n' })
+    : url.includes('/voices/') ? json({ data: [{ id: 'v1', name: '暖暖', gender: 'female', voice_tags: [{ label_zh: '温柔', label_en: 'Gentle' }, { label_zh: '客服' }], preview_audio_url: 'https://media.test/v1.mp3' }], has_more: true, next_cursor: 'n' })
       : new Response(new Uint8Array([7, 8]), { headers: { 'Content-Type': 'audio/mpeg' } }))
   stored.set(MOSS_KEY, 'k')
   assert.deepEqual(await ask('voice/transcribe', { audio: new Uint8Array([1, 2, 3]) }), { text: '你好。' })
   const { body } = sent[0]
   assert.deepEqual([body.get('model'), body.get('file').name, new Uint8Array(await body.get('file').arrayBuffer())], ['moss-transcribe-diarize-pro', 'dictation.webm', new Uint8Array([1, 2, 3])])
-  await assert.rejects(ask('voice/preview', { id: 'v1' }), { code: 'not-found' })
-  assert.deepEqual(await ask('voice/voices', { keyword: '暖' }), { voices: [{ id: 'v1', name: '暖暖', gender: 'female', tags: ['温柔'], preview: true }], next: 'n' })
+  await assert.rejects(ask('voice/preview', { id: 'gone' }), { code: 'not-found' })
+  assert.deepEqual(await ask('voice/voices', { keyword: '暖' }), { voices: [{ id: 'v1', name: '暖暖', gender: 'female', tags: { zh: ['温柔', '客服'], en: ['Gentle', '客服'] }, preview: true }], next: 'n' })
   assert.deepEqual(await ask('voice/preview', { id: 'v1' }), { audio: new Uint8Array([7, 8]), mediaType: 'audio/mpeg' })
   assert.equal(sent.at(-1).headers, undefined)
+  const languageOf = ({ url }) => new URL(url).searchParams.get('language')
+  assert.equal(languageOf(sent.findLast(({ url }) => url.includes('/voices/'))), 'zh-CN')
+  await ask('voice/voices', { language: 'ja' })
+  assert.equal(languageOf(sent.at(-1)), 'ja-JP')
+})
+
+test('the chosen voice is heard though nothing was listed in this run, or its address has run out', async () => {
+  let fresh = 1
+  const { stored, sent, ask } = setUp(url => url.includes('/voices/') ? json({ data: [{ id: 'v1', name: '暖暖', preview_audio_url: `https://media.test/${fresh}.mp3` }] })
+    : url.endsWith(`/${fresh}.mp3`) ? new Response(new Uint8Array([fresh])) : json({}, 403))
+  stored.set(MOSS_KEY, 'k')
+  assert.deepEqual((await ask('voice/preview', { id: 'v1' })).audio, new Uint8Array([1]))
+  const { searchParams } = new URL(sent[0].url)
+  assert.deepEqual([searchParams.get('keyword'), searchParams.has('language')], ['v1', false], 'found by its ID, whatever it speaks')
+  fresh = 2
+  assert.deepEqual((await ask('voice/preview', { id: 'v1' })).audio, new Uint8Array([2]))
 })
 
 test('a call gets a short pass and who it speaks as; the key and the user stay here', async () => {
@@ -148,6 +164,19 @@ test('settings reach the next call whole and the one under way as a change', asy
   assert.deepEqual((await ask('voice/settings/set', { patch: { lead: null, threshold: null, speed: 1 } })).events, [{ action: 'media.output.configure', speed: 1 }, { action: 'media.output.configure', delivery_lead_ms: 0 }])
   assert.deepEqual(JSON.parse(readFileSync(join(home, 'voice-call.json'), 'utf8')), { preset: 'cautious', manner: '', memory: false, interrupt: 'instant' })
   assert.equal(openCallSettings(home).get().preset, 'cautious')
+})
+
+test('a partner that speaks one language does so in its calls, whatever is set for all of them', async () => {
+  const { stored, ask } = setUp(() => json({ connect_credential: 'c' }), { identity: () => ({ ...identity, language: 'ja' }), setLanguage: (partnerId, language) => language })
+  stored.set(MOSS_KEY, 'k')
+  assert.deepEqual([await ask('voice/language', { partnerId: 'p' }), await ask('voice/language/set', { partnerId: 'p', language: null })], [{ language: 'ja' }, { language: null }])
+  const { told } = await ask('voice/call/open', { partnerId: 'p' })
+  assert.deepEqual([told.session.reply_language, told.settings.language], ['ja', 'ja'])
+  assert.match(told.session.persona.prompt, /这通电话你说日语/)
+  assert.deepEqual((await ask('voice/settings/set', { patch: { language: 'en' } })).events, [], 'the call goes on in its own language')
+  await ask('voice/call/close', { callId: told.id })
+  assert.deepEqual((await ask('voice/settings/set', { patch: { language: 'auto' } })).events, [{ action: 'session.update', session: { reply_language: 'auto' } }])
+  assert.match(callSession(identity, [], CALL_DEFAULTS).persona.prompt, /用户用什么语言，你就用什么语言/)
 })
 
 test('a call can be read again with all it was told, without anything that opens a connection', async () => {

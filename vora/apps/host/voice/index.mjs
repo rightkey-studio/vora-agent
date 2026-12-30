@@ -13,6 +13,8 @@ export const TASK_TIMINGS = Object.freeze({ progressMs: 45_000, limitMs: 600_000
 const STILL_WORKING = '这件事还在处理，需要多一点时间'
 const LEFT_IN_CHAT = '这件事比较久，还没做完；做完的结果会留在聊天里'
 const UNNAMED = '未命名音色'
+// What MOSS calls the languages of its voices (platform.moss.cn/docs/reference/voices-public).
+const VOICE_LANGUAGES = { zh: 'zh-CN', en: 'en-US', ja: 'ja-JP', ko: 'ko-KR' }
 const WAITING = { approval: '这件事需要用户批准，请用户到聊天里确认', question: '这件事需要用户做个选择，请用户到聊天里回答' }
 
 /**
@@ -48,27 +50,38 @@ export function createVoice({ credentials, port, settings, log, emit, moss = cre
     return state()
   }
 
-  async function voices(payload, signal) {
-    const { data = [], has_more: more, next_cursor: next } = await moss.voices(payload, { signal })
+  const labels = (tags, own, other) => (tags ?? []).map(tag => tag[own] ?? tag[other]).filter(Boolean)
+  async function voices({ language, ...asked }, signal) {
+    const { data = [], has_more: more, next_cursor: next } = await moss.voices({ ...asked, ...(language ? { language: VOICE_LANGUAGES[language] } : {}) }, { signal })
     return {
       voices: data.map(({ id, name, gender, voice_tags: tags, preview_audio_url: address }) => {
         if (address) previews.set(id, address)
-        return { id, name: name || UNNAMED, gender: gender ?? '', tags: (tags ?? []).map(tag => tag.label_zh ?? tag.label_en).filter(Boolean), preview: Boolean(address) }
+        return { id, name: name || UNNAMED, gender: gender ?? '', tags: { zh: labels(tags, 'label_zh', 'label_en'), en: labels(tags, 'label_en', 'label_zh') }, preview: Boolean(address) }
       }),
       next: more && next || null,
     }
   }
 
+  // The voice of a partner may have been listed in an earlier run, and the address of a sample holds only for a while: MOSS finds a voice by its ID too.
+  async function preview(id, signal) {
+    try { if (previews.has(id)) return await moss.preview(previews.get(id), signal) } catch (error) { if (error.code !== 'voice-refused') throw error }
+    const { data = [] } = await moss.voices({ keyword: id, language: '' }, { signal })
+    const address = data.find(voice => voice.id === id)?.preview_audio_url
+    if (address) previews.set(id, address)
+    return moss.preview(address, signal)
+  }
+
   async function open({ partnerId }, signal) {
-    const { voice, ...identity } = port.identity(partnerId)
-    const chosen = settings.get()
+    const { voice, language, ...identity } = port.identity(partnerId)
+    // The partner's own language comes before the one set for every call.
+    const held = language ? { language } : {}, chosen = { ...settings.get(), ...held }
     const session = callSession(identity, port.recentConversation(partnerId), chosen)
     // MOSS wants a name for whoever calls. It is made up for this one call and says nothing of the user.
     const user = 'vora-' + randomUUID()
     const grant = await moss.grant(user, signal)
     signal.throwIfAborted()
     end()
-    call = { id: randomUUID(), partnerId, user, tasks: new Map() }
+    call = { id: randomUUID(), partnerId, user, held, tasks: new Map() }
     const told = { id: call.id, partnerId, name: identity.name, at: Date.now(), model: LIVE_MODEL, voice, settings: chosen, session, greeting: GREETING }
     // A call does not wait for its log, nor fail with it.
     began = log.begin(told).catch(error => console.error('voice: this call is not logged:', error.message))
@@ -102,15 +115,17 @@ export function createVoice({ credentials, port, settings, log, emit, moss = cre
         case 'voice/key': return saveKey(payload.key, signal)
         case 'voice/transcribe': return { text: (await moss.transcribe(payload.audio, signal)).trim() }
         case 'voice/voices': return voices(payload, signal)
-        case 'voice/preview': return moss.preview(previews.get(payload.id), signal)
+        case 'voice/preview': return preview(payload.id, signal)
         case 'voice/partner': return { voice: port.identity(payload.partnerId).voice }
         case 'voice/partner/set': return { voice: port.setVoice(payload.partnerId, payload.voice) }
         case 'voice/speaker': return { speaker: port.speaker(payload.partnerId) }
         case 'voice/speaker/set': return { speaker: port.setSpeaker(payload.partnerId, payload.speaker) }
+        case 'voice/language': return { language: port.identity(payload.partnerId).language }
+        case 'voice/language/set': return { language: port.setLanguage(payload.partnerId, payload.language) }
         case 'voice/settings': return { settings: settings.get(), defaults: CALL_DEFAULTS }
         case 'voice/settings/set': {
           const before = settings.get(), after = settings.set(payload.patch)
-          return { settings: after, events: changeEvents(before, after) }
+          return { settings: after, events: changeEvents({ ...before, ...call?.held }, { ...after, ...call?.held }) }
         }
         case 'voice/calls': return { calls: await log.list() }
         case 'voice/calls/get': return log.read(payload.id)

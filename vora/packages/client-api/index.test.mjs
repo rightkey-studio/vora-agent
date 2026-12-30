@@ -186,6 +186,7 @@ for (const [op, input] of Object.entries(examples)) test(op + ' supports success
 test('a partner that does not exist yet names an engine instead of a chat', () => {
   validate('partners/model', {})
   validate('partners/skills', { engine: 'codex' })
+  validate('partners/create', { name: '小满', model: { engine: 'codex', provider: 'vendor', model: 'model', reasoningEffort: 'high', preset: 'standard' } })
   validate('partners/model/describe', { engine: 'codex', provider: 'vendor', model: 'model' })
   for (const [operation, payload] of [['partners/skills', {}], ['partners/model/describe', { provider: 'vendor', model: 'model' }]]) {
     assert.throws(() => validate(operation, payload), { code: 'invalid-argument' })

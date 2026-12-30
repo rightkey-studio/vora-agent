@@ -45,8 +45,8 @@ test('each group has partners, and a search narrows within the group', () => {
 
 test('every voice there is can be chosen, and heard in every language first', () => {
   assert.deepEqual(VOICES.map(voice => voice.id).toSorted(), [...SPEAKERS].toSorted())
-  for (const { id, name, tags } of VOICES) for (const [language] of LANGUAGES) {
-    assert.ok(tags[language], name + ' ' + language)
-    assert.ok(existsSync(new URL('../voice/samples/' + sampleOf(id, language).split('/').at(-1), import.meta.url)), name + ' ' + language)
+  for (const { id, name, tags } of VOICES) for (const language of LANGUAGES) {
+    for (const lang of ['zh', 'en']) assert.ok(name[lang] && tags[lang][language], id + ' ' + language + ' in ' + lang)
+    assert.ok(existsSync(new URL('../voice/samples/' + sampleOf(id, language).split('/').at(-1), import.meta.url)), id + ' ' + language)
   }
 })

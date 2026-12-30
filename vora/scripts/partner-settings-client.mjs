@@ -63,8 +63,8 @@ export async function checkSettingsClient() {
       h('button', { type: 'button', className: 'page-create', onClick: () => setDialog('create') }, '新建伙伴'),
       partnerId ? h('button', { type: 'button', className: 'page-settings', onClick: () => setDialog('manage') }, '伙伴设置') : null,
       profile ? h(PartnerAvatar, { partner: profile }) : null,
-      dialog === 'create' ? h(CreatePartner, { call, onClose: close, onCreated: partner => { setPartnerId(partner.id); setProfile(partner) } }) : null,
-      dialog === 'manage' ? h(PartnerSettings, { key: partnerId, partnerId, call, activity: { running, queued: 0 }, onClose: close, onProfile: setProfile, onVisit: page => visited.push(page), onDeleted: () => { close(); setProfile(null); setPartnerId(eva.id) } }) : null)))
+      dialog === 'create' ? h(CreatePartner, { call, lang: 'zh', onClose: close, onCreated: partner => { setPartnerId(partner.id); setProfile(partner) } }) : null,
+      dialog === 'manage' ? h(PartnerSettings, { key: partnerId, partnerId, call, lang: 'zh', activity: { running, queued: 0 }, onClose: close, onProfile: setProfile, onVisit: page => visited.push(page), onDeleted: () => { close(); setProfile(null); setPartnerId(eva.id) } }) : null)))
   }
 
   const $ = selector => document.querySelector(selector)
@@ -102,15 +102,25 @@ export async function checkSettingsClient() {
     await click(button(label, dialogs()[1]))
     await until(() => dialogs().length === 1, 'the question answered')
   }
-  const choose = async (label, option) => {
-    await key($(`[role="combobox"][aria-label="${label}"]`), 'Enter')
-    await until(() => $('[role="listbox"]'), `the ${label} options`)
+  const chooseMode = async option => {
+    await key(part('工作方式') ?? $('.model-line [aria-label="工作方式"]'), 'Enter')
+    await until(() => $('[role="listbox"]'), 'the ways of working')
     const options = $$('[role="option"]').map(element => element.textContent)
-    const target = byText('[role="option"]', option)
+    const target = byText('[role="option"]', new RegExp('^' + option))
     await act(async () => { target.dispatchEvent(new dom.window.PointerEvent('pointermove', { bubbles: true })); target.focus() })
     await key(document.activeElement, 'Enter')
-    await until(() => !$('[role="listbox"]'), 'the options closed')
+    await until(() => !$('[role="listbox"]') && !$('[data-held]'), 'the options closed, and their control let go')
     return options
+  }
+  // The controls of a line name what they have chosen: 「模型：X」. `row` tells the work model's line from the quick one's.
+  const lineOf = label => byText('.setting-row, .setting-group', new RegExp('^' + label))?.querySelector('.model-line')
+  const part = (label, row = '工作模型') => [...(lineOf(row)?.querySelectorAll('button') ?? [])].find(element => element.getAttribute('aria-label')?.startsWith(label + '：'))
+  const partOf = (label, row) => part(label, row)?.getAttribute('aria-label').slice(label.length + 1)
+  const pickModel = async (row, name) => {
+    await click(part('模型', row))
+    await until(() => byText('.pc-model-row', new RegExp('^' + name)), 'the models')
+    await click(byText('.pc-model-row', new RegExp('^' + name)))
+    await until(() => !$('.pc-model-row'), 'the models closed')
   }
   const menu = async (trigger, entry) => {
     await act(async () => trigger.focus())
@@ -142,13 +152,14 @@ export async function checkSettingsClient() {
     await act(async () => root.render(h(Page)))
     await click($('.page-create'))
     const value = label => byText('.partner-choices .setting-row', new RegExp('^' + label))?.querySelector('.partner-value')
-    await until(() => value('能力')?.disabled === false && $('[aria-label="工作模型"]'), 'the new partner dialog')
+    await until(() => value('能力')?.disabled === false && $('.model-line'), 'the new partner dialog')
     const create = () => $('.partner-submit')
     assert.ok(document.activeElement === $('.partner-name'), 'typing goes into the name')
     assert.ok(create().disabled, 'nothing to create without a name')
     assert.equal(value('能力').textContent, '2 个应用、3 项技能、2 个连接器')
-    assert.match($('[aria-label="工作模型"]').textContent, /桩模型甲/)
-    assert.ok(!$('[aria-label="思考强度"]'), 'a model without efforts offers none')
+    assert.equal(partOf('模型', '模型'), '桩模型甲')
+    assert.equal(partOf('工作方式', '模型'), '标准模式')
+    assert.ok(!part('思考强度', '模型'), 'a model without efforts offers none')
     // A template fills in who the partner is; Esc leaves the templates, not the form.
     await click(button('模板'))
     await until(() => $('.partner-templates'), 'the templates')
@@ -205,9 +216,16 @@ export async function checkSettingsClient() {
     await key(document.activeElement, 'Escape')
     await until(() => $('.partner-value'), 'back at the form')
     assert.equal(value('能力').textContent, '1 个应用、1 项技能、1 个连接器')
-    await choose('工作模型', '桩模型乙')
-    await until(() => $('[aria-label="思考强度"]')?.textContent.includes('低'), 'the efforts of the chosen model, on its default')
-    await choose('思考强度', '高')
+    await pickModel('模型', '桩模型乙')
+    await until(() => partOf('思考强度', '模型') === '低', 'the efforts of the chosen model, on its default')
+    await click(part('思考强度', '模型'))
+    await until(() => $('.pc-effort input[type="range"]'), 'the slider')
+    await key($('.pc-effort input[type="range"]'), 'ArrowRight')
+    await until(() => partOf('思考强度', '模型') === '高', 'the higher effort')
+    await settle(500)
+    await key($('.pc-effort input[type="range"]'), 'Escape')
+    await until(() => !$('.pc-effort'), 'the slider closed')
+    assert.ok($('.partner-create'), 'Esc took the slider alone')
     // A new project is asked of the shell, which hands it back once it exists.
     const asking = new Promise(done => window.addEventListener('vora:create-project', event => done(event.detail), { once: true }))
     await menu(button('关联项目'), '新建项目…')
@@ -230,7 +248,8 @@ export async function checkSettingsClient() {
     assert.deepEqual(linked(partner.id).sort(), ['hx-新项目', 'hx-项目甲'])
     const created = registry.capabilities(partner.id)
     assert.deepEqual([created.apps.disabled, created.skills.disabled, created.connectors.disabled], [['hx-app-b'], ['hx-shared-skill'], ['hx-notion']])
-    assert.deepEqual(calls.findLast(row => row.endpoint === 'partners/create').payload.model, { engine: 'hx-scripted', provider: 'hx-source', model: 'hx-model-b', reasoningEffort: 'high' })
+    assert.deepEqual(calls.findLast(row => row.endpoint === 'partners/create').payload.model, { engine: 'hx-scripted', provider: 'hx-source', model: 'hx-model-b', reasoningEffort: 'high', preset: 'standard' })
+    assert.equal(created.quick.enabled, true, 'it answers right away from the start')
 
     await click($('.page-settings'))
     await until(() => $('.partner-name'), 'the settings')
@@ -398,22 +417,20 @@ export async function checkSettingsClient() {
 
     // The model page: quick replies and their model in place, and a new way of working only after the notice.
     await openPage('模型')
-    await until(() => $('[aria-label="快速模型的型号"]')?.textContent.includes('桩模型甲'), 'the quick model')
-    assert.equal($('[role="switch"][aria-label="快速模型"]').getAttribute('aria-checked'), 'false', 'off until the user turns it on')
+    await until(() => lineOf('快速模型') && partOf('模型', '快速模型') === '桩模型甲', 'the quick model')
+    assert.equal($('[role="switch"][aria-label="快速模型"]').getAttribute('aria-checked'), 'true', 'on from the start')
+    await pickModel('快速模型', '桩模型乙')
+    await until(() => registry.capabilities(partner.id).quick.route?.reasoningEffort === 'low' && partOf('模型', '快速模型') === '桩模型乙', 'the stored quick model on its low effort')
     await click($('[role="switch"][aria-label="快速模型"]'))
-    await until(() => registry.capabilities(partner.id).quick?.enabled === true, 'quick replies on')
-    await choose('快速模型的型号', '桩模型乙')
-    await until(() => registry.capabilities(partner.id).quick.route?.reasoningEffort === 'low' && $('[aria-label="快速模型的型号"]').textContent.includes('桩模型乙'), 'the stored quick model on its low effort')
-    await click($('[role="switch"][aria-label="快速模型"]'))
-    await until(() => registry.capabilities(partner.id).quick.enabled === false, 'quick replies off again')
-    await choose('工作模型', '桩模型甲')
-    await until(() => registry.session(partner.canonicalSessionId).route.model === 'hx-model-a' && $$('[aria-label="思考强度"]').length === 1, 'the model changed')
+    await until(() => registry.capabilities(partner.id).quick.enabled === false, 'quick replies off')
+    await pickModel('工作模型', '桩模型甲')
+    await until(() => registry.session(partner.canonicalSessionId).route.model === 'hx-model-a' && !part('思考强度') && part('思考强度', '快速模型'), 'the model changed')
     await conductor.send(partner.id, { text: 'hx-先聊一轮', clientId: 'hx-ui-1' })
     await until(() => engine.handles.length === 1 && engine.handles[0].sent.length === 1, 'a native session')
     engine.handles[0].finish()
     await until(() => $('.page').dataset.running === 'false', 'the turn over')
     const before = registry.session(partner.canonicalSessionId)
-    await choose('工作方式', '桩方式')
+    await chooseMode('桩方式')
     assert.match((await asked(/换成「桩方式」/)).textContent, /新开一段底层会话.*只带上最近几轮原话.*工具调用的细节不会带过去/)
     assert.doesNotMatch(dialogs()[1].textContent, /这一轮会停止/, 'an idle partner has no turn to stop')
     await answer('取消')
@@ -421,7 +438,7 @@ export async function checkSettingsClient() {
     assert.deepEqual([cancelled.route, cancelled.engineSessionId], [before.route, before.engineSessionId], 'cancelling keeps the route and the native session')
     await conductor.send(partner.id, { text: 'hx-换方式时在跑', clientId: 'hx-ui-1b' })
     await until(() => $('.page').dataset.running === 'true', 'the running turn on the page')
-    await choose('工作方式', '桩方式')
+    await chooseMode('桩方式')
     assert.match((await asked(/换成「桩方式」/)).textContent, /正在进行的这一轮会停止。/)
     await answer('更换')
     assert.equal(engine.handles[0].interrupts, 1, 'the change stopped the running turn')

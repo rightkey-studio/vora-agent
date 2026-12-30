@@ -1,86 +1,123 @@
-/** What a partner sounds like: in the voice messages it sends, and in a live call. Every voice is heard before it is chosen. */
+/** What a partner sounds like: the language it speaks, its voice in the messages it sends and in a live call. Every voice is heard before it is chosen. */
 import React, { useEffect, useRef, useState } from 'react'
 import { Icon } from '../../../packages/icons/index.jsx'
-import { Button, Input, Segmented, useToast } from '../../../packages/ui/index.jsx'
+import { Button, Dialog, Input, ScrollArea, Select, useToast } from '../../../packages/ui/index.jsx'
+import { Loader } from '../../../packages/ui/loader.jsx'
+import { useSaveMark } from '../../../packages/ui/saving.jsx'
 import { SettingAlert, SettingGroup, SettingItem, SettingRow } from '../../../packages/ui/settings.jsx'
+import { Beta } from '../beta.jsx'
+import { WORDS } from '../partners/words.mjs'
 import { askForKey, useKeyState } from './key.mjs'
 import { speech } from './model.mjs'
 import { hush, toggle, usePlaying } from './player.mjs'
 import { explain, wantsKey } from './reasons.mjs'
 import { LANGUAGES, sampleOf, VOICES } from './speakers.mjs'
+import './picker.css'
 
-const GENDERS = { male: '男声', female: '女声' }
 // Milliseconds the search rests before it asks.
 const REST = 300
-
-/** One voice. `load` brings its sample; without one there is nothing to hear. */
-function Voice({ sound, name, sub, load, chosen, onChoose }) {
-  const { playing } = usePlaying(sound), notify = useToast()
-  return <SettingItem name={name} sub={sub} action={<>
-    {load && <Button size="icon" variant="ghost" aria-label={(playing ? '停止试听 ' : '试听 ') + name}
-      onClick={() => playing ? hush() : toggle(sound, load).catch(({ code }) => notify(explain('zh', code)))}><Icon name={playing ? 'pause' : 'play'} size={16} /></Button>}
-    <Button className="setting-item-button" disabled={chosen} onClick={onChoose}>{chosen ? '使用中' : '使用'}</Button></>} />
+// The first list MOSS gave for each language, kept while the app runs. Another key may bring other voices.
+const read = { changes: 0, lists: new Map() }
+function listsFor(changes) {
+  if (read.changes !== changes) Object.assign(read, { changes, lists: new Map() })
+  return read.lists
 }
 
-/** The voice of the messages. The samples come with the app, so they are heard before the model is downloaded. */
-function MessageVoices({ partnerId, call, act }) {
-  const notify = useToast(), { model } = speech.use()
-  const [chosen, setChosen] = useState(null), [language, setLanguage] = useState('zh')
-  useEffect(() => { speech.read().catch(() => {}) }, [])
-  useEffect(() => { call('voice/speaker', { partnerId }).then(({ speaker }) => setChosen(speaker), ({ code }) => notify(explain('zh', code))) }, [partnerId])
-  if (model?.phase === 'unsupported') return null
-  return <SettingGroup title="语音消息">
-    {chosen && !VOICES.some(voice => voice.id === chosen) && <SettingAlert>原来的音色已经下架，请重新选一个</SettingAlert>}
-    <SettingRow label="试听语言" hint="发语音时，说哪种语言跟着内容走"><Segmented label="试听语言" value={language} options={LANGUAGES.map(([value, label]) => ({ value, label }))}
-      onValueChange={value => { hush(); setLanguage(value) }} /></SettingRow>
-    {VOICES.map(({ id, name, tags }) => <Voice key={id} sound={`${id}-${language}`} name={name} sub={tags[language]} load={async () => sampleOf(id, language)} chosen={chosen === id}
-      onChoose={async () => { const saved = await act('voice/speaker/set', { partnerId, speaker: id }); if (saved) setChosen(saved.speaker) }} />)}
-  </SettingGroup>
+/** One voice: heard on the left, chosen on the right. `load` brings its sample; without one there is nothing to hear. */
+function Voice({ sound, name, sub, load, chosen, onChoose, action, lang }) {
+  const { playing } = usePlaying(sound), notify = useToast(), t = WORDS[lang].voice
+  return <SettingItem data-voice={action ? 'shown' : ''} name={name} sub={sub} mark={load ? undefined : <Icon name="mic" size={16} />}
+    lead={load && <Button size="icon" variant="ghost" aria-label={(playing ? t.stop : t.play) + ' ' + name}
+      onClick={() => playing ? hush() : toggle(sound, load).catch(({ code }) => notify(explain(lang, code)))}><Icon name={playing ? 'pause' : 'play'} size={16} /></Button>}
+    action={action ?? (chosen ? <span className="voice-using"><Icon name="check" size={14} />{t.using}</span> : <Button aria-label={t.use + ' ' + name} onClick={onChoose}>{t.use}</Button>)} />
 }
 
-/** The voice of the calls: MOSS's public ones. */
-function CallVoices({ partnerId, call, act }) {
-  const notify = useToast(), { changes } = useKeyState()
-  const [chosen, setChosen] = useState(null)
-  const [query, setQuery] = useState('')
-  const [list, setList] = useState({ voices: null, next: null, error: '' })
-  const [more, setMore] = useState(false)
-  const round = useRef(0)
+/** The public voices of MOSS. The dialog stands at its full size at once and waits inside. */
+function CallVoices({ call, language, chosen, onChoose, onClose, lang }) {
+  const t = WORDS[lang].voice, { changes } = useKeyState(), first = listsFor(changes).get(language)
+  const [query, setQuery] = useState(''), [list, setList] = useState(first ?? { voices: null, next: null }), [error, setError] = useState(''), [more, setMore] = useState(false)
+  const round = useRef(0), words = query.trim()
 
-  async function read(after) {
+  async function load(after) {
     const own = ++round.current
+    if (error) { setError(''); setList(old => ({ ...old, voices: null })) }
     try {
-      const { voices, next } = await call('voice/voices', { ...(query.trim() && { keyword: query.trim() }), ...(after && { after }) })
-      if (own === round.current) setList(old => ({ voices: after ? [...old.voices, ...voices] : voices, next, error: '' }))
-    } catch ({ code }) { if (own === round.current) setList(old => ({ ...old, error: code })) }
+      const { voices, next } = await call('voice/voices', { language, ...(words && { keyword: words }), ...(after && { after }) })
+      if (own !== round.current) return
+      const known = { voices: after ? [...list.voices, ...voices] : voices, next }
+      if (!words) listsFor(changes).set(language, known)
+      setList(known)
+    } catch ({ code }) { if (own === round.current) setError(code) }
   }
-  useEffect(() => { call('voice/partner', { partnerId }).then(({ voice }) => setChosen(voice), ({ code }) => notify(explain('zh', code))) }, [partnerId])
   // Also once another key was entered.
   useEffect(() => {
-    const timer = setTimeout(() => read(), query ? REST : 0)
+    const known = !words && listsFor(changes).get(language)
+    if (known) { setList(known); setError(''); return }
+    const timer = setTimeout(() => load(), words ? REST : 0)
     return () => { clearTimeout(timer); round.current++ }
-  }, [query, changes])
+  }, [words, changes])
+  useEffect(() => () => hush(), [])
 
-  async function choose(voice) {
-    const saved = await act('voice/partner/set', { partnerId, voice: voice && { id: voice.id, name: voice.name } })
-    if (saved) setChosen(saved.voice)
-  }
-  const { voices, next, error } = list
-  return <SettingGroup title="实时通话">
-    <SettingRow label="当前音色" hint={chosen ? undefined : '由 MOSS 决定'}>{chosen && <><span>{chosen.name}</span><Button onClick={() => choose(null)}>恢复默认</Button></>}</SettingRow>
-    {error ? <SettingAlert action={wantsKey(error) ? <Button size="sm" onClick={() => askForKey()}>填写密钥</Button> : <Button size="sm" onClick={() => read()}>重试</Button>}>{explain('zh', error)}</SettingAlert> : <>
-      <Input type="search" aria-label="搜索通话音色" placeholder="搜索音色" value={query} onChange={event => setQuery(event.target.value)} />
-      {!voices && <p className="setting-empty" role="status">读取中</p>}
-      {voices?.map(voice => <Voice key={voice.id} sound={'call:' + voice.id} name={voice.name} sub={[GENDERS[voice.gender], ...voice.tags].filter(Boolean).join('、')}
-        load={voice.preview && (() => call('voice/preview', { id: voice.id }))} chosen={chosen?.id === voice.id} onChoose={() => choose(voice)} />)}
-      {voices?.length === 0 && <p className="setting-empty">没有匹配的音色</p>}
-      {next && <Button busy={more} onClick={async () => { setMore(true); await read(next); setMore(false) }}>更多</Button>}
-    </>}
-  </SettingGroup>
+  const { voices, next } = list
+  return <Dialog open className="voice-picker" title={t.pick} onOpenChange={open => { if (!open) onClose() }}>
+    {(voices || query) && <Input aria-label={t.find} placeholder={t.find} value={query} onChange={event => setQuery(event.target.value)} />}
+    {error ? <div className="voice-picker-wait" role="alert">{explain(lang, error)}
+      <Button onClick={() => wantsKey(error) ? askForKey() : load()}>{wantsKey(error) ? t.enter : WORDS[lang].retry}</Button></div>
+      : !voices ? <Loader label={t.loading} />
+        : <ScrollArea className="voice-picker-list">
+          {!words && <Voice lang={lang} name={t.own} sub={t.ownSub} chosen={!chosen} onChoose={() => onChoose(null)} />}
+          {voices.map(voice => <Voice key={voice.id} lang={lang} sound={'call:' + voice.id} name={voice.name} sub={[t[voice.gender], ...voice.tags[lang]].filter(Boolean).join(t.and)}
+            load={voice.preview && (() => call('voice/preview', { id: voice.id }))} chosen={chosen?.id === voice.id} onChoose={() => onChoose({ id: voice.id, name: voice.name })} />)}
+          {voices.length === 0 && <p className="setting-empty">{words ? t.nothing : t.none}</p>}
+          {next && <Button className="voice-picker-more" busy={more} onClick={async () => { setMore(true); await load(next); setMore(false) }}>{t.more}</Button>}
+        </ScrollArea>}
+  </Dialog>
+}
+
+/** The built-in voices of voice messages, heard in the language `heard`. */
+export function MessageVoices({ lang, heard = lang, speaker, onChoose }) {
+  useEffect(() => () => hush(), [])
+  return VOICES.map(({ id, name, tags }) => <Voice key={id} lang={lang} sound={`${id}-${heard}`} name={name[lang]} sub={tags[lang][heard]} load={async () => sampleOf(id, heard)}
+    chosen={speaker === id} onChoose={() => onChoose(id)} />)
 }
 
 /** @param {object} props `call` reaches the Host; `act` does a change and answers null after saying why it failed. */
-export function VoicePicker(props) {
+export function VoicePicker({ partnerId, call, act, lang }) {
+  const words = WORDS[lang], t = words.voice, { model } = speech.use()
+  const [own, setOwn] = useState(null), [error, setError] = useState(''), [picking, setPicking] = useState(false)
+  const messages = useSaveMark(), calls = useSaveMark()
+
+  function readOwn() {
+    setError('')
+    Promise.all(['voice/language', 'voice/speaker', 'voice/partner'].map(operation => call(operation, { partnerId })))
+      .then(answers => setOwn(Object.assign({}, ...answers)), ({ code }) => setError(code))
+  }
+  useEffect(readOwn, [partnerId])
+  useEffect(() => { speech.read().catch(() => {}) }, [])
   useEffect(() => () => hush(), [])
-  return <><MessageVoices {...props} /><CallVoices {...props} /></>
+
+  async function change(operation, payload) {
+    const saved = await act(operation, { partnerId, ...payload })
+    if (saved) setOwn(old => ({ ...old, ...saved }))
+    return Boolean(saved)
+  }
+  if (error) return <SettingAlert action={<Button size="sm" onClick={readOwn}>{words.retry}</Button>}>{explain(lang, error)}</SettingAlert>
+  if (!own) return null
+  const { language, speaker, voice } = own
+  // While it follows the chat, a voice is heard in the language of the app.
+  const heard = language ?? lang
+  return <>
+    <SettingRow label={t.language} hint={t.languageHint}><Select aria-label={t.language} value={language ?? 'follow'} options={[{ value: 'follow', label: t.follow }, ...LANGUAGES.map(value => ({ value, label: t.languages[value] }))]}
+      onValueChange={value => { hush(); return change('voice/language/set', { language: value === 'follow' ? null : value }) }} /></SettingRow>
+    {model?.phase !== 'unsupported' && <SettingGroup title={t.messages} mark={messages.mark}>
+      {!VOICES.some(({ id }) => id === speaker) && <SettingAlert>{t.gone}</SettingAlert>}
+      <MessageVoices {...{ lang, heard, speaker }} onChoose={id => messages.follow(() => change('voice/speaker/set', { speaker: id }))} />
+    </SettingGroup>}
+    <SettingGroup title={<span className="voice-title">{t.calls}<Beta of="call" /></span>} mark={calls.mark}>
+      <Voice lang={lang} name={voice?.name ?? t.own} sub={voice ? t.callHint : t.ownSub} sound={'call:' + voice?.id} load={voice && (() => call('voice/preview', { id: voice.id }))}
+        action={<Button onClick={() => { hush(); setPicking(true) }}>{t.pick}</Button>} />
+    </SettingGroup>
+    {picking && <CallVoices {...{ call, lang }} language={heard} chosen={voice} onClose={() => setPicking(false)}
+      onChoose={next => { setPicking(false); calls.follow(() => change('voice/partner/set', { voice: next })) }} />}
+  </>
 }

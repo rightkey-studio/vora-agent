@@ -57,7 +57,7 @@ function ClearChat({ chat, t, close, run, call, notify }) {
 }
 
 /** @param {object} props `crew` are the choices of who does the open project task, where it may change hands, `copy` what it can be copied as; `bare` has the dialogs alone. */
-export function Actions({ bare, view, t, run, call, disabled, notify, dialog, setDialog, live, onVisit, crew, copy }) {
+export function Actions({ bare, view, t, run, call, disabled, notify, dialog, setDialog, live, onVisit, onPartner, crew, copy, lang }) {
   const { id, chat } = view
   const close = () => setDialog(null)
   const action = dialog?.action
@@ -82,11 +82,11 @@ export function Actions({ bare, view, t, run, call, disabled, notify, dialog, se
     {!bare && chat && entries.length > 0 && (chat.messages.length > 0 || chat.task?.project) && <Menu items={entries} trigger={
       <Button id="task-menu" aria-label={t.more} size="icon" variant="ghost" disabled={disabled}><Icon name="more" size={18} /></Button>
     } />}
-    {action === 'create' && <CreatePartner call={call} projectId={dialog.projectId} onClose={close}
+    {action === 'create' && <CreatePartner lang={lang} call={call} projectId={dialog.projectId} onClose={close}
       onCreated={partner => { rosterChanged(); dialog.projectId ? run('assign', partner.id) : run('change', partner.id) }} />}
-    {action === 'manage' && partnerId && <PartnerSettings key={partnerId} initialPage={dialog.page} onClose={close} partnerId={partnerId} call={call} onVisit={onVisit}
+    {action === 'manage' && partnerId && <PartnerSettings key={partnerId} lang={lang} initialPage={dialog.page} onClose={close} partnerId={partnerId} call={call} onVisit={onVisit}
       activity={{ running: live, queued: chat?.queue.inputs.length }}
-      onProfile={profile => { rosterChanged(); if ([id, chat?.task?.partner?.id].includes(profile.id)) run('refresh') }}
+      onProfile={profile => { rosterChanged(); onPartner(); if ([id, chat?.task?.partner?.id].includes(profile.id)) run('refresh') }}
       onDeleted={deleted => { close(); forgetOutbox(deleted); restoreScreen(deleted); rosterChanged(); if (deleted === id) run('change') }} />}
     {action === 'clear' && chat?.partner && <ClearChat key={id} {...{ chat, t, close, run, call, notify }} />}
     {chat?.task && ['delete', 'rename'].includes(action) && <TaskManagement key={id} action={action} chat={chat} t={t} close={close} run={run} notify={notify} />}

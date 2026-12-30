@@ -40,6 +40,8 @@ import { mountDesk } from '../../packages/theme/live2d/figure.js'
 import { mountSeason } from '../../packages/theme/season/scene.js'
 import { WORDMARK } from '../../packages/theme/wordmark.js'
 import { CrewBadge, CrewHero, CrewPicker, crewMenu } from './partners/crew.jsx'
+import { EngineMark } from './partners/ModelLine.jsx'
+import { WORDS as partnerWords } from './partners/words.mjs'
 import { useOutfit } from './appearance/index.jsx'
 import { useSight } from './companion/sight.mjs'
 import { Greeting } from './greeting.mjs'
@@ -166,6 +168,9 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
   const { preferences, openPage } = useGeneral()
   const [view, render] = useState(initial)
   const [modelsVersion, reloadModels] = React.useReducer(value => value + 1, 0)
+  // The model of the partner as its settings may have changed it, and what it is called.
+  const [partnerVersion, partnerChanged] = React.useReducer(value => value + 1, 0)
+  const [modelName, setModelName] = useState(null)
   // null until the models were read.
   const [modelReady, setModelReady] = useState(null), modelMissing = modelReady === false
   const [pickRequest, requestModelPick] = React.useReducer(value => value + 1, 0)
@@ -411,10 +416,13 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
   }
   // The group the user came from to see what is done for it.
   const from = group && group.chatId === (chat?.task?.id ?? chat?.partner?.id) ? group.id : null
-  const actions = <Actions bare={Boolean(preview)} {...{ view, t, run, call, disabled, notify, dialog, setDialog, onVisit }} live={live || tasks.length > 0} crew={crew && !starting && crewMenu(crew)}
+  const actions = <Actions bare={Boolean(preview)} {...{ view, t, run, call, disabled, notify, dialog, setDialog, onVisit, lang }} onPartner={partnerChanged} live={live || tasks.length > 0} crew={crew && !starting && crewMenu(crew)}
     copy={chat?.task && copyMenu({ id, folder: chat.task.project?.folders?.[0]?.path, t: strings[lang].references, notify })} />
   const partnerSettings = talk && <Tooltip label={t.manage} side="bottom"><Button id={own('partner-settings')} aria-label={t.manage} size="icon" variant="ghost" disabled={disabled}
     onClick={() => setDialog({ action: 'manage', partnerId: id })}><Icon name="settings" size={16} /></Button></Tooltip>
+  const answersWith = [partnerWords[lang].pages.model, modelName].filter(Boolean).join(' · ')
+  const partnerModel = talk && <Tooltip label={answersWith} side="bottom"><Button id={own('partner-model')} aria-label={answersWith} size="icon" variant="ghost" disabled={disabled} onClick={choosePartnerModel}>
+    <EngineMark id={chat.partner.engine?.id} /></Button></Tooltip>
   const errands = talk && <ErrandsButton partnerId={id} errands={chat.errands ?? []} lang={lang} onOpen={row => onWatch(row.id, { name: row.title, partner: chat.partner })} />
   const talkDoes = talk && {
     quote: onQuote, jump: key => run('jump', key), again: key => run('again', key), drop: key => run('drop', key), stop: () => act('partners/interrupt'), stopTask: workId => act('partners/work/stop', { workId }), answer,
@@ -428,7 +436,7 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
     disabled={phase === 'loading'} onClick={phase === 'error' ? reloadModels : phase === 'choose' ? choosePartnerModel : openProviders}>
     {phase === 'loading' ? t.connecting : phase === 'error' ? t.reload : phase === 'choose' ? t.model : t.configure}
   </Button>
-  const modelControls = chat && <ModelControls key={[id, view.opened, modelsVersion].join(':')} call={window.vora.request}
+  const modelControls = chat && <ModelControls key={[id, view.opened, modelsVersion].join(':')} lang={lang} onModel={setModelName} changes={[partnerVersion, chat.partner?.engine?.id].join(':')} call={window.vora.request}
     unavailable={phase => !talk ? setUp(phase) : phase === 'empty' ? <SetupNotice watching={visible && uncovered && !settingsOpen} lang={lang} openSettings={openProviders} /> : phase !== 'loading' && <div className="pc-composer-chip"><span>{t.noModel[phase]}</span>{setUp(phase)}</div>} picker={!talk} chatId={id} permission={talk ? null : Boolean(chat.task?.project)} onNotice={notify}
     onOpenEngines={openProviders} onSetup={openProviders}
     onModelReady={(ready, read) => setModelReady(ready ? read || null : false)} pickRequest={pickRequest}
@@ -446,7 +454,7 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
         if (event.nativeEvent.isTrusted && event.dataTransfer.files.length && !locked) commands.current.beginDrop()
       }}
       data-task={chat?.task?.id} data-crew={Boolean(worker || chat?.task && chat.messages.some(row => row.content?.reason === 'partner-change'))} data-partner={chat?.partner?.id} aria-label={t.messages}>
-      {preview ? <PreviewHeading {...{ preview, title, lang, errand }} partner={chat?.partner ?? worker} name={chat?.partner ? '' : worker?.name} waits={Boolean(chat?.interactions.length || asks.length)} live={!talk && (live || tasks.length > 0)}>{errands}{partnerSettings}</PreviewHeading> : <header className="task-heading">
+      {preview ? <PreviewHeading {...{ preview, title, lang, errand }} partner={chat?.partner ?? worker} name={chat?.partner ? '' : worker?.name} waits={Boolean(chat?.interactions.length || asks.length)} live={!talk && (live || tasks.length > 0)}>{errands}{partnerModel}{partnerSettings}</PreviewHeading> : <header className="task-heading">
         {!starting && <>
           {from && <Tooltip label={strings[lang].group.back}><Button size="icon" variant="ghost" aria-label={strings[lang].group.back} onClick={() => onOpenGroup(from)}><Icon name="chevronLeft" size={16} /></Button></Tooltip>}
           {lead ?? (chat?.partner ? <PartnerAvatar partner={chat.partner} /> : errand ? <><Button variant="ghost" size="sm" className="task-whose" onClick={() => run('change', worker.id)}><PartnerAvatar partner={worker} /><Whose name={worker.name} t={strings[lang].group} /></Button><i>/</i></> : worker ? <CrewBadge partner={worker} /> : compact && <img className="task-avatar" src={avatar} alt="" />)}
@@ -459,6 +467,7 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
         {actions}
         {errands}
         {talk && <CallButton lang={lang} partner={chat.partner} />}
+        {partnerModel}
         {partnerSettings}
         {!compact && !workspaceOpen && onVisit && <Tooltip label={t.workspace}><Button id="open-workspace" size="icon" variant="ghost"
           aria-label={t.workspace} disabled={!ready || Boolean(primaryFolder && !workspace)} onClick={() => onVisit('workspace')}><Icon name="panelRight" size={16} absoluteStrokeWidth={false} /></Button></Tooltip>}

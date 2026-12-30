@@ -12,6 +12,15 @@ export function assertSpeaker(speaker) {
   return speaker
 }
 
+/** The languages the built-in voices speak, and what a prompt calls them. */
+export const SPOKEN_LANGUAGES = Object.freeze(['zh', 'en', 'ja', 'ko'])
+export const LANGUAGE_NAMES = Object.freeze({ zh: '中文', en: '英语', ja: '日语', ko: '韩语' })
+
+export function assertSpokenLanguage(language) {
+  if (!SPOKEN_LANGUAGES.includes(language)) throw new PartnerError('invalid-language', '不能说这种语言')
+  return language
+}
+
 // About as long as a voice message may last, and how many characters of a script are said in one second.
 const MOST_SECONDS = 60
 const PACE = { han: 4.5, kana: 7.5, hangul: 5.5, latin: 14 }

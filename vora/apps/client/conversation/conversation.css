@@ -1,6 +1,6 @@
 /* Vora partner controls, cards and transitions from dsh-assistant/dsh/ui. */
-/* The dialog behind a reply is drawn outside the page it belongs to. */
-.task-page,.pt-behind{
+/* The dialog behind a reply, and the line of the settings that says what answers, are drawn outside the page. */
+.task-page,.pt-behind,.model-line,.model-layer{
   --pc-t1:var(--vora-ink);
   --pc-t2:var(--vora-muted);
   --pc-t3:var(--vora-faint);

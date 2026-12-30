@@ -6,6 +6,7 @@ import { AllIcon, AttachmentIcon, CheckIcon, ChevronIcon, ClearChatIcon, ClearSc
 import { MENU_ROW, attachMenuHighlight } from '../../ui/menu-highlight.mjs'
 import { EffortPicker } from './effort.js'
 import { modelNote } from './model-notes.js'
+import { PICKER_WORDS, effortName } from './picker-words.js'
 import { engineName } from '../core/engine/engine-names.js'
 
 const h = React.createElement
@@ -48,46 +49,48 @@ export { engineName }
 // A source that offers nothing now is named in the picker by why, with what
 // the engine says can be done about it on this computer (EngineCatalog
 // failures); choosing that row opens Settings · Models.
-export const ABSENT_LABELS = Object.freeze({ missing: '未安装', 'signed-out': '未登录', disconnected: '已断开' })
+export const absentLabel = (code, lang) => PICKER_WORDS[lang].absent[code] ?? PICKER_WORDS[lang].gone
 
 const ALL_VIEW = 'all'
-const VIEWS = Object.freeze([{ id: 'recent', label: '最近', mark: h(RecentIcon) }, { id: 'favorites', label: '收藏', mark: h(FavoritesIcon) }, { id: ALL_VIEW, label: '全部', mark: h(AllIcon) }])
+const viewsOf = t => [{ id: 'recent', label: t.recent, mark: h(RecentIcon) }, { id: 'favorites', label: t.favorites, mark: h(FavoritesIcon) }, { id: ALL_VIEW, label: t.all, mark: h(AllIcon) }]
 const sourceView = source => `source:${routeKey(source.engine, source.id, '')}`
-const PICKER_EMPTY = { recent: '还没有选过模型', favorites: '点模型右侧的星标收藏', search: '没有匹配的模型' }
+// What a model is for, in the language of the app where that is known.
+const noteOf = (row, lang) => (lang === 'en' ? row.description?.trim() ?? '' : modelNote(row.description))
 
 // `description` is what the search reads: the engine's sentence and its Chinese, so either finds the model.
 function modelItem(source, row, note) {
   return { key: routeKey(source.engine, source.id, row.id), kind: 'model', engine: source.engine, provider: source.id, model: row.id, name: row.name, sourceName: source.name, description: `${row.description ?? ''} ${modelNote(row.description)}`, note }
 }
 
-function absentItem(failure) {
-  return { key: `absent:${failure.engine}:${failure.id}`, kind: 'absent', name: ABSENT_LABELS[failure.code] ?? '暂不可用', note: failure.action ?? failure.message }
+function absentItem(failure, lang) {
+  return { key: `absent:${failure.engine}:${failure.id}`, kind: 'absent', name: absentLabel(failure.code, lang), note: failure.action ?? failure.message }
 }
 
 // The rows of the model panel: what the search finds across every source, or
 // the chosen view of the rail. Recent and starred models a source no longer
 // lists are left out; in a mixed list each row names its source.
-function viewGroups({ view, query, sources, failures, picks }) {
+function viewGroups({ view, query, sources, failures, picks, lang }) {
+  const t = PICKER_WORDS[lang]
   const models = sources.flatMap(source => source.models.map(row => modelItem(source, row, source.name)))
   const byKey = new Map(models.map(item => [item.key, item]))
   const picked = list => list.map(row => byKey.get(routeKey(row.engine, row.provider, row.model))).filter(Boolean)
   if (query) return [{ value: 'search', label: null, items: models.filter(item => `${item.name} ${item.sourceName} ${item.description}`.toLowerCase().includes(query)) }]
-  if (view === 'recent') return [{ value: 'recent', label: '最近使用', items: picked(picks.recent) }]
-  if (view === 'favorites') return [{ value: 'favorites', label: '收藏', items: picked(picks.favorites) }]
+  if (view === 'recent') return [{ value: 'recent', label: t.recentTitle, items: picked(picks.recent) }]
+  if (view === 'favorites') return [{ value: 'favorites', label: t.favorites, items: picked(picks.favorites) }]
   const listed = view === ALL_VIEW ? sources : sources.filter(source => sourceView(source) === view)
   return [
-    ...listed.map(source => ({ value: sourceView(source), label: source.name, items: source.models.map(row => modelItem(source, row, modelNote(row.description))) })),
-    ...(view === ALL_VIEW ? failures.map(failure => ({ value: `absent:${failure.engine}:${failure.id}`, label: failure.name, items: [absentItem(failure)] })) : []),
+    ...listed.map(source => ({ value: sourceView(source), label: source.name, items: source.models.map(row => modelItem(source, row, noteOf(row, lang))) })),
+    ...(view === ALL_VIEW ? failures.map(failure => ({ value: `absent:${failure.engine}:${failure.id}`, label: failure.name, items: [absentItem(failure, lang)] })) : []),
   ]
 }
 
 // The efforts a model can be given, as the options of its menu. A model that names no default of its own gets a
-// "默认" option, which leaves the choice to the engine.
+// default option, which leaves the choice to the engine. `lang` names them all.
 export const effortBase = detail => detail?.efforts.find(effort => effort.id === detail.defaultEffort)?.id ?? null
-export function effortChoices(detail) {
+export function effortChoices(detail, lang = 'zh') {
   if (!detail?.efforts.length) return []
   const base = effortBase(detail)
-  return [...(base ? [] : [{ value: DEFAULT_EFFORT, label: '默认' }]), ...detail.efforts.map(effort => ({ value: effort.id, label: effort.name, ...(effort.id === base ? { note: '默认' } : {}) }))]
+  return [...(base ? [] : [{ value: DEFAULT_EFFORT, label: PICKER_WORDS[lang].own }]), ...detail.efforts.map(effort => ({ value: effort.id, label: effortName(effort.id, effort.name, lang), ...(effort.id === base ? { note: PICKER_WORDS[lang].own } : {}) }))]
 }
 
 // An empty group is left out, so an empty view shows the panel's empty line.
@@ -97,8 +100,10 @@ const pickerGroups = options => viewGroups(options).filter(group => group.items.
 // search over every source, a rail of views (recent, starred, all, each
 // source) and rows naming each model; the row the pointer or the keys are on opens to a second line, its
 // source or what it is for. The logo keeps the left of both lines, the star and tick the right.
-// The panel opens above the composer, with the current model highlighted.
-function ModelPicker({ model, provider, name, current, catalog, picks, pending, sessionEngine, busy, tone, pickRequest, onOpen, onChoose, onFavorite, onOpenEngines }) {
+// The panel opens above the composer, with the current model highlighted. In a line of the settings it opens under the
+// line instead, as wide as it (`line` reads that element), and one source alone is not listed twice.
+export function ModelPicker({ model, provider, name, current, catalog, picks, pending, sessionEngine, busy, tone, pickRequest, onOpen, onChoose, onFavorite, onOpenEngines, lang = 'zh', line }) {
+  const t = PICKER_WORDS[lang]
   const container = useContext(PortalContainer)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -123,9 +128,9 @@ function ModelPicker({ model, provider, name, current, catalog, picks, pending, 
   const search = query.trim().toLowerCase()
   // Another list starts from its top: the parked highlight would hold the old position, past the end of a shorter one.
   useLayoutEffect(() => { if (rows.current) rows.current.scrollTop = 0 }, [view, search])
-  const groups = pickerGroups({ view, query: search, sources, failures: catalog.failures, picks })
+  const groups = pickerGroups({ view, query: search, sources, failures: catalog.failures, picks, lang })
   const selected = groups.flatMap(group => group.items).find(item => item.key === current) ?? null
-  const empty = search ? PICKER_EMPTY.search : PICKER_EMPTY[view] ?? ''
+  const empty = search ? t.empty.search : t.empty[view] ?? ''
 
   function change(next) {
     setOpen(next && !busy)
@@ -156,22 +161,22 @@ function ModelPicker({ model, provider, name, current, catalog, picks, pending, 
   h(Shortened, { label: name }, h(Combobox.Trigger, {
     ref: trigger, className: 'pc-select-trigger pc-model-trigger', 'data-variant': 'bar', 'data-tone': tone, 'data-pending': pending ? 'true' : undefined,
     onPointerDown: () => { openedBy.current = 'pointer' }, onKeyDown: () => { openedBy.current = 'keyboard' },
-    'aria-label': `模型：${name}`, 'aria-busy': busy ? 'true' : undefined, 'aria-disabled': busy ? 'true' : undefined,
+    'aria-label': t.model + t.colon + name, 'aria-busy': busy ? 'true' : undefined, 'aria-disabled': busy ? 'true' : undefined,
   },
   model ? h(ModelLogo, { model, name, provider }) : null,
   h('span', { className: 'pc-select-value' }, name),
   h(ChevronIcon, { className: 'pc-chevron' }))),
   h(Combobox.Portal, { container },
-    h(Combobox.Positioner, { className: 'pc-suggest-positioner', anchor: trigger, side: 'top', align: 'start', sideOffset: 8, collisionPadding: 12 },
-      h(Combobox.Popup, { className: 'pc-menu pc-model-panel', 'aria-label': '选择模型', initialFocus: input, finalFocus: giveBackFocus },
+    h(Combobox.Positioner, { className: 'pc-suggest-positioner', anchor: line ?? trigger, side: line ? 'bottom' : 'top', align: 'start', sideOffset: 8, collisionPadding: 12 },
+      h(Combobox.Popup, { className: 'pc-menu pc-model-panel', 'data-line': line ? '' : undefined, 'aria-label': t.choose, initialFocus: input, finalFocus: giveBackFocus },
         h('label', { className: 'pc-suggest-search' },
           h(SearchIcon),
           h(Combobox.Input, {
-            ref: input, className: 'pc-suggest-field', placeholder: '搜索模型', 'aria-label': '搜索模型',
+            ref: input, className: 'pc-suggest-field', placeholder: t.search, 'aria-label': t.search,
           })),
         h('div', { className: 'pc-model-body' },
-          h('div', { className: 'pc-model-rail', role: 'group', 'aria-label': '模型分类' },
-            [...VIEWS, ...sources.map(source => ({ id: sourceView(source), label: source.name, mark: h(SourceMark, { engine: source.engine, provider: source.id, name: source.name }) }))].map(item => h('button', {
+          h('div', { className: 'pc-model-rail', role: 'group', 'aria-label': t.views },
+            [...viewsOf(t), ...(line && sources.length < 2 ? [] : sources).map(source => ({ id: sourceView(source), label: source.name, mark: h(SourceMark, { engine: source.engine, provider: source.id, name: source.name }) }))].map(item => h('button', {
               key: item.id, type: 'button', className: 'pc-model-view', 'aria-pressed': !search && view === item.id ? 'true' : 'false',
               // A click goes back to the search, where the arrow keys move through the rows; the keyboard stays on the rail.
               onClick: event => { setView(item.id); setQuery(''); if (event.detail > 0) input.current?.focus({ focusVisible: false }) },
@@ -192,8 +197,8 @@ function ModelPicker({ model, provider, name, current, catalog, picks, pending, 
                   },
                     item.kind === 'model' ? h(ModelLogo, { model: item.model, name: item.name, provider: item.provider }) : null,
                     h('span', { className: 'pc-model-name' }, h('span', { className: 'pc-model-title' }, item.name)),
-                    item.kind === 'model' ? h(Hint, { label: favorite ? '取消收藏' : '收藏' }, h('button', {
-                      type: 'button', className: 'pc-model-star', tabIndex: -1, 'aria-label': favorite ? `取消收藏 ${item.name}` : `收藏 ${item.name}`, 'aria-pressed': favorite ? 'true' : 'false',
+                    item.kind === 'model' ? h(Hint, { label: favorite ? t.unstar : t.star }, h('button', {
+                      type: 'button', className: 'pc-model-star', tabIndex: -1, 'aria-label': `${favorite ? t.unstar : t.star} ${item.name}`, 'aria-pressed': favorite ? 'true' : 'false',
                       onPointerDown: event => { event.preventDefault(); event.stopPropagation() },
                       onClick: event => { event.stopPropagation(); onFavorite(item, !favorite) },
                     }, h(StarIcon))) : null,
@@ -225,8 +230,9 @@ function ModelPicker({ model, provider, name, current, catalog, picks, pending, 
 // composer can say so for a moment; while it waits, the model name stays accented.
 // `picker: false` leaves the model out (a partner's own chat, whose models belong to the partner and are chosen in
 // its settings); only when it has none does `unavailable('choose')` stand in, since nothing can be sent then.
+// `onModel` hears the name of the model that answers next, and `changes` reads the routes again when it moves.
 // `onModelReady` hears whether a message can be sent, and whether the models were read by then.
-export function ModelControls({ picker = true, unavailable, call, chatId, permission = true, onNotice, engineSwitch, modelChange, conversed, onSwitchRegistered, onOpenEngines, onModelReady, pickRequest, onSetup }) {
+export function ModelControls({ lang = 'zh', picker = true, unavailable, call, chatId, permission = true, onNotice, engineSwitch, modelChange, conversed, onSwitchRegistered, onOpenEngines, onModelReady, onModel, changes, pickRequest, onSetup }) {
   const [state, setState] = useState({ phase: 'loading', chatId, view: null, catalog: null, picks: null, permissions: null })
   const [confirmingFull, setConfirmingFull] = useState(false)
   const [busy, setBusy] = useState('')
@@ -249,7 +255,7 @@ export function ModelControls({ picker = true, unavailable, call, chatId, permis
   useEffect(() => {
     setState(current => (current.chatId === chatId ? current : { phase: 'loading', chatId, view: null, catalog: null, picks: null, permissions: null }))
     return read()
-  }, [chatId, engineSwitch, modelChange])
+  }, [chatId, engineSwitch, modelChange, changes])
 
   const route = state.view?.route
   const fallback = state.catalog?.fallback
@@ -275,6 +281,7 @@ export function ModelControls({ picker = true, unavailable, call, chatId, permis
   useEffect(() => {
     onModelReady?.(!(state.phase === 'ready' && !modelId), state.phase === 'ready')
   }, [state.phase, modelId])
+  useEffect(() => { onModel?.(modelName ?? null) }, [modelName])
   useEffect(() => {
     if (pickRequest === lastPick.current) return
     lastPick.current = pickRequest
@@ -336,7 +343,7 @@ export function ModelControls({ picker = true, unavailable, call, chatId, permis
     }
     change('model', routeOf(item))
   }
-  const efforts = effortChoices(detail)
+  const efforts = effortChoices(detail, lang)
   // The model's own default is chosen by naming no effort, so the route keeps following the model.
   const chooseEffort = effort => change('effort', {
     engine, provider, model: modelId, ...(effort === DEFAULT_EFFORT || effort === effortBase(detail) ? {} : { reasoningEffort: effort }),
@@ -344,14 +351,14 @@ export function ModelControls({ picker = true, unavailable, call, chatId, permis
   const shownPermission = permission !== null && state.permissions?.options.length > 1 && (permission || state.permissions.current !== ASK_FIRST)
   return h('div', { className: 'pc-model-controls' },
     !sources.length ? unavailable('empty') : !picker ? (modelId ? null : unavailable('choose')) : h(ModelPicker, {
-      model: modelId, provider, name: modelName || '选择模型', current, catalog: state.catalog, picks: state.picks, busy: busy === 'model',
+      model: modelId, provider, name: modelName || PICKER_WORDS[lang].choose, lang, current, catalog: state.catalog, picks: state.picks, busy: busy === 'model',
       tone: modelId ? undefined : 'caution', pickRequest,
       pending: state.view.pending ? engine : null, sessionEngine: state.view.engine,
       onOpen: () => { read(); if (!detail) setTries(tries + 1) },
       onChoose: choose, onFavorite: favorite, onOpenEngines,
     }),
     picker && efforts.length > 1 ? h(EffortPicker, {
-      key: current, choices: efforts, value: efforts.find(row => row.value === route.reasoningEffort)?.value ?? effortBase(detail) ?? DEFAULT_EFFORT, blocked: busy === 'model', onChoose: chooseEffort,
+      key: current, lang, choices: efforts, value: efforts.find(row => row.value === route.reasoningEffort)?.value ?? effortBase(detail) ?? DEFAULT_EFFORT, blocked: busy === 'model', onChoose: chooseEffort,
     }) : null,
     shownPermission ? h(PartnerSelect, {
       label: '审批方式', variant: 'bar', value: state.permissions.current, busy: busy === 'permission',

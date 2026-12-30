@@ -58,7 +58,7 @@ export class PartnerSettings {
    * @param {string[]} [choices.disabledApps] - ids of the Apps it does not get.
    * @param {string[]} [choices.disabledSkills]
    * @param {string[]} [choices.disabledConnectors] - ids of the connectors it does not get.
-   * @param {{ engine: string, provider: string, model: string, reasoningEffort?: string }} [choices.model]
+   * @param {{ engine: string, provider: string, model: string, reasoningEffort?: string, preset?: string }} [choices.model] - with a `preset` where its engine has several ways of working.
    * @param {Record<string, 'off' | 'ask' | 'always'>} [choices.system] - how far it may go with the system abilities; asked first where nothing is said.
    */
   async create({ name, avatar, jobTitle, description, soul, projects, disabledApps: apps = [], disabledSkills: skills = [], disabledConnectors: connectors = [], model, speaker, system }) {
@@ -72,7 +72,9 @@ export class PartnerSettings {
     for (const id of connectors) capabilities = withConnector(capabilities, id, false)
     if (speaker !== undefined) capabilities = withPartnerSpeaker(capabilities, speaker)
     if (model) {
-      const { route } = await this.offeredRoute(this.newRoute(model.engine), model)
+      const { preset, ...chosen } = model
+      if (preset !== undefined && !(await this.conductor.engine(model.engine).workModes()).some(row => row.id === preset)) throw new PartnerError('invalid-route', '这种工作方式当前不可用')
+      const { route } = await this.offeredRoute({ ...this.newRoute(model.engine), ...(preset === undefined ? {} : { preset }) }, chosen)
       capabilities = withPrimaryRoute(capabilities, route)
     }
     const { id } = this.make({ name, capabilities, ...(avatar === undefined ? {} : { avatar }), ...(jobTitle === undefined ? {} : { jobTitle }), ...(description === undefined ? {} : { description }), ...(soul === undefined ? {} : { soul }), ...(projects === undefined ? {} : { projects }) }, system)
@@ -81,11 +83,12 @@ export class PartnerSettings {
 
   /**
    * Writes a new partner down, for the user's dialog and for a partner the user let make one; `changed` tells of it.
+   * It answers at once from its quick model until the user switches that off (2026-12-30).
    * @param {object} profile - as `PartnerRegistry.create` takes it.
    * @param {Record<string, 'off' | 'ask' | 'always'>} [system]
    */
   make(profile, system) {
-    const partner = this.registry.create(profile)
+    const partner = this.registry.create({ ...profile, capabilities: withQuickModel(profile.capabilities ?? {}, { enabled: true }) })
     if (system) this.registry.setSystem(partner.id, system)
     return partner
   }
@@ -177,7 +180,8 @@ export class PartnerSettings {
   async model(chatId) {
     if (chatId === undefined) {
       const { current } = await this.defaultModel()
-      return { route: current, catalog: await this.catalog(current?.engine) }
+      const [catalog, ...modes] = await Promise.all([this.catalog(current?.engine), ...[...this.conductor.engines.values()].map(engine => engine.workModes().then(rows => rows.map(row => ({ ...row, engine: engine.id, isDefault: row.id === this.newRoute(engine.id).preset })), () => []))])
+      return { route: current && { ...this.newRoute(current.engine), ...current }, catalog, workModes: modes.flat(), picks: this.picks.read() }
     }
     await this.conductor.settleStart(chatId)
     const view = this.routeView(chatId)

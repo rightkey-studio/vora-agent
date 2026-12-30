@@ -1,5 +1,5 @@
 import { PartnerError } from '../partners/errors.js'
-import { partnerSpeaker, partnerVoice, withPartnerSpeaker, withPartnerVoice } from './capabilities.js'
+import { partnerLanguage, partnerSpeaker, partnerVoice, withPartnerLanguage, withPartnerSpeaker, withPartnerVoice } from './capabilities.js'
 import { partnerPromptParts } from './prompt.js'
 
 // What a voice reply carries back: the conclusion, read aloud by the voice model.
@@ -25,7 +25,7 @@ export class VoicePort {
   // Who the voice speaks as: the partner's profile, its memory index and the user's profile.
   identity(partnerId) {
     const { name, jobTitle, description, soul, user, memoryEnabled, memoryIndex } = partnerPromptParts(this.registry, partnerId, null)
-    return { name, jobTitle, description, persona: soul, userProfile: user, memory: memoryEnabled ? memoryIndex : '', voice: partnerVoice(this.registry.capabilities(partnerId)) }
+    return { name, jobTitle, description, persona: soul, userProfile: user, memory: memoryEnabled ? memoryIndex : '', voice: partnerVoice(this.registry.capabilities(partnerId)), language: this.language(partnerId) }
   }
 
   /** @param {{ id: string, name: string } | null} voice What it sounds like in a call; null is the voice service's own choice. */
@@ -40,6 +40,14 @@ export class VoicePort {
   setSpeaker(partnerId, speaker) {
     this.registry.update(partnerId, { capabilities: capabilities => withPartnerSpeaker(capabilities, speaker) })
     return this.speaker(partnerId)
+  }
+
+  /** The language it speaks in voice messages and calls; null follows the conversation. Its next model request is told of a change (prompt.js). */
+  language(partnerId) { return partnerLanguage(this.registry.capabilities(partnerId)) }
+
+  setLanguage(partnerId, language) {
+    this.registry.update(partnerId, { capabilities: capabilities => withPartnerLanguage(capabilities, language) })
+    return this.language(partnerId)
   }
 
   // The newest lines of the partner's own chat with the user, oldest first.

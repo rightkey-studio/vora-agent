@@ -1,0 +1,20 @@
+/* A voice: the button that plays it stands where other rows have their mark. */
+.setting-item[data-voice] .setting-item-lead > .vora-button { width:32px; height:32px; min-height:32px; background:var(--vora-hover) }
+.setting-item[data-voice] .setting-item-lead > .vora-button:hover { background:var(--vora-selected) }
+.setting-item[data-voice] .setting-item-mark { color:var(--vora-muted) }
+/* The word to choose one shows on the row in hand. */
+.setting-item[data-voice=""] .setting-item-action > .vora-button { opacity:0; transition:opacity var(--vora-duration-feedback) }
+.setting-item[data-voice=""]:is(:hover,:focus-within) .setting-item-action > .vora-button { opacity:1 }
+@media (hover:none) { .setting-item[data-voice=""] .setting-item-action > .vora-button { opacity:1 } }
+.voice-using { display:inline-flex; align-items:center; gap:4px; min-height:32px; color:var(--vora-muted); font-size:var(--vora-caption) }
+.voice-title { display:inline-flex; align-items:center; gap:6px }
+/* The voices of the calls. The size is final from the start. */
+.vora-dialog.voice-picker { width:min(480px,calc(100vw - 32px)); height:min(560px,calc(100dvh - 48px)) }
+.voice-picker .vora-dialog-body { display:flex; flex:1; flex-direction:column; gap:12px; min-height:0; overflow:hidden }
+.voice-picker-list { flex:1; min-height:0; margin:0 -8px; padding:0 8px; animation:vora-fade 200ms }
+.voice-picker-list .setting-item:last-child { border-bottom:0 }
+.voice-picker-more { margin:12px 0 }
+.voice-picker-wait { display:grid; flex:1; place-content:center; justify-items:center; gap:16px; padding-bottom:40px; color:var(--vora-muted); font-size:var(--vora-text) }
+.voice-picker .vora-loader { padding-bottom:40px }
+:root[data-motion=reduced] .voice-picker-list { animation:none }
+@media (prefers-reduced-motion:reduce) { .voice-picker-list { animation:none } }

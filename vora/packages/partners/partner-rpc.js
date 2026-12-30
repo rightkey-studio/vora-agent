@@ -416,7 +416,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, prompts 
       for (const [key, label] of [['avatar', '头像'], ['jobTitle', '岗位'], ['description', '岗位职责'], ['soul', '性格'], ['speaker', '音色']]) optionalText(choices[key], label)
       for (const key of ['projects', 'disabledApps', 'disabledSkills', 'disabledConnectors']) if (choices[key] !== undefined) texts(choices[key], key)
       if (choices.system !== undefined) assertLeaves(choices.system)
-      const model = choices.model === undefined ? undefined : fields('partners/create', choices.model, ['engine', 'provider', 'model'], ['reasoningEffort'])
+      const model = choices.model === undefined ? undefined : fields('partners/create', choices.model, ['engine', 'provider', 'model'], ['reasoningEffort', 'preset'])
       if (model) for (const [key, value] of Object.entries(model)) text(value, key)
       if (choices.soul?.trim() === '') delete choices.soul
       return summary(await settings.create({ ...choices, model }))

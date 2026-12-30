@@ -8,7 +8,6 @@ import { reason, savedKeys } from '../../../packages/ui/saving.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { GALLERY, PartnerAvatar } from '../../../packages/partners/ui/avatars.js'
 import { shownFace } from '../../../packages/partners/core/partners/avatar-gallery.js'
-import { ABSENT_LABELS, DEFAULT_EFFORT, effortBase, effortChoices, engineName } from '../../../packages/partners/ui/composer-tools.js'
 import { connectorMark, connectorStatus, voraSub } from '../connectors/mark.jsx'
 import './partners.css'
 
@@ -212,8 +211,8 @@ export function Capabilities({ apps, skills, connectors, system, onChange, detai
   </div>
 }
 
-const usable = catalog => catalog.sources.filter(source => source.models.length)
-const modelValue = (provider, model) => JSON.stringify([provider, model])
+/** The sources of a catalog that offer something now. */
+export const usable = catalog => catalog.sources.filter(source => source.models.length)
 
 /** The model an engine starts on: its own default while it lists it, else the first it lists. */
 export function startOf(catalog, engine) {
@@ -221,29 +220,6 @@ export function startOf(catalog, engine) {
   const own = sources.find(source => source.models.some(model => model.id === source.fallback))
   const source = own ?? sources[0]
   return { engine, provider: source.id, model: own?.fallback ?? source.models[0].id }
-}
-
-/** An engine that has no model now stays listed with why, and cannot be chosen. */
-export function EngineSelect({ catalog, route, disabled, onChange }) {
-  const ready = new Set(usable(catalog).map(source => source.engine))
-  const ids = [...new Set([...ready, ...catalog.failures.map(failure => failure.engine), route.engine])]
-  const label = id => ready.has(id) ? engineName(id) : engineName(id) + '（' + (ABSENT_LABELS[catalog.failures.find(failure => failure.engine === id)?.code] ?? '暂不可用') + '）'
-  return <Select aria-label="引擎" disabled={disabled} value={route.engine} options={ids.map(id => ({ value: id, label: label(id), disabled: !ready.has(id) }))}
-    onValueChange={engine => { if (engine !== route.engine) return onChange(startOf(catalog, engine)) }} />
-}
-
-export function ModelSelect({ catalog, route, disabled, onChange }) {
-  const sources = usable(catalog).filter(source => source.engine === route.engine)
-  const listed = source => source.models.map(model => ({ value: modelValue(source.id, model.id), label: model.name }))
-  const options = sources.length > 1 ? sources.map(source => ({ label: source.name, options: listed(source) })) : sources.flatMap(listed)
-  const value = route.model ? modelValue(route.provider, route.model) : ''
-  // The model in use stays visible while its source does not list it.
-  if (value && !sources.some(source => source.id === route.provider && source.models.some(model => model.id === route.model))) options.unshift({ value, label: route.model + '（暂不可用）', disabled: true })
-  return <Select aria-label="工作模型" disabled={disabled} value={value} placeholder="选择模型" options={options}
-    onValueChange={choice => {
-      const [provider, model] = JSON.parse(choice)
-      if (choice !== value) return onChange({ engine: route.engine, provider, model })
-    }} />
 }
 
 /** @returns {object | null} The efforts of the route's model, null until they are known. */
@@ -260,14 +236,4 @@ export function useEfforts(call, route) {
     return () => { live = false }
   }, [key])
   return state.key === key ? state.detail : null
-}
-
-export function EffortSelect({ detail, route, disabled, onChange }) {
-  const base = effortBase(detail)
-  return <Select aria-label="思考强度" disabled={disabled || !detail} placeholder="思考强度" value={detail ? route.reasoningEffort ?? base ?? DEFAULT_EFFORT : ''} options={effortChoices(detail)}
-    onValueChange={effort => {
-      const { engine, provider, model } = route
-      // The model's own default is chosen by naming none, so the partner keeps following the model.
-      return onChange({ engine, provider, model, ...(effort === DEFAULT_EFFORT || effort === base ? {} : { reasoningEffort: effort }) })
-    }} />
 }

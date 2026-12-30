@@ -31,7 +31,8 @@
 | 保存反馈 | 放在 SettingRow、SettingItem、SettingGroup 里的 Switch、Select、Segmented、Slider，处理函数返回 Promise 或 `true` 就会在名称后显示「已保存」；拒绝、`false`、`null` 显示「没有保存 重试」；什么都不返回就不显示，用于整张提交的表单 |
 | [SavedText、useSavedText](saving.jsx) | 自己保存的文字，传 `rows` 时带「保存」按钮和 ⌘S。`useSaveMark` 给自己排版的地方用，`Followed` 给不是共用控件的地方用 |
 | Slider | value、min、max、step、unit，右侧显示当前值 |
-| SettingItem | 同类对象的一行：mark、name、sub、status（`[文字, ok｜off｜warn｜error]`）、action。传 children 才能展开 |
+| [Loader](loader.jsx) | 读页面、面板和不定长列表时的 Vora 图形标，放在纵向 flex 容器里居中，`label` 给读屏 |
+| SettingItem | 同类对象的一行：mark、name、sub、status（`[文字, ok｜off｜warn｜error]`）、action。`lead` 是放在 mark 位置、能点的控件。传 children 才能展开 |
 | [Guide](guide.jsx) | 「?」悬停出的引导卡：title、text、steps（每步的说明），children 是 `state => 画面` |
 | SettingNotice | 改设置前要先知道的一两句话。放在页面最前面，滚动时固定在顶部 |
 | SettingAlert | 整块内容读取或保存失败时使用，可带一个操作 |

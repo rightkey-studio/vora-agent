@@ -139,7 +139,8 @@ export function Select({ options, value, onValueChange, placeholder, disabled, c
       <Choice.Icon asChild><Icon name="chevronDown" size={14} className="vora-chevron" /></Choice.Icon>
     </Choice.Trigger>
     <Choice.Portal>
-      <Choice.Content ref={setList} className="vora-pop vora-menu vora-options" position="popper" side={side} align={align} sideOffset={6} collisionPadding={12}>
+      {/* Radix does not take the ref back when the list leaves; it gives the focus back then. */}
+      <Choice.Content ref={setList} onCloseAutoFocus={() => setList(null)} className="vora-pop vora-menu vora-options" position="popper" side={side} align={align} sideOffset={6} collisionPadding={12}>
         <Choice.Viewport className="vora-options-list">
           <MenuHighlight />
           {options.map((item, index) => item.options ? <Choice.Group key={'group-' + index}>
@@ -180,7 +181,9 @@ export function Menu({ trigger, items, tooltip, side = 'bottom', align = 'start'
 }
 
 // Something open over a dialog takes the press on the scrim for itself; a tooltip does not count.
-const popupShown = () => Boolean(document.querySelector('[data-radix-popper-content-wrapper] > :not([role="tooltip"], :has([role="tooltip"]))'))
+const popupShown = () => Boolean(document.querySelector('[data-radix-popper-content-wrapper] > :not([role="tooltip"], :has([role="tooltip"]))')) || widgetShown()
+// Lists drawn with Base UI (the model panel, the effort slider) are unknown to the dialog, which would close with them on Esc.
+const widgetShown = () => Boolean(document.querySelector('[data-base-ui-portal] :is([data-open], [data-closed])'))
 
 const LEAVE = {
   zh: { title: '放弃未保存的内容？', stay: '继续编辑', leave: '放弃' },
@@ -217,7 +220,7 @@ export function Dialog({ open, onOpenChange, title, headerAction, description, c
         onMouseDown={event => event.preventDefault()}
         onClick={() => { if (dismissible && !spared.current) change(false) }} />
       <Modal.Content className={classes('vora-dialog', className)} onInteractOutside={event => event.preventDefault()}
-        {...(!dismissible && { onEscapeKeyDown: event => event.preventDefault() })}
+        onEscapeKeyDown={event => { if (!dismissible || widgetShown()) event.preventDefault() }}
         {...(!description && { 'aria-describedby': undefined })}
         // Over another dialog, that one takes the focus back from an autoFocus control before this one holds it.
         onOpenAutoFocus={event => {

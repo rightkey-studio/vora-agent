@@ -4,25 +4,28 @@ import { SettingAlert, SettingGroup, SettingItem, SettingRow, Switch } from '../
 import { SavedText, reason, useSaveMark, useSavedText } from '../../../packages/ui/saving.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { engineName } from '../../../packages/partners/ui/composer-tools.js'
+import { workModes } from '../models/work-modes.mjs'
 import { copyRows } from '../conversation/references.jsx'
 import { strings } from '../locale.mjs'
 import { VoicePicker } from '../voice/VoicePicker.jsx'
-import { DUTIES, DUTIES_HINT, DUTIES_MAX, JOB, JOB_HINT, JOB_MAX, SOUL_HINT, Capabilities, EffortSelect, EngineSelect, Identity, ModelSelect, newProject, useConnectorList, useEfforts, useProjects, useRead } from './parts.jsx'
+import { ModelLine } from './ModelLine.jsx'
+import { DUTIES, DUTIES_HINT, DUTIES_MAX, JOB, JOB_HINT, JOB_MAX, SOUL_HINT, Capabilities, Identity, newProject, usable, useConnectorList, useProjects, useRead } from './parts.jsx'
+import { WORDS } from './words.mjs'
 
-const PAGES = [['profile', '资料', 'user'], ['environment', '环境', 'folder'], ['capabilities', '能力', 'puzzle'], ['model', '模型', 'model'], ['voice', '音色', 'mic'],
-  ['memory', '记忆', 'memory'], ['history', '聊天记录', 'history'], ['advanced', '高级', 'sliders']]
+const PAGES = [['profile', 'user'], ['environment', 'folder'], ['capabilities', 'puzzle'], ['model', 'model'], ['voice', 'mic'], ['memory', 'memory'], ['history', 'history'], ['advanced', 'sliders']]
 const MEMORY_TYPES = { user: '关于你', feedback: '你的要求', project: '项目', reference: '参考', digest: '归档' }
 
 /** What a page shows until its first read answers; a failure offers the read again. */
-function Unread({ read }) {
-  return read.error ? <SettingAlert action={<Button size="sm" onClick={read.reload}>重试</Button>}>{read.error}</SettingAlert> : <p className="setting-empty" role="status">读取中</p>
+function Unread({ read, lang = 'zh' }) {
+  const t = WORDS[lang]
+  return read.error ? <SettingAlert action={<Button size="sm" onClick={read.reload}>{t.retry}</Button>}>{read.error}</SettingAlert> : <p className="setting-empty" role="status">{t.reading}</p>
 }
 
 /** A destructive or interrupting step asked about first. `run` closes the dialog once it is done. */
-function Ask({ title, description, action, danger, run, onClose }) {
+function Ask({ title, description, action, cancel = '取消', danger, run, onClose }) {
   const [busy, setBusy] = useState(false)
   return <Dialog open title={title} description={description} onOpenChange={open => { if (!open && !busy) onClose() }}
-    footer={<><Button autoFocus disabled={busy} onClick={onClose}>取消</Button>
+    footer={<><Button autoFocus disabled={busy} onClick={onClose}>{cancel}</Button>
       <Button variant={danger ? 'danger' : 'primary'} busy={busy} onClick={async () => { setBusy(true); await run(); onClose() }}>{action}</Button></>} />
 }
 
@@ -109,52 +112,47 @@ function CapabilityPage({ partnerId, profile, call, act, save, onManage }) {
   </>
 }
 
-function ModelPage({ partnerId, call, act, activity }) {
+function ModelPage({ partnerId, call, act, activity, lang, onEngines }) {
+  const t = WORDS[lang].model
   const model = useRead(() => call('partners/model', { chatId: partnerId }))
   const [asking, setAsking] = useState(null)
   const [busy, setBusy] = useState(false)
+  // Its own mark: a way of working is only changed once the question about it is answered.
   const kept = useSaveMark()
-  const { route: named, engine, pending, catalog, workModes = [] } = model.value ?? {}
+  const { route: named, engine, pending, catalog, workModes: offered = [], picks } = model.value ?? {}
+  if (!named) return <Unread read={model} lang={lang} />
   // A partner nobody chose a model for runs on its engine's own.
-  const route = named && { ...named, provider: named.provider ?? catalog.fallback?.provider, model: named.model ?? catalog.fallback?.model }
-  const detail = useEfforts(call, route)
-  if (!route) return <Unread read={model} />
+  const route = { ...named, provider: named.provider ?? catalog.fallback?.provider, model: named.model ?? catalog.fallback?.model }
+  const modes = workModes(offered, lang), setPicks = next => model.set(old => ({ ...old, picks: next }))
   async function change(operation, payload) {
     setBusy(true)
     const view = await act(operation, payload)
     if (view?.route) model.set(old => ({ ...old, ...view }))
-    // Another engine has its own ways of working.
-    if (view?.route?.engine !== route.engine) model.reload()
+    // Another engine has its own ways of working, and a model chosen is the newest of the recent ones.
+    if (view?.route?.engine !== route.engine || view.route.model !== route.model) model.reload()
     setBusy(false)
     return Boolean(view)
   }
-  const choose = next => change('partners/model/set', { chatId: partnerId, ...next })
-  const mode = workModes.find(row => row.id === route.preset)
-  const interrupted = [activity.running && '正在进行的这一轮会停止', activity.queued && '等待发送的消息先暂停'].filter(Boolean).join('，')
+  const setMode = preset => kept.follow(() => change('partners/work-mode/set', { partnerId, preset }))
+  const none = !usable(catalog).length
   return <>
-    <SettingGroup title="工作模型" help="负责动手做事：读写文件、运行命令、上网查、写内容。没开快速模型时，聊天也由它回答。">
-      <SettingRow label="引擎" hint={pending ? `工作模型下次用到时从 ${engineName(engine)} 换到 ${engineName(route.engine)}，只带上最近几轮原话和更早对话的提要` : undefined}>
-        <EngineSelect catalog={catalog} route={route} disabled={busy} onChange={choose} /></SettingRow>
-      <SettingRow label="模型"><ModelSelect catalog={catalog} route={route} disabled={busy} onChange={choose} /></SettingRow>
-      {route.model && detail?.efforts.length !== 0 && <SettingRow label="思考强度"><EffortSelect detail={detail} route={route} disabled={busy} onChange={choose} /></SettingRow>}
-      {workModes.length > 0 && <SettingRow label="工作方式" mark={kept.mark} hint={mode?.description}><Select aria-label="工作方式" disabled={busy} value={route.preset ?? ''} placeholder="选择工作方式"
-        options={workModes.map(row => ({ value: row.id, label: row.name }))}
-        // While an engine switch waits, the way of working is part of it and rebuilds nothing, so it is not asked about.
-        onValueChange={preset => { if (preset !== route.preset) pending ? void kept.follow(() => change('partners/work-mode/set', { partnerId, preset })) : setAsking(workModes.find(row => row.id === preset)) }} /></SettingRow>}
+    <SettingGroup title={t.work} help={t.workHelp} mark={kept.mark}>
+      {none ? <div className="model-none">{t.none}<Button size="sm" onClick={onEngines}>{t.connect}</Button></div>
+        : <ModelLine {...{ call, lang, catalog, route, picks, modes, onEngines }} disabled={busy} onPicks={setPicks} onRoute={next => kept.follow(() => change('partners/model/set', { chatId: partnerId, ...next }))}
+          // While an engine switch waits, the way of working is part of it and rebuilds nothing, so it is not asked about.
+          onMode={mode => pending ? void setMode(mode.id) : setAsking(mode)} />}
+      {pending && <p className="model-note">{t.pending(engineName(route.engine))}</p>}
     </SettingGroup>
-    <QuickModel {...{ partnerId, call, act }} engine={route.engine} disabled={busy} />
-    {asking && <Ask title={'换成「' + asking.name + '」？'} action="更换" onClose={() => setAsking(null)}
-      description={'会新开一段底层会话，只带上最近几轮原话和更早对话的提要，工具调用的细节不会带过去。' + (interrupted && interrupted + '。')}
-      run={() => kept.follow(() => change('partners/work-mode/set', { partnerId, preset: asking.id }))} />}
+    {!none && <QuickModel {...{ partnerId, call, act, lang, picks }} onPicks={setPicks} engine={route.engine} disabled={busy} />}
+    {asking && <Ask title={t.ask(asking.name)} action={t.change} cancel={WORDS[lang].cancel} onClose={() => setAsking(null)}
+      description={t.askText + t.and([activity.running && t.stops, activity.queued && t.waits].filter(Boolean))} run={() => setMode(asking.id)} />}
   </>
 }
 
-const quickKey = ({ engine, provider, model }) => JSON.stringify([engine, provider, model])
-
 /** The model that talks while the primary one works; every engine's can be chosen. `engine` is the primary model's, whose own small model it is until one is. */
-function QuickModel({ partnerId, engine: primary, disabled, call, act }) {
+function QuickModel({ partnerId, engine: primary, disabled, call, act, lang, picks, onPicks }) {
+  const t = WORDS[lang].model, kept = useSaveMark()
   const quick = useRead(() => call('partners/quick-model', { partnerId }), primary)
-  const detail = useEfforts(call, quick.value?.route)
   if (!quick.value) return null
   const { enabled, route, available, name, catalog } = quick.value
   async function save(change) {
@@ -163,19 +161,11 @@ function QuickModel({ partnerId, engine: primary, disabled, call, act }) {
     next ? quick.set(next) : quick.reload()
     return Boolean(next)
   }
-  const groups = catalog.sources.filter(source => source.models.length)
-    .map(source => ({ label: source.name, options: source.models.map(model => ({ value: quickKey({ engine: source.engine, provider: source.id, model: model.id }), label: model.name })) }))
-  return <SettingGroup title="快速模型" help="开启后由它马上回话，要动手的事交给工作模型在后台做，期间可以继续聊天。"
-    action={<Switch label="快速模型" checked={enabled} onChange={on => save({ enabled: on })} />}>
-    <SettingRow label="模型" hint={available || !route ? (enabled ? '提示词建议也用它生成' : '现在只用来生成提示词建议') : `${name} 暂不可用，${enabled ? '现在由工作模型回答，' : ''}提示词建议已暂停`}>
-      <Select aria-label="快速模型的型号" disabled={disabled || !groups.length} value={route && available ? quickKey(route) : ''} placeholder={route ? name + '（暂不可用）' : groups.length ? '选择模型' : '暂无可用模型'} options={groups}
-        onValueChange={choice => {
-          const [engine, provider, model] = JSON.parse(choice)
-          if (!route || choice !== quickKey(route)) return save({ route: { engine, provider, model } })
-        }} /></SettingRow>
-    {route && available && detail?.efforts.length > 0 && <SettingRow label="思考强度">
-      {/* Naming none is the model's own default here, not the low one a newly chosen model starts on. */}
-      <EffortSelect detail={detail} route={route} disabled={disabled} onChange={next => save({ route: { reasoningEffort: null, ...next } })} /></SettingRow>}
+  return <SettingGroup title={t.quick} help={t.quickHelp} mark={kept.mark} action={<Switch label={t.quick} checked={enabled} onChange={on => { void kept.follow(() => save({ enabled: on })) }} />}>
+    <ModelLine {...{ call, lang, catalog, route, picks, onPicks }} everywhere disabled={disabled}
+      // The same model again is a choice of effort: naming none is the model's own default here, not the low one a newly chosen model starts on.
+      onRoute={next => kept.follow(() => save({ route: next.engine === route?.engine && next.provider === route.provider && next.model === route.model ? { reasoningEffort: null, ...next } : next }))} />
+    <p className="model-note">{available || !route ? (enabled ? t.quickOn : t.quickOff) : t.quickGone(name, enabled)}</p>
   </SettingGroup>
 }
 
@@ -270,7 +260,7 @@ function Advanced({ profile, call, act, onDeleted }) {
  * @param {object} props `call` reaches the Host; `activity` says what a new underlying session would interrupt;
  * `onProfile` hears of every change and `onVisit` leaves for another page of the app.
  */
-export function PartnerSettings({ partnerId, initialPage, call, activity, onClose, onProfile, onDeleted, onVisit }) {
+export function PartnerSettings({ lang, partnerId, initialPage, call, activity, onClose, onProfile, onDeleted, onVisit }) {
   const notify = useToast()
   const [page, setPage] = useState(PAGES.some(([id]) => id === initialPage) ? initialPage : 'profile')
   const [profile, setProfile] = useState(null)
@@ -313,18 +303,18 @@ export function PartnerSettings({ partnerId, initialPage, call, activity, onClos
       return value ?? {}
     } catch (failure) { notify(reason(failure)); return null }
   })
-  const shared = { partnerId, call, act }
-  return <Dialog open className="preferences partner-settings" title="伙伴设置" onOpenChange={open => { if (!open) onClose() }}>
+  const shared = { partnerId, call, act }, t = WORDS[lang]
+  return <Dialog open className="preferences partner-settings" title={t.settings} onOpenChange={open => { if (!open) onClose() }}>
     <div className="preferences-body">
-      <nav aria-label="伙伴设置">{PAGES.map(([id, label, icon]) => <Button key={id} variant="ghost" aria-pressed={page === id} autoFocus={page === id} onClick={() => setPage(id)}><Icon name={icon} size={16} /><span>{label}</span></Button>)}</nav>
+      <nav aria-label={t.settings}>{PAGES.map(([id, icon]) => <Button key={id} variant="ghost" aria-pressed={page === id} autoFocus={page === id} onClick={() => setPage(id)}><Icon name={icon} size={16} /><span>{t.pages[id]}</span></Button>)}</nav>
       <ScrollArea ref={scroll} className="pref-content"><div className="partner-page" data-page={page}>
-        {!profile ? <Unread read={{ error, reload: read }} /> : <>
+        {!profile ? <Unread read={{ error, reload: read }} lang={lang} /> : <>
           {page === 'profile' && <Profile profile={profile} save={changes => edit('partners/profile/update', changes)} upload={({ mediaType, data }) => edit('partners/avatar/upload', { mediaType, data })} />}
           {page === 'environment' && <Environment {...shared} />}
           {page === 'capabilities' && <CapabilityPage {...shared} profile={profile} save={changes => edit('partners/profile/update', changes).catch(failure => { notify(reason(failure)); return false })}
             onManage={kind => { onClose(); kind === 'skill' ? onVisit('developer-tools', 'skills') : onVisit('connectors') }} />}
-          {page === 'model' && <ModelPage {...shared} activity={activity} />}
-          {page === 'voice' && <VoicePicker {...shared} />}
+          {page === 'model' && <ModelPage {...shared} lang={lang} activity={activity} onEngines={() => { onClose(); onVisit('providers') }} />}
+          {page === 'voice' && <VoicePicker {...shared} lang={lang} />}
           {page === 'memory' && <MemoryPage {...shared} name={profile.name} run={run} />}
           {page === 'history' && <HistoryPage {...shared} />}
           {page === 'advanced' && <Advanced profile={profile} call={call} act={act} onDeleted={onDeleted} />}

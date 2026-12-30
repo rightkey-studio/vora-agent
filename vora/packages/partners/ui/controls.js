@@ -62,7 +62,7 @@ export function TooltipProvider({ children }) {
 // and only refuses to open (KB-168). `display` words the chosen option on the
 // trigger when its label alone would not say what is chosen; `variant: 'bar'`
 // is the borderless trigger of the composer's toolbar, opening upwards.
-export function PartnerSelect({ label, value, groups, onValueChange, busy = false, placeholder = '请选择', id, display = option => option.label, variant, tone }) {
+export function PartnerSelect({ label, value, groups, onValueChange, busy = false, placeholder = '请选择', id, display = option => option.label, variant, tone, below = variant !== 'bar', align = 'end', colon = '：' }) {
   const container = React.useContext(PortalContainer)
   const [open, setOpen] = React.useState(false)
   // Held until the list has left: Radix blocks the pointer, and so :hover, that long.
@@ -74,7 +74,7 @@ export function PartnerSelect({ label, value, groups, onValueChange, busy = fals
     detach.current = node ? attachMenuHighlight(node, node.querySelector(':scope > .pc-glide')) : null
   }, [])
   const bar = variant === 'bar'
-  const name = bar && current ? `${label}：${display(current)}` : label
+  const name = bar && current ? label + colon + display(current) : label
   const named = trigger => bar ? h(Shortened, { label: name }, trigger) : trigger
   return h(Select.Root, { value, onValueChange, open, onOpenChange: next => setOpen(next && !busy) },
     named(h(Select.Trigger, { id, className: 'pc-select-trigger', 'data-held': list ? '' : undefined, 'data-variant': variant, 'data-tone': tone, 'aria-label': name, 'aria-busy': busy ? 'true' : undefined, 'aria-disabled': busy ? 'true' : undefined },
@@ -82,7 +82,10 @@ export function PartnerSelect({ label, value, groups, onValueChange, busy = fals
       h('span', { className: 'pc-select-value' }, h(Select.Value, { placeholder }, current ? display(current) : null)),
       h(Select.Icon, { asChild: true }, h(ChevronIcon, { className: 'pc-chevron' })))),
     h(Select.Portal, { container },
-      h(Select.Content, { ref: setList, className: 'pc-menu pc-select-content', position: 'popper', side: bar ? 'top' : 'bottom', align: 'end', sideOffset: bar ? 8 : 6, collisionPadding: 12 },
+      // Radix does not take the ref back when the list leaves; it gives the focus back then.
+      h(Select.Content, { ref: setList, onCloseAutoFocus: () => setList(null), className: 'pc-menu pc-select-content', position: 'popper', side: below ? 'bottom' : 'top', align, sideOffset: bar ? 8 : 6, collisionPadding: 12,
+        // A list that opens inside a dialog stays within it.
+        collisionBoundary: container?.closest?.('.vora-dialog') ?? undefined },
         h(Select.Viewport, { ref: viewport }, h('span', { className: 'pc-glide', 'aria-hidden': 'true' }), groups.map((group, index) => h(Select.Group, { key: group.label ?? index },
           index > 0 ? h(Select.Separator, { className: 'pc-menu-separator' }) : null,
           group.label ? h(Select.Label, { className: 'pc-menu-label' }, group.label) : null,

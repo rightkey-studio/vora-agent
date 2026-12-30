@@ -2,7 +2,7 @@
 // chain (one primary route in this phase), the quick model, and the built-in Apps, skills and connectors it switched off. Unknown fields
 // written by a later version are carried along untouched.
 
-import { assertSpeaker, DEFAULT_SPEAKER } from './spoken.js'
+import { assertSpeaker, assertSpokenLanguage, DEFAULT_SPEAKER, SPOKEN_LANGUAGES } from './spoken.js'
 
 const ROUTE_FIELDS = ['engine', 'preset', 'provider', 'model', 'reasoningEffort', 'permission']
 
@@ -103,6 +103,16 @@ export function partnerSpeaker(capabilities) {
 
 export function withPartnerSpeaker(capabilities, speaker) {
   return { ...capabilities, speaker: assertSpeaker(speaker) }
+}
+
+/** The language the partner speaks in its voice messages and its calls; null follows the conversation. */
+export function partnerLanguage(capabilities) {
+  return SPOKEN_LANGUAGES.includes(capabilities?.spokenLanguage) ? capabilities.spokenLanguage : null
+}
+
+export function withPartnerLanguage(capabilities, language) {
+  const { spokenLanguage: _previous, ...rest } = capabilities
+  return language === null ? rest : { ...rest, spokenLanguage: assertSpokenLanguage(language) }
 }
 
 /** A route as the conductor stores it: only the fields an engine reads. */
