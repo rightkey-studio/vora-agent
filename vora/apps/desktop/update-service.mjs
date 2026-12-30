@@ -8,9 +8,9 @@ import { releasePage } from './updater.mjs'
 /** Where the window loads the offered version's highlight clip from. */
 export const UPDATE_MEDIA_PATH = '/update/highlight'
 export const FIRST_CHECK_DELAY_MS = 10_000
-export const CHECK_INTERVAL_MS = 60 * 60 * 1000
+export const CHECK_INTERVAL_MS = 10 * 60 * 1000
 /** Coming back to the app or waking the computer checks again once this much time has passed since the last answer. */
-export const NUDGE_INTERVAL_MS = 30 * 60 * 1000
+export const NUDGE_INTERVAL_MS = 5 * 60 * 1000
 /** The same after a check that could not reach the feed. */
 export const NUDGE_RETRY_MS = 60 * 1000
 /** Waits before an interrupted download continues by itself; afterwards the next check picks it up. */

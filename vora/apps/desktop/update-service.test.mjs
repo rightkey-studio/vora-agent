@@ -202,7 +202,7 @@ test('the service checks after launch, downloads in the background, and switches
   service.dispose()
 })
 
-test('coming back to the app checks again after half an hour, or a minute after a check that failed', async t => {
+test('coming back to the app checks again after five minutes, or a minute after a check that failed', async t => {
   const source = feed(release('0.1.9'))
   let clock = 1_000_000
   let reads = 0
