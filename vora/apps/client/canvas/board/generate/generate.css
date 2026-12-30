@@ -2,7 +2,7 @@
 .board-editor { display:flex; flex-direction:column; gap:10px; box-sizing:border-box; width:max-content; min-width:500px; max-width:min(860px,100vw - 32px); padding:12px; color:var(--vora-ink); font-size:var(--vora-text); cursor:default; animation:vora-fade .16s }
 /* Only the foot sizes the panel: the rest wraps in the width that gives. */
 .board-editor > :not(footer) { contain:inline-size }
-.board-editor button { font:inherit }
+.board-editor button, .board-sheet button:where(:not(.vora-button)) { font:inherit }
 .board-editor-stage { position:fixed; inset:0; z-index:var(--vora-z-modal); display:grid; place-items:center; padding:24px; outline:0; pointer-events:none }
 .board-editor-stage > .board-editor { width:min(960px,100%); max-width:none; min-width:0; pointer-events:auto }
 
@@ -66,7 +66,7 @@
 .board-slot { padding:2px 4px; border-radius:var(--vora-radius-xs); background:var(--vora-selected); box-decoration-break:clone }
 .board-slot[data-empty]::after { content:attr(data-hint); color:var(--vora-faint) }
 .board-mention { position:absolute; width:0; pointer-events:none }
-.board-mention > * { pointer-events:auto }
+.board-mention-at { position:absolute; inset:0 }
 
 /* Foot */
 .board-editor > footer { display:flex; align-items:center; gap:6px }
@@ -97,10 +97,8 @@
   box-shadow:var(--vora-glass-shadow);
   color:var(--vora-ink);
 }
-.board-sheet { --most:640px; position:absolute; max-height:min(var(--most),var(--room,640px)); left:0; z-index:10; box-sizing:border-box; overflow-y:auto; scrollbar-width:none; text-align:left; animation:vora-fade .12s }
-.board-sheet[data-end] { right:0; left:auto }
-.board-sheet[data-side=top] { bottom:calc(100% + 8px) }
-.board-sheet[data-side=bottom] { top:calc(100% + 8px) }
+/* It hangs at the root of the page and takes nothing from the panel it belongs to. */
+.board-sheet { --most:640px; --room:var(--radix-popover-content-available-height,640px); box-sizing:border-box; max-width:var(--radix-popover-content-available-width,none); max-height:min(var(--most),var(--room)); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; transform-origin:var(--radix-popover-content-transform-origin); outline:0; font-size:var(--vora-text); text-align:left; cursor:default }
 .board-params { display:grid; gap:14px; width:440px; padding:14px }
 /* The slider of the settings page, as wide as this card. */
 .board-params-length { width:300px }
@@ -123,7 +121,7 @@
 .board-models { --most:420px; width:380px; padding:4px }
 .board-reference-list { --most:320px; width:280px; padding:4px }
 .board-models, .board-reference-list { display:flex; flex-direction:column; overflow:hidden }
-.board-models > .board-list { display:contents }
+:is(.board-models,.board-reference-list) > .board-list { display:contents }
 .board-sheet-scroll { position:relative; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none }
 .board-search { flex:none; display:flex; align-items:center; gap:8px; height:36px; margin:-4px -4px 4px; padding:0 14px; border-bottom:1px solid var(--vora-edge-inner); color:var(--vora-muted) }
 .board-search > input { flex:1; min-width:0; padding:0; border:0; outline:0; background:none; color:var(--vora-ink); font:inherit }

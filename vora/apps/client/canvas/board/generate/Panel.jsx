@@ -169,7 +169,7 @@ export const Panel = memo(function Panel({ id }) {
   </section>
   if (!expanded) return body
   return <Modal.Root open onOpenChange={open => { if (!open) setExpanded(false) }}><Modal.Portal><Modal.Overlay className="vora-scrim" />
-    <Modal.Content className="board-editor-stage" aria-describedby={undefined} onOpenAutoFocus={event => event.preventDefault()} onEscapeKeyDown={event => { if (window.document.querySelector('.board-editor-stage .board-sheet')) event.preventDefault() }}>
+    <Modal.Content className="board-editor-stage" aria-describedby={undefined} onOpenAutoFocus={event => event.preventDefault()}>
       <Modal.Title hidden>{say('prompt')}</Modal.Title>{body}</Modal.Content></Modal.Portal></Modal.Root>
 })
 

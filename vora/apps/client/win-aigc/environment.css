@@ -50,11 +50,6 @@
 .we-line > span, .we-prepare ul > li > .vora-button { position:relative }
 .we-box:disabled { cursor:default }
 .we-prepare, .we-place, .we-place > * > div > div > header { min-width:0 }
-.wn-end .wn-computer { max-width:calc(100vw - 24px) }
-@container wn-band (width < 510px) {
-  .wn-end .board-anchor { position:static }
-  .wn-end .wn-computer[data-end] { right:8px; top:100%; max-width:calc(100% - 16px) }
-}
 @container wn-band (width < 46em) { .wn-band:has(.wn-end) > h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) } }
 @container wn-band (width < 35em) {
   .wn-end .vora-button.wn-notice { width:28px; padding:0 }

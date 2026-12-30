@@ -1,4 +1,5 @@
 /** What a node is given to read: the row of its references, and the list of what the canvas has to add. */
+import { Popover } from 'radix-ui'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from '../../../../../packages/icons/index.jsx'
 import { Button, MenuHighlight, Tooltip } from '../../../../../packages/ui/index.jsx'
@@ -7,7 +8,7 @@ import { Picture } from '../../Picture.jsx'
 import { useBoard } from '../context.jsx'
 import { fileOf } from '../media.jsx'
 import { hasThumbnail } from '../model/detail.mjs'
-import { Sheet, useOutside } from './Popup.jsx'
+import { Popup, Sheet } from './Popup.jsx'
 import { formatOf, megabytes } from './words.mjs'
 
 const HOLD = 220
@@ -125,11 +126,9 @@ export function Adder(props) {
 
 /** @param {object} props Image slots and canvas references share a picker with their own labels and thumbnails. */
 export function ReferenceButton({ say, preview, label, name, others, onPick, onUpload, none }) {
-  const [open, setOpen] = useState(false)
-  return <div className="board-anchor">
-    <Tooltip label={name ? undefined : label}><button type="button" className="board-reference-add" data-named={name ? '' : undefined} aria-label={label} aria-haspopup="dialog" aria-expanded={open} onPointerDown={event => { if (open) event.stopPropagation() }} onClick={() => setOpen(!open)}><Icon name="plus" size={name ? 14 : 18} />{name && <span aria-hidden="true">{name}</span>}</button></Tooltip>
-    {open && <ReferencePicker {...{ label, none, say, preview }} references={[]} others={others()} close={() => setOpen(false)} onPick={item => { setOpen(false); onPick(item) }} onUpload={onUpload && (() => { setOpen(false); onUpload() })} />}
-  </div>
+  return <Popup label={label} hint={name ? undefined : label} chip="board-reference-add" sheet="board-reference-list" data-named={name ? '' : undefined} face={<><Icon name="plus" size={name ? 14 : 18} />{name && <span aria-hidden="true">{name}</span>}</>}>
+    {close => <ReferencePicker {...{ none, say, preview }} references={[]} others={others()} onPick={item => { close(); onPick(item) }} onUpload={onUpload && (() => { close(); onUpload() })} />}
+  </Popup>
 }
 
 /**
@@ -176,8 +175,9 @@ export function ReferenceRow({ references, issues, pinned, model, places = [], o
 }
 
 /**
- * What can be cited or added, by name or by its number.
+ * What can be cited or added, by name or by its number. It stands at the place in the text that asked for it.
  * @param {object} props
+ * @param {(refocus: boolean) => void} props.close `refocus` is false when something else was pressed.
  * @param {object[]} props.references What is linked already.
  * @param {object[]} props.others Nodes of the canvas that could be linked, drawn like references.
  * @param {(item: object) => void} props.onPick
@@ -186,21 +186,24 @@ export function ReferenceRow({ references, issues, pinned, model, places = [], o
  */
 export function ReferenceList(props) {
   const { say } = useBoard()
-  return <ReferencePicker {...props} say={say} />
+  const at = useRef(null)
+  const { close, label, ...list } = props
+  return <Popover.Root open><Popover.Anchor asChild><span ref={at} className="board-mention-at" /></Popover.Anchor>
+    <Sheet anchor={at} label={label} className="board-reference-list" onEscapeKeyDown={event => { event.preventDefault(); close(true) }} onInteractOutside={() => close(false)} onCloseAutoFocus={event => event.preventDefault()}>
+      <ReferencePicker {...list} say={say} />
+    </Sheet></Popover.Root>
 }
 
-function ReferencePicker({ references, others, onPick, onUpload, close, label, none, say, preview: Preview = Still }) {
+function ReferencePicker({ references, others, onPick, onUpload, none, say, preview: Preview = Still }) {
   const [query, setQuery] = useState('')
   const root = useRef(null)
   const search = useRef(null)
-  useOutside(root, true, () => close(false))
   useEffect(() => { search.current.focus({ preventScroll: true }) }, [])
   const words = query.trim().toLowerCase()
   const fits = (item, number) => !words || item.label.toLowerCase().includes(words) || item.tag?.includes(words) || String(number) === words || item.kind === 'text' && item.text.toLowerCase().includes(words)
   const linked = references.map((item, index) => ({ item, number: index + 1 })).filter(({ item, number }) => fits(item, number))
   const free = others.filter(item => fits(item, 0))
   function key(event) {
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return }
     const rows = [...root.current.querySelectorAll('[data-menu-row]')]
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
     if (step) {
@@ -211,7 +214,7 @@ function ReferencePicker({ references, others, onPick, onUpload, close, label, n
   }
   const row = (item, number) => <button key={item.id} type="button" className="board-row" data-menu-row="" onClick={() => onPick(item)}>
     <span className="board-row-still"><Preview item={item} /></span><span>{item.label}</span>{number && <small>{item.tag ?? number}</small>}</button>
-  return <span ref={root} className="board-list-host" onKeyDown={key}><Sheet label={label} className="board-reference-list">
+  return <div ref={root} className="board-list" onKeyDown={key}>
     <label className="board-search"><Icon name="search" size={16} /><input ref={search} value={query} placeholder={say(references.length ? 'pickReference' : 'searchNodes')} aria-label={say('searchNodes')} onChange={event => setQuery(event.target.value)} /></label>
     <div className="board-sheet-scroll">
       <MenuHighlight />
@@ -220,5 +223,5 @@ function ReferencePicker({ references, others, onPick, onUpload, close, label, n
       {free.length > 0 && <p className="vora-menu-label">{say('onCanvas')}</p>}{free.map(item => row(item))}
       {!linked.length && !free.length && (words || !onUpload) && <p className="board-none">{words ? say('referenceNone') : none ?? say('nothingToAdd')}</p>}
     </div>
-  </Sheet></span>
+  </div>
 }

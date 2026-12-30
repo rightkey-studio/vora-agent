@@ -97,7 +97,7 @@
 .wn-box > footer { display:flex; align-items:center; gap:2px; min-width:0; margin-left:-8px }
 .wn-line { flex:none; width:1px; height:16px; margin:0 6px; background:var(--vora-line) }
 .wn-go.vora-button { width:32px; height:32px; min-height:32px; border-radius:50% } .wn-go[data-hold] { opacity:.35 }
-.wn-pick { width:max-content; min-width:180px; max-width:340px; padding:4px }
+.wn-pick { width:max-content; min-width:180px; max-width:min(340px,var(--radix-popover-content-available-width,340px)); padding:4px }
 .wn-stack { display:flex; flex:none } .wn-stack > .wn-lora-face { width:20px; height:20px; aspect-ratio:auto; border-radius:6px; box-shadow:0 0 0 1.5px var(--vora-raised) } .wn-stack > * + * { margin-left:-6px }
 .wn-pill { position:absolute; z-index:4; left:50%; bottom:calc(100% + 8px); translate:-50% 0; display:flex; align-items:center; gap:4px; white-space:nowrap; animation:vora-fade .16s }
 .wn-dock > .wn-pill:not(.vora-button), .wn-gone { height:36px; padding:0 4px 0 14px; border-radius:99px; background:var(--vora-raised); box-shadow:inset 0 0 0 1px var(--vora-edge-card),var(--vora-shadow); font-size:var(--vora-text) }
@@ -105,12 +105,12 @@
 .wn-start .wn-pill { bottom:calc(100% + 4px) } .wn-gone { bottom:20px }
 
 /* Workflows and what they declare */
-.wn-flows { display:flex; flex-direction:column; width:340px; max-width:none; overflow:hidden }
+.wn-flows { display:flex; flex-direction:column; width:340px; overflow:hidden }
 .wn-flows p { margin:0; padding:6px 10px 4px } .wn-flows section + section { margin-top:4px }
 .wn-flow-chip .board-summary > span:last-child { flex:none; max-width:100% }
 .wn-flow { position:relative } .wn-flow + .wn-flow { margin-top:2px }
 .wn-name { display:inline-flex; align-items:center; gap:2px } .wn-name .vora-help { width:20px; height:20px; min-height:20px; color:var(--vora-faint) }
-.wn-box .board-param-row > .setting-slider { width:100% } .wn-box .board-param-row > .vora-switch { justify-self:end }
+:is(.wn-box,.board-sheet) .board-param-row > .setting-slider { width:100% } :is(.wn-box,.board-sheet) .board-param-row > .vora-switch { justify-self:end }
 .wn-more { width:340px } .wn-seed { display:flex; gap:4px } .wn-seed > .vora-input { flex:1; min-width:0 }
 .wn-given { display:flex; gap:14px } .wn-given h3 { margin-bottom:8px!important }
 :is(.wn-cell,.wn-card) > .canvas-case-tools:has([aria-expanded=true]) { opacity:1!important }
@@ -136,8 +136,6 @@
 .wn-found p { color:var(--vora-muted); font-size:var(--vora-caption); overflow-wrap:anywhere }
 .wn-preview { grid-template-columns:minmax(0,1fr); box-sizing:border-box }
 .wn-preview .board-references { position:relative; flex-wrap:wrap }
-.wn-preview .board-anchor:has(.board-reference-list) { position:static }
-.wn-preview .board-reference-list { width:100% }
 .wn-preview .board-look { top:calc(100% + 8px); bottom:auto; width:140px; height:148px }
 .wn-preview .board-look::after { inset:auto 0 100% }
 .wn-preview .board-reference:nth-child(n+4) .board-look { right:0; left:auto }
@@ -186,11 +184,7 @@
 }
 @media (prefers-reduced-motion:reduce) { .wn-page *, .wn-state > i { animation:none!important } }
 
-/* Where a card would not fit beside its chip it lies over the whole input. Chips give up their words before any is cut. */
-@container wn (width < 1080px) {
-  .wn-box > footer .board-anchor:has(> :is(.board-params,.wn-lora-sheet)) { position:static }
-  .wn-box > footer .board-anchor > :is(.board-params,.wn-lora-sheet) { right:0; left:auto; max-width:100% }
-}
+/* Chips give up their words before any is cut. */
 .wn-box > footer > .board-anchor:not(:has(> .wn-flow-chip)) { flex:none; max-width:32% }
 @container wn (width >= 600px) {
   .wn-box > footer > .board-anchor:has(> .wn-lora-chip) { flex-shrink:2; min-width:96px; max-width:22% }
@@ -220,18 +214,13 @@
 .wn-used li span:nth-child(2) { min-width:0 }
 .wn-lora-chip { max-width:160px }
 .wn-end .wn-state { height:28px; font:inherit }
-.wn-end .board-sheet button { font-family:inherit }
+.board-sheet .vora-button { font-family:inherit }
 .wn-inputs .board-reference-add { max-width:120px; overflow:hidden }
-.wn-inputs .board-list-host { font-size:var(--vora-text) }
 .wn-box .board-editor-end { flex:none }
-.wn-box .board-sheet { overscroll-behavior:contain }
-.wn-box .wn-name { min-width:0; overflow-wrap:anywhere }
+:is(.wn-box,.board-sheet) .wn-name { min-width:0; overflow-wrap:anywhere }
 .wn-sheet, .wn-about { font-size:var(--vora-text) }
 .wn-flows .board-model small { white-space:normal; overflow-wrap:anywhere }
-.wn-start .board-sheet { max-height:min(var(--room),45vh) }
 @container wn (width < 560px) {
-  .wn-box .board-anchor:has(> .wn-flows), .wn-inputs .board-anchor:has(.board-reference-list) { position:static }
-  .wn-box :is(.wn-flows,.board-reference-list) { left:0; max-width:100% }
   .wn-filters { flex-wrap:wrap; padding-block:8px }
   .wn-filter-row { flex:1 1 100% }
   .wn-filters .wn-search { flex:1 }
@@ -239,7 +228,6 @@
   .wn-made:not([data-count="1"]) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
 }
 @container wn (width < 450px) {
-  .wn-box .board-param-row { grid-template-columns:68px minmax(0,1fr) }
   .wn-box .board-editor-end { gap:2px }
   .wn-box > footer .board-chip { padding-inline:5px }
   .wn-box > footer .board-summary { gap:5px }

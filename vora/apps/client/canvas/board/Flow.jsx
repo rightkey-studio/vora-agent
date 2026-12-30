@@ -39,7 +39,7 @@ const TILT = 7
 const FOCUS_PADDING = .15
 const pointerHabits = { wheel: 'zoom', trackpad: 'pan', zoomSpeed: 5, panSpeed: 5 }
 const typing = element => element instanceof Element && Boolean(element.closest('input, textarea, [contenteditable="true"]'))
-const inPanel = element => element instanceof Element && Boolean(element.closest('.board-editor'))
+const inPanel = element => element instanceof Element && Boolean(element.closest('.board-editor, .board-sheet'))
 const covered = () => Boolean(document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]'))
 const boxOf = node => ({ w: node.measured?.width ?? node.width ?? NODE_WIDTH, h: node.measured?.height ?? node.height ?? estimatedHeight(node, NODE_WIDTH) })
 const close = (a, b) => a && Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1 && Math.abs(a.zoom - b.zoom) < .001

@@ -64,7 +64,7 @@
 .wl-entries[data-view=grid] { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(140px,100%),1fr)); gap:16px 10px; padding-top:4px } .wl-entries[data-view=grid] .wl-none { grid-column:1/-1 }
 .wl-entries[data-view=grid] .wl-entry > button:first-child { position:relative; display:grid; grid-template-columns:minmax(0,1fr); gap:8px; width:100%; padding:0 } .wl-entries[data-view=grid] .wl-words b { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; white-space:normal } .wl-entries[data-view=grid] .wl-entry[data-open] { background:none } .wl-entries[data-view=grid] [data-open] .wn-lora-face { box-shadow:0 0 0 2px var(--vora-ink) }
 .wl-ends { display:flex; gap:8px; margin-left:auto } .wl-marking > .vora-button:first-child { margin-left:-4px }
-.wl-tag-sheet { width:min(320px,100cqw - 24px); padding:12px }
+.wl-tag-sheet { width:320px; padding:12px }
 
 /* One LoRA */
 .wl-about { display:flex; flex-direction:column; min-width:0; min-height:0; margin:0 12px 12px 0; border-radius:var(--vora-radius-card); background:var(--vora-raised); box-shadow:inset 0 0 0 1px var(--vora-edge-card); font-size:var(--vora-text) }
@@ -107,9 +107,6 @@
   .wl-library .wn-filters { flex-wrap:wrap; padding-block:8px; gap:4px }
   .wl-library .wn-filter-row { flex:1 1 100% }
   .wl-library .wn-search { flex:1; min-width:80px }
-  .wl-ends .board-anchor { position:static }
-  .wl-marking { position:relative }
-  .wl-marking .wl-tag-sheet { right:12px }
 }
 @container picker (width < 470px) {
   .wl-strength .setting-slider { width:72px }
