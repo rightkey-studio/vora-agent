@@ -187,7 +187,9 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
       .then(([{ partners }, { projects }]) => setRoster({ partners, projects }), () => { /* The sidebar reads the same lists and says so. */ })
     void refresh()
     window.addEventListener('vora:roster-change', refresh)
-    return () => window.removeEventListener('vora:roster-change', refresh)
+    // A partner may bring in another, whose face the request to open a group shows next.
+    const unsubscribe = window.vora.subscribe(event => { if (event.type === 'partners.changed') void refresh() })
+    return () => { window.removeEventListener('vora:roster-change', refresh); unsubscribe() }
   }, [])
   const [mention, setMention] = useState(null)
   const [avatars] = useState(() => createAvatarCache(partnerId => window.vora.request('partners/avatar', { partnerId })))
