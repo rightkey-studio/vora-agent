@@ -19,8 +19,8 @@ const replace = (map, id, value) => {
  * @param {object[]} [older] Messages from before the snapshot's own, read after it.
  * @param {boolean} [hasMore] Whether there are messages before those.
  */
-export function fromSnapshot({ group, messages, hasMore: more, work, reporting, asking, task = null }, older = [], hasMore = more) {
-  return { group, messages: mergePage(older, messages), hasMore, asking, task,
+export function fromSnapshot({ group, messages, hasMore: more, work, reporting, asking }, older = [], hasMore = more) {
+  return { group, messages: mergePage(older, messages), hasMore, asking,
     work: new Map(work.map(row => [row.id, row])), reporting: new Map(reporting.map(row => [row.partnerId, row])), gone: false }
 }
 
@@ -51,7 +51,6 @@ export function applyEvent(state, event) {
       return work ? { ...state, work: replace(state.work, work.id, { ...work, attention: event.attention }) } : state
     }
     case 'group': return { ...state, group: event.group, asking: event.group.halt === 'asking' ? state.asking : null }
-    case 'task': return { ...state, task: event.task }
     case 'reporting': return { ...state, reporting: replace(state.reporting, event.partnerId, event.reporting) }
     case 'deleted': return { ...state, gone: true }
     default: return state
@@ -124,17 +123,6 @@ export const isBusy = state => state.messages.some(row => row.reads?.some(read =
 /** What partners ask for with a system ability, e.g. to open a group. */
 export const requestsOf = requests => (requests ?? []).map(row => ({ id: 'request:' + row.id, kind: 'request', partnerId: row.partnerId, asked: row }))
 
-/**
- * What a task came back for: a look at what was made, one returned too often, or one that broke off. Whatever else a task
- * waits for has a card of its own. It may be about a part of the task, whose owner is not told.
- */
-export const settlesOf = task => ['review', 'returns', 'interrupted'].includes(task?.ask?.kind)
-  ? [{ id: ['task', task.ask.taskId, task.ask.kind].join(':'), kind: task.ask.kind, partnerId: task.ask.taskId === task.id ? task.owner?.id ?? null : null, task }] : []
-
-/** What whoever leads the group asks the user about its task. A part that asks something has a card of its own already. */
-const ledTo = ({ task }) => task?.ask?.kind === 'question' && task.ask.taskId === task.id
-  ? [{ id: ['task', task.id, 'question', task.ask.text].join(':'), kind: 'led', partnerId: task.owner?.id ?? null, task }] : []
-
 /** What waits for the user, oldest work first. A question of one choice is answered by a button. */
 export function asksOf(state) {
   const asks = []
@@ -153,7 +141,6 @@ export function asksOf(state) {
     asks.push(...requestsOf(attention.requests).map(row => ({ ...row, work })))
     if (attention.held) ask('held', 'held', { held: attention.held })
   }
-  asks.push(...settlesOf(state.task), ...ledTo(state))
   if (state.asking) asks.push({ id: 'asking', kind: 'asking', partners: state.asking.partners, count: state.asking.count })
   return asks
 }

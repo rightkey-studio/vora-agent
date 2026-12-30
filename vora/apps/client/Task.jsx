@@ -11,15 +11,13 @@ import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../packages/pa
 import { PortalContainer, TooltipProvider } from '../../packages/partners/ui/controls.js'
 import { strings } from './locale.mjs'
 import { CrewProvider, FromGroup } from './groups/parts.jsx'
-import { requestsOf, settlesOf } from './groups/state.mjs'
+import { requestsOf } from './groups/state.mjs'
 import { Waiting } from './groups/Waiting.jsx'
-import { PlanCard } from './board/Plan.jsx'
 import { taskSession, initial } from './conversation/session.mjs'
 import { useAbout } from './canvas/about.mjs'
 import { readCanvas, withCanvas } from './canvas/handover.mjs'
 import { Attachments } from './conversation/Attachments.jsx'
 import { Approval } from './conversation/Approval.jsx'
-import { Gallery, ReplyContext } from './conversation/ReplyFile.jsx'
 import { PartnerSide, QuestionCard, QueuePanel, StoredImage } from './conversation/Cards.mjs'
 import { Branch } from './conversation/Branch.jsx'
 import { Actions } from './conversation/Actions.jsx'
@@ -235,9 +233,7 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
   aboutNow.current = about
   const interaction = chat?.interactions.find(row => row.kind === 'approval')
   const subject = chat?.partner ?? chat?.task
-  const asks = useMemo(() => [...requestsOf(chat?.requests), ...settlesOf(chat?.boardTask)], [chat?.requests, chat?.boardTask])
-  const lastReply = chat?.messages.findLast(row => row.role === 'assistant'), lastSaid = lastReply?.id
-  const asked = useMemo(() => ({ chatId: id, t, notify, revision: lastSaid }), [id, t, notify, lastSaid])
+  const asks = useMemo(() => requestsOf(chat?.requests), [chat?.requests])
   // A partner with quick replies answers while its tasks go on, so neither they nor what they ask hold up the composer.
   const quick = Boolean(chat?.quick)
   const tasks = chat?.work ?? []
@@ -413,15 +409,10 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
     quote: onQuote, jump: key => run('jump', key), again: key => run('again', key), drop: key => run('drop', key), stop: () => act('partners/interrupt'), stopTask: workId => act('partners/work/stop', { workId }), answer,
     respond: (row, answer) => commands.current.respond(row, answer), older: () => run('older'), openChat: chatId => run('change', chatId), openGroup: onOpenGroup, fail: onFailure, retry: message => run('retry', message),
   }
-  // What waits for the user beside the partner's own questions: groups it wants to open, a task to look at, a plan to start.
-  const cards = [
-    ...(asks.length ? [{ key: 'asks', node: <CrewProvider partners={roster.partners} avatars={avatars}><ReplyContext.Provider value={asked}><Gallery>
-      <Waiting asks={asks} above={lastReply?.content.text} t={strings[lang].group} act={{ nameOf: id => roster.partners.find(row => row.id === id)?.name ?? name, report: commands.current.report, fileAt: href => ({ href, messageId: lastSaid }) }} request={call} />
-    </Gallery></ReplyContext.Provider></CrewProvider> }] : []),
-    ...(chat?.taskPlan ? [{ key: 'plan:' + chat.taskPlan.id, node: <CrewProvider partners={roster.partners} avatars={avatars}>
-      <PlanCard plan={chat.taskPlan} t={strings[lang].board} request={call} report={error => commands.current.report(error)} notify={notify} />
-    </CrewProvider> }] : []),
-  ]
+  // What the partner asks for with a system ability, e.g. to open a group, beside its own questions.
+  const requests = asks.length > 0 && <CrewProvider partners={roster.partners} avatars={avatars}>
+    <Waiting asks={asks} t={strings[lang].group} act={{ nameOf: id => roster.partners.find(row => row.id === id)?.name ?? name, report: commands.current.report }} request={call} />
+  </CrewProvider>
   const setUp = phase => <Button id={own('model-setup')} size="sm" variant="ghost" className="task-choice"
     disabled={phase === 'loading'} onClick={phase === 'error' ? reloadModels : phase === 'choose' ? choosePartnerModel : openProviders}>
     {phase === 'loading' ? t.connecting : phase === 'error' ? t.reload : phase === 'choose' ? t.model : t.configure}
@@ -469,7 +460,7 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
             pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80
           }}>
           {talk ? <Talk key={id} {...{ canvas, store, live, visible, ready, own, t, lang }} chat={seenChat} writing={first.writing} greeting={first.greeting} chatId={id} partners={roster.partners} sending={view.outbox} loadingOlder={view.loadingOlder}
-            refs={{ view: scroll, dock, sent }} on={talkDoes} cards={cards} /> : <div className="task-column">
+            refs={{ view: scroll, dock, sent }} on={talkDoes} requests={requests} /> : <div className="task-column">
             {chat?.hasMore && <Button variant="ghost" className="pc-older" disabled={view.loadingOlder} onClick={() => {
               before.current = scroll.current.scrollHeight - scroll.current.scrollTop
               run('older')
@@ -482,7 +473,7 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
             </PartnerSide> : !preview && <aside id="approval" hidden />}
             {chat?.interactions.filter(row => row.kind !== 'approval').map(row =>
               <PartnerSide key={row.id}><QuestionCard interaction={row} onAnswer={answer => commands.current.respond(row, answer)} /></PartnerSide>)}
-            {cards.map(({ key, node }) => <PartnerSide key={key}>{node}</PartnerSide>)}
+            {requests && <PartnerSide>{requests}</PartnerSide>}
           </div>}
         </ScrollArea>
         {starting && <div className="task-hero">
@@ -497,8 +488,6 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
           {paused && <div className="pc-composer-chip">{t.paused}<Button size="sm" onClick={() => store.resumePartner(id, (chat.partner ?? worker).id).then(() => run('refresh'))}>{t.resume}</Button></div>}
           {edit && <div className="pc-composer-chip"><span>{edit.phase === 'detached' ? t.detached : t.edit}</span>
             <Button size="sm" disabled={disabled} onClick={() => store.cancelEdit(id)}>{t.cancel}</Button></div>}
-          {view.begins && !edit && <div className="pc-composer-chip"><span>{strings[lang].board.begins(view.begins.title)}</span>
-            <Button size="sm" disabled={locked} onClick={() => run('detach')}>{strings[lang].board.detach}</Button></div>}
           {about && !edit && <div className="pc-composer-chip"><Icon name="canvas" size={14} /><span>{about.name}</span>
             <Button size="sm" disabled={locked} onClick={forgoAbout}>{t.remove}</Button></div>}
           {quote && !talk && <div className="pc-composer-chip"><span>{quote.text || t.image}</span>

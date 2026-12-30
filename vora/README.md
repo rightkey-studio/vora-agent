@@ -11,7 +11,7 @@ Vora Agent 是 Vora 的本地 Agent 桌面客户端。界面、账号、伙伴�
 | `apps/client` | 界面：会话、设置、各 App 页面 | [设计系统](DESIGN.md) |
 | `apps/host` | 本地服务：校验请求并分派给下面各包 | [Host](apps/host/README.md) |
 | `apps/desktop` | 桌面外壳：窗口、更新、插件安装确认 | [发行](docs/distribution.md) |
-| `packages/partners` | 伙伴资料、记忆、任务看板与消息时间线，多引擎适配 | [伙伴系统](docs/features/partners-plan.md)、[任务看板](docs/task-board/README.md) |
+| `packages/partners` | 伙伴资料、记忆、群聊、定时任务与消息时间线，多引擎适配 | [伙伴系统](docs/features/partners-plan.md)、[群聊](docs/group-chat/README.md) |
 | `packages/runtime-adapter` | 把伙伴核心接到 DSH 引擎：会话、项目、终端 | [独立客户端架构](docs/Knowledge/architecture/independent-client.md) |
 | `packages/account` | Vora 账号登录与访客会话 | [Vora 连接](docs/features/vora.md) |
 | `packages/theme`、`packages/ui`、`packages/icons`、`packages/design-tokens` | 外观配置、组件、图标与设计令牌 | [设计系统](DESIGN.md) |

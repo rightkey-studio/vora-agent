@@ -135,10 +135,7 @@ const groupSettings = {
   answers: value => ['all', 'mentioned', 'one'].includes(value), answererId: value => value === null || id(value),
   waitMinutes: value => [0, 1, 2, 5].includes(value), maxSpeakers: value => positive(value) && value <= 8, projectIds: list(id),
 }
-const nullableId = value => value === null || id(value)
 const task = { taskId: id }
-const taskOwner = value => value === null || shape({ kind: kind => kind === 'user' })(value) || shape({ kind: kind => kind === 'partner', id }, { name: text })(value)
-const taskTitle = value => text(value) && value.trim().length > 0 && value.length <= 2000
 // When a scheduled task is due; whether it is a time there is, the Host knows.
 const clock = value => text(value) && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
 const scheduleRule = value => [
@@ -146,7 +143,6 @@ const scheduleRule = value => [
   shape({ repeat: kind => kind === 'week', time: clock, days: value => list(day => positive(day) && day <= 7)(value) && value.length > 0 }), shape({ repeat: kind => kind === 'month', time: clock, monthDay: day => positive(day) && day <= 31 }),
   shape({ repeat: kind => kind === 'every', minutes: positive, from: count }),
 ].some(check => check(value))
-const due = value => value === null || positive(value)
 const owner = { ...chat, workspaceId: id }
 const terminal = { ...owner, terminalId: id }
 const providerName = value => id(value) && /^[a-z][a-z0-9-]{0,47}$/.test(value) && !Object.hasOwn(Object.prototype, value)
@@ -201,7 +197,7 @@ const validators = {
   }),
   'partners/chat': shape(chat, { beforeSeq: positive, limit: value => positive(value) && value <= 200 }),
   'partners/status': shape({ ...chat, clientId: id }),
-  'partners/send': message({ ...chat, clientId: id }, { timeZone: id, taskId: id }),
+  'partners/send': message({ ...chat, clientId: id }, { timeZone: id }),
   'partners/respond': shape({ ...chat, interactionId: id, answer: value => approval(value) || questions(value) }, { by: value => id(value) && value.length <= 80 }),
   'partners/request/answer': shape({ requestId: id, decision: value => ['once', 'always', 'refuse'].includes(value) }, { folders: FOLDERS }),
   'partners/first-talk/begin': shape({ ...chat, lang: value => ['zh', 'en'].includes(value) }, { want: text }),
@@ -290,7 +286,7 @@ const validators = {
   'groups/stop': shape(group),
   'groups/continue': shape(group),
   'groups/work/stop': shape({ ...group, workId: id }),
-  'groups/update': shape(group, { members: list(id), ...groupSettings }),
+  'groups/update': shape(group, { members: list(id), goal: value => text(value) && value.length <= 2000, ...groupSettings }),
   'groups/delete': shape(group),
   'groups/avatar': shape(group),
   'groups/avatar/upload': shape({ ...group, data, mediaType }),
@@ -305,21 +301,6 @@ const validators = {
   'schedules/delete': shape(task),
   'schedules/restore': shape(task),
   'schedules/run': shape(task),
-  'board/list': empty,
-  'board/events': shape({ cursor: shape({ epoch: id, seq: count }) }),
-  'board/add': shape({ title: taskTitle }, { projectId: nullableId, dueAt: due }),
-  'board/update': shape(task, { title: taskTitle, goal: value => text(value) && value.length <= 10_000, owner: taskOwner, projectId: nullableId, dueAt: due }),
-  'board/move': shape({ ...task, beforeId: nullableId }),
-  'board/open': shape(task),
-  'board/start': shape(task),
-  'board/accept': shape(task),
-  'board/return': shape({ ...task, text: value => text(value) && value.trim().length > 0 && value.length <= 100_000 }),
-  'board/carry-on': shape(task),
-  'board/drop': shape(task),
-  'board/reopen': shape(task),
-  'board/delete': shape(task),
-  'board/plan/start': shape({ planId: id, rows: list(shape({ id, on: booleanFlag, owner: taskOwner })) }),
-  'board/plan/dismiss': shape({ planId: id }),
   'projects/list': shape({}, { archived: booleanFlag }),
   'projects/create': shape({ name: id }, { folders: FOLDERS, partners: list(id) }),
   'projects/update': shape({ projectId: id }, {

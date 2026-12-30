@@ -176,11 +176,11 @@ function Said({ row, latest, last, name, parts, act, lang }) {
  * @param {boolean} props.live Whether the partner is answering or waits for the user.
  * @param {{ view: object, dock: object, sent: object }} props.refs What scrolls, what lies over its end, and the key of the message just sent.
  * @param {object} props.on What the page does: everything in ACTIONS.
- * @param {{ key: string, node: object }[]} props.cards What else waits for the user, after everything said.
+ * @param {React.ReactNode} props.requests What the partner asks for with its system abilities, after everything said.
  * @param {boolean} props.writing Whether the partner writes of its own accord (first.jsx).
  * @param {string[] | null} props.greeting What it says in an empty chat while nothing can be answered.
  */
-export function Talk({ canvas, chat: given, chatId, partners, store, sending, live: busy, visible, ready, loadingOlder, refs, on, cards, writing, greeting, own, t, lang }) {
+export function Talk({ canvas, chat: given, chatId, partners, store, sending, live: busy, visible, ready, loadingOlder, refs, on, requests, writing, greeting, own, t, lang }) {
   const notify = useToast()
   const { openPage } = useGeneral()
   const { partner, queue } = given
@@ -221,9 +221,9 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
   const rows = useMemo(() => keys.name(said, state && { words: copy[lang][state], use: ['typing', 'thinking'].includes(state) ? step : null, recalls,
     work: task ? doing : coming?.work ?? work, task, next: tasks.filter(row => row !== task) }), [said, state, recalls, step, doing, work, coming, given.work, lang])
   useLayoutEffect(() => { keys.placed(rows) }, [rows])
-  // A card comes and goes like a message.
-  const waiting = cards.map(card => card.key).join('\n')
-  const moving = useMemo(() => [...rows, ...waiting ? waiting.split('\n') : []], [rows, waiting])
+  // The card comes and goes like a message.
+  const asks = Boolean(requests)
+  const moving = useMemo(() => asks ? [...rows, 'requests'] : rows, [rows, asks])
   const hid = useRef(false)
   useTalkMotion({ view: refs.view, list, dock: refs.dock }, { rows: moving, sent: refs.sent, chat: chatId, visible, returned: hid.current && !given.hidden })
   useLayoutEffect(() => { hid.current = Boolean(given.hidden) }, [given.hidden])
@@ -293,7 +293,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
       {!moving.length && greeting?.map((line, index) => <div key={line} className="pt-row pc-row" data-kind="said" data-joined={index ? '' : undefined}><div className="pt-said" data-by="partner"><article className="gc-bubble"><p>{line}</p></article></div></div>)}
       {chat.hasMore && <Button variant="ghost" className="pc-older" disabled={loadingOlder} onClick={does.older}>{t.older}</Button>}
       {drawn}
-      {cards.map(({ key, node }) => <div key={key} className="pt-row pc-row" data-key={key} data-kind="ask">{node}</div>)}
+      {requests && <div className="pt-row pc-row" data-key="requests" data-kind="ask">{requests}</div>}
     </div>
     {shown && <Behind row={shown} close={() => look(null)} onDrop={does.stopTask} live={shown.kind === 'typing'} thinking={shown.task ? '' : chat.streaming?.reasoning} since={shown.task?.startedAt ?? chat.messages.at(-1)?.createdAt ?? NaN} startOf={message => shown.task?.startedAt ?? times.get(message.id) ?? message.createdAt ?? NaN} {...{ chatId, store, name, lang }} />}
     {noted && <Note lang={lang} close={() => note(null)} save={words => act.rate(noted, 'negative', words)} />}

@@ -249,13 +249,7 @@ test('every glyph and colour on offer has a name in both languages', () => {
   }
 })
 
-const settling = (ask, more) => ({ id: 'a', kind: ask.kind, partnerId: 'lin', task: { id: 't', title: '登录测完', result: { text: '可以上线' }, ask: { taskId: 't', title: '登录测完', returns: 3, text: '', ...ask }, ...more } })
 const deeds = { nameOf: id => id === 'lin' ? '林一' : '', openWork() {}, report() {} }
-const write = (node, value) => act(async () => {
-  Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(node, value)
-  node.dispatchEvent(new window.Event('input', { bubbles: true }))
-})
-
 test('a request to open a group says who does what, and is answered once', async context => {
   const asked = { id: 'q', ability: 'groups', partnerId: 'lin', groupId: null, name: '登录测试', goal: '给出结论', reason: '一个人做不完', members: [{ id: 'chong', name: '阿冲', duty: '跑用例' }] }
   const sent = []
@@ -272,49 +266,6 @@ test('a request to open a group says who does what, and is answered once', async
   assert.equal([...document.querySelectorAll('.gc-ask .pc-card-text')].at(-1).textContent, t.project + '登录页示例')
   await draw(waiting({ ...asked, groupId: 'g' }))
   assert.equal(text('.gc-wait h3'), t.asksToAdd('林一', '登录测试'))
-})
-
-test('work is sent back only with a word on what is wrong, which stays when it does not get there', async context => {
-  const sent = [], reported = []
-  let refuse = true
-  await mount(context, h(Waiting, { asks: [settling({ kind: 'review' })], t, act: { ...deeds, report: error => reported.push(error) }, request: async (...args) => { sent.push(args); if (refuse) throw Error('offline') } }))
-  assert.equal(text('.gc-wait h3'), t.finished('林一', '登录测完'))
-  assert.match(text('.gc-ask'), /可以上线/)
-  await act(async () => button(t.giveBack).click())
-  const field = document.querySelector('.gc-wait textarea')
-  await act(async () => button(t.giveBack).click())
-  await write(field, '   ')
-  await act(async () => button(t.giveBack).click())
-  assert.deepEqual(sent, [])
-  await write(field, ' 第二张换个场景 ')
-  await act(async () => { button(t.giveBack).click() })
-  assert.equal(reported.length, 1)
-  assert.equal(field.value, ' 第二张换个场景 ')
-  refuse = false
-  await act(async () => { button(t.giveBack).click(); button(t.giveBack).click() })
-  await act(async () => button(t.giveBack).click())
-  assert.deepEqual(sent.slice(1), [['board/return', { taskId: 't', text: '第二张换个场景' }]])
-})
-
-test('work is accepted once; leaving the field for what is wrong brings the choice back', async context => {
-  const sent = []
-  await mount(context, h(Waiting, { asks: [settling({ kind: 'review' })], t, act: deeds, request: async (...args) => { sent.push(args) } }))
-  await act(async () => button(t.giveBack).click())
-  await act(async () => document.querySelector('.gc-wait textarea').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
-  assert.ok(!document.querySelector('.gc-wait textarea'))
-  await act(async () => { button(t.accept).click(); button(t.accept).click() })
-  assert.deepEqual(sent, [['board/accept', { taskId: 't' }]])
-})
-
-test('a bug returned too often is dropped or goes on, also when it is one inside the task of the group', async context => {
-  const sent = [], props = { t, act: deeds, request: async (...args) => { sent.push(args) } }
-  const draw = await mount(context, h(Waiting, { ...props, asks: [settling({ kind: 'returns', text: '两边差 1 分钟' })] }))
-  assert.equal(text('.gc-wait h3'), t.returned('登录测完', 3))
-  await draw(h(Waiting, { ...props, asks: [{ ...settling({ kind: 'returns', taskId: 'bug', title: '验证码一直转圈', text: '两边差 1 分钟' }), id: 'b' }] }))
-  assert.equal(text('.gc-wait h3'), t.returned('验证码一直转圈', 3))
-  await act(async () => button(t.carryOn).click())
-  await act(async () => button(t.giveUp).click())
-  assert.deepEqual(sent, [['board/carry-on', { taskId: 'bug' }]])
 })
 
 test('what the user had said before is shown word for word, as theirs', async context => {
@@ -387,42 +338,6 @@ test('a partner to be made is read in full before the yes; what was made is led 
   assert.ok(!button('程骁'))
 })
 
-test('work that broke off says why, and goes on or is dropped', async context => {
-  const sent = []
-  await mount(context, h(Waiting, { asks: [settling({ kind: 'interrupted', text: '应用重启后没有接着做' })], t, act: deeds, request: async (...args) => { sent.push(args) } }))
-  assert.equal(text('.gc-wait h3'), t.broken('登录测完'))
-  assert.ok(text('.gc-wait').includes('应用重启后没有接着做'))
-  assert.ok(button(t.giveUp))
-  await act(async () => button(t.goOnWith).click())
-  assert.deepEqual(sent, [['board/carry-on', { taskId: 't' }]])
-})
-
-test('what the leader asks is answered with a press, said in the group once; without options there is nothing to press', async context => {
-  const said = [], reported = []
-  let refuse = true
-  const led = options => ({ ...settling({ kind: 'question', text: '今晚上线吗？', options }), kind: 'led' })
-  const props = { t, act: { ...deeds, report: error => reported.push(error) }, say: async (...args) => { said.push(args); if (refuse) throw Error('offline') } }
-  const draw = await mount(context, h(Waiting, { ...props, asks: [led(['上线', '再等一天'])] }))
-  assert.equal(text('.gc-wait h3'), t.asksYou('林一', '今晚上线吗？'))
-  await act(async () => { button('上线').click() })
-  assert.equal(reported.length, 1)
-  refuse = false
-  await act(async () => { button('上线').click(); button('上线').click() })
-  await act(async () => button('再等一天').click())
-  assert.deepEqual(said.map(([words]) => words), ['上线', '上线'])
-  assert.equal(said[0][1], said[1][1], 'tried again it is the same message')
-  await draw(h(Waiting, { ...props, asks: [{ ...led(), id: 'b' }] }))
-  assert.equal(text('.gc-wait h3'), t.asksYou('林一', '今晚上线吗？'))
-  assert.ok(!document.querySelector('.pc-card-actions'))
-})
-
-test('what was handed in reads as it does in a conversation, and a key sent to a program has a name', async context => {
-  const draw = await mount(context, h(Waiting, { asks: [settling({ kind: 'review' }, { result: { text: '## 结论\n\n**可以上线**\n\n| 项 | 结果 |\n| --- | --- |\n| 登录 | 通过 |' } })], t, act: deeds, request: async () => {} }))
-  assert.equal(text('.gc-ask h2'), '结论')
-  assert.equal(text('.gc-ask strong'), '可以上线')
-  assert.equal(text('.gc-ask td'), '登录')
-  await draw(h(Waiting, { asks: [settling({ kind: 'review' })], above: '可以上线\n', t, act: deeds, request: async () => {} }))
-  assert.ok(!document.querySelector('.gc-ask .pc-assistant'), 'what stands right above is not said twice')
-  assert.ok(button(t.accept))
+test('a key sent to a program has a name', () => {
   assert.equal(wantOf({ toolName: 'shell', reason: 'Send "\u0003" to the session?' }).why, 'Send "Ctrl+C" to the session?')
 })

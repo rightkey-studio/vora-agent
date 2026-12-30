@@ -8,7 +8,7 @@
 .pc-steps>li>small{flex:none;color:var(--pc-error);font-size:var(--vora-caption);line-height:inherit}
 .pc-steps>li[data-state="doing"]{color:var(--pc-t1);font-weight:500}
 .pc-steps>li:is([data-state="done"],[data-state="dropped"]){color:var(--pc-t3)}
-/* The state glyphs of 任务 in the conversation's colours. A finished step is muted: a column of solid ink discs would outshine the current one (DESIGN.md §6.14). */
+/* The state glyphs in the conversation's colours. A finished step is muted: a column of solid ink discs would outshine the current one (DESIGN.md §6.14). */
 .pc-steps .state-glyph{display:block;flex:none;overflow:visible}
 .pc-steps .state-glyph{margin-top:calc((1.5em - 16px) / 2)}
 .pc-steps .state-ring{fill:none;stroke:var(--pc-t3);stroke-width:1.5}

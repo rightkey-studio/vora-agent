@@ -6,7 +6,6 @@ import { File01Icon, Folder01Icon, Globe02Icon, Layers01Icon, TerminalIcon, Wren
 import { Icon } from '../../../packages/icons/index.jsx'
 import { AvatarCache, createAvatarCache } from '../../../packages/partners/ui/avatars.js'
 import { PreviewSlot } from '../conversation/Preview.jsx'
-import { Beta } from '../beta.jsx'
 import { CrewFace } from '../partners/crew.jsx'
 import { GroupFaceOf } from '../groups/parts.jsx'
 import { Browser, webAddress } from './Browser.jsx'
@@ -17,8 +16,7 @@ import { Terminal } from './Terminal.jsx'
 import { labels } from './labels.mjs'
 import './workspace.css'
 
-/** The task board and the scheduled tasks, which the shell draws: they lead to other conversations. */
-const Tasks = ({ visible, board }) => board(visible)
+/** The scheduled tasks, which the shell draws: they lead to other conversations. */
 const Schedules = ({ visible, schedules }) => schedules(visible)
 const Chat = ({ page, visible, close }) => <PreviewSlot chatId={page.key} place="tab" visible={visible} onLost={close} />
 
@@ -31,17 +29,16 @@ const tools = {
   files: { Panel: Files, icon: Folder01Icon, project: true },
   terminal: { Panel: Terminal, icon: TerminalIcon },
   browser: { Panel: Browser, icon: Globe02Icon },
-  board: { Panel: Tasks },
   schedules: { Panel: Schedules },
   jobs: { Panel: Jobs, icon: Wrench01Icon, available: data => Boolean(data?.jobs?.length || data?.history?.length) },
 }
 
-/** The conversation beside a leading board is a tab too. The shell draws it over the stage, so it is not a page of this one. */
+/** The conversation beside a page that leads is a tab too. The shell draws it over the stage, so it is not a page of this one. */
 const OWN = 'conversation'
 
 function Glyph({ type, page }) {
   if (type === OWN) return page.group ? <GroupFaceOf group={page.group} /> : page.face ? <CrewFace partner={page.face} /> : <Icon name="message" size={16} />
-  return type === 'chat' ? <CrewFace partner={page.partner} /> : type === 'start' ? <Icon name="plus" size={16} /> : type === 'board' ? <Icon name="tasks" size={16} /> : type === 'schedules' ? <Icon name="schedule" size={16} /> :
+  return type === 'chat' ? <CrewFace partner={page.partner} /> : type === 'start' ? <Icon name="plus" size={16} /> : type === 'schedules' ? <Icon name="schedule" size={16} /> :
     <HugeiconsIcon icon={tools[type].icon} size={16} aria-hidden="true" />
 }
 
@@ -60,7 +57,7 @@ function Start({ t, open, data, project, visible }) {
     </form>
     {Object.entries(tools).map(([type, tool]) => tool.available && !tool.available(data) ? null :
       <Button key={type} variant="ghost" id={visible ? 'workspace-' + type : undefined} disabled={tool.project && !project} onClick={() => open(type)}>
-        <Glyph type={type} />{t[type]}{type === 'board' && <Beta of="dsh-workbench" />}
+        <Glyph type={type} />{t[type]}
       </Button>)}
     {!project && <p>{t.needsProject}</p>}
   </div>
@@ -75,13 +72,13 @@ function makeTab(type, number, page) {
 
 const sameAddress = (one, other) => URL.canParse(one) && URL.canParse(other) && new URL(one).href === new URL(other).href
 
-function Tabs({ visible, board, schedules, boardWith, groupId, project, projectId, chatId, title: name, face, group, chatInFront, lang, notify, pageRequest, consume, collapse, setEdits }) {
+function Tabs({ visible, schedules, project, projectId, chatId, title: name, face, group, chatInFront, lang, notify, pageRequest, consume, collapse, setEdits }) {
   const t = labels[lang]
-  const [tabs, setTabs] = useState(() => [boardWith && boardWith === (chatId ?? groupId) ? makeTab('board') : firstTab()])
+  const [tabs, setTabs] = useState(() => [firstTab()])
   const [active, activate] = useState(tabs[0].id)
-  // Beside a leading board its own tab would show it twice, and the conversation comes first.
+  // Beside a page that leads the conversation comes first.
   const own = visible && chatInFront ? { id: OWN, type: OWN, page: { name, face, group } } : null
-  const strip = own ? [own, ...tabs.filter(tab => tab.type !== 'board' && !tab.first)] : tabs
+  const strip = own ? [own, ...tabs.filter(tab => !tab.first)] : tabs
   // The tab that open() just made: { id, added }. `added` (the strip grew) lasts for the tab's entrance; the page keeps its
   // entrance until another tab is shown, because swapping animations on a visible page would replay one.
   const [fresh, setFresh] = useState(null)
@@ -243,7 +240,7 @@ function Tabs({ visible, board, schedules, boardWith, groupId, project, projectI
         const Panel = tools[tab.type]?.Panel ?? Start
         return <div role="tabpanel" id={'page-' + tab.id} key={tab.id} aria-labelledby={'tab-' + tab.id} hidden={!shown}
           data-new={fresh?.id === tab.id ? '' : undefined}>
-          <Panel {...{ project, projectId, chatId, t, lang, notify, open, data, revision, refresh, board, schedules }} visible={shown} onRefresh={refreshJobs}
+          <Panel {...{ project, projectId, chatId, t, lang, notify, open, data, revision, refresh, schedules }} visible={shown} onRefresh={refreshJobs}
             page={tab.page} dirty={Boolean(tab.dirty)} saving={Boolean(tab.saving)} guard={action => guard(tab, action)} close={() => close(tab)}
             setDirty={dirty => patch(tab.id, { dirty })} onSaving={saving => patch(tab.id, { saving })}
             onTitle={title => patch(tab.id, { title })} onAddress={at => patch(tab.id, { at })} />

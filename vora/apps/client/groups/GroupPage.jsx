@@ -1,7 +1,7 @@
 /** One group: what is said in it, what waits for the user, and the composer. */
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Popover } from 'radix-ui'
-import { Button, ClippedText, Composer, ScrollArea, Tooltip, WorkingLamp } from '../../../packages/ui/index.jsx'
+import { Button, Composer, ScrollArea, Tooltip, WorkingLamp } from '../../../packages/ui/index.jsx'
 import { still } from '../../../packages/ui/motion.mjs'
 import { attachMenuHighlight } from '../../../packages/ui/menu-highlight.mjs'
 import { Icon } from '../../../packages/icons/index.jsx'
@@ -52,9 +52,9 @@ function Members({ state, t, act }) {
       })}</ul></Popover.Content></Popover.Portal></Popover.Root>
 }
 
-/** What the group is there for, and how much of it is done. */
-const Goal = ({ goal, t }) => <div className="gc-goal"><b>{t.goal}</b><ClippedText text={goal.text} />
-  {goal.total > 0 && <small aria-label={t.goalDone(goal.done, goal.total)}>{goal.done}/{goal.total}</small>}</div>
+/** What the group is there for, however long: it takes no room of the talk. */
+const Goal = ({ goal, t }) => <Popover.Root><Popover.Trigger asChild><Button variant="ghost" size="sm" className="gc-goal"><Icon name="goal" size={16} />{t.groupGoal}</Button></Popover.Trigger>
+  <Popover.Portal><Popover.Content className="vora-pop vora-menu gc-goal-pop" side="bottom" align="end" sideOffset={6} collisionPadding={12} aria-label={t.groupGoal}><ScrollArea><p>{goal}</p></ScrollArea></Popover.Content></Popover.Portal></Popover.Root>
 
 /** What the host says of the group. */
 const noteOf = ({ content }, t, act) => content.kind === 'opened' ? t.opened(act.nameOf(content.by.id) || content.by.name, content.members.map(row => act.nameOf(row.id) || row.name)) : t[content.kind] ?? content.text
@@ -169,11 +169,6 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
       },
       wrong: (messageId, partnerId, wrong) => void session.current.request('groups/read/wrong', { messageId, partnerId, wrong }).then(session.current.marked, report),
       roomy,
-      // Files are opened from the message that brought them.
-      fileAt(path) {
-        const message = messages.current.findLast(row => row.content.files?.some(file => file.path === path))
-        return { href: path, file: message ? fileOf(message.id, path) : null }
-      },
       openWork: work => now.current.onOpenChat(chatOf(work)),
       openBeside: work => now.current.onOpenBeside(chatOf(work), { name: chatName(work), partner: crew.get(work.partnerId) }),
       openWindow: work => now.current.onOpenWindow(chatOf(work), chatName(work)),
@@ -264,12 +259,12 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
       <header className="task-heading">
         {group && <div className="gc-title"><GroupFaceOf group={group} /><h1 className="task-title">{group.name}</h1><Members {...{ state, t, act }} /></div>}
         <span className="gc-connection" role="status">{view && !ready && (view.connection === 'offline' ? t.offline : view.failed ? t.unreadable : view.state ? '' : t.connecting)}</span>
+        {group?.goal && <Goal goal={group.goal} t={t} />}
         <Tooltip label={t.search} keys={FIND} side="bottom"><Button id="group-search" size="icon" variant="ghost" aria-label={t.search} disabled={!count} onClick={() => setDialog('search')}><Icon name="search" size={16} /></Button></Tooltip>
         <Tooltip label={t.settings} side="bottom"><Button id="group-settings" size="icon" variant="ghost" aria-label={t.settings} disabled={!ready} onClick={() => setDialog('settings')}><Icon name="settings" size={16} /></Button></Tooltip>
         {!compact && !workspaceOpen && <Tooltip label={t.workspace} side="bottom"><Button id="open-workspace" size="icon" variant="ghost" aria-label={t.workspace} disabled={!ready} onClick={() => onVisit('workspace')}><Icon name="panelRight" size={16} absoluteStrokeWidth={false} /></Button></Tooltip>}
       </header>
       <div className="task-stage">
-        {group?.goal && <Goal goal={group.goal} t={t} />}
         {empty ? <div className="gc-hello"><GroupFaceOf group={group} /><h2>{group.name}</h2></div>
           : <ScrollArea id="group-messages" ref={scroll} className="task-scroll gc-scroll pt-scroll" aria-label={t.messages} role="log"><div ref={column} className="gc-talk">
             {state?.hasMore && <Button variant="ghost" className="pc-older" disabled={!ready || view.loadingOlder} onClick={() => void session.current.older()}>{t.older}</Button>}
@@ -279,7 +274,7 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
               : <Line key={row.key} rowKey={row.key} by={row.by} message={row.message} typing={row.typing} from={row.from} first={row.first} work={row.work} quoteId={row.quote?.id} quoted={row.quote?.message} wait={group.waitMinutes} {...{ plugins, t, act }} />)}
           </div></ScrollArea>}
         <div ref={dock} className="gc-dock task-dock pt-dock" onKeyDownCapture={event => { if (event.target === input.current) keys(event) }}>
-          <Waiting {...{ asks, t, act }} above={state?.messages.at(-1)?.content.text} request={(op, payload) => window.vora.request(op, payload)} groupRequest={(...args) => session.current.request(...args)} say={(...args) => session.current.say(...args)} />
+          <Waiting {...{ asks, t, act }} request={(op, payload) => window.vora.request(op, payload)} groupRequest={(...args) => session.current.request(...args)} />
           <div className="gc-entry">
             {word && <Mentions key={input.current ? 'on' : 'off'} {...{ at, choose, t }} rows={word.rows} field={input.current} />}
             <div className="task-feedback"><span id="group-status" role="status">{view?.status && (t[view.status] ?? view.status)}</span></div>

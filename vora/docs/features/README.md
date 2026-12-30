@@ -5,7 +5,7 @@
 | 功能 | 说明 |
 | --- | --- |
 | 伙伴 | [身份、主会话与任务](assistant.md)、[伙伴系统与执行引擎总规划](partners-plan.md) |
-| 任务看板 | [规则](../task-board/README.md)、[接口约定](task-board.md) |
+| 系统能力 | [拉群、新建对话、项目、伙伴和定时任务的请求与工具](system-abilities.md) |
 | 内容运营 | [收藏浏览与下载](content.md) |
 | 本地生成 | [Windows 本机生图与图生视频，第一版方案](win-aigc-plan.md) |
 | 技能地图 | [本机技能、关系与安装](skill-map.md) |

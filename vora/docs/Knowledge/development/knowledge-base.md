@@ -3678,11 +3678,11 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 
 ## KB-383：从别处推导出来的状态，要先列清「证据没了」时怎么算
 
-- 适用：`packages/partners/core/board/view.js`，以及以后任何不存状态、靠会话或工作记录现算的界面。
+- 适用：任何不存状态、靠会话或工作记录现算的界面。
 - 症状：群或会话一删，已经交付、等用户看的任务悄悄回到「计划待办」，像是没人做过。
 - 根因：推导时先看「有没有会话、有没有执行记录」，再看「交付过没有」。前两样会跟着群和会话一起删，交付时间和结果写在任务自己身上，还在。
 - 规则：写推导表时，每一种依据都补一行「它被删了算什么」，并各测一次：删群、删伙伴、删会话、重启。写在任务自己身上的事实（交付、关闭）先于从别处查来的。默认落在「正在执行」的分支要能说出是谁在做，说不出就是中断，否则停下以后会一直显示在做。
-- 回归验证：`packages/partners/core/board/board.test.mjs` 的「a group, a partner or a conversation goes」「a team is at it while somebody reads」和「in a project it gets a conversation of its own」。
+- 证据边界：出自任务看板，看板已在 2026-12-30 随群聊派活重做移除，规则继续适用。
 
 ## KB-384：共用菜单放进自带应用的弹窗，要先看两边是不是同一套层级
 
@@ -3698,7 +3698,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：看板上记了三件 Bug，伙伴一次改完，却多出第四件「修复三个登录缺陷」；复测通过后那三件还在待办，大任务停在 2/5。
 - 根因：工具只收提出人的名字，宿主按标题去配。标题几乎不会一样，开着的又不止一件，配不上就悄悄新建。
 - 规则：把已有的列成编号给模型看，工具收编号，允许一次选几件。该选没选时返回提醒并写出编号，不替它猜，也不悄悄新建。一次执行带几件时，状态、复测、退回和「停下来」都要按整组想一遍：只停其中一件，不能把别的也停掉。
-- 回归验证：`packages/partners/core/groups/goal.test.mjs` 的「several faults mended in one go」等三项，`voice.test.mjs` 的「it says which faults on the board it mends」，`packages/partners/core/board/board.test.mjs` 的「faults mended in one go stand in one place」。
+- 证据边界：出自任务看板，看板已在 2026-12-30 随群聊派活重做移除，规则继续适用。
 
 ## KB-386：压缩也算「引擎在运行」，插话要单独排除
 

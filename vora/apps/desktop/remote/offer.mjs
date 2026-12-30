@@ -18,8 +18,6 @@ const conversation = [
 ]
 /** The same for groups, named as `groupId`: the Host knows none but the user's own. */
 const inGroup = ['groups/send', 'groups/stop', 'groups/continue', 'groups/work/stop', 'groups/avatar']
-/** What the user may say of a task that came back, by what the phone calls it. */
-const VERDICTS = { accept: 'board/accept', return: 'board/return', continue: 'board/carry-on', drop: 'board/drop' }
 const PAGE = 30
 const LARGEST_PAGE = 50
 const LARGEST_GROUP_PAGE = 100
@@ -144,23 +142,10 @@ export function createOffer(host) {
   }
 
   // The Host names what it waits for by id alone, so each answer below first looks whether it stands in the conversation the phone means.
-  const chatNow = async chatId => {
-    await assertPartner(chatId)
-    return host.request('partners/chat', { chatId, limit: 1 })
-  }
-
   /** The user's say on what a partner asked for. A folder is given at the computer alone. */
   async function decide(requests, { requestId, decision }) {
     if (!requests?.some(row => row.id === requestId)) throw new ApiError('not-found')
     await host.request('partners/request/answer', { requestId, decision })
-    return {}
-  }
-
-  /** The user's say on a task that came back; `text` is what is wrong with it. */
-  async function settle(task, { taskId, verdict, text }) {
-    if (!task?.ask || task.ask.taskId !== taskId) throw new ApiError('not-found')
-    if (!Object.hasOwn(VERDICTS, verdict)) throw new ApiError('invalid-argument')
-    await host.request(VERDICTS[verdict], { taskId, ...(verdict === 'return' && { text }) })
     return {}
   }
 
@@ -219,19 +204,8 @@ export function createOffer(host) {
     },
     'partners/decide': async params => {
       const { chatId, ...answer } = record(params)
-      return decide((await chatNow(chatId)).requests, answer)
-    },
-    'partners/settle': async params => {
-      const { chatId, ...answer } = record(params)
-      return settle((await chatNow(chatId)).boardTask, answer)
-    },
-    /** Begins what is ticked of the tasks a partner put before the user; without `rows` they are put away. */
-    'partners/tasks': async params => {
-      const { chatId, planId, rows } = record(params)
-      if ((await chatNow(chatId)).taskPlan?.id !== planId) throw new ApiError('not-found')
-      if (!rows) return host.request('board/plan/dismiss', { planId })
-      const { started, failed } = await host.request('board/plan/start', { planId, rows })
-      return { started: started.length, failed: failed.length }
+      await assertPartner(chatId)
+      return decide((await host.request('partners/chat', { chatId, limit: 1 })).requests, answer)
     },
 
     ...Object.fromEntries(inGroup.map(operation => [operation, params => host.request(operation, params)])),
@@ -269,10 +243,6 @@ export function createOffer(host) {
     'groups/decide': async params => {
       const { groupId, workId, ...answer } = record(params)
       return decide((await workOf({ groupId, workId })).attention?.requests, answer)
-    },
-    'groups/settle': async params => {
-      const { groupId, ...answer } = record(params)
-      return settle((await groupPage({ groupId, limit: 1 })).task, answer)
     },
     /** The whole of a plan; the group brings its beginning alone. */
     'groups/plan': async params => {

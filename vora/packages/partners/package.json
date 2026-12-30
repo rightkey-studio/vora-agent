@@ -70,7 +70,7 @@
             "maxLength": 6000,
             "rows": 4,
             "group": "Vora",
-            "description": "让它记的事，算待办还是算记忆"
+            "description": "让它记的事，写到哪里"
           }
         ]
       },

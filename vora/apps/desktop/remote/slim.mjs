@@ -75,28 +75,18 @@ const OPEN_WORK = new Set(['pending', 'running', 'waiting'])
 /** @returns {object} A piece of work as a group shows it: what it was told and what came of it stand in the messages. */
 const slimWork = ({ request, result, ...work }) => work
 
-/** @returns {object | null} The task a group is for: who leads it, what it asks and, when that is a look at it, what it came to. */
-const slimTask = task => task && {
-  id: task.id, title: task.title, owner: task.owner, ask: task.ask ?? null,
-  ...(task.ask?.kind === 'review' && task.ask.taskId === task.id && task.result && { result: { text: task.result.text, files: (task.result.files ?? []).map(({ name }) => ({ name })) } }),
-}
-
-/** What a task asks by itself; whatever else it waits for, its work asks. */
-const TASK_ASKS = new Set(['review', 'returns', 'interrupted', 'question'])
-
 /**
  * What a group waits for from the user, the first of it: `kind` is what is asked, `by` the partner who asks, null when nobody alone does.
  * @param {object} page A `groups/open` answer.
  * @returns {{ kind: string, by: string | null } | null}
  */
-export function waitOf({ work, asking, task }) {
+export function waitOf({ work, asking }) {
   for (const { partnerId, attention } of [...work].sort((a, b) => a.createdAt - b.createdAt)) {
     if (!attention) continue
     const [interaction] = attention.interactions
     const kind = interaction?.kind ?? (attention.plan ? 'plan' : attention.requests?.length ? 'request' : attention.held ? 'held' : null)
     if (kind) return { kind, by: partnerId }
   }
-  if (TASK_ASKS.has(task?.ask?.kind)) return { kind: task.ask.kind, by: task.ask.taskId === task.id ? task.owner?.id ?? null : null }
   return asking ? { kind: 'asking', by: null } : null
 }
 
@@ -109,14 +99,13 @@ export function slimGroup({ last, ...group }, waits) {
 }
 
 /** @returns {object} A `groups/open` answer, whole or an older page, with the work that is under way or was begun by its messages. */
-export function slimGroupPage({ messages, work, task, ...page }) {
+export function slimGroupPage({ messages, work, ...page }) {
   const shown = new Set(messages.map(row => row.id))
-  return { ...page, messages, work: work.filter(row => OPEN_WORK.has(row.state) || shown.has(row.messageId)).map(slimWork), ...(task !== undefined && { task: slimTask(task) }) }
+  return { ...page, messages, work: work.filter(row => OPEN_WORK.has(row.state) || shown.has(row.messageId)).map(slimWork) }
 }
 
 /** @returns {object[]} Events of `groups/events` as a phone gets them. */
-export const slimGroupEvents = entries => entries.map(({ event }) => event.type === 'work' ? { ...event, work: slimWork(event.work) }
-  : event.type === 'task' ? { ...event, task: slimTask(event.task) } : event)
+export const slimGroupEvents = entries => entries.map(({ event }) => event.type === 'work' ? { ...event, work: slimWork(event.work) } : event)
 
 /** Notices that set a partner to something (partners/core/partners/registry.js). */
 const STARTS = new Set(['work', 'request-answer', 'conversation-opened', 'schedule-fired'])
