@@ -226,7 +226,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
   const asks = Boolean(requests)
   const moving = useMemo(() => asks ? [...rows, 'requests'] : rows, [rows, asks])
   const hid = useRef(false)
-  const free = useTalkMotion({ view: refs.view, list, dock: refs.dock }, { rows: moving, sent: refs.sent, chat: chatId, visible, returned: hid.current && !given.hidden })
+  const free = useTalkMotion({ view: refs.view, list, dock: refs.dock }, { rows: moving, sent: refs.sent, chat: chatId, ready, visible, returned: hid.current && !given.hidden })
   useLayoutEffect(() => { hid.current = Boolean(given.hidden) }, [given.hidden])
 
   useEffect(() => { if (!visible) hush() }, [visible])

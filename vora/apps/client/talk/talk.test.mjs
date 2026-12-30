@@ -39,7 +39,12 @@ async function page(t, { messages = [], running = false, send, clear, status = '
   t.after(() => { window.dispose?.(); window.close() })
   window.matchMedia = query => ({ matches: !(moves && query.includes('reduced-motion')), addEventListener() {}, removeEventListener() {} })
   window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
-  window.Element.prototype.animate = () => ({ finished: Promise.resolve() })
+  /** The rows that came in with motion, each with how long it waits unseen before it. */
+  const entered = []
+  window.Element.prototype.animate = function (frames, options) {
+    if (this.dataset.key && frames[0].opacity === 0) entered.push(options.delay)
+    return { finished: Promise.resolve() }
+  }
   if (kept) window.localStorage.setItem('outbox:clara', JSON.stringify(kept))
   if (armed) window.localStorage.setItem('vora.tour.v1', JSON.stringify(armed))
   const told = new Set(), tell = event => { for (const fn of told) fn(event) }
@@ -71,7 +76,7 @@ async function page(t, { messages = [], running = false, send, clear, status = '
   } }
   window.eval(script)
   await until(() => document.getElementById('draft') && !document.getElementById('draft').disabled)
-  return { window, document, host, tell, field: () => document.getElementById('draft'), mine: () => [...document.querySelectorAll('.pc-user')].map(node => node.textContent),
+  return { window, document, host, tell, entered, field: () => document.getElementById('draft'), mine: () => [...document.querySelectorAll('.pc-user')].map(node => node.textContent),
     change(patch) { host.chat = { ...host.chat, ...patch }; tell({ type: 'chat-changed', chatId: 'clara' }) },
     say(text) {
       const field = document.getElementById('draft')
@@ -489,4 +494,25 @@ test('clearing the chat itself asks first, and the partner keeps only what it re
   button(document, '清空').click()
   await until(() => document.querySelector('.pt-empty'))
   assert.equal(host.calls.filter(([method]) => method === 'partners/clear').length, 1)
+})
+
+test('what was said before is there at once, and however much comes together is soon in sight', async t => {
+  const said = count => Array.from({ length: count }, (_, index) => ({ id: 'm' + index, seq: index + 1, role: 'assistant', author: 'clara', createdAt: 1000 + index, content: { text: '第' + index + '条' } }))
+  const { document, host, tell, entered, change, field } = await page(t, { messages: said(40), moves: true })
+  const rows = () => document.querySelectorAll('[data-kind="said"]').length
+  await until(() => rows() === 40)
+  assert.deepEqual(entered, [], 'opened')
+  tell({ type: 'host.status', state: 'starting' })
+  await until(() => field().disabled)
+  host.chat = { ...host.chat, messages: said(80) }
+  tell({ type: 'host.status', state: 'ready', generation: 2 })
+  await until(() => rows() === 80)
+  assert.deepEqual(entered, [], 'read again after the Host was away')
+  change({ messages: said(83) })
+  await until(() => rows() === 83)
+  assert.deepEqual(entered.splice(0), [0, 90, 180])
+  change({ messages: said(183) })
+  await until(() => rows() === 183)
+  assert.equal(entered.length, 100)
+  assert.ok(Math.max(...entered) < 500)
 })

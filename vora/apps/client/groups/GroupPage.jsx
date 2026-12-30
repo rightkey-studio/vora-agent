@@ -195,7 +195,7 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
   const asks = useMemo(() => state ? [...state.work.values()].flatMap(asksOf) : [], [state])
 
   const empty = ready && !rows.length
-  const free = useTalkMotion({ view: scroll, list: column, dock }, { rows, sent, chat: groupId, visible })
+  const free = useTalkMotion({ view: scroll, list: column, dock }, { rows, sent, chat: groupId, ready, visible })
   const reply = useMemo(() => ({ t, notify, fileOf, onUnfold: free, revision: count }), [t, notify, fileOf, free, count])
   now.current.free = free
   const away = useUnseen({ view: scroll, dock, asks, rows: count, jump: id => act.jump(id) })

@@ -58,7 +58,7 @@ function Typing({ by }) {
 /** A view that scrolls and moves as the product's talks do. */
 function Scene({ kind, chat, rows, children, dock: foot }) {
   const view = useRef(null), list = useRef(null), dock = useRef(null), sent = useRef(null)
-  useTalkMotion({ view, list, dock }, { rows, sent, chat, visible: true })
+  useTalkMotion({ view, list, dock }, { rows, sent, chat, ready: true, visible: true })
   return <div className="task-stage"><ScrollArea ref={view} className="pt-scroll"><div ref={list} className={kind}>{children}</div></ScrollArea><div ref={dock} className="task-dock pt-dock" inert="">{foot}</div></div>
 }
 

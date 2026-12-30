@@ -6,7 +6,7 @@
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import { still } from '../../../packages/ui/motion.mjs'
 
-const MOTION = { collect: 200, rise: 640, frequency: 12, damping: .73, press: 520, dip: .945, give: 240, grow: 300, enter: 220, apart: 90, fade: 150 }
+const MOTION = { collect: 200, rise: 640, frequency: 12, damping: .73, press: 520, dip: .945, give: 240, grow: 300, enter: 220, apart: 90, spread: 450, fade: 150 }
 const COLLECT = 'cubic-bezier(.4,0,.2,1)', GIVE = 'cubic-bezier(.25,1,.5,1)'
 // Near enough to the end to be reading it.
 const NEAR_END = 80
@@ -48,12 +48,14 @@ function launch(row, field, edge) {
  * @param {object[]} talk.rows Looked at again only when they change.
  * @param {{ current: string | null }} talk.sent The key of the message that was just sent. It shows, wherever the user was.
  * @param {string} talk.chat Another conversation is there at once, without motion.
+ * @param {boolean} talk.ready Whether the talk was read and is being followed. What a reading brings, the first or one after a break, was
+ *   said before: it is there at once, and only what comes afterwards moves.
  * @param {boolean} talk.visible
  * @param {boolean} talk.returned Whether what a cleared screen hid has just come back.
  * @returns {() => void} Lets go of the newest words, for whoever goes elsewhere in the talk.
  */
-export function useTalkMotion({ view, list, dock }, { rows, sent, chat, visible, returned }) {
-  const before = useRef({ rows: new Map(), top: 0, pinned: true, chat: null })
+export function useTalkMotion({ view, list, dock }, { rows, sent, chat, ready, visible, returned }) {
+  const before = useRef({ rows: new Map(), top: 0, pinned: true, chat: null, ready: false })
   const now = useRef()
   now.current = {
     read() {
@@ -75,11 +77,12 @@ export function useTalkMotion({ view, list, dock }, { rows, sent, chat, visible,
     }
     // A talk in which nothing was said yet has no list, and its first message moves like any other.
     if (!list.current) {
-      before.current = { rows: new Map(), top: 0, pinned: true, chat, last: chat }
+      before.current = { rows: new Map(), top: 0, pinned: true, chat, last: chat, ready }
       return
     }
     const { read, settle, end } = now.current
-    const old = before.current, own = sent.current
+    const old = before.current, own = sent.current, followed = old.ready && ready
+    old.ready = ready
     sent.current = null
     settle()
     if (old.chat !== chat) {
@@ -98,8 +101,10 @@ export function useTalkMotion({ view, list, dock }, { rows, sent, chat, visible,
     }
     const { rows: was, top } = old
     read()
+    if (!followed) return
     const { rows: places, top: scrolled } = before.current, calm = still()
     let known = was.size === 0 && !returned, late = 0
+    const entering = []
     for (const row of list.current.children) {
       const { key } = row.dataset, last = was.get(key), next = places.get(key)
       if (!next) continue
@@ -108,7 +113,7 @@ export function useTalkMotion({ view, list, dock }, { rows, sent, chat, visible,
         if (!known || 'flown' in row.dataset) continue
         if (calm) row.animate([{ opacity: 0 }, {}], MOTION.fade)
         else if (key === own && bubbleOf(row)) launch(row, dock.current.querySelector('.pc-composer').getBoundingClientRect(), dock.current.getBoundingClientRect().top)
-        else row.animate([{ opacity: 0, translate: '0 16px' }, { opacity: 1, translate: '0 0' }], { duration: MOTION.enter, easing: GIVE, delay: late++ * MOTION.apart, fill: 'backwards' })
+        else entering.push([row, late++])
         continue
       }
       known = true
@@ -126,7 +131,10 @@ export function useTalkMotion({ view, list, dock }, { rows, sent, chat, visible,
         bubble.animate([{ clipPath: `inset(0 ${Math.max(0, next.width - last.width)}px ${Math.max(0, next.height - last.height)}px 0 round ${radius})` }, { clipPath: `inset(0 0 0 0 round ${radius})` }], { duration: MOTION.grow, easing: GIVE })
       }
     }
-  }, [rows, chat, visible])
+    // A row is unseen until its turn, so many that come together come closer after one another.
+    const apart = Math.min(MOTION.apart, MOTION.spread / late)
+    for (const [row, turn] of entering) row.animate([{ opacity: 0, translate: '0 16px' }, { opacity: 1, translate: '0 0' }], { duration: MOTION.enter, easing: GIVE, delay: turn * apart, fill: 'backwards' })
+  }, [rows, chat, ready, visible])
   const there = Boolean(rows.length)
   useLayoutEffect(() => {
     const node = view.current
