@@ -12,7 +12,7 @@ import { chatState, slimChat, slimEvents, slimGroup, slimGroupEvents, slimGroupP
 const conversation = [
   'partners/send', 'partners/steer', 'partners/status', 'partners/interrupt', 'partners/work/stop', 'partners/warm', 'partners/compact',
   'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer',
-  'partners/file', 'partners/attachment', 'partners/suggestion', 'partners/skills',
+  'partners/file', 'partners/attachment', 'partners/suggestion', 'partners/skills', 'partners/greet', 'partners/plan/start',
   'partners/model', 'partners/model/describe', 'partners/model/set', 'partners/permission/set',
   'feedback/get', 'feedback/set',
 ]
@@ -244,14 +244,8 @@ export function createOffer(host) {
       if (!attention?.interactions.some(row => row.id === interactionId)) throw new ApiError('not-found')
       return respond({ chatId: attention.chatId, interactionId, answer }, phone)
     },
-    /** The whole of a plan; the group brings its beginning alone. */
-    'groups/plan': async params => {
-      const { chatId, plan } = await plannedBy(record(params))
-      const { messages } = await host.request('partners/chat', { chatId, limit: LARGEST_PAGE })
-      const row = messages.find(message => message.id === plan.id)
-      if (!row) throw new ApiError('not-found')
-      return { text: row.content.text }
-    },
+    /** For phones from before a group brought its plans whole. */
+    'groups/plan': async params => ({ text: (await plannedBy(record(params))).plan.text }),
     'groups/plan/start': async params => {
       const { chatId, plan } = await plannedBy(record(params))
       await host.request('partners/plan/start', { chatId, planId: plan.id })

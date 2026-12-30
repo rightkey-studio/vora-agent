@@ -4,7 +4,7 @@ import { Button, HearingProvider, MenuHighlight, Tooltip, useToast } from '../..
 import { Icon } from '../../../packages/icons/index.jsx'
 import { QuestionIcon } from '../../../packages/partners/ui/icons.js'
 import { useGeneral } from '../general/index.jsx'
-import { keepDraft, draftOf, endDraft, useDraft } from './question-draft.mjs'
+import { answerOf, draftOf, endDraft, isBest, isSettled, keepDraft, letter, nextOpen, plain, repliesTo, saidOf, useDraft, withPick, withSkip, withWords } from './question-draft.mjs'
 import { listen } from './dictation.mjs'
 import { VoiceButton } from './VoiceButton.jsx'
 import './question.css'
@@ -32,12 +32,6 @@ const useLabels = () => {
 
 // Milliseconds a choice is seen before the next question takes its place.
 const ADVANCE = 220
-const BEST = /\s*[(（](?:recommended|推荐)[)）]\s*$/iu
-/** The words of an option without the mark an engine writes behind the one it would take. An answer always repeats the label as the engine wrote it. */
-export const plain = label => label.replace(BEST, '')
-const letter = index => String.fromCharCode(65 + index)
-const saidOf = (draft, { id }) => [...draft.picked[id] ?? [], ...draft.own[id]?.trim() ? [draft.own[id].trim()] : []]
-const isSettled = (draft, question) => Boolean(draft.skipped[question.id] || saidOf(draft, question).length)
 
 /** A sketch in letters. A wide character takes two places, so the lines of a frame meet whatever is written in it. */
 const Sketch = ({ text }) => <pre className="pc-ask-sketch">{text.split(/([\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef])/u).map((part, index) => index % 2 ? <i key={index}>{part}</i> : part)}</pre>
@@ -70,7 +64,7 @@ export function Question({ interaction, onAnswer, source = listen }) {
     change({ at: to })
   }
   function next(now = draft) {
-    const left = questions.map((_, step) => (at + 1 + step) % questions.length).find(index => index !== at && !isSettled(now, questions[index]))
+    const left = nextOpen(now, questions, at)
     if (left !== undefined) turn(left)
   }
   async function send() {
@@ -78,7 +72,7 @@ export function Question({ interaction, onAnswer, source = listen }) {
     if (now.sent) return
     change({ sent: true })
     try {
-      await onAnswer({ answers: questions.map(row => ({ id: row.id, selected: now.picked[row.id] ?? [], ...now.own[row.id]?.trim() && { custom: now.own[row.id].trim() } })) })
+      await onAnswer(answerOf(now, questions))
     } catch { keepDraft(interaction.id, { ...now, sent: false }) /* The caller says why. */ }
   }
   useLayoutEffect(() => {
@@ -92,16 +86,12 @@ export function Question({ interaction, onAnswer, source = listen }) {
 
   function pick(label) {
     if (held) return
-    const { picked, own, skipped } = draftOf(interaction.id), had = picked[id] ?? []
-    const now = change({ picked: { ...picked, [id]: !multiSelect ? [label] : had.includes(label) ? had.filter(row => row !== label) : [...had, label] }, skipped: { ...skipped, [id]: false }, ...!multiSelect && { own: { ...own, [id]: '' } } })
+    const now = change(withPick(draftOf(interaction.id), question, label))
     if (!multiSelect) timer.current = setTimeout(() => many ? next(now) : send(), ADVANCE)
   }
-  function write(text) {
-    const { picked, own, skipped } = draftOf(interaction.id)
-    change({ own: { ...own, [id]: text }, skipped: { ...skipped, [id]: false }, ...!multiSelect && text.trim() && { picked: { ...picked, [id]: [] } } })
-  }
+  const write = text => change(withWords(draftOf(interaction.id), question, text))
   function skip() {
-    const now = change({ skipped: { ...draft.skipped, [id]: true } })
+    const now = change(withSkip(draftOf(interaction.id), question))
     if (many) next(now); else void send()
   }
   const go = () => all ? void send() : next()
@@ -135,7 +125,7 @@ export function Question({ interaction, onAnswer, source = listen }) {
           const on = chosen.includes(option.label)
           return <button key={index} type="button" className="pc-ask-row" data-menu-row="" data-answer="" data-shown={sketched && option === shown || undefined} aria-pressed={on} aria-disabled={held || undefined}
             onPointerEnter={() => look(option.label)} onFocus={() => look(option.label)} onClick={() => pick(option.label)}>
-            {mark(index, on)}<span><b>{plain(option.label)}{BEST.test(option.label) && <> <em>{t.best}</em></>}</b>{option.description && <small>{option.description}</small>}</span>{on && !multiSelect && <Icon name="check" size={16} className="pc-ask-on" />}</button>
+            {mark(index, on)}<span><b>{plain(option.label)}{isBest(option.label) && <> <em>{t.best}</em></>}</b>{option.description && <small>{option.description}</small>}</span>{on && !multiSelect && <Icon name="check" size={16} className="pc-ask-on" />}</button>
         })}
         <div className="pc-ask-row pc-ask-own" data-menu-row="" onClick={() => field.current.focus()}>{options.length > 0 && mark(options.length, Boolean(own.trim()))}
           <span className="pc-ask-field" data-heard={heard?.text ? '' : undefined}>
@@ -165,10 +155,7 @@ export function Question({ interaction, onAnswer, source = listen }) {
 export function Replied({ questions, answer, outcome = 'answered', by, name, id, seq }) {
   const [t] = useLabels(), [open, setOpen] = useState(true), body = useId()
   useEffect(() => { if (id) endDraft(id) }, [id])
-  const rows = questions.map(question => {
-    const { selected = [], custom } = answer?.answers.find(row => row.id === question.id) ?? {}
-    return { ...question, said: [...selected.map(plain), ...custom?.trim() ? [custom.trim()] : []].join(t.and) }
-  })
+  const rows = repliesTo(questions, answer).map(row => ({ ...row, said: row.said.join(t.and) }))
   if (outcome === 'cancelled') return <div className="pc-decision" data-outcome="cancelled" data-seq={seq}><QuestionIcon /><span>{t.cancelled(name)}</span></div>
   const given = rows.filter(row => row.said), left = rows.length - given.length
   const words = rows.length === 1 ? given.length ? t.answered : t.skipped : t.replied(given.length, left)

@@ -72,8 +72,10 @@ export function slimEvents(entries) {
 /** Work that is not over (partners/core/groups/store.js). */
 const OPEN_WORK = new Set(['pending', 'running', 'waiting'])
 
-/** @returns {object} A piece of work as a group shows it: what it was told and what came of it stand in the messages. */
-const slimWork = ({ request, result, ...work }) => work
+/** @returns {object} A piece of work as a group shows it: what it was told and what came of it stand in the messages. `again` says that it takes up work from before; `result` holds only what the end lacks. */
+const slimWork = ({ request, result, ...work }) => ({
+  ...work, ...(request?.continues && { again: true }), ...((result?.unsure || result?.stuck) && { result: { ...(result.unsure && { unsure: true }), ...(result.stuck && { stuck: result.stuck }) } }),
+})
 
 /**
  * What a group waits for from the user, the first of it: `kind` is what is asked, `by` the partner who asks, null when nobody alone does.
