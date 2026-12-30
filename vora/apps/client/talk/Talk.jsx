@@ -8,7 +8,10 @@ import { displayRow } from '../../../packages/client-api/tool-details.mjs'
 import { buildTimeline, everyStep } from '../../../packages/partners/ui/timeline.js'
 import { useGeneral } from '../general/index.jsx'
 import { Approval } from '../conversation/Approval.jsx'
-import { DecisionLine, Doing, Elapsed, HostNote, Images, QuestionCard, QuoteBlock, WorkItem, WorkspaceChangesCard } from '../conversation/Cards.mjs'
+import { Doing, Elapsed, HostNote, Images, QuoteBlock, WorkItem, WorkspaceChangesCard } from '../conversation/Cards.mjs'
+import { Decision } from '../conversation/Decision.jsx'
+import { Made } from '../groups/Made.jsx'
+import { Question } from '../conversation/Question.jsx'
 import { Gallery, ReplyContext, ReplyFile } from '../conversation/ReplyFile.jsx'
 import { SentContent } from '../conversation/Timeline.jsx'
 import { StepList } from '../conversation/Steps.mjs'
@@ -85,7 +88,7 @@ function Follow({ on }) {
  * What stands behind a reply: the steps in full and the files they changed. While the partner is still at it, `work` grows, `thinking` is the
  * thought it is in the middle of, and `since` is when it began. A task it does while it talks is `row.task`, and `row.next` are those that wait for it.
  */
-function Behind({ row, close, onDrop, chatId, store, name, startOf, lang, live, thinking, since }) {
+function Behind({ row, close, onDrop, chatId, store, startOf, lang, live, thinking, since }) {
   const { preferences } = useGeneral()
   const [shut, setShut] = useState(() => new Set())
   const [turns, setTurns] = useState([])
@@ -101,8 +104,8 @@ function Behind({ row, close, onDrop, chatId, store, name, startOf, lang, live, 
   return <Dialog open onOpenChange={close} title={copy[lang].look} description={row.task?.text ?? row.message?.model} className="pt-behind">
     {!row.work.length && !live && <p className="pc-meta">{copy[lang].nothing}</p>}
     {row.work.map(item => item.kind === 'steps' ? <StepList key={item.key} steps={item.list} going lang={lang} />
-      : <WorkItem key={item.key} item={{ ...item, decisions: [] }} live={live && item === last} streamingReasoning={Boolean(thinking)} expanded={!shut.has(item.key)} onExpanded={open => toggle(item.key, open)}
-        {...{ lang, startOf, store, chatId }} transcript={preferences.transcript} codeView={preferences.codeView} partnerName={name} />)}
+      : <WorkItem key={item.key} item={item} live={live && item === last} streamingReasoning={Boolean(thinking)} expanded={!shut.has(item.key)} onExpanded={open => toggle(item.key, open)}
+        {...{ lang, startOf, store, chatId }} transcript={preferences.transcript} codeView={preferences.codeView} />)}
     {live && last?.kind !== 'work' && <div className="pc-work" data-now><span className="pc-work-head"><Doing verb={row.recalls ? copy[lang].recalling : activity([], thinking, lang).verb} busy /><Elapsed startedAt={since} lang={lang} /></span></div>}
     {live && thinking && !shut.has(last?.key) && <p className="pc-thought">{thinking}</p>}
     {row.task && workNotes(row.task.steps ?? []).map(note => <div key={note.id} className="pc-step-head" data-static="true"><Doing verb={copy[lang].added} target={note.content.text} /></div>)}
@@ -269,10 +272,11 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
     switch (row.kind) {
       case 'time': return <time dateTime={new Date(row.at).toISOString()}>{momentText(row.at, lang)}</time>
       case 'work': return <><Button size="sm" variant="ghost" className="pt-look" onClick={() => look(row.name)}>{copy[lang].look}</Button>{row.stopped && <span className="pc-meta">{t.interrupted}</span>}</>
-      case 'decision': return <DecisionLine item={row.item} partnerName={name} />
+      case 'decision': return <Decision item={row.item} partnerName={name} />
       case 'ask': return row.interaction === approval ? <Approval interaction={approval} name={name} own={own} disabled={!ready} onAnswer={does.answer} t={t} />
-        : <QuestionCard interaction={row.interaction} onAnswer={answer => does.respond(row.interaction, answer)} />
+        : <Question interaction={row.interaction} onAnswer={answer => does.respond(row.interaction, answer)} />
       case 'other': return other(row)
+      case 'made': return <Made rows={row.made} lang={lang} onOpenGroup={does.openGroup} />
       case 'noted': return given.noted && <Noted {...{ chatId, notify, lang }} noted={given.noted} />
       case 'fired': return <Fired message={row.message} lang={lang} />
       case 'failed': return <Failed task={row.task} silent={row.silent} lang={lang} />
@@ -295,7 +299,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
       {drawn}
       {requests && <div className="pt-row pc-row" data-key="requests" data-kind="ask">{requests}</div>}
     </div>
-    {shown && <Behind row={shown} close={() => look(null)} onDrop={does.stopTask} live={shown.kind === 'typing'} thinking={shown.task ? '' : chat.streaming?.reasoning} since={shown.task?.startedAt ?? chat.messages.at(-1)?.createdAt ?? NaN} startOf={message => shown.task?.startedAt ?? times.get(message.id) ?? message.createdAt ?? NaN} {...{ chatId, store, name, lang }} />}
+    {shown && <Behind row={shown} close={() => look(null)} onDrop={does.stopTask} live={shown.kind === 'typing'} thinking={shown.task ? '' : chat.streaming?.reasoning} since={shown.task?.startedAt ?? chat.messages.at(-1)?.createdAt ?? NaN} startOf={message => shown.task?.startedAt ?? times.get(message.id) ?? message.createdAt ?? NaN} {...{ chatId, store, lang }} />}
     {noted && <Note lang={lang} close={() => note(null)} save={words => act.rate(noted, 'negative', words)} />}
   </Gallery></ReplyContext.Provider>
 }

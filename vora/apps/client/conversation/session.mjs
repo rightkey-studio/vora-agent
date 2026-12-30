@@ -494,11 +494,12 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
     rosterChanged()
     if (current(turn)) await refresh()
   }
+  /** Rejects when the answer did not arrive, so it can be given again. */
   async function respond(interaction, answer) {
     if (answering.has(interaction.id)) return
     answering.add(interaction.id)
     try { await act('partners/respond', { interactionId: interaction.id, answer }) }
-    catch (error) { report(error); scheduleRefresh() }
+    catch (error) { scheduleRefresh(); throw error }
     finally { answering.delete(interaction.id) }
   }
   function modify(change) { store.updateDraft(chatId, value => ({ ...value, ...change })) }
@@ -526,6 +527,8 @@ export function taskSession(render, onOpen, active, { chatId: only, root = () =>
       update({ chat: { ...view.chat, messages: view.chat.messages.map(row => row.id === event.id ? { ...row, voice: event.view } : row) } })
       scheduleRefresh()
     }
+    // What was made here may have another name now, or be gone.
+    if (['partners.changed', 'groups.changed'].includes(event.type) && view.ready && view.chat.messages.some(row => row.content.kind === 'made')) scheduleRefresh()
     if (event.type === 'host.status') void connect(event).catch(report)
     if (event.type === 'desktop.command' && event.command === 'newChat' && !only) void change().catch(report)
     if (event.type === 'desktop.files' || event.type === 'desktop.error') {

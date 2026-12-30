@@ -1,5 +1,5 @@
 /** What every view of a group draws: its picture, its members' faces and the words they say. */
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { AvatarCache, PartnerAvatar, createAvatarCache } from '../../../packages/partners/ui/avatars.js'
 import { Button, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
@@ -8,6 +8,25 @@ import { markAlone } from '../conversation/files.mjs'
 import { useRead } from '../partners/parts.jsx'
 import { mentionsIn } from './state.mjs'
 import './groups.css'
+
+/**
+ * An answer of the user's. Once given, its card stays as it is until it is told that it is settled, so nothing is answered twice; one that fails can be given again.
+ * @param {(error: Error) => void} report
+ * @returns {[boolean, (run: () => Promise<unknown>) => Promise<void>]}
+ */
+export function useSettle(report) {
+  const [busy, setBusy] = useState(false), settling = useRef(false)
+  return [busy, async run => {
+    if (settling.current) return
+    settling.current = true
+    setBusy(true)
+    try { await run() } catch (error) {
+      report(error)
+      settling.current = false
+      setBusy(false)
+    }
+  }]
+}
 
 /** Everyone there is, by ID: a group knows its members by ID and name alone. */
 const Crew = createContext(new Map())

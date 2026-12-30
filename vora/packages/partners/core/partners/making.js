@@ -63,7 +63,12 @@ export class ProjectMaking extends Making {
   grant(request, { folders = [] } = {}) {
     const partners = this.workers(request).map(partner => partner.id)
     const { id, name } = this.registry.createProject({ name: request.name, folders, partners })
-    return { made: { kind: 'project', id }, name, text: projectText({ name, folders }), announce: () => this.conductor.settings.projectsChanged(partners) }
+    return { made: { kind: 'project', id }, fresh: true, name, text: projectText({ name, folders }), announce: () => this.conductor.settings.projectsChanged(partners) }
+  }
+
+  standing(id) {
+    const project = this.registry.projects().find(row => row.id === id)
+    return project ? { name: project.name } : null
   }
 
   refused({ name }) { return `用户没有同意新建项目「${quoteReference(name)}」。用户没有再说话之前不要再提，也不要自己建文件夹来代替。告诉用户你知道了，然后结束这一轮。` }
@@ -129,7 +134,12 @@ export class PartnerMaking extends Making {
       name, jobTitle, description, avatar: `gallery:${faces[Math.floor(Math.random() * faces.length)].id}`, projects: this.places(request).map(project => project.id),
       ...(personality && { soul: `你是${name}${jobTitle && `，${jobTitle}`}。\n\n性格：${personality}\n` }),
     })
-    return { made: { kind: 'partner', id }, name, text: partnerText({ id, name }), announce: () => this.conductor.settings.changed(id) }
+    return { made: { kind: 'partner', id }, fresh: true, name, text: partnerText({ id, name }), announce: () => this.conductor.settings.changed(id) }
+  }
+
+  standing(id) {
+    const partner = this.registry.list({ includeHidden: true }).find(row => row.id === id)
+    return partner ? { name: partner.name, avatar: partner.avatar, jobTitle: partner.jobTitle } : null
   }
 
   refused({ name }) { return `用户没有同意新建伙伴「${quoteReference(name)}」。用户没有再说话之前不要再提。告诉用户你知道了，然后结束这一轮。` }

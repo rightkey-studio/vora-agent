@@ -7,6 +7,7 @@ import { Icon } from '../../../packages/icons/index.jsx'
 import { timeAgo } from '../time.mjs'
 import { MarkdownText, SentText } from '../conversation/Text.jsx'
 import { usePreviewed } from '../conversation/Preview.jsx'
+import { Asked } from './Asked.jsx'
 import { Attached, Drafted } from './Attached.jsx'
 import { Face, Small, Words } from './parts.jsx'
 import { namesOf, plain, readersOf } from './state.mjs'
@@ -129,7 +130,7 @@ export const Line = memo(function Line({ by, message, rowKey, typing, from, firs
     <div className="gc-body">{first && <span className="gc-name">{name}</span>}
       {message ? <Bubble {...{ message, t, act }}>{bubble}</Bubble> : typing === 'later' ? bubble
         : <ContextMenu items={[{ label: t.stopAll, onSelect: act.stop }]}><div className="pt-said">{bubble}<span className="pt-acts"><Small icon="stop" label={t.stopAll} onClick={act.stop} /></span></div></ContextMenu>}
-      {work.map(row => <Job key={row.id} work={row} {...{ t, act }} />)}
+      {work.map(row => <React.Fragment key={row.id}><Job work={row} {...{ t, act }} /><Asked work={row} {...{ t, act }} request={act.request} /></React.Fragment>)}
       {failed.length > 0 && <Readers {...{ message, rows, t, act, wait }} align="start" trigger={<button type="button" className="gc-seen" data-failed=""><b>{t.failedBy(failed.map(read => act.nameOf(read.partnerId)))}</b></button>} />}
     </div></div>
 }, (a, b) => Object.keys(b).every(key => key === 'work' ? a.work.length === b.work.length && a.work.every((row, index) => row === b.work[index]) : a[key] === b[key]))

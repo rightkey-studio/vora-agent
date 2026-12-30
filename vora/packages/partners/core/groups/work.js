@@ -364,7 +364,7 @@ export class GroupWork {
   /**
    * What work waits for from the user, and in which chat the answer goes (partners/respond, partners/plan/start, partners/queue/resume).
    * An approval brings the `call` it is about, which the group's page does not have.
-   * @returns {{ chatId: string, interactions: object[], plan: { id: string, title: string, summary: string } | null, held: { reason: string | null } | null } | null}
+   * @returns {{ chatId: string, interactions: object[], plan: { id: string, title: string, text: string } | null, folder: string | null, held: { reason: string | null } | null } | null}
    */
   attentionOf({ id, state, sessionId }) {
     if (state !== 'running' || !this.known(sessionId)) return null
@@ -374,7 +374,8 @@ export class GroupWork {
     const plan = !on && !queued && this.planning(sessionId, 0) ? this.registry.openPlan(sessionId) : null
     const asks = {
       chatId: sessionId, interactions: on ? this.conductor.pendingInteractions(sessionId).map(row => this.withCall(sessionId, row)) : [],
-      plan: plan && { id: plan.id, title: plan.content.title, summary: plan.content.summary },
+      plan: plan && { id: plan.id, title: plan.content.title, text: plan.content.text },
+      folder: this.registry.session(sessionId).workspace?.cwd ?? null,
       held: paused && queued ? { reason: this.conductor.holdReasons.get(sessionId) ?? null } : null,
     }
     return asks.interactions.length || asks.plan || asks.held ? asks : null
@@ -383,6 +384,22 @@ export class GroupWork {
   withCall(sessionId, interaction) {
     const call = interaction.kind === 'approval' && interaction.toolUseId ? this.registry.toolCall(sessionId, interaction.toolUseId) : null
     return call ? { ...interaction, call } : interaction
+  }
+
+  /**
+   * What the user answered of it, as the group shows it: every question, and the latest permission or plan. The conversation it is done in has them all.
+   * @returns {object[]} oldest first; an approval with its `call`, as in `attentionOf`.
+   */
+  answeredOf({ id, sessionId, endedAt }) {
+    if (!sessionId || !this.known(sessionId)) return []
+    const rows = this.registry.answeredFor(sessionId, id, endedAt)
+    const decided = rows.findLast(row => row.role !== 'ask_user')
+    return rows.filter(row => row.role === 'ask_user' || row === decided).map(({ id: rowId, clientId, role, content, toolUseId }) => {
+      const id = clientId?.replace(/^(?:approval|question):/u, '') ?? rowId
+      return role === 'ask_user' ? { id, kind: 'question', ...content }
+        : role === 'approval' ? this.withCall(sessionId, { id, kind: 'approval', ...content, toolUseId })
+        : { id, kind: 'plan', title: this.registry.findMessageById(sessionId, content.planId)?.content.title ?? '' }
+    })
   }
 
   // Once the conductor is done with what it is doing.
@@ -397,18 +414,21 @@ export class GroupWork {
 
   look(sessionId) {
     const open = this.store.workOfSession(sessionId)
-    for (const [workId, asked] of this.asked) if (asked.sessionId === sessionId && !open.some(work => work.id === workId)) this.tell(asked.groupId, workId, sessionId, null)
-    for (const work of open) this.tell(work.groupId, work.id, sessionId, this.attentionOf(work))
+    for (const [workId, asked] of this.asked) {
+      if (asked.sessionId !== sessionId || open.some(work => work.id === workId)) continue
+      if (this.store.db.one('SELECT 1 FROM group_work WHERE id = ?', workId)) this.tell(this.store.getWork(workId), null)
+      this.asked.delete(workId)
+    }
+    for (const work of open) this.tell(work, this.attentionOf(work))
   }
 
-  tell(groupId, workId, sessionId, attention) {
-    const key = JSON.stringify(attention)
-    if (key === (this.asked.get(workId)?.key ?? 'null')) return
-    if (attention) this.asked.set(workId, { key, groupId, sessionId })
-    else this.asked.delete(workId)
-    this.tells.emit(groupId, { type: 'attention', workId, attention })
-    const { partnerId } = this.registry.session(sessionId)
-    if (partnerId) this.listed(partnerId)
+  tell(work, attention) {
+    const { id: workId, groupId, sessionId, partnerId } = work
+    const answered = this.answeredOf(work), key = JSON.stringify([attention, answered.map(row => row.id)])
+    if (key === (this.asked.get(workId)?.key ?? '[null,[]]')) return
+    this.asked.set(workId, { key, sessionId })
+    this.tells.emit(groupId, { type: 'attention', workId, attention, answered })
+    this.listed(partnerId)
   }
 
   // ── where things stand ──

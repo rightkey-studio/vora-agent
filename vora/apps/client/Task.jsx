@@ -19,7 +19,8 @@ import { useAbout } from './canvas/about.mjs'
 import { readCanvas, withCanvas } from './canvas/handover.mjs'
 import { Attachments } from './conversation/Attachments.jsx'
 import { Approval } from './conversation/Approval.jsx'
-import { PartnerSide, QuestionCard, QueuePanel, StoredImage } from './conversation/Cards.mjs'
+import { PartnerSide, QueuePanel, StoredImage } from './conversation/Cards.mjs'
+import { Question } from './conversation/Question.jsx'
 import { Branch } from './conversation/Branch.jsx'
 import { Actions } from './conversation/Actions.jsx'
 import { CallButton } from './call/CallButton.jsx'
@@ -287,6 +288,7 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
     if (known.mode?.on && !chat.plan?.supported) notify(t.planGone(engineName(chat.plan.engine)))
   }, [ready, view.opened, plan?.id, planning, chat?.plan?.engine])
   const answer = decision => run('respond', interaction, { decision })
+  const reply = (row, answer) => commands.current.respond(row, answer).catch(error => { commands.current.report(error); throw error })
   const modify = patch => commands.current.modify(patch)
   const call = commands.current?.partnerRequest ?? window.vora.request
   const primaryFolder = chat?.task?.project?.folders?.[0]?.path
@@ -411,7 +413,7 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
   const errands = talk && <ErrandsButton partnerId={id} errands={chat.errands ?? []} lang={lang} onOpen={row => onWatch(row.id, { name: row.title, partner: chat.partner })} />
   const talkDoes = talk && {
     quote: onQuote, jump: key => run('jump', key), again: key => run('again', key), drop: key => run('drop', key), stop: () => act('partners/interrupt'), stopTask: workId => act('partners/work/stop', { workId }), answer,
-    respond: (row, answer) => commands.current.respond(row, answer), older: () => run('older'), openChat: chatId => run('change', chatId), openGroup: onOpenGroup, fail: onFailure, retry: message => run('retry', message),
+    respond: reply, older: () => run('older'), openChat: chatId => run('change', chatId), openGroup: onOpenGroup, fail: onFailure, retry: message => run('retry', message),
   }
   // What the partner asks for with a system ability, e.g. to open a group, beside its own questions.
   const requests = asks.length > 0 && <CrewProvider partners={roster.partners} avatars={avatars}>
@@ -476,7 +478,7 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
               <Approval interaction={interaction} own={own} disabled={!ready} onAnswer={answer} t={t} />
             </PartnerSide> : !preview && <aside id="approval" hidden />}
             {chat?.interactions.filter(row => row.kind !== 'approval').map(row =>
-              <PartnerSide key={row.id}><QuestionCard interaction={row} onAnswer={answer => commands.current.respond(row, answer)} /></PartnerSide>)}
+              <PartnerSide key={row.id}><Question interaction={row} onAnswer={answer => reply(row, answer)} /></PartnerSide>)}
             {requests && <PartnerSide>{requests}</PartnerSide>}
           </div>}
         </ScrollArea>

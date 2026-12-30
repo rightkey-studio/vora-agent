@@ -47,6 +47,17 @@ export function buildTimeline(messages) {
       work.decisions.push({ kind: ITEM_KINDS[message.role], key: message.id, seqs: [message.seq], message })
       continue
     }
+    if (message.content.kind === 'made') {
+      // What is made in one go shares a card, whatever the partner did in between.
+      const card = items.findLast(item => !['work', 'steps'].includes(item.kind))
+      if (card?.kind === 'made') { card.rows.push(message); card.seqs.push(message.seq) }
+      else items.push({ kind: 'made', key: message.id, seqs: [message.seq], message, rows: [message] })
+      continue
+    }
+    if (message.content.carded) {
+      work = null
+      continue
+    }
     if (!WORK_ROLES.has(message.role)) {
       // The partner spoke by calling a tool: the result of the call comes after its words and still belongs to the call.
       if (message.content.spoken) for (const step of work?.steps ?? []) if (step.use?.toolUseId && !step.result) expect(step)

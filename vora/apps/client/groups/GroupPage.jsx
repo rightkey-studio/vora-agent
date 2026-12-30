@@ -22,8 +22,9 @@ import { fileFinder } from './Attached.jsx'
 import { Brief, Line, Mine } from './Line.jsx'
 import { CrewProvider, Face, GroupFaceOf, namePlugins, useCrew } from './parts.jsx'
 import { groupSession } from './session.mjs'
-import { asksOf, isBusy, mentionAt, namesOf, plain, referAt, rowsOf, workOf } from './state.mjs'
+import { asksOf, holdsOf, isBusy, mentionAt, namesOf, plain, referAt, rowsOf, workOf } from './state.mjs'
 import { Waiting } from './Waiting.jsx'
+import { useUnseen } from './Asked.jsx'
 import { Quoted } from '../talk/Quoted.jsx'
 import { useTalkMotion } from '../talk/motion.mjs'
 import '../talk/talk.css'
@@ -169,6 +170,7 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
       },
       wrong: (messageId, partnerId, wrong) => void session.current.request('groups/read/wrong', { messageId, partnerId, wrong }).then(session.current.marked, report),
       roomy,
+      request: (op, payload) => window.vora.request(op, payload),
       openWork: work => roomy ? beside(work) : over(work), openBeside: beside, openWindow: over,
       enterWork: work => now.current.onOpenChat(work.sessionId),
       /** Goes to a message, however long ago it was said. */
@@ -190,11 +192,13 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
   const reply = useMemo(() => ({ t, notify, fileOf, revision: count }), [t, notify, fileOf, count])
   const rows = useMemo(() => state ? rowsOf(state, view.outbox) : [], [state, view?.outbox])
   const busy = Boolean(state) && isBusy(state)
-  const asks = useMemo(() => state ? asksOf(state) : [], [state])
+  const holds = useMemo(() => state ? holdsOf(state) : [], [state])
+  const asks = useMemo(() => state ? [...state.work.values()].flatMap(asksOf) : [], [state])
 
   const empty = ready && !rows.length
   const free = useTalkMotion({ view: scroll, list: column, dock }, { rows, sent, chat: groupId, visible })
   now.current.free = free
+  const away = useUnseen({ view: scroll, dock, asks, rows: count, jump: id => act.jump(id) })
 
   // ── the composer ──
   const { text = '', images = [], files = [], quote } = view ?? {}
@@ -273,7 +277,8 @@ function Chat({ groupId, visible, compact, lang, notify, workspaceOpen, onVisit,
               : <Line key={row.key} rowKey={row.key} by={row.by} message={row.message} typing={row.typing} from={row.from} first={row.first} work={row.work} quoteId={row.quote?.id} quoted={row.quote?.message} wait={group.waitMinutes} {...{ plugins, t, act }} />)}
           </div></ScrollArea>}
         <div ref={dock} className="gc-dock task-dock pt-dock" onKeyDownCapture={event => { if (event.target === input.current) keys(event) }}>
-          <Waiting {...{ asks, t, act }} request={(op, payload) => window.vora.request(op, payload)} groupRequest={(...args) => session.current.request(...args)} />
+          {away.count > 0 && <Button size="sm" className="gc-unseen" onClick={away.reach}><Icon name={away.way === 'up' ? 'arrowUp' : 'arrowDown'} size={14} />{t.unseen(away.count)}</Button>}
+          <Waiting asks={holds} {...{ t, act }} request={act.request} groupRequest={(...args) => session.current.request(...args)} />
           <div className="gc-entry">
             {word && <Mentions key={input.current ? 'on' : 'off'} {...{ at, choose, t }} rows={word.rows} field={input.current} />}
             <div className="task-feedback"><span id="group-status" role="status">{view?.status && (t[view.status] ?? view.status)}</span></div>

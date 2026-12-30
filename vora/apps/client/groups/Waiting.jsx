@@ -1,35 +1,10 @@
-/** What waits for the user, one at a time, whoever asked: above a group's composer, or at the end of a conversation. */
+/** What waits for the user and belongs to no message, one at a time: above a group's composer, or at the end of a partner's chat. */
 import React, { useReducer, useRef, useState } from 'react'
 import { Button, ScrollArea, Tooltip } from '../../../packages/ui/index.jsx'
-import { QuestionCard } from '../conversation/Cards.mjs'
-import { bareCommand, seen, toolArguments, toolKind } from '../conversation/work-text.mjs'
-import { Face, Small } from './parts.jsx'
+import { Face, Small, useSettle } from './parts.jsx'
 import { REQUESTS } from './Requests.jsx'
 
-// What an engine asks to do begins its reason (conductor), and names what it is about.
-const WANTS = { 命令: 'command', 网址: 'url', 路径: 'path', 文件: 'files' }
-
-// How DSH says in the reason that a call leaves the sandbox, before why.
-const ESCALATES = /^escalate sandbox to [\w-]+: /u
-const text = value => typeof value === 'string' ? value.trim() : ''
-
-/** What an approval is for: `want` names the kind of act, `what` is the act itself, `aim` the partner's words for it, `why` its reason and `outside` that it leaves the sandbox. */
-export function wantOf({ reason, toolName, call }) {
-  const given = seen(text(reason)), why = given.replace(ESCALATES, ''), outside = why !== given
-  const [, about, named] = /^(命令|网址|路径|文件)：([\s\S]+)$/u.exec(why) ?? []
-  if (about) return { want: WANTS[about], what: named, aim: '', why: '', outside }
-  const step = { use: { content: call } }
-  const kind = call ? toolKind(step) : 'use'
-  const args = call ? toolArguments(step) : {}
-  const [want, what] = kind === 'run' ? ['command', bareCommand(args.command)] : kind === 'open' ? ['url', text(args.url)]
-    : ['write', 'edit'].includes(kind) ? ['files', text(args.file_path ?? args.path)] : ['read', 'search'].includes(kind) ? ['path', text(args.file_path ?? args.path)] : ['other', '']
-  // Nothing says in a word what it is about, so all it was called with is shown.
-  if (!what) return { want: 'other', what: [toolName, Object.keys(args).length > 0 && JSON.stringify(args, null, 2)].filter(Boolean).join('\n'), aim: '', why, outside }
-  const aim = kind === 'run' ? text(args.description) : ''
-  return { want, what, aim, why: why === aim ? '' : why, outside }
-}
-
-/** @param {object} props `asks` as `asksOf` gives them; `groupRequest` asks about this group. */
+/** @param {object} props `asks` as `holdsOf` and `requestsOf` give them; `groupRequest` asks about this group. */
 export function Waiting({ asks, t, act, request, groupRequest }) {
   // The one on show stays while others come and go around it, so nobody answers what they were not looking at.
   const shown = useRef({ id: null, index: 0 })
@@ -46,20 +21,8 @@ export function Waiting({ asks, t, act, request, groupRequest }) {
 }
 
 function Ask({ ask, t, act, request, groupRequest, children }) {
-  const [busy, setBusy] = useState(false)
-  const { kind, work, chatId, interaction } = ask
-  // Answered it stays as it is until the group says it is settled, so it cannot be answered twice.
-  const settling = useRef(false)
-  const settle = async run => {
-    if (settling.current) return
-    settling.current = true
-    setBusy(true)
-    try { await run() } catch (error) {
-      act.report(error)
-      settling.current = false
-      setBusy(false)
-    }
-  }
+  const [busy, settle] = useSettle(act.report)
+  const { kind, work, chatId } = ask
   // The folder of a project a partner asks for: picked in the system's own dialog, and sent with the yes.
   const [folder, setFolder] = useState(null)
   const chooseFolder = async (none = false) => {
@@ -69,30 +32,12 @@ function Ask({ ask, t, act, request, groupRequest, children }) {
       if (picked?.path) setFolder({ path: picked.path, name: picked.title || picked.path })
     } catch (error) { act.report(error) }
   }
-  const respond = answer => settle(() => request('partners/respond', { chatId, interactionId: interaction.id, answer }))
   const button = (label, run, variant) => <Button key={label} variant={variant} aria-disabled={busy || undefined} onClick={busy ? undefined : run}>{label}</Button>
   const name = ask.partnerId ? act.nameOf(ask.partnerId) : ''
   let title, body = null, actions
   if (kind === 'asking') {
     title = t.talked(ask.partners.map(id => act.nameOf(id)), ask.count)
     actions = <>{button(t.stop, () => settle(() => groupRequest('groups/stop')))}{button(t.goOn, () => settle(() => groupRequest('groups/continue')), 'primary')}</>
-  } else if (kind === 'approval') {
-    const { want, what, aim, why, outside } = wantOf(interaction)
-    title = aim ? t.aimsTo(name, aim) : name + t.wantsTo[want]
-    body = <>{why && <p className="pc-card-text">{why}</p>}<pre className="pc-code" tabIndex={0}>{what}</pre>{outside && <p className="pc-card-text">{t.outside}</p>}</>
-    actions = <>{button(t.reject, () => respond({ decision: 'reject' }))}{button(t.allow, () => respond({ decision: 'allow' }), 'primary')}</>
-  } else if (kind === 'choice') {
-    const [question] = interaction.questions
-    title = t.asksYou(name, question.question)
-    body = question.detail && <p className="pc-card-text">{question.detail}</p>
-    actions = question.options.map(({ label }) => button(label, () => respond({ answers: [{ id: question.id, selected: [label] }] })))
-  } else if (kind === 'question') {
-    title = t.asksYou(name, work.title)
-    body = <QuestionCard interaction={interaction} onAnswer={respond} />
-  } else if (kind === 'plan') {
-    title = t.plans(name, ask.plan.title)
-    body = ask.plan.summary && <p className="pc-card-text">{ask.plan.summary}</p>
-    actions = button(t.start, () => settle(() => request('partners/plan/start', { chatId, planId: ask.plan.id })), 'primary')
   } else if (kind === 'request') {
     const { asked: row } = ask, { title: titleOf, Body } = REQUESTS[row.ability], answer = decision => settle(() => request('partners/request/answer', { requestId: row.id, decision, ...(folder && decision !== 'refuse' && { folders: [folder.path] }) }))
     title = titleOf(name, row, t)

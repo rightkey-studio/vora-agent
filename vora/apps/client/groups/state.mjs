@@ -43,12 +43,12 @@ export function applyEvent(state, event) {
       }) }
     }
     case 'work': {
-      const { work } = event
-      return { ...state, work: replace(state.work, work.id, { ...work, attention: work.state === 'running' ? state.work.get(work.id)?.attention ?? null : null }) }
+      const { work } = event, { attention = null, answered = [] } = state.work.get(work.id) ?? {}
+      return { ...state, work: replace(state.work, work.id, { ...work, attention: work.state === 'running' ? attention : null, answered }) }
     }
     case 'attention': {
       const work = state.work.get(event.workId)
-      return work ? { ...state, work: replace(state.work, work.id, { ...work, attention: event.attention }) } : state
+      return work ? { ...state, work: replace(state.work, work.id, { ...work, attention: event.attention, answered: event.answered }) } : state
     }
     case 'group': return { ...state, group: event.group, asking: event.group.halt === 'asking' ? state.asking : null }
     case 'reporting': return { ...state, reporting: replace(state.reporting, event.partnerId, event.reporting) }
@@ -123,25 +123,19 @@ export const isBusy = state => state.messages.some(row => row.reads?.some(read =
 /** What partners ask for with a system ability, e.g. to open a group. */
 export const requestsOf = requests => (requests ?? []).map(row => ({ id: 'request:' + row.id, kind: 'request', partnerId: row.partnerId, asked: row }))
 
-/** What waits for the user, oldest work first. A question of one choice is answered by a button. */
-export function asksOf(state) {
-  const asks = []
-  for (const work of [...state.work.values()].sort((a, b) => a.createdAt - b.createdAt)) {
-    const { attention, partnerId } = work
-    if (!attention) continue
-    const ask = (id, kind, more) => asks.push({ id: work.id + ':' + id, kind, partnerId, work, chatId: attention.chatId, ...more })
-    for (const interaction of attention.interactions) {
-      if (interaction.kind === 'approval') ask(interaction.id, 'approval', { interaction })
-      else {
-        const [question, ...others] = interaction.questions
-        ask(interaction.id, !others.length && !question.multiSelect && question.options.length ? 'choice' : 'question', { interaction })
-      }
-    }
-    if (attention.plan) ask(attention.plan.id, 'plan', { plan: attention.plan })
-    if (attention.held) ask('held', 'held', { held: attention.held })
-  }
-  if (state.asking) asks.push({ id: 'asking', kind: 'asking', partners: state.asking.partners, count: state.asking.count })
-  return asks
+/** What a piece of work asks the user, answered under the message that began it. */
+export function asksOf(work) {
+  const { attention } = work
+  if (!attention) return []
+  const { chatId, interactions, plan, folder } = attention
+  return [...interactions.map(interaction => ({ id: interaction.id, kind: interaction.kind, work, chatId, interaction, folder })), ...(plan ? [{ id: plan.id, kind: 'plan', work, chatId, plan }] : [])]
+}
+
+/** What waits for the user and belongs to no message: work on hold, oldest first, and partners who talked on for long. */
+export function holdsOf(state) {
+  const holds = [...state.work.values()].filter(work => work.attention?.held).sort((a, b) => a.createdAt - b.createdAt)
+    .map(work => ({ id: work.id + ':held', kind: 'held', partnerId: work.partnerId, work, chatId: work.attention.chatId, held: work.attention.held }))
+  return state.asking ? [...holds, { id: 'asking', kind: 'asking', partners: state.asking.partners, count: state.asking.count }] : holds
 }
 
 /** The work a partner is at now, or null. */

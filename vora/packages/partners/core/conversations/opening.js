@@ -51,7 +51,13 @@ export class ConversationOpening {
       content: { text, opened: { title: name, goal, by: { id: partnerId, name: registry.get(partnerId).name }, from, said }, inputs: [{ text, grants: NOBODY, source: { kind: 'host' } }] },
     }
     registry.enqueueInput(id, input)
-    return { made: { kind: 'conversation', id }, name, text: grantedText({ id, title: name }), announce: () => conductor.takeGroupWork(id, id, input) }
+    return { made: { kind: 'conversation', id }, fresh: true, name, text: grantedText({ id, title: name }), announce: () => conductor.takeGroupWork(id, id, input) }
+  }
+
+  standing(id) {
+    if (!this.registry.isTask(id)) return null
+    const { title, projectId } = this.registry.session(id)
+    return { name: title, projectName: projectId ? this.registry.project(projectId).name : '' }
   }
 
   refused({ name }) { return `用户没有同意新建对话「${quoteReference(name)}」。用户没有再说话之前不要再提。能在这里做的就在这里接着做；不能，就告诉用户为什么，然后结束这一轮。` }

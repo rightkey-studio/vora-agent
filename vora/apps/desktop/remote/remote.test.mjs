@@ -477,7 +477,7 @@ test('A phone answers what a partner asks for with a system ability', async t =>
 test('In a group a phone reads a plan and lets it go ahead', async () => {
   const calls = []
   const group = { id: 'g', name: '登录测试', members: [], halt: null, goal: null }
-  const attention = { chatId: 'talk', interactions: [], plan: { id: 'plan', title: '先看再测', summary: '分两步' }, held: null }
+  const attention = { chatId: 'talk', interactions: [], plan: { id: 'plan', title: '先看再测', text: '分两步' }, held: null }
   const page = {
     group, messages: [], hasMore: false, reporting: [], asking: null, cursor: { epoch: 'e', seq: 0 },
     work: [{ id: 'talk', sessionId: 'talk', messageId: 'm', partnerId: 'p', title: '测登录', state: 'running', createdAt: 1, request: {}, result: null, attention }],

@@ -294,7 +294,7 @@ test('a conversation of a partner for a group that is renamed or deleted is told
 })
 
 test('what the user is asked shows in the group and is answered in the session', async t => {
-  const { say, begin, state, last, end, asked, conductor, lin, work } = setup(t)
+  const { say, begin, state, last, end, asked, conductor, lin, work, events } = setup(t)
   const asks = () => work.errandsOf(lin)[0].asks
   const id = await begin([say('测一下')])
   const call = { name: 'bash', arguments: { command: 'npm test', description: '跑用例' } }
@@ -306,7 +306,17 @@ test('what the user is asked shows in the group and is answered in the session',
   await settled()
   assert.equal(asked().at(-1), null)
   assert.deepEqual([work.attentionOf(state(id)), asks()], [null, null])
+  // What became of it stays with the work: every question, and of the permissions the latest.
+  const told = () => events.filter(event => event.type === 'attention').at(-1).answered
+  assert.deepEqual(told().map(row => [row.kind, row.reason, row.outcome, row.call]), [['approval', 'rm', 'allowed', call]])
+  last().emit({ type: 'interaction', interaction: { id: 'q', kind: 'question', questions: [{ id: 'one', question: '哪个环境？', options: [{ label: '预发' }] }] } })
+  conductor.respond(id, 'q', { answers: [{ id: 'one', selected: ['预发'] }] })
+  last().emit({ type: 'interaction', interaction: { id: 'i2', kind: 'approval', toolName: 'bash', reason: '再跑一次' } })
+  conductor.respond(id, 'i2', { decision: 'reject' })
+  await settled()
+  assert.deepEqual(told().map(row => [row.kind, row.outcome]), [['question', 'answered'], ['approval', 'rejected']])
   await end()
+  assert.deepEqual(work.answeredOf(state(id)), told())
 })
 
 test('a plan waits for the user; the newest one goes ahead and its turn ends the work', async t => {

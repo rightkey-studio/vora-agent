@@ -174,7 +174,10 @@ export function createPartnerRpc({ registry, conductor, feed, settings, suggesti
       page(limit, beforeSeq, PAGE_SIZE)
       // The row that stands where the chat was cleared is no message of it.
       const cleared = registry.clearedSeq(conductor.sessionIdOf(chatId))
-      const shown = page => ({ ...page, messages: page.messages.filter(row => row.seq !== cleared) })
+      const shown = page => {
+        const messages = page.messages.filter(row => row.seq !== cleared)
+        return { ...page, messages: groups?.requests.asTheyStand(messages) ?? messages }
+      }
       if (beforeSeq !== undefined) return shown(registry.messagePage(conductor.sessionIdOf(chatId), { beforeSeq, limit }))
       const subject = registry.isTask(chatId) ? { task: taskSummary(registry.task(chatId)) } : { partner: summary(registry.get(chatId)) }
       const live = feed.watch(chatId)

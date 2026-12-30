@@ -70,11 +70,16 @@ export class ScheduleSetting {
     const { change, taskId, name, words, rule } = request
     if (change === 'delete') {
       this.schedules.delete(taskId)
-      return { made: null, name, text: `定时任务「${quoteReference(name)}」已经删掉，不会再执行。${TELL}` }
+      return { made: null, fresh: false, name, text: `定时任务「${quoteReference(name)}」已经删掉，不会再执行。${TELL}` }
     }
     const task = change === 'create' ? this.schedules.add({ chatId: this.chatOf(request), title: name, words, rule })
       : this.schedules.update(taskId, change === 'update' ? { title: name, ...(words && { words }), ...(rule && { rule }) } : { on: change === 'resume' })
-    return { made: { kind: 'schedule', id: task.id }, name, text: doneText(change, task) }
+    return { made: { kind: 'schedule', id: task.id }, fresh: change === 'create', name, text: doneText(change, task) }
+  }
+
+  standing(id) {
+    const task = this.schedules.store.all().find(row => row.id === id)
+    return task ? { name: task.title, rule: task.rule } : null
   }
 
   refused({ change, name }) { return `用户没有同意${change === 'create' ? '设' : CHANGES[change]}定时任务「${quoteReference(name)}」。用户没有再说话之前不要再提。告诉用户你知道了，然后结束这一轮。` }

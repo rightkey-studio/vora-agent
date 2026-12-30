@@ -1,0 +1,60 @@
+/* What a partner asks and what was answered (Question.jsx). The card scrolls with the conversation, never within itself. */
+.pc-ask.pc-card { box-sizing:border-box; container-type:inline-size; width:100%; gap:8px; padding:14px 8px 8px; scroll-margin:12px }
+.pc-ask > .pc-card-title, .pc-ask > .pc-card-text { padding:0 10px }
+.pc-ask-body { display:grid; gap:8px; min-width:0; animation:pc-ask-in 160ms ease-out }
+@keyframes pc-ask-in { from { opacity:0 } }
+.pc-ask-list { position:relative; display:grid; align-content:start; min-width:0 }
+.pc-ask-row { position:relative; display:flex; align-items:flex-start; gap:12px; box-sizing:border-box; width:100%; min-height:44px; padding:8px 10px; border:0; border-radius:var(--vora-radius-input); background:none; color:inherit; font:inherit; font-size:var(--vora-text); line-height:1.5; text-align:left; cursor:pointer }
+.pc-ask-row > span:not(.pc-ask-voice) { flex:1; display:grid; align-self:center; min-width:0; overflow-wrap:anywhere }
+.pc-ask-row b { font-weight:500 }
+.pc-ask-row small { color:var(--vora-muted); font-size:var(--vora-caption) }
+.pc-ask-row em { display:inline-block; margin:0 2px; padding:0 7px; border-radius:var(--vora-radius-full); background:var(--vora-selected); color:var(--vora-muted); font-size:var(--vora-micro); font-style:normal; font-weight:500; line-height:18px; vertical-align:1px }
+.pc-ask-row > i { flex:none; display:grid; place-items:center; width:28px; height:28px; font-style:normal }
+.pc-ask-letter { border-radius:var(--vora-radius-sm); background:var(--vora-control); color:var(--vora-muted); font-size:var(--vora-caption) }
+.pc-ask-row[aria-pressed=true] .pc-ask-letter { background:var(--vora-primary); color:var(--vora-on-primary) }
+.pc-ask-box::before { content:""; grid-area:1/1; box-sizing:border-box; width:18px; height:18px; border:1.5px solid var(--vora-line-strong); border-radius:var(--vora-radius-xs) }
+.pc-ask-box > svg { grid-area:1/1; z-index:1; color:var(--vora-on-primary) }
+.pc-ask-box[data-on]::before { border-color:var(--vora-primary); background:var(--vora-primary) }
+.pc-ask-on { flex:none; align-self:center }
+/* The option whose example is on show, while the pointer is elsewhere. */
+.pc-ask-list:not(:hover) > [data-shown] { background:var(--vora-hover) }
+.pc-ask-own { align-items:center; cursor:text }
+.pc-ask-field > * { grid-area:1/1; box-sizing:border-box; min-width:0; max-height:120px; padding:3px 0; line-height:22px }
+.pc-ask-field > textarea { width:100%; border:0; outline:0; background:none; color:inherit; font:inherit; line-height:22px; resize:none; field-sizing:content }
+.pc-ask-field > textarea::placeholder { color:var(--vora-muted) }
+.pc-ask-field > span { overflow:hidden; white-space:pre-wrap }
+.pc-ask-field > span > b { color:var(--vora-faint); font-weight:inherit }
+.pc-ask-field[data-heard] > textarea { opacity:0 }
+.pc-ask-voice { display:flex; align-items:center; min-height:28px }
+.pc-ask-row:has(.pc-voice-wave) > .pc-ask-field { flex:0 1 auto; max-width:60% }
+.pc-ask-row:has(.pc-voice-wave) > .pc-ask-voice { flex:1 }
+.pc-ask-voice .pc-voice-button { display:grid; place-items:center; width:28px; height:28px; border-radius:var(--vora-radius-full) }
+.pc-ask-voice .pc-voice-button[aria-pressed=true] { background:var(--vora-selected); color:var(--vora-ink) }
+.pc-ask-preview { min-width:0; max-height:300px; overflow:auto; border-radius:var(--vora-radius-input); background:var(--vora-control); scrollbar-width:thin }
+.pc-ask-sketch { box-sizing:border-box; width:max-content; min-width:100%; margin:0; padding:14px 16px; font:var(--vora-caption)/1.35 var(--vora-font-mono); white-space:pre }
+.pc-ask-sketch i { display:inline-block; width:2ch; font-style:normal; text-align:center }
+@container (min-width:520px) {
+  .pc-ask-body[data-sketched] { grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) }
+  .pc-ask-body[data-sketched] > .pc-ask-preview { min-height:100% }
+}
+.pc-ask > footer { display:flex; align-items:center; gap:4px 12px; min-height:32px; padding:0 2px }
+.pc-ask > footer > :is(nav,small) { color:var(--vora-muted); font-size:var(--vora-caption); font-variant-numeric:tabular-nums }
+.pc-ask > footer > nav { display:flex; align-items:center; gap:2px }
+.pc-ask > footer > div { display:flex; gap:6px; margin-left:auto }
+
+.pc-replied { position:relative; box-sizing:border-box; width:100%; border:1px solid var(--vora-line); border-radius:var(--vora-radius-card); font-size:var(--vora-text) }
+.pc-replied > button { display:flex; align-items:center; gap:10px; box-sizing:border-box; width:100%; min-height:38px; padding:0 14px; border:0; border-radius:inherit; background:none; color:var(--vora-muted); font:inherit; text-align:left; cursor:pointer }
+.pc-replied > button > b { flex:none; color:var(--vora-ink); font-weight:500 }
+.pc-replied > button > span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.pc-replied > button > svg { flex:none; margin-left:auto; transition:rotate var(--vora-motion-caret) }
+.pc-replied > button:hover { color:var(--vora-ink) }
+.pc-replied[data-open] > button { position:absolute; inset:4px 4px auto auto; display:grid; place-items:center; width:28px; min-height:28px; padding:0; border-radius:var(--vora-radius-sm) }
+.pc-replied[data-open] > button:hover { background:var(--vora-hover) }
+.pc-replied[data-open] > button > svg { margin:0; rotate:180deg }
+.pc-replied dl { display:grid; gap:10px; margin:0; padding:12px 40px 12px 14px; line-height:1.5; overflow-wrap:anywhere }
+.pc-replied dt, .pc-replied-by { color:var(--vora-muted); font-size:var(--vora-caption) }
+.pc-replied dd { margin:0 }
+.pc-replied dd[data-left] { color:var(--vora-muted) }
+
+:root[data-motion=reduced] :is(.pc-ask-body,.pc-replied > button > svg) { animation:none; transition:none }
+@media (prefers-reduced-motion:reduce) { .pc-ask-body, .pc-replied > button > svg { animation:none; transition:none } }

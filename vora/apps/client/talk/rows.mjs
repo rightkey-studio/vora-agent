@@ -151,6 +151,9 @@ export function talkRows({ items, inputs, paused, sending, live, interactions, s
       case 'question':
         rows.push({ kind: 'decision', key, item })
         break
+      case 'made':
+        rows.push({ kind: 'made', key, made: item.rows })
+        break
       case 'start':
         break
       default:

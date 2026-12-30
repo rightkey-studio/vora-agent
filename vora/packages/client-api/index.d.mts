@@ -95,7 +95,11 @@ type GroupWork = {
   createdAt: number; updatedAt: number; endedAt: number | null
 }
 /** What a work's session asks the user (an approval with the `call` it is about, when the engine names one); answered in the chat it names with `partners/respond`, `partners/plan/start` or `partners/queue/resume`. */
-type GroupAttention = { chatId: string; interactions: Detail[]; plan: { id: string; title: string; summary: string } | null; held: { reason: string | null } | null }
+/** What the user answered of a piece of work, oldest first: every question, and the latest permission or plan. `by` names the device, when it was not this one. */
+type GroupAnswered = { id: string; by?: string } & (
+  | { kind: 'approval'; toolName: string | null; reason: string | null; outcome: 'allowed' | 'rejected'; call?: Detail }
+  | { kind: 'question'; questions: Detail[]; outcome: 'answered'; answer: Detail } | { kind: 'plan'; title: string })
+type GroupAttention = { chatId: string; interactions: Detail[]; plan: { id: string; title: string; text: string } | null; folder: string | null; held: { reason: string | null } | null }
 /** How far a partner may go with each system ability: not at all, after asking, or always. */
 type SystemLeaves = Record<'groups' | 'conversations' | 'projects' | 'partners' | 'schedules', 'off' | 'ask' | 'always'>
 /** What a partner asks for with a system ability; answered with `partners/request/answer`. `groups`: to open a group, or to bring others into the one `groupId` names. `conversations`: to open a conversation of its own in a project. `projects`: to make a project, which `members` work in. `partners`: to make another partner. `schedules`: to set a scheduled task, or change one; of a change only what is another is given. `always` says that it may do so unasked, but is asking because the user is not there. */
@@ -117,12 +121,12 @@ export type ScheduledTask = {
 }
 type GroupPage = { messages: GroupMessage[]; hasMore: boolean }
 type GroupSnapshot = GroupPage & {
-  group: Group; work: (GroupWork & { attention: GroupAttention | null })[]; reporting: Detail[]
+  group: Group; work: (GroupWork & { attention: GroupAttention | null; answered: GroupAnswered[] })[]; reporting: Detail[]
   asking: { partners: string[]; count: number } | null; cursor: Cursor
 }
 type GroupEvent =
   | { type: 'message'; message: GroupMessage } | { type: 'read'; read: GroupRead } | { type: 'work'; work: GroupWork }
-  | { type: 'attention'; workId: string; attention: GroupAttention | null } | { type: 'group'; group: Group }
+  | { type: 'attention'; workId: string; attention: GroupAttention | null; answered: GroupAnswered[] } | { type: 'group'; group: Group }
   | { type: 'reporting'; partnerId: string; reporting: Detail | null } | { type: 'deleted'; groupId: string }
 type TaskOf = { taskId: string }
 

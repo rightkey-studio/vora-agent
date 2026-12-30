@@ -142,8 +142,9 @@ test('live events and approval reasons are masked without altering raw rows, cur
 test('what the work of a group asks the user is masked in the group as in the chat', () => {
   const interactions = [{ id: 'i', kind: 'approval', toolName: 'bash', reason: 'API_KEY=' + secret, call: { name: 'bash', arguments: { command: 'curl -H "Authorization: Bearer ' + secret + '"', api_key: secret } } }]
   const attention = { chatId: 'c', interactions, plan: null, held: null }
-  const page = { work: [{ id: 'w', attention }, { id: 'v', attention: null }], messages: [{ id: 'm', content: { text: 'hi' } }] }
-  const events = { cursor: { seq: 2 }, events: [{ seq: 1, event: { type: 'attention', workId: 'w', attention } }, { seq: 2, event: { type: 'message', message: page.messages[0] } }] }
+  const answered = [{ ...interactions[0], outcome: 'allowed' }, { id: 'p', kind: 'plan', title: '先看再测' }]
+  const page = { work: [{ id: 'w', attention, answered }, { id: 'v', attention: null, answered }], messages: [{ id: 'm', content: { text: 'hi' } }] }
+  const events = { cursor: { seq: 2 }, events: [{ seq: 1, event: { type: 'attention', workId: 'w', attention, answered } }, { seq: 2, event: { type: 'message', message: page.messages[0] } }] }
   for (const answer of [page, events]) {
     const safe = displayGroup(answer)
     assert(!JSON.stringify(safe).includes(secret))

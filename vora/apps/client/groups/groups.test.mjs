@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
-import { applyEvent, asksOf, foundIn, fromSnapshot, isBusy, lacksAsking, mentionAt, mentionsIn, plain, readersOf, referAt, rowsOf, workOf } from './state.mjs'
+import { applyEvent, asksOf, holdsOf, foundIn, fromSnapshot, isBusy, lacksAsking, mentionAt, mentionsIn, plain, readersOf, referAt, rowsOf, workOf } from './state.mjs'
 import { forgetGroup, groupSession } from './session.mjs'
 
 const user = { kind: 'user' }
@@ -8,7 +8,7 @@ const lin = { kind: 'partner', id: 'lin', name: '林一' }
 const ming = { kind: 'partner', id: 'ming', name: '周明澈' }
 const said = (seq, author, text, more = {}) => ({ id: 'm' + seq, seq, clientId: 'c' + seq, author, content: { text }, mentions: [], answersId: null, quoteId: null, createdAt: seq, ...more })
 const read = (messageId, partnerId, state, more = {}) => ({ messageId, partnerId, state, verdict: null, reason: '', late: false, wrong: false, updatedAt: 1, ...more })
-const job = (id, partnerId, messageId, more = {}) => ({ id, partnerId, messageId, title: '测登录', state: 'running', done: 1, total: 3, createdAt: 1, attention: null, ...more })
+const job = (id, partnerId, messageId, more = {}) => ({ id, partnerId, messageId, title: '测登录', state: 'running', done: 1, total: 3, createdAt: 1, attention: null, answered: [], ...more })
 const group = { id: 'g', name: '功能测试', halt: null, members: [{ id: 'lin', name: '林一' }, { id: 'ming', name: '周明澈' }] }
 const snapshot = (messages, more = {}) => ({ group, messages, hasMore: false, work: [], reporting: [], asking: null, cursor: { epoch: 'e', seq: 0 }, ...more })
 const after = (state, ...events) => events.reduce(applyEvent, state)
@@ -48,25 +48,26 @@ test('a face stands where the speaker changes and at an answer that quotes', () 
 test('work stands under the message that began it, and keeps what it asks until it ends', () => {
   const attention = { chatId: 'w', interactions: [{ id: 'i', kind: 'approval', reason: '命令：npm test' }], plan: null, held: null }
   const start = fromSnapshot(snapshot([said(1, lin, '好，我去跑')]))
-  const running = after(start, { type: 'work', work: job('w', 'lin', 'm1') }, { type: 'attention', workId: 'w', attention }, { type: 'work', work: job('w', 'lin', 'm1', { done: 2 }) })
+  const running = after(start, { type: 'work', work: job('w', 'lin', 'm1') }, { type: 'attention', workId: 'w', attention, answered: [{ id: 'before' }] }, { type: 'work', work: job('w', 'lin', 'm1', { done: 2 }) })
   assert.equal(rowsOf(running)[0].work[0].done, 2)
-  assert.deepEqual(asksOf(running).map(ask => [ask.kind, ask.id, ask.chatId]), [['approval', 'w:i', 'w']])
+  assert.deepEqual(asksOf(running.work.get('w')).map(ask => [ask.kind, ask.id, ask.chatId]), [['approval', 'i', 'w']])
   assert.equal(workOf(running, 'lin').id, 'w')
   const over = after(running, { type: 'work', work: job('w', 'lin', 'm1', { state: 'done' }) })
-  assert.deepEqual(asksOf(over), [])
+  assert.deepEqual(asksOf(over.work.get('w')), [])
+  assert.deepEqual(over.work.get('w').answered, [{ id: 'before' }], 'what was answered stays')
   assert.equal(workOf(over, 'lin'), null)
 })
 
-test('what waits for the user: a single choice by buttons, the rest by a form, a plan, a queue on hold, a long talk', () => {
-  const ask = (id, createdAt, attention) => job(id, 'lin', 'm1', { createdAt, attention: { chatId: id, interactions: [], plan: null, held: null, ...attention } })
-  const question = (options, multiSelect = false) => ({ id: 'q' + options.length + multiSelect, kind: 'question', questions: [{ id: 'q', question: '？', options, multiSelect }] })
+test('what belongs to a message waits under it; work on hold and a long talk belong to none', () => {
+  const ask = (id, createdAt, attention) => job(id, 'lin', 'm1', { createdAt, attention: { chatId: id, interactions: [], plan: null, folder: null, held: null, ...attention } })
   const state = fromSnapshot(snapshot([], { group: { ...group, halt: 'asking' }, asking: { partners: ['lin', 'ming'], count: 10 }, work: [
-    ask('late', 9, { held: { reason: 'host-restart' } }), ask('b', 2, { interactions: [question([{ label: '是' }]), question([{ label: '是' }], true), question([])] }), ask('c', 3, { plan: { id: 'p', title: '计划' } }),
+    ask('late', 9, { held: { reason: 'host-restart' } }), ask('b', 2, { interactions: [{ id: 'q', kind: 'question', questions: [] }] }), ask('c', 3, { plan: { id: 'p', title: '计划' } }), ask('early', 1, { held: { reason: null } }),
   ] }))
-  assert.deepEqual(asksOf(state).map(row => row.kind), ['choice', 'question', 'question', 'plan', 'held', 'asking'])
+  assert.deepEqual([...state.work.values()].flatMap(asksOf).map(row => [row.kind, row.id, row.chatId]), [['question', 'q', 'b'], ['plan', 'p', 'c']])
+  assert.deepEqual(holdsOf(state).map(row => row.id), ['early:held', 'late:held', 'asking'])
   assert.ok(!lacksAsking(state))
   const went = after(state, { type: 'group', group })
-  assert.equal(asksOf(went).at(-1).kind, 'held')
+  assert.equal(holdsOf(went).at(-1).kind, 'held')
   assert.ok(lacksAsking(after(went, { type: 'group', group: { ...group, halt: 'asking' } })), 'who talks on is not known from the event')
 })
 

@@ -51,7 +51,13 @@ export class GroupOpening {
   grant(request) {
     const members = this.present(request)
     const { group, announce } = this.coordinator.openFor({ ...request, members, projectId: this.placeOf(request.projectId)?.id ?? null })
-    return { made: { kind: 'group', id: group.id }, name: group.name, text: grantedText(request, group, members, request.members.length - members.length), announce }
+    return { made: { kind: 'group', id: group.id }, fresh: !request.groupId, name: group.name, text: grantedText(request, group, members, request.members.length - members.length), announce }
+  }
+
+  standing(id) {
+    if (!this.db.one('SELECT 1 FROM groups WHERE id = ?', id)) return null
+    const { name, avatar, members } = this.store.get(id)
+    return { name, avatar, members: members.map(member => member.name) }
   }
 
   refused({ name }) { return `用户没有同意拉群「${quoteReference(name)}」。用户没有再说话之前不要再提拉群。自己能做的接着做；缺了别人做不下去，就告诉用户缺什么，然后结束这一轮。` }

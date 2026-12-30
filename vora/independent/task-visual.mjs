@@ -178,7 +178,7 @@ try {
     await wait('.message-feedback')
     await draft.fill('#提问')
     await draft.press('Enter')
-    await wait('.pc-question')
+    await wait('.pc-ask')
     await shot('question')
   }
   assert.deepEqual(errors, [])

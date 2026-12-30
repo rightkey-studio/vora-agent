@@ -12,7 +12,8 @@ import { disclosures } from '../general/preferences.mjs'
 import { Feedback } from '../tools/Feedback.jsx'
 import { Failed, Fired, useRetry, useTasksOf } from '../schedules/Told.jsx'
 import { failedAt } from '../schedules/words.mjs'
-import { DecisionLine, Doing, HostNote, Images, MessageActions, PartnerSide, QuoteBlock, WorkItem, WorkspaceChangesCard } from './Cards.mjs'
+import { Doing, HostNote, Images, MessageActions, PartnerSide, QuoteBlock, WorkItem, WorkspaceChangesCard } from './Cards.mjs'
+import { Decision, decisionsOf } from './Decision.jsx'
 import { Answered, Handed, Opened, Reported } from '../groups/Handed.jsx'
 import { presented, sameFile, shownIn } from './files.mjs'
 import { Gallery, ReplyContext, ReplyFile } from './ReplyFile.jsx'
@@ -21,6 +22,7 @@ import { Reference } from './references.jsx'
 import { TaskResult } from './Work.jsx'
 import { turnFailure } from './turn-failure.mjs'
 import { PlanCard } from './Plan.jsx'
+import { Made } from '../groups/Made.jsx'
 import { planPage, planStates } from './plan-state.mjs'
 import { StepList } from './Steps.mjs'
 import { foldLists, openList } from './step-list.mjs'
@@ -190,7 +192,7 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
           row = <PartnerSide avatar={faceOf(item)}>
             <WorkItem item={item} live={working.has(item)} lang={lang} startOf={startOf} transcript={preferences.transcript} codeView={preferences.codeView}
               expanded={expanded.get(key).open} onExpanded={open => setOverrides(prev => new Map(prev).set(key, { current: expanded.get(key).current, open }))}
-              streamingReasoning={item === liveWork && Boolean(chat.streaming?.reasoning)} partnerName={name} store={store} chatId={chatId} shown={pictures.get(key)} />
+              streamingReasoning={item === liveWork && Boolean(chat.streaming?.reasoning)} store={store} chatId={chatId} shown={pictures.get(key)}>{decisionsOf(item, name)}</WorkItem>
             {handedOver(item.steps, key)}
           </PartnerSide>
           break
@@ -201,11 +203,14 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
           row = <PartnerSide avatar={faceOf(item)}><PlanCard plan={content} state={plans.get(key)} lang={lang} onOpen={() => openPage(planPage(chatId, message))}
             onStart={chat.plan?.on && !busy ? () => onStartPlan(message.id) : undefined}><Message role="assistant"><MarkdownText text={content.text} /></Message></PlanCard></PartnerSide>
           break
+        case 'made':
+          row = <PartnerSide avatar={faceOf(item)}><Made rows={item.rows} {...{ lang, onOpenGroup }} /></PartnerSide>
+          break
         case 'start': // The plan above says so.
           break
         case 'approval':
         case 'question':
-          row = <PartnerSide avatar={faceOf(item)}><DecisionLine item={item} partnerName={name} /></PartnerSide>
+          row = <PartnerSide avatar={faceOf(item)}><Decision item={item} partnerName={name} /></PartnerSide>
           break
         default:
           if (content.kind === 'group-work') row = <Handed {...{ message, partners, lang, onOpenGroup }} />

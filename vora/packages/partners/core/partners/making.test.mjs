@@ -89,6 +89,27 @@ test('what the user left out of a partner stays plain; a name twice, or a projec
   assert.equal(registry.list().length, 3)
 })
 
+test('what was made is led to at once, allowed or asked for, and told as it stands now', async t => {
+  const { registry, requests, conductor, lin, main, handle, use } = await setup(t, { partners: 'always' })
+  const told = []
+  conductor.observe((chatId, event) => { if (event.message?.content.kind === 'made') told.push([chatId, event.message.content.name]) })
+  const cards = () => requests.asTheyStand(registry.messages(main)).filter(row => row.content.kind === 'made').map(({ content }) => content)
+  await use('partner_create', PARTNER)
+  const { made: partner, ...card } = cards()[0]
+  assert.deepEqual([partner.kind, card.name, card.jobTitle, card.avatar, card.gone], ['partner', '程骁', '测试工程师', registry.get(partner.id).avatar, undefined])
+  await use('project_create', PROJECT)
+  handle().finish()
+  await settled()
+  const { made } = requests.answer(requests.requestsOf(lin)[0].id, 'once')
+  assert.deepEqual([cards()[1].made, told], [made, [[lin, '程骁'], [lin, '新官网']]])
+  await settled()
+  assert.equal(answers(registry, main).at(-1).carded, true)
+  registry.updateProject(made.id, { name: '官网二期' })
+  assert.equal(cards()[1].name, '官网二期')
+  registry.deleteProject(made.id)
+  assert.deepEqual([cards()[1].name, cards()[1].gone], ['新官网', true])
+})
+
 test('neither goes ahead on the host’s word, after a no, or once the name is taken', async t => {
   const { registry, requests, lin, main, handle, use } = await setup(t)
   await assert.rejects(async () => use('project_create', PROJECT, NOBODY), { code: 'user-only' })

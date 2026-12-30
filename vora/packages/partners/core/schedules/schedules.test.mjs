@@ -215,7 +215,7 @@ test('one that no engine takes has failed, says so in the conversation, and hold
   await clock.advance(HOUR)
   assert.equal(only().runs[0].state, 'failed')
   assert.ok(only().runs[0].result)
-  assert.deepEqual(kinds(registry, main), ['schedule-missed'])
+  assert.deepEqual(kinds(registry, main), ['made', 'schedule-missed'])
   assert.equal(registry.findMessageById(main, only().runs[0].messageId).content.kind, 'schedule-missed')
   assert.deepEqual([conductor.queue(lin).paused, conductor.queue(lin).inputs.length], [false, 0])
 })

@@ -1057,6 +1057,14 @@ export class PartnerRegistry {
     return [...taken, ...this.queue(sessionId).inputs.filter(input => input.content.group?.workId === workId).map(input => ({ ...input, queued: true }))]
   }
 
+  // What the user was asked for a group's work and answered, oldest first, up to when it ended.
+  answeredFor(sessionId, workId, endedAt) {
+    return this.db.all(`SELECT * FROM messages WHERE session_id = ?1 AND created_at <= ?3
+      AND seq > (SELECT MIN(seq) FROM messages WHERE session_id = ?1 AND role = 'notice' AND json_extract(content_json, '$.kind') = 'group-work' AND json_extract(content_json, '$.group.workId') = ?2)
+      AND (role IN ('approval', 'ask_user') AND json_extract(content_json, '$.outcome') IN ('allowed', 'rejected', 'answered') OR role = 'notice' AND json_extract(content_json, '$.kind') = 'plan-approved')
+      ORDER BY seq`, sessionId, workId, endedAt ?? Number.MAX_SAFE_INTEGER).map(toMessage)
+  }
+
   // Moves one queued input, wherever it waits, into the timeline as a message
   // the running turn read; it keeps its id there, like a dispatched one. Null
   // when no such input waits. `work` is the task the turn is on, if any.

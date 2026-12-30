@@ -21,7 +21,7 @@ export function groupHandlers({ groups, settings, conversations }) {
     store.require(given.groupId)
     return given
   }
-  const withAttention = row => ({ ...row, attention: work.attentionOf(row) })
+  const withAttention = row => ({ ...row, attention: work.attentionOf(row), answered: work.answeredOf(row) })
   // `working` counts the work under way; `asking` is whether the user is waited for.
   const summary = group => {
     const open = store.work(group.id, { states: ['pending', 'running'] })
