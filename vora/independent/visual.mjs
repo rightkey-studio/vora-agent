@@ -149,6 +149,8 @@ async function verify(width, height, theme, lang) {
       assert.equal(result.hover.includes('transform'), theme === 'dark')
     }
     await click('#nav-dsh-content')
+    await $('#parse-input').waitFor()
+    await click('.org-social-views [value="material"]')
     await shot('material')
     await click('.org-social-views [value="parse"]')
     await $('#parse-input').waitFor()

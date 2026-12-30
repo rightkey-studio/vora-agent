@@ -52,16 +52,17 @@ export class SocialBrowserState {
     try { await operation(controller.signal, current) }
     finally { if (this.controllers.get(key) === controller) this.controllers.delete(key); this.notify() }
   }
-  async initialize() {
+  /** Learns who is signed in, from what this computer keeps. Only with `read` does it go on to the platform. */
+  async initialize({ read = true } = {}) {
     const source = this.source
     if (!isPlatformOpen(source.platform)) return
-    await this.job('status', source, async (signal, current) => {
+    await this.job(read ? 'status' : 'glance', source, async (signal, current) => {
       try {
         const statuses = await this.call('social/status', {}, signal)
         if (!current()) return
         for (const status of statuses) this.consume(status)
         this.notify()
-        if (source.arrived || (source.status.hasSavedSession && !['paused', 'login-required', 'unavailable', 'authorizing'].includes(source.status.state) && !this.query(source).loaded)) await this.refresh(source)
+        if (read && (source.arrived || (source.status.hasSavedSession && !['paused', 'login-required', 'unavailable', 'authorizing'].includes(source.status.state) && !this.query(source).loaded))) await this.refresh(source)
       } catch (error) { if (!signal.aborted) { source.notice = error.message; this.notify() } }
     })
   }

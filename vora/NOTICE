@@ -35,6 +35,19 @@ its Cindy counterpart and states that it is modified:
   packages/ui/menu-highlight.mjs                     Cindy dropdown-menu-highlight
   packages/account/menu-highlight.js                 Cindy dropdown-menu-highlight
 
+Reading a user's own favourites and likes (packages/app-content/social-platforms.mjs)
+follows the addresses and request fields found by these projects, in code
+written for this project:
+
+  F2, by JohnserfSeed (Douyin)
+  https://github.com/Johnserf-Seed/f2
+  Licensed under the Apache License, Version 2.0
+
+  redbook (Xiaohongshu, not open to users)
+  Copyright (c) 2026 Lucas Gu
+  https://github.com/lucasygu/redbook
+  Licensed under the MIT License
+
 Vora's moving figure is drawn by the rendering engine of live2d-studio,
 bundled into packages/theme/live2d/player.js:
 

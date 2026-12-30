@@ -56,9 +56,9 @@ export function createContentTools({ library, parse, waitMs = WAIT_MS, pollMs = 
   async function douyin(command, payload, signal) {
     const status = library.platformStatus(PLATFORM)
     // Asking the platform without a sign-in would only change what the page shows.
-    if (!status.hasSavedSession) throw new SocialError('authentication', '还没有登录抖音，请用户打开「内容运营」登录')
+    if (!status.hasSavedSession) throw new SocialError('authentication', '还没有登录抖音，请用户到「内容运营」的「素材」里登录')
     try { return await library.dispatch('social/' + command, { platform: PLATFORM, ...payload }, { signal }) } catch (error) {
-      if (error?.code === 'authentication') throw new SocialError(error.code, '抖音登录已过期，请用户打开「内容运营」重新登录')
+      if (error?.code === 'authentication') throw new SocialError(error.code, '抖音登录已过期，请用户到「内容运营」的「素材」里重新登录')
       if (error?.code === 'not-found') throw new SocialError(error.code, '先用 content_list_works 读到这件作品，再读它的详情')
       if (error?.code === 'bad-request' && payload.folderId) throw new SocialError(error.code, '先用 content_list_folders 读到这个收藏夹，再读里面的作品')
       if (['rate-limited', 'restricted', 'verification-required'].includes(error?.code)) throw new SocialError(error.code, error.message + '。不要重试，请用户到「内容运营」处理')

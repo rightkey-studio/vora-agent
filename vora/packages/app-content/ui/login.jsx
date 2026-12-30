@@ -2,6 +2,7 @@
 import React, { useRef } from 'react'
 import { WorkingLamp } from '../../ui/index.jsx'
 import { useNativePlace } from '../../ui/native-place.mjs'
+import { LoginTerms } from './terms.jsx'
 
 /** The platform's page, drawn by the window over this place. */
 function Official({ platform, active, desktop }) {
@@ -17,9 +18,10 @@ export function SignIn({ platform, name, shown, active, desktop }) {
 }
 
 /** Nobody is signed in: sign in, or do without. */
-export function SignedOut({ name, text, busy, onLogin, onLinks }) {
+export function SignedOut({ name, text, busy, onLogin, onLinks, onOpen }) {
   return <section className="org-social-whole"><div className="org-social-whole-inner">
     <h2>登录{name}</h2><p>{text}</p>
+    <LoginTerms onOpen={onOpen} />
     <div className="org-social-pair">
       <button type="button" className="org-social-button" onClick={onLinks}>贴链接下载</button>
       <button type="button" className="org-social-button org-social-primary" aria-disabled={busy || undefined} onClick={busy ? undefined : onLogin}>登录</button>

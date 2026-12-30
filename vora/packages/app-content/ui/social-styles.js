@@ -94,6 +94,9 @@ export const SOCIAL_CSS = `
 .org-social-whole h2{margin:0;font-size:16px;font-weight:600;line-height:1.35}
 .org-social-whole p{margin:0;color:var(--org-text-secondary);overflow-wrap:anywhere}
 .org-social-whole .org-social-button{margin-top:4px}
+/* 免责说明: one quiet line with its question mark at the end of the words. */
+.org-terms{margin:0;color:var(--org-text-secondary);font-size:12px;line-height:20px;text-align:center;text-wrap:pretty}
+.org-terms .vora-help{margin:-2px 0 -2px 2px;vertical-align:middle}
 .org-social-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--org-button-height);padding:0 24px;border:1px solid var(--org-border-control);border-radius:var(--org-radius-pill);background:transparent;font-size:13px;font-weight:500;white-space:nowrap;transition:background-color var(--org-instant)}
 .org-social-button:hover:not([aria-disabled=true]){background:var(--org-hover)}
 .org-social-button[aria-disabled=true]{opacity:.4;cursor:default}

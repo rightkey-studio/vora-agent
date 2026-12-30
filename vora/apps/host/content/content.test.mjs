@@ -120,7 +120,7 @@ test('Built-in Content App serves the library, downloads and in-process media wi
     }
     assert.fail(JSON.stringify(browser.source.status))
   }
-  await browser.initialize()
+  await browser.initialize({ read: false })
   await assert.rejects(call('social/connect', { platform: 'xiaohongshu' }), { code: 'platform-closed' })
   await browser.control('connect')
   await status(current => current.auth?.shown)
@@ -128,6 +128,13 @@ test('Built-in Content App serves the library, downloads and in-process media wi
   await status(current => current.state === 'connected')
   assert.equal(browser.query().loaded, true, 'what is in it is read right away')
   await browser.refresh()
+  const fresh = new SocialBrowserState(call, () => {})
+  await fresh.initialize({ read: false })
+  assert.equal(fresh.source.status.state, 'connected')
+  assert.equal(fresh.query().loaded, false, '下载 shows without reading the platform')
+  await fresh.initialize()
+  assert.equal(fresh.query().loaded, true, '素材 reads it')
+  fresh.dispose()
   for (const scope of ['likes', 'favorites']) {
     const { items } = await call('social/works', { platform: 'douyin', scope })
     assert.equal(items[0].id, work.aweme_id)

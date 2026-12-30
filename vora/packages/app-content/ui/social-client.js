@@ -150,19 +150,20 @@ function FolderStrip({ browser, disabled }) {
 }
 
 /** @param {object} props `desktop(operation, payload)` places the platform's own page in the window; `floatSlot` is its floating corner. */
-export function SocialLibraryView({ call, desktop, active = true, floatSlot = null }) {
+export function SocialLibraryView({ call, desktop, openExternal, active = true, floatSlot = null }) {
   const [, render] = useReducer(value => value + 1, 0)
   const settingsFocus = useMenuFocus()
   const [browser] = useState(() => new SocialBrowserState(call, render))
   const [store] = useState(() => new ParseStore(call, render))
   const [act] = useState(() => actionsOf(store))
+  const openLink = url => void openExternal(url).catch(() => toast(store, '没有打开网页，请重试'))
   const downloadSearchRef = useRef(null)
   const [now, setNow] = useState(Date.now()), [confirmOpen, setConfirmOpen] = useState(false)
   const [search, setSearch] = useState(''), [searchOpen, setSearchOpen] = useState(false)
-  // 素材 reads the account's own favourites and likes; 下载 keeps every download, from there or from a pasted link; 对标
-  // (tracking other accounts) is listed but not open yet.
-  const [view, setView] = useState('material')
-  const downloading = view === 'parse'
+  // 下载 keeps every download, from a pasted link or from 素材, and needs no account, so it comes first; 素材 reads the
+  // account's own favourites and likes; 对标 (tracking other accounts) is listed but not open yet.
+  const [view, setView] = useState('parse')
+  const downloading = view === 'parse', material = view === 'material'
   const searchRef = useRef(null), searchAvailable = useRef(null)
   const crumbsRef = useRef(null)
   useClippedEdges(crumbsRef)
@@ -203,8 +204,9 @@ export function SocialLibraryView({ call, desktop, active = true, floatSlot = nu
   })
   useEffect(() => {
     if (!active) { browser.suspend(); return }
-    void browser.initialize()
-  }, [browser, browser.platform, active])
+    // The platform is asked only once 素材 is on show.
+    void browser.initialize({ read: material })
+  }, [browser, browser.platform, active, material])
   useEffect(() => {
     if (!active || status.state !== 'authorizing') return
     const controller = new AbortController(); let timer
@@ -283,7 +285,6 @@ export function SocialLibraryView({ call, desktop, active = true, floatSlot = nu
   const failed = status.error && status.error.code !== 'authentication' ? status.error.code : ''
   const why = failed === 'network-error' ? '检查网络后再试' : status.message
   const signedOut = !signingIn && !query.loaded && (['disconnected', 'login-required'].includes(status.state) || (!status.hasSavedSession && !connected && status.state !== 'paused'))
-  const material = view === 'material'
   const showBrowse = open && !signingIn && !signedOut && material
   const downloadUi = uiOf(store)
   searchAvailable.current = selected || confirmOpen ? null : downloading ? (store.visible.length ? downloadSearchRef : null) : showBrowse && query.loaded ? searchRef : null
@@ -323,7 +324,7 @@ export function SocialLibraryView({ call, desktop, active = true, floatSlot = nu
   const bar = h('header', { className: 'org-social-top', 'data-window-drag': true, 'data-vora-band': true },
     h('nav', { className: 'org-social-crumbs', ref: crumbsRef, 'aria-label': '位置' },
       h('h1', { 'data-vora-band-title': true }, '内容运营'),
-      h(Segment, { band: true, label: '视图', value: view, onChange: pickView, options: [{ value: 'material', label: '素材' }, { value: 'parse', label: '下载' }, { value: 'bench', label: '对标', pending: true }] }),
+      h(Segment, { band: true, label: '视图', value: view, onChange: pickView, options: [{ value: 'parse', label: '下载' }, { value: 'material', label: '素材' }, { value: 'bench', label: '对标', pending: true }] }),
       material ? h('span', { className: 'org-social-slash', 'aria-hidden': true }, '/') : null, material ? h(PlatformMenu, { browser }) : null,
       material && shown ? h('span', { className: 'org-social-host' }, icon(SquareLock02Icon, 14), PLATFORM_CATALOG[source.platform].host) : null,
       showBrowse && (connected || query.loaded) ? h(Segment, { label: '来源', value: query.scope === 'likes' ? 'likes' : 'favorites', onChange: pickSource, disabled: !connected,
@@ -344,7 +345,7 @@ export function SocialLibraryView({ call, desktop, active = true, floatSlot = nu
   else if (!open) content = h(WholeState, { title: closedMessage(source.platform), text: status.hasSavedSession ? '这台电脑上还留着以前的登录信息，可以在账号里退出登录' : '' })
   else if (signedOut) content = failed
     ? h(WholeState, { title: '没能打开' + name + '登录页', text: why, action: '重试', primary: true, busy: Boolean(source.busy), onAction: signIn })
-    : h(SignedOut, { name, text: status.state === 'login-required' ? name + '登录已过期，重新登录后继续读取' : '登录后读取你的收藏和喜欢。登录信息只存在这台电脑。', busy: Boolean(source.busy), onLogin: signIn, onLinks: () => pickView('parse') })
+    : h(SignedOut, { name, text: status.state === 'login-required' ? name + '登录已过期，重新登录后继续读取' : '登录后读取你的收藏和喜欢。登录信息只存在这台电脑。', busy: Boolean(source.busy), onLogin: signIn, onLinks: () => pickView('parse'), onOpen: openLink })
   else if (!query.loaded && query.loading) content = showSkeleton || source.arrived ? h(React.Fragment, null,
     source.arrived ? h('div', { className: 'org-social-results', role: 'status' }, '已登录，正在读取收藏') : null,
     h('div', { className: 'org-social-grid', 'aria-hidden': true }, ...Array.from({ length: 10 }, (_, i) => h('div', { key: i, className: 'org-social-skeleton' })))) : null
@@ -359,7 +360,7 @@ export function SocialLibraryView({ call, desktop, active = true, floatSlot = nu
     content = h(React.Fragment, null,
       pause ? banner(pause.text, pause.action, pause.busy, pause.run) : null,
       status.state === 'login-required' ? failed ? banner('没能打开' + name + '登录页，' + why, '重试', Boolean(source.busy), signIn)
-        : banner(name + '登录已过期，这里是上次读到的内容', '重新登录', Boolean(source.busy), signIn) : null,
+        : banner(name + '登录已过期，这里是上次读到的内容。重新登录后，其他设备上的' + name + '可能掉线', '重新登录', Boolean(source.busy), signIn) : null,
       source.notice ? h('p', { className: 'org-social-notice', role: 'status' }, source.notice) : null,
       needle ? h('div', { className: 'org-social-results', role: 'status' },
         h('span', null, items.length ? '找到 ' + items.length + ' 个作品' : '没有找到「' + search.trim() + '」相关的作品'),
@@ -386,7 +387,7 @@ export function SocialLibraryView({ call, desktop, active = true, floatSlot = nu
   return h(Tooltip.Provider, TIP_TIMING, h('section', { className: 'org-social', ref: rootRef, tabIndex: -1, 'aria-label': '内容运营', 'data-searching': (downloading ? downloadUi.searchOpen : searchOpen) || undefined, onKeyDown },
     bar,
     h('div', { className: 'org-social-panel', 'data-vora-stage-panel': true },
-      downloading ? h(Downloads, { store, act, active: active && !selected, onOpen: openRecord })
+      downloading ? h(Downloads, { store, act, active: active && !selected, onOpen: openRecord, onLink: openLink })
         : material && signingIn ? h(SignIn, { platform: source.platform, name, shown, active, desktop })
           : h(React.Fragment, null,
             showBrowse && (connected || query.loaded) && query.scope !== 'likes' ? h(FolderStrip, { browser, disabled: !connected }) : null,

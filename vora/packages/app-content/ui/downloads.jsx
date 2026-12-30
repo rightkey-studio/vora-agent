@@ -8,6 +8,7 @@ import { PARSE_PLATFORM_NAMES as PLATFORMS, isKept, isWorking, mediaOf, mediaUrl
 import { PLATFORM_MARKS } from './parse-brands.js'
 import { clock } from './video-stage.js'
 import { Hint } from './tip.js'
+import { DownloadTerms } from './terms.jsx'
 
 const icon = (value, size = 16) => <HugeiconsIcon icon={value} size={size} strokeWidth={1.5} aria-hidden />
 const APPLE = /mac|iphone|ipad/i.test(window.navigator?.userAgentData?.platform || window.navigator?.platform || '')
@@ -313,7 +314,7 @@ function ModeBar({ store, shown, act }) {
 }
 
 /** The page: a capsule, what is on its way, and what arrived. */
-export function Downloads({ store, act, active, onOpen }) {
+export function Downloads({ store, act, active, onOpen, onLink }) {
   const ui = uiOf(store), field = useRef(null), list = useRef(null)
   useSlider(list, '.org-parse-row')
   useEffect(() => { if (active) { store.missed.clear(); store.notify() } }, [active])
@@ -344,7 +345,8 @@ export function Downloads({ store, act, active, onOpen }) {
   }
   if (!store.visible.length) {
     return <main className="org-social-main org-parse"><div className="org-parse-hero"><div className="org-parse-hero-inner"><h2>粘贴链接，直接下载</h2><Capsule store={store} field={field} big />
-      <div className="org-parse-platforms">{Object.entries(PLATFORMS).map(([id, name]) => <span key={id}><PlatformMark platform={id} />{name}</span>)}</div></div></div></main>
+      <div className="org-parse-platforms">{Object.entries(PLATFORMS).map(([id, name]) => <span key={id}><PlatformMark platform={id} />{name}</span>)}</div>
+      <DownloadTerms onOpen={onLink} /></div></div></main>
   }
   const shown = shownRecords(store), busy = shown.filter(isWorking), days = []
   for (const record of shown.filter(record => !isWorking(record))) {
@@ -354,7 +356,8 @@ export function Downloads({ store, act, active, onOpen }) {
   }
   const row = record => <Row key={record.id} {...{ record, store, act, onOpen }} />
   // Selecting takes the capsule's place: pasting has no part in it, and the bar covers nothing.
-  return <><div className="org-dl-top"><div className="org-dl-col">{ui.selecting ? <ModeBar {...{ store, shown, act }} /> : <Capsule store={store} field={field} />}</div></div>
+  return <><div className="org-dl-top"><div className="org-dl-col">{ui.selecting ? <ModeBar {...{ store, shown, act }} /> : <Capsule store={store} field={field} />}
+    <DownloadTerms onOpen={onLink} /></div></div>
     <main className="org-social-main org-parse org-dl-scroll"><div className="org-dl-col">
       {store.error && <div className="org-social-feedback" role="alert"><p>{store.error}</p><button type="button" className="org-social-quiet" onClick={() => void store.refresh()}>重试</button></div>}
       <div className="org-parse-list" ref={list} data-selecting={ui.selecting || undefined}><div className="org-dl-slider" aria-hidden />

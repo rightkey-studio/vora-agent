@@ -22,6 +22,7 @@ export const DOWNLOAD_CSS = `
 .org-parse{position:relative}
 .org-dl-top{flex:none;overflow:clip visible;scrollbar-gutter:stable;padding:16px 24px 8px}
 .org-dl-col{width:min(880px,100%);margin:0 auto}
+.org-dl-top .org-terms{margin-top:8px}
 .org-social-main.org-dl-scroll{padding-top:0;padding-bottom:64px}
 .org-dl-capsule{position:relative;display:flex;align-items:center;gap:10px;height:48px;padding:0 6px 0 18px;border-radius:var(--vora-radius-full,999px);corner-shape:round;background:var(--vora-shell,var(--org-panel));box-shadow:inset 0 0 0 1px var(--vora-edge-float,var(--org-border-control));color:var(--org-text-secondary)}
 .org-dl-capsule[data-big]{height:56px;padding-right:10px}
