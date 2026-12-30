@@ -425,7 +425,7 @@ export class QuickLane {
         if (event.block === 'text' && !turn.acknowledged) conductor.emit(partnerId, event)
         return
       case 'usage':
-        conductor.contexts.count(partnerId, { clientId: turn.batch.at(-1).message.clientId, engine: this.route.engine, model: this.route.model }, event)
+        conductor.contexts.count(partnerId, { clientId: turn.batch.at(-1).message.clientId, engine: this.route.engine, model: this.route.model, quick: true }, event)
         return
       case 'message': {
         const row = saidRow(event)

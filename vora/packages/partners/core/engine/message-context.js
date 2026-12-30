@@ -228,10 +228,14 @@ export function saidRow({ role, content }) {
   return null
 }
 
-// What a message is known by in a list of them. The turns the host opens say it elsewhere than in their text.
-function titleOf({ handed, scheduled, opened, answered, summary, text, images, files }) {
-  const words = handed?.text ?? scheduled?.title ?? opened?.title ?? answered?.name ?? summary ?? text
-  return shortened(words || files?.[0]?.name || (images?.length ? '图片' : ''), TITLE_MAX)
+// The rows by which the host opens a turn: what the quick model passed on or the user approved, and what a group, a request, another conversation or the clock brought.
+const OPENING = new Set(['work', 'plan-approved', 'group-work', 'request-answer', 'conversation-opened', 'schedule-fired'])
+const isAsked = ({ role, content }) => role === 'user' || role === 'notice' && OPENING.has(content.kind)
+
+// What a message is known by in a list of them.
+function titleOf({ kind, title, name, text, images, files }) {
+  const words = title || name || text || files?.[0]?.name || (images?.length ? '图片' : '') || (kind === 'plan-approved' ? '执行计划' : '')
+  return shortened(words, TITLE_MAX)
 }
 
 /**
@@ -299,17 +303,20 @@ export class MessageContexts {
   answered(key, clientId, rows) { this.safely('上下文', () => this.of(key).answer(clientId, rows)) }
 
   /** Counts one request of the message `clientId`. */
-  count(key, { clientId, engine, model }, { type: _type, ...counted }) {
-    this.safely('用量', () => this.usage(key).add({ clientId, engine, model: model ?? null, at: Date.now() }, counted))
+  count(key, { clientId, engine, model, quick }, { type: _type, ...counted }) {
+    this.safely('用量', () => this.usage(key).add({ clientId, engine, model: model ?? null, at: Date.now(), ...(quick ? { quick } : {}) }, counted))
   }
 
   /** The turn is over: what was counted is written down. */
   settle(key) { this.safely('用量', () => this.usage(key).settle()) }
 
-  // The messages of a chat that a model read, oldest first, each with the model that read it.
+  /** @returns {import('./usage-log.js').MessageUsage | null} what its last message was counted at. */
+  latest(key) { return this.usage(key).latest }
+
+  // What the models of a chat were asked, oldest first: the user's messages and the turns the host opened.
   asked(chatId) {
     const sessionId = this.conductor.sessionIdOf(chatId)
-    return sessionId ? this.registry.messagePage(sessionId, { limit: ASKED_MAX, roles: ['user'] }).messages : []
+    return sessionId ? this.registry.messagePage(sessionId, { limit: ASKED_MAX, roles: ['user', 'notice'] }).messages.filter(isAsked) : []
   }
 
   // A chat from before Vora kept count: the engine's own record may still say.
@@ -321,12 +328,12 @@ export class MessageContexts {
       const { engine, nativeId } = contexts.get(message.clientId) ?? { engine: message.engine, nativeId: message.engine === session.engine ? session.engineSessionId : null }
       if (nativeId && !this.recovered.has(nativeId) && this.conductor.engines.get(engine)?.readUsage) natives.set(nativeId, engine)
     }
-    const ids = new Set(messages.map(row => row.clientId))
+    const quick = new Map(messages.map(row => [row.clientId, Boolean(row.content.quick)]))
     for (const [nativeId, engine] of natives) {
       this.recovered.add(nativeId)
       try {
         const rows = await this.conductor.engines.get(engine).readUsage(nativeId)
-        this.safely('用量', () => usage.restore([...rows.values()].filter(row => ids.has(row.clientId))))
+        this.safely('用量', () => usage.restore([...rows.values()].filter(row => quick.has(row.clientId)).map(row => quick.get(row.clientId) ? { ...row, quick: true } : row)))
       } catch (error) { this.report(error, '读取引擎的用量记录失败') }
     }
   }
@@ -377,7 +384,7 @@ export class MessageContexts {
     const session = speaker ? null : registry.session(conductor.sessionIdOf(key))
     const kept = speaker && contexts.get(messageId)
     const message = speaker ? kept && { clientId: messageId, engine: kept.engine, content: {}, createdAt: kept.at } : registry.findMessageById(session.id, messageId)
-    if (!message || !speaker && message.role !== 'user') throw new PartnerError('not-found', '消息不存在')
+    if (!message || !speaker && !isAsked(message)) throw new PartnerError('not-found', '消息不存在')
     const sent = kept || contexts.get(message.clientId)
     // A message from before Vora kept this may still be in the session the chat runs on.
     const native = sent ?? (!message.content.quick && message.engine === session.engine && session.engineSessionId ? { engine: session.engine, nativeId: session.engineSessionId, inputId: message.clientId } : null)

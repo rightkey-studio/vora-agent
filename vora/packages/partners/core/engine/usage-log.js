@@ -9,6 +9,7 @@ const FILE = 'usage.jsonl'
 /**
  * @typedef {object} MessageUsage
  * @property {string} clientId - the message.
+ * @property {boolean} [quick] - whether the quick model read it.
  * @property {string} engine
  * @property {string | null} model
  * @property {number} at - when its last request was counted, in milliseconds.
@@ -54,8 +55,11 @@ export class UsageLog {
 
   get(clientId) { return this.rows.get(clientId) ?? null }
 
-  /** The last message counted, or null. */
-  get latest() { return [...this.rows.values()].reduce((last, row) => !last || row.at >= last.at ? row : last, null) }
+  /** The last message counted, of the working model where it has read any; null without one. */
+  get latest() {
+    const rows = [...this.rows.values()], working = rows.filter(row => !row.quick)
+    return (working.length ? working : rows).reduce((last, row) => !last || row.at >= last.at ? row : last, null)
+  }
 
   add(message, counted) {
     this.rows.set(message.clientId, withRequest(this.rows.get(message.clientId), message, counted))
