@@ -10,7 +10,7 @@ import { catalog } from './catalog.js'
 import { discover, idle, startComfy, stopIdle, testTela } from './engine-runtime.js'
 import { WinAigcError } from './errors.js'
 import {
-  directory, download, finishPublish, publish, readJson, regular, relocate, removeFiles, saveJson, sha256, unpack,
+  directory, download, existingModel, finishPublish, publish, readJson, regular, relocate, removeFiles, saveJson, sha256, unpack,
 } from './install-files.js'
 import { samePath } from './paths.js'
 
@@ -30,6 +30,16 @@ function freeBytes(path) {
   }
   const info = statfsSync(path)
   return info.bavail * info.bsize
+}
+
+function telaModelDirectory(env) {
+  if (!env.TELA_MODELS?.trim()) return ''
+  try {
+    return directory(env.TELA_MODELS.trim())
+  } catch {
+    // Discovery can only inspect local absolute directories.
+    return ''
+  }
 }
 
 function drives() {
@@ -140,9 +150,9 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
       installed = owned || !!configured && existsSync(configured) || running
       path = owned ? ref.root : configured || state.directory
     } else {
-      const configured = item.engine === 'comfy' ? config.comfyuiDir : config.telaModelsDir
+      const configured = item.engine === 'comfy' ? config.comfyuiDir : config.telaModelsDir || telaModelDirectory(env)
       const roots = [selected(item.engine, config) && managed, configured, target(item.engine, config)].filter(Boolean)
-      path = roots.find(root => files.every(file => sizeOf(join(root, file.target)) === file.bytes))
+      path = [...new Set(roots)].find(root => files.every(file => existingModel(join(root, file.target), file)))
       installed = !!path
       owned = !!ref && !!ref.files?.length && managed === path
       path ||= target(item.engine, config)
@@ -163,7 +173,7 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
     const root = item.engine ? target(item.engine) : state.directory
     let bytes = 0
     item.files.forEach((file, index) => {
-      if (file.target && sizeOf(join(root, file.target)) === file.bytes) return
+      if (file.target && existingModel(join(root, file.target), file)) return
       const part = task?.parts[index]
       bytes += file.bytes - (part && samePath(part.root, root) ? Math.min(file.bytes, sizeOf(partName(part))) : 0)
     })
@@ -380,7 +390,7 @@ export function createEnvironment({ dataDir, settings, core, env, platform, arch
       const target = file.target && join(root, file.target)
       if (target && await finishPublish(path, target)) task.claimed.push({ target: file.target, created: regular(target).birthtimeMs })
       const existing = target && regular(target)
-      if (existing && existing.size !== file.bytes) throw new WinAigcError('conflict', '同名模型大小不符，请检查文件后重试')
+      if (existing && !existingModel(target, file, existing)) throw new WinAigcError('conflict', '同名模型与清单不符，请检查文件后重试')
       if (!existing) {
         await download(file, path, { env, signal, progress(stage, offset) {
           task.state = stage

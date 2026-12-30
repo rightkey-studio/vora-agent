@@ -113,6 +113,56 @@ test('仅发现 ComfyUI 地址时，安装模型前必须明确目录', async t 
   assert.equal(current.destination, scratch)
 })
 
+test('本机兼容权重核对文件大小和头部，只补齐缺少的模型，移除后保留原文件', async t => {
+  const header = Buffer.from('known header')
+  const local = Buffer.concat([header, Buffer.alloc(16)])
+  const bytes = Buffer.from('release')
+  const requests = []
+  const base = await listen(t, (req, res) => {
+    requests.push(req.url)
+    res.end(bytes)
+  })
+  const file = {
+    url: base + '/checkpoint', target: 'checkpoint.safetensors', bytes: bytes.length, sha256: hash(bytes),
+    localVariant: { bytes: local.length, headerBytes: header.length, headerSha256: hash(header) },
+  }
+  const other = { url: base + '/vae', target: 'vae.safetensors', bytes: bytes.length, sha256: hash(bytes) }
+  const products = { ...catalog, minimax_h3: { ...catalog.minimax_h3, files: [file, other] } }
+  const env = { TELA_MODELS: join(scratch, 'existing-variant', 'existing') }
+  const { service, values, dataDir } = fixture(t, 'existing-variant', { products, env })
+  values.telaBin = join(dataDir, 'tela.exe')
+  fs.mkdirSync(env.TELA_MODELS, { recursive: true })
+  fs.writeFileSync(values.telaBin, 'existing')
+  const path = join(env.TELA_MODELS, file.target)
+  fs.writeFileSync(path, local)
+  fs.writeFileSync(join(env.TELA_MODELS, other.target), bytes)
+  const current = (await service.request('get')).items.minimax_h3
+  assert.equal(current.installed, true)
+  assert.equal(current.owned, false)
+  assert.equal(current.path, env.TELA_MODELS)
+  await assert.rejects(service.request('remove', { id: 'minimax_h3' }), /只能删除/u)
+  values.telaModelsDir = join(dataDir, 'another')
+  assert.equal((await service.request('get')).items.minimax_h3.installed, false)
+  values.telaModelsDir = ''
+  fs.unlinkSync(join(env.TELA_MODELS, other.target))
+  assert.notEqual((await service.request('get')).destination, env.TELA_MODELS)
+  values.telaModelsDir = env.TELA_MODELS
+  fs.writeFileSync(path, local.subarray(0, -1))
+  assert.equal((await service.request('get')).bytes, 2 * bytes.length)
+  fs.writeFileSync(path, Buffer.alloc(local.length))
+  await start(service)
+  assert.match((await wait(service, s => s.status === 'failed')).error, /同名模型/u)
+  fs.writeFileSync(path, local)
+  assert.equal((await service.request('get')).bytes, bytes.length)
+  await service.request('resume')
+  const installed = await wait(service, s => s.status === 'completed')
+  assert.equal(installed.items.minimax_h3.installed, true)
+  assert.deepEqual(requests, ['/vae'])
+  await service.request('remove', { id: 'minimax_h3' })
+  assert.deepEqual(fs.readFileSync(path), local)
+  assert.equal(fs.existsSync(join(values.telaModelsDir, other.target)), false)
+})
+
 test('断网、暂停、重开、空间不足和换盘从已写入位置继续，校验失败重试，删除保留已有模型', async t => {
   const bytes = Buffer.alloc(1024 * 32, 0x5a)
   const offsets = []

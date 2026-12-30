@@ -65,7 +65,11 @@ export const catalog = {
     license: 'MiniMax H3 社区许可不含欧盟、英国、韩国、美国。遵守可接受使用政策，商用产品与服务年收入超 2000 万美元须另获书面授权。',
     terms: 'https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE',
     files: [
-      weight('sfumato-ai/MiniMax-H3-INT4', int4, 'dit/minimax-h3-fl2va-int4.safetensors', 11773627872, '6ec95525090051baf6f2611c8ded5829141aea41534d50f51641f0c3ec36646c', 'diffusion_models/minimax-h3-fl2va-int4.safetensors'),
+      {
+        ...weight('sfumato-ai/MiniMax-H3-INT4', int4, 'dit/minimax-h3-fl2va-int4.safetensors', 11773627872, '6ec95525090051baf6f2611c8ded5829141aea41534d50f51641f0c3ec36646c', 'diffusion_models/minimax-h3-fl2va-int4.safetensors'),
+        // Existing Tela 0.5.21 checkpoint. The safetensors header includes the eight-byte length.
+        localVariant: { bytes: 11776375210, headerBytes: 140618, headerSha256: '6575d7679d5f2f3a4e38999b4d73e39a98b6e228687ffd4f1b5c39388c948799' },
+      },
       weight('sfumato-ai/MiniMax-H3-INT4', int4, 'text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors', 14725124160, '55aa13b2a012ca32f09f1c898e93f66344f3b897559068d11733dabff6ac0a6b'),
       video('vae/minimax_h3_video_vae_int8_convrot.safetensors', 2811065184, '52a2c8c73583c86e4f41cdcce3a6ad0ea562987bc0bf3d60a0cef5f5c8e60c0e'),
       video('vae/minimax_h3_audio_vae_fp32.safetensors', 605254808, '8e505d95dd1561d47abd43d4238fd40d9bb1ae9e147ed0a4cba778d76ae4db48'),

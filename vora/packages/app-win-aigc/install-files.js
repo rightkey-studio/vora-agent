@@ -1,6 +1,6 @@
 /** Transfers, archive checks and ownership records shared by the local creation installers. */
 import { createHash, randomUUID } from 'node:crypto'
-import { createReadStream, createWriteStream, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, createReadStream, createWriteStream, lstatSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { link, lstat, mkdtemp, readdir, rm, rmdir, unlink } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, parse, resolve } from 'node:path'
 import { Transform } from 'node:stream'
@@ -50,6 +50,32 @@ export function regular(path) {
 
 export function readJson(file) {
   return regular(file) && JSON.parse(readFileSync(file, 'utf8'))
+}
+
+/**
+ * Identify existing weights only. Downloads always require the release's full SHA-256.
+ * @param {string} path Candidate model file.
+ * @param {object} file Catalog entry with the expected size and optional local variant.
+ * @param {import('node:fs').Stats} [info] Existing file metadata from the installer's path check.
+ * @returns {boolean} Whether the candidate matches a recognized local release.
+ */
+export function existingModel(path, file, info = lstatSync(path, { throwIfNoEntry: false })) {
+  if (!info?.isFile()) return false
+  if (info.size === file.bytes) return true
+  const variant = file.localVariant
+  if (info.size !== variant?.bytes) return false
+  const header = Buffer.alloc(variant.headerBytes)
+  let fd
+  try {
+    if (!regular(path)) return false
+    fd = openSync(path, 'r')
+    return readSync(fd, header) === header.length && createHash('sha256').update(header).digest('hex') === variant.headerSha256
+  } catch {
+    // An unreadable or replaced file cannot identify this variant.
+    return false
+  } finally {
+    if (fd !== undefined) closeSync(fd)
+  }
 }
 
 function validateArchive(names, details) {

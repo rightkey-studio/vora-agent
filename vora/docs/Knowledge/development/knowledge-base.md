@@ -3882,3 +3882,7 @@ Windows 上的 [ComfyUI 启动回归](../../../packages/app-win-aigc/core/tests/
 ## KB-412：点击浮层外可能先卸载控件，再触发失焦
 
 在 Windows Chrome 中，给 LoRA 强度输入 −3.2，直接点提示词，再打开浮层，原先只靠失焦保存时仍是 0.8。[共享浮层](../../../apps/client/canvas/board/generate/Popup.jsx)在外部按下指针时关闭，输入框可能无法收到失焦事件。[强度控件](../../../apps/client/win-aigc/LoraFields.jsx)把有效数字即时写进生成草稿，整理页的持久化仍按一次编辑提交。回归时模拟直接点生成，不先按回车或主动移走焦点。
+
+## KB-413：本机 MiniMax-H3 与下载清单同名时可能是不同版本
+
+Windows 上 Tela 0.5.21 能用已有的 `minimax-h3-fl2va-int4.safetensors` 完成图生视频，但该文件比[下载清单](../../../packages/app-win-aigc/catalog.js)中的同名模型大 2,747,338 字节。仅按下载大小判断会出现生成核心可用、环境页却要求补装的矛盾。留空模型目录时还要沿用核心读取的 `TELA_MODELS`。对这个已有版本，[安装服务](../../../packages/app-win-aigc/install-files.js)用长度和整个 safetensors 头部的摘要识别，不在轮询时读取全部权重。回归时分别核对只读发现、显式目录优先、截断文件、同大小错误头部、补装缺项和删除时保留已有文件。
