@@ -33,7 +33,7 @@ test('the data directory moves along from its former name, never over another on
 
     const linkBase = join(root, 'link-data')
     mkdirSync(linkBase, { mode: 0o700 })
-    symlinkSync(resolved, join(linkBase, 'content'))
+    symlinkSync(resolved, join(linkBase, 'content'), process.platform === 'win32' ? 'junction' : 'dir')
     assert.throws(() => ensureContentRoot(linkBase), /真实目录/)
   } finally {
     rmSync(root, { recursive: true, force: true })
@@ -104,8 +104,7 @@ test('the native helper is looked for where it was named, then in the packaged a
     assert.equal(resolveNativeRoot(), packaged)
 
     Object.defineProperty(process, 'resourcesPath', { value: undefined, configurable: true })
-    const fallback = resolveNativeRoot()
-    assert.ok(fallback.endsWith(join('packages', 'app-content', 'native')) || fallback.endsWith(join('packages', 'app-content', 'native') + '/'))
+    assert.equal(resolve(resolveNativeRoot()), join(import.meta.dirname, 'native'))
   } finally {
     if (prevEnv === undefined) delete process.env.VORA_CONTENT_NATIVE_DIR
     else process.env.VORA_CONTENT_NATIVE_DIR = prevEnv
@@ -157,10 +156,12 @@ test('createHttpsMediaFetch does not reject fake-IP proxy (198.18.0.0/15) DNS an
   try {
     const keyPath = join(dir, 'key.pem')
     const certPath = join(dir, 'cert.pem')
-    execFileSync('openssl', [
+    // Git for Windows ships OpenSSL outside the default PATH.
+    const bundled = process.platform === 'win32' && process.env.ProgramFiles && join(process.env.ProgramFiles, 'Git/usr/bin/openssl.exe')
+    execFileSync(bundled && existsSync(bundled) ? bundled : 'openssl', [
       'req', '-x509', '-newkey', 'rsa:2048', '-keyout', keyPath, '-out', certPath,
       '-days', '1', '-nodes', '-subj', '/CN=127.0.0.1',
-    ], { stdio: 'ignore' })
+    ], { stdio: 'ignore', windowsHide: true })
     const server = https.createServer({ key: readFileSync(keyPath), cert: readFileSync(certPath) }, (req, res) => {
       res.writeHead(200, { 'content-type': 'image/png' })
       res.end(Buffer.from([1, 2, 3, 4]))

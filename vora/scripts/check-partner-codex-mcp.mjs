@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { codexProgram } from './program-stub.mjs'
 import { requireDSH } from './dsh-runtime.mjs'
 import { createCheckEnvironment } from './isolated-environment.mjs'
 
@@ -16,12 +17,9 @@ import { createCheckEnvironment } from './isolated-environment.mjs'
 // that ends stops serving its tools, and once the engine shuts down nothing
 // listens and no process is left.
 const isolation = createCheckEnvironment('check-partner-codex-mcp')
-const stub = resolve(import.meta.dirname, 'codex-app-server-stub.mjs')
 const log = join(isolation.root, 'stub.log')
 writeFileSync(log, '')
-const program = join(isolation.root, 'codex')
-writeFileSync(program, `#!/bin/sh\nexec "${process.execPath}" "${stub}" "$@"\n`)
-chmodSync(program, 0o755)
+const program = codexProgram(isolation.root)
 const entries = () => readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line))
 const received = () => entries().filter(entry => entry.received).map(entry => entry.received)
 const requests = method => received().filter(message => message.method === method)
@@ -37,9 +35,9 @@ const until = async (condition, what, timeoutMs = 5000) => {
   }
 }
 
-const sdk = path => import(requireDSH.resolve(`@modelcontextprotocol/sdk/${path}`))
-const { Client } = await sdk('client/index.js')
-const { StreamableHTTPClientTransport } = await sdk('client/streamableHttp.js')
+const sdk = path => requireDSH(`@modelcontextprotocol/sdk/${path}`)
+const { Client } = sdk('client/index.js')
+const { StreamableHTTPClientTransport } = sdk('client/streamableHttp.js')
 const connect = async (url, token) => {
   const client = new Client({ name: 'check-partner-codex-mcp', version: '1.0.0' })
   await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers: { Authorization: `Bearer ${token}` } } }))
@@ -256,7 +254,7 @@ try {
   for (const url of [yiUrl, resumedUrl]) await assert.rejects(post(url, { token, body: initialize }), /fetch failed/, `nothing listens on port ${port}`)
   engine = null
   for (const pid of spawned()) assert.equal(alive(pid), false, `stub ${pid} has exited`)
-  await until(() => children().length === 0, 'no child process left')
+  if (process.platform !== 'win32') await until(() => children().length === 0, 'no child process left')
   // A shutdown while the first session is still opening the listener leaves nothing listening.
   const racing = new PartnerMcpBridge()
   const mounting = racing.mount(expected)

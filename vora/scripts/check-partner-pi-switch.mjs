@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createCheckEnvironment } from './isolated-environment.mjs'
-import { alive, piProgram, programLog, until } from './program-stub.mjs'
+import { alive, piInstallation, programLog, until } from './program-stub.mjs'
 
 // An API key moved between DSH and Pi on a real Web Host, through the settings operations the page calls, against the
 // scripted `pi`: refused while Pi is not installed; then its models are Pi's and no longer DSH's, the default model and
@@ -28,7 +28,9 @@ async function host(root) {
   const bin = join(root, 'pi-bin')
   mkdirSync(bin)
   const log = programLog(join(root, 'stub.log'))
-  const runtime = await startPartnerHost({ pi: { env: { PATH: '', VORA_STUB_LOG: join(root, 'stub.log') }, locations: [join(bin, 'pi')] } })
+  process.env.HOME = process.env.USERPROFILE = root
+  const installation = piInstallation(bin)
+  const runtime = await startPartnerHost({ pi: { env: { ...installation.env, VORA_STUB_LOG: join(root, 'stub.log') }, locations: [join(bin, 'pi')] } })
   const { ctx, registry, conductor, feed, settings, engines, partners } = runtime
   const rpc = createPartnerRpc({ registry, conductor, feed, settings, engines })
   // The web profile has no DeepSeek account service; signed out is all that matters here.
@@ -60,7 +62,7 @@ async function host(root) {
     await assert.rejects(rpc('partners/engines/pi/disconnect', {}))
 
     // A default model the user never chose goes along, there and back.
-    piProgram(bin)
+    installation.install()
     assert.equal((await status()).state, 'connected')
     await conductor.engine('dsh').setDefaultModel({ provider: 'mine', model: 'm2' })
     assert.equal((await preferences('preferences/default-model', {})).chosen, null)

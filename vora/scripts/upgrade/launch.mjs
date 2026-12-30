@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { readFile, realpath } from 'node:fs/promises'
-import { isAbsolute, join, dirname } from 'node:path'
+import { delimiter, dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runtimeBin, NODE_VERSION } from '../dsh-runtime.mjs'
 
@@ -18,7 +18,11 @@ export function launchEnvironment(env, config) {
     result.NO_PROXY = noProxy
   }
   const nodeDirectory = dirname(process.execPath)
-  result.PATH = [nodeDirectory, ...(env.PATH || '').split(':').filter(path => path && path !== nodeDirectory)].join(':')
+  const windows = process.platform === 'win32'
+  const search = env.PATH ?? (windows ? env.Path : '') ?? ''
+  if (windows) delete result.Path
+  const sameDirectory = path => windows ? path.toLowerCase() === nodeDirectory.toLowerCase() : path === nodeDirectory
+  result.PATH = [nodeDirectory, ...search.split(delimiter).filter(path => path && !sameDirectory(path))].join(delimiter)
   return result
 }
 
@@ -34,7 +38,7 @@ async function launch() {
   const config = JSON.parse(await readFile(join(process.env.DSH_PLUGINS_HOME, 'config.json'), 'utf8'))
   const env = launchEnvironment(process.env, config)
   console.log(`Starting DSH 0.1.5-rc.2 with Node ${NODE_VERSION} on loopback port ${port}`)
-  const child = spawn(process.execPath, [runtimeBin, '--profile', profile, '--no-open', '--host', '127.0.0.1', '--port', String(port)], { env, stdio: 'inherit' })
+  const child = spawn(process.execPath, [runtimeBin, '--profile', profile, '--no-open', '--host', '127.0.0.1', '--port', String(port)], { env, stdio: 'inherit', windowsHide: true })
   const stop = signal => { if (child.exitCode === null) child.kill(signal) }
   process.on('SIGINT', () => stop('SIGINT'))
   process.on('SIGTERM', () => stop('SIGTERM'))

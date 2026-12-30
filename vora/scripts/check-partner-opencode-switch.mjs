@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createCheckEnvironment } from './isolated-environment.mjs'
-import { alive, opencodeProgram, programLog, until } from './program-stub.mjs'
+import { alive, opencodeProgram, programLog, until, stubPath } from './program-stub.mjs'
 
 // OpenCode beside DSH on a real Web Host, against the scripted `opencode`: not
 // installed it is listed with the reason and refused; installed meanwhile it is
@@ -31,7 +31,7 @@ async function host(root) {
   const home = join(root, 'oc-home')
   for (const path of [bin, home]) mkdirSync(path)
   const log = programLog(join(root, 'stub.log'))
-  const runtime = await startPartnerHost({ opencode: { env: { PATH: '', OC_STUB_LOG: join(root, 'stub.log'), OC_STUB_HOME: home }, locations: [join(bin, 'opencode')] } })
+  const runtime = await startPartnerHost({ opencode: { env: { PATH: '', OC_STUB_LOG: join(root, 'stub.log'), OC_STUB_HOME: home }, locations: [stubPath(bin, 'opencode')] } })
   const { ctx, registry, conductor, feed, settings, engines } = runtime
   const rpc = createPartnerRpc({ registry, conductor, feed, settings, engines })
   try {
@@ -54,7 +54,9 @@ async function host(root) {
 
     // Not installed, then there.
     assert.deepEqual(await failures(), ['missing'])
-    assert.deepEqual([(await status()).state, (await status()).installable], ['missing', process.platform !== 'win32'])
+    const missing = await status()
+    assert.deepEqual([missing.state, missing.installable], ['missing', true])
+    if (process.platform === 'win32') assert.equal(missing.managed, true)
     await assert.rejects(choose('opencode', 'opencode', 'big-pickle'), error => error.code === 'engine-unavailable' && /没找到 OpenCode/.test(error.message))
     await turnOf('hx 第一句，在 DSH 上')
     opencodeProgram(bin)

@@ -257,13 +257,13 @@ export async function checkSettingsContracts() {
     assert.deepEqual(await rpc('partners/folders/files', { chatId: id }), { files: [], truncated: false }, 'the @ picker lists nothing before a project is linked')
     await assert.rejects(rpc('partners/projects/set', { partnerId: id, projectId: 'hx-missing', linked: true }), /项目不存在/)
     const linked = await rpc('projects/create', { name: 'hx-项目甲', folders: [registered[0].path], partners: [id] })
-    fs.symlinkSync(registered[1].path, join(registered[0].path, 'escape'))
-    const special = await specialFiles(registered[0].path)
+    fs.symlinkSync(registered[1].path, join(registered[0].path, 'escape'), process.platform === 'win32' ? 'junction' : 'dir')
+    const special = process.platform === 'win32' ? null : await specialFiles(registered[0].path)
     try {
       const started = performance.now()
       assert.deepEqual(await rpc('partners/folders/files', { chatId: id }), { files: [{ folder: 'hx-项目甲', path: 'README.md', kind: 'file', base: `${registered[0].path}/` }], truncated: false }, 'the @ picker lists regular files only, never a link, FIFO or socket')
       assert.ok(performance.now() - started < 1000, 'listing never opens what it skips')
-    } finally { special.close() }
+    } finally { special?.close() }
     await rpc('partners/projects/set', { partnerId: id, projectId: linked.id, linked: false })
 
     // Context compaction (/compact): only between turns. An engine without its

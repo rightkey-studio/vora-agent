@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, renameSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync, readFileSync, existsSync, renameSync } from 'node:fs'
+import { temporary } from '../groups/test-kit.mjs'
 import { dirname, join, sep } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { PartnerRegistry, DATABASE_FILE } from './registry.js'
@@ -13,11 +13,7 @@ import { PartnerFeed } from '../engine/feed.js'
 import { CodexEngine } from '../codex/engine.js'
 import { partnerInstructions } from '../engine/turn-input.js'
 
-function makeTempDir(t, prefix = 'vora-proj-') {
-  const dir = mkdtempSync(join(tmpdir(), prefix))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
-  return dir
-}
+const makeTempDir = (t, prefix = 'vora-proj-') => temporary(t, prefix)
 
 function makeMockEngine(id = 'dsh') {
   let seq = 0
@@ -164,7 +160,7 @@ test('a partner works in every folder of its projects, chosen from either side',
   let refreshes = 0
   conductor.liveOf(partner.id).handle.refresh = () => { refreshes += 1 }
   assert.deepEqual(spec.writableRoots(), [a, b])
-  assert.match(spec.prompt().memory, new RegExp(`都可以读写：\\n- 官网：${a}、${b}`))
+  assert.ok(spec.prompt().memory.includes(`都可以读写：\n- 官网：${a}、${b}`))
 
   // The project's side: its folders and its partners change what a running session has.
   await rpc('projects/update', { projectId: site.id, folders: [b, c] })
@@ -312,9 +308,9 @@ test('conductor rebuilds native session on next message when project folders cha
 })
 
 test('conductor keeps the native session of a task whose folder moved with the user\'s data', async t => {
-  const former = makeTempDir(t)
-  const root = former + '-moved'
-  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const parent = makeTempDir(t)
+  const former = join(parent, 'former')
+  const root = join(parent, 'moved')
   const { engine, started } = makeMockEngine('dsh')
   const open = (at, moved) => {
     const registry = new PartnerRegistry(at)

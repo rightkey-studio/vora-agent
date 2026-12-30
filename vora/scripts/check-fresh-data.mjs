@@ -5,7 +5,9 @@ import { join } from 'node:path'
 import { prepareFreshData } from './upgrade/prepare-fresh-data.mjs'
 const root = await realpath(await mkdtemp(join(tmpdir(), 'dsh-fresh-check-')))
 const sourceDsh = join(root, 'source/dsh'), sourcePlugins = join(root, 'source/plugins')
-const options = { sourceDsh, sourcePlugins, originalPlugins: '/original/plugins' }
+const options = { sourceDsh, sourcePlugins, originalPlugins: join(root, 'original/plugins') }
+const windows = process.platform === 'win32'
+const alias = windows ? 'alias/tool' : 'alias'
 async function put(path, value) { await mkdir(join(path, '..'), { recursive: true }); await writeFile(path, typeof value === 'string' ? value : JSON.stringify(value)) }
 try {
   await put(join(sourceDsh, 'settings.yaml'), 'model: fixture')
@@ -15,7 +17,8 @@ try {
   await put(join(sourcePlugins, 'assistant/maintenance/old.json'), { phase: 'queued' })
   await put(join(sourcePlugins, 'assistant/home/note.txt'), 'work files')
   await put(join(sourcePlugins, 'assistant/home/bin/tool'), 'executable')
-  await symlink('/original/plugins/assistant/home/bin/tool', join(sourcePlugins, 'assistant/home/bin/alias'))
+  const originalBin = join(options.originalPlugins, 'assistant/home/bin')
+  await symlink(windows ? originalBin : join(originalBin, 'tool'), join(sourcePlugins, 'assistant/home/alias'), windows ? 'junction' : 'file')
   const old = { version: 1, calls: [{ id: 'call' }], tasks: [{ id: 'pending', status: 'running', sessionId: 'old-main' }, { id: 'done', status: 'completed' }], notices: [{ id: 'notice' }], microphoneId: 'device', wakeCalibration: { gain: 2 } }
   await put(join(sourcePlugins, 'dsh-call/state.json'), old)
   await put(join(sourcePlugins, 'workbench/workbench.sqlite'), 'the retired board')
@@ -28,8 +31,9 @@ try {
   const state = JSON.parse(await readFile(join(output, 'plugins/dsh-call/state.json')))
   assert.deepEqual(state, { version: 2, sessionFormatVersion: 3, calls: [], tasks: [], notices: [], microphoneId: 'device', wakeCalibration: { gain: 2 } })
   for (const file of ['dsh/sessions', 'dsh/task-board', 'plugins/assistant/state.json', 'plugins/assistant/maintenance']) await assert.rejects(access(join(output, file)))
-  assert.equal(await readFile(join(output, 'plugins/assistant/home/bin/alias'), 'utf8'), 'executable')
-  assert.ok((await realpath(join(output, 'plugins/assistant/home/bin/alias'))).startsWith(output + '/'))
+  const viaLink = join(output, 'plugins/assistant/home', alias)
+  assert.equal(await readFile(viaLink, 'utf8'), 'executable')
+  assert.equal(await realpath(viaLink), join(output, 'plugins/assistant/home/bin/tool'))
   const report = JSON.parse(await readFile(join(output, 'RECONCILIATION.json')))
   assert.deepEqual(report.outstandingTasks, [{ id: 'pending', status: 'running', sessionId: 'old-main', disposition: 'archived-not-replayed' }])
   assert.deepEqual(JSON.parse(await readFile(join(sourcePlugins, 'dsh-call/state.json'))), old)
@@ -51,7 +55,11 @@ try {
   await put(join(sourcePlugins, 'assistant/pins.json'), { version: 1, workspaceIds: ['missing'] })
   await assert.rejects(prepareFreshData({ ...options, output: join(root, 'missing-pin'), workspaces }), /unknown workspace/)
   await rm(join(sourceDsh, 'storages'), { recursive: true }); await rm(join(sourcePlugins, 'assistant/pins.json'))
-  await symlink('/etc/passwd', join(sourcePlugins, 'assistant/home/escape'))
+  const excluded = join(sourcePlugins, 'assistant/home/excluded')
+  await symlink(join(sourcePlugins, 'assistant/maintenance'), excluded, windows ? 'junction' : 'dir')
+  await assert.rejects(prepareFreshData({ ...options, output: join(root, 'excluded') }), /excluded data|ENOENT/)
+  await rm(excluded)
+  await symlink(project, join(sourcePlugins, 'assistant/home/escape'), windows ? 'junction' : 'dir')
   await assert.rejects(prepareFreshData({ ...options, output: join(root, 'escape') }), /External symlink/)
   console.log('fresh data passed: interrupted/retried/idempotent, empty execution state, calibrated input retained, old tasks reconciled, symlink escape and modified output rejected')
 } finally { await rm(root, { recursive: true, force: true }) }

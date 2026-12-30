@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createCheckEnvironment } from './isolated-environment.mjs'
 
 // A picture over the avatar limit becomes the avatar instead of being refused:
@@ -25,7 +25,7 @@ async function host() {
   const { createPartnerRpc } = await import('../packages/partners/partner-rpc.js')
   const { partnerTools } = await import('../packages/partners/core/engine/tools.js')
   const { AVATAR_MAX_BYTES, AVATAR_SOURCE_MAX_BYTES, avatarMediaType } = await import('../packages/partners/core/partners/avatars.js')
-  const sharp = (await import(requireDSH.resolve('sharp'))).default
+  const sharp = (await import(pathToFileURL(requireDSH.resolve('sharp')))).default
   const runtime = await startPartnerHost()
   try {
     const { registry, settings } = runtime

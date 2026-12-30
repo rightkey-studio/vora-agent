@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { closeSync, fstatSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { IMAGE_MAX_BYTES, imageMediaType } from './attachments.js'
 import { EVA_PORTRAIT, avatarTone, shownFace } from './avatar-gallery.js'
 import { PartnerError } from './errors.js'
-import { assertRealDirectory, isMissing } from './files.js'
+import { assertRealDirectory, isMissing, openWithoutLink } from './files.js'
 
 export const AVATAR_MEDIA_TYPES = Object.freeze({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' })
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024
@@ -83,7 +83,7 @@ export class PartnerAvatars {
     if (!match) throw new PartnerError('invalid-avatar', '这个头像不是上传的图片')
     assertRealDirectory(this.home)
     let fd
-    try { fd = openSync(join(this.directory, `${match[1]}.${match[2]}`), constants.O_RDONLY | constants.O_NOFOLLOW) } catch (error) {
+    try { fd = openWithoutLink(join(this.directory, `${match[1]}.${match[2]}`)) } catch (error) {
       if (isMissing(error)) throw new PartnerError('not-found', '头像图片已不存在')
       if (error.code === 'ELOOP') throw new PartnerError('unsafe-path', '伙伴目录里的文件不能是链接')
       throw error

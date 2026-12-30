@@ -7,7 +7,7 @@ import test from 'node:test'
 import { LocalSkills, createSkillTools } from './index.mjs'
 
 function machine(t) {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'local-skills-')))
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'local-skills-')))
   t.after(() => rmSync(root, { recursive: true }))
   const put = (path, description, body = 'Do it.') => {
     mkdirSync(join(root, path), { recursive: true })
@@ -15,8 +15,9 @@ function machine(t) {
   }
   put('shared/pdf', 'Read PDF files')
   put('codex/upscale', 'Make pictures larger')
-  symlinkSync(join(root, 'shared/pdf'), join(root, 'codex/pdf'))
-  symlinkSync(join(root, 'gone'), join(root, 'codex/lost'))
+  const linkType = process.platform === 'win32' ? 'junction' : 'dir'
+  symlinkSync(join(root, 'shared/pdf'), join(root, 'codex/pdf'), linkType)
+  symlinkSync(join(root, 'gone'), join(root, 'codex/lost'), linkType)
   put('kai/upscale', 'Make pictures smaller')
   put('site/.agents/skills/new-page', '')
   put('site/node_modules/dep/skill', 'Not one of ours')

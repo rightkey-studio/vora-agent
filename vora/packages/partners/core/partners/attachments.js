@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { FILES_MAX } from '../conversations/link.js'
 import { PartnerError } from './errors.js'
-import { assertRealDirectory, isMissing } from './files.js'
+import { assertRealDirectory, isMissing, openWithoutLink } from './files.js'
 
 export const IMAGE_MEDIA_TYPES = Object.freeze({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' })
 export const IMAGE_MAX_BYTES = 10 * 1024 * 1024
@@ -26,7 +26,7 @@ export function imageMediaType(bytes) {
 export function readImageFile(path, maxBytes) {
   if (typeof path !== 'string' || !isAbsolute(path)) throw new PartnerError('invalid-attachment', '图片路径必须是绝对路径')
   let fd
-  try { fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK) } catch (error) {
+  try { fd = openWithoutLink(path, constants.O_NONBLOCK) } catch (error) {
     if (error.code === 'ENOENT') throw new PartnerError('not-found', '这个图片文件不存在')
     if (error.code === 'ELOOP') throw new PartnerError('unsafe-path', '图片路径不能是链接')
     throw error
@@ -130,7 +130,7 @@ export class PartnerAttachments {
   readBytes(path, what) {
     assertRealDirectory(this.home)
     let fd
-    try { fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW) } catch (error) {
+    try { fd = openWithoutLink(path) } catch (error) {
       if (isMissing(error)) throw new PartnerError('not-found', `${what}已不存在`)
       if (error.code === 'ELOOP') throw new PartnerError('unsafe-path', '伙伴目录里的文件不能是链接')
       throw error
