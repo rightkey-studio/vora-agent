@@ -3872,3 +3872,12 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 引擎按选项原文认答案。「(Recommended)」只在显示时去掉，发回去的必须是原文。
 - 正式版的 DSH 由锁定的上游版本组装，改本仓库根目录的 `packages/` 不会进产品。选项的 `preview` 由 [dsh-engine.mjs](../../../packages/runtime-adapter/dsh-engine.mjs) 在会话范围里重新登记 `ask_user_question` 时加上，上游代码不用动。
 - 回归验证：`scripts/check-partner-codex-engine.mjs`，以及对着打包后的运行时跑 `scripts/check-shipped-engine.mjs`。
+
+## KB-409：伙伴之间的来回靠程序停，不靠提示词
+
+- 现象：三位伙伴做一件必然被拒绝的事，互相转述「用户同意了」，约 4 分钟刷了 54 条，10 条的上限一直没有触发。
+- 根因：四处叠加。汇报会 @ 派活的人，被 @ 的必须回应；一轮正常结束就记为做成；工作开始或结束都把计数清零；报错没说重试没有用。
+- 做法：汇报不叫醒派活的人，由 [coordinator.js](../../../packages/partners/core/groups/coordinator.js) 的 `hear` 决定谁来看；做没做成由伙伴用 `group_result` 报，没报的不算；只有明确做成才清零；卡住的活在用户说话之前，重试和 @ 都由程序拒绝。
+- 汇报改成不 @ 之后，等着它的那件工作要靠「谁派的」接上（`handOver` 的 `askedBy`），只看 @ 会让它一直等下去。
+- 写这类回归测试时，假的伙伴要「故意不听话」：每次都 @、每次都想再试。只写配合的伙伴，测不出重复开工这种漏洞。
+- 回归验证：`node --test vora/packages/partners/core/groups/goal.test.mjs`。

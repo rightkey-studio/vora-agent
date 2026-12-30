@@ -40,7 +40,7 @@ function Errand({ errand, words, t, onOpen }) {
   const { title, group, state, asks, updatedAt } = errand
   return <li><button type="button" onClick={onOpen}><GroupFace id={group.id} avatar={group.avatar} />
     <span className="gc-errand"><ClippedText text={title} as="b" /><small><span>{t.inGroup(group.name)}</span><time dateTime={new Date(updatedAt).toISOString()}>{timeAgo(words, updatedAt)}</time></small></span>
-    {asks ? <em data-wants="">{t.asksFor[asks]}</em> : state === 'running' ? <WorkingLamp label={t.work.running} /> : ['pending', 'waiting', 'failed', 'stopped'].includes(state) && <em data-tone={state === 'failed' ? 'error' : undefined}>{t.work[state]}</em>}</button></li>
+    {asks ? <em data-wants="">{t.asksFor[asks]}</em> : state === 'running' ? <WorkingLamp label={t.work.running} /> : ['pending', 'waiting', 'ended', 'failed', 'stuck', 'stopped'].includes(state) && <em data-tone={{ failed: 'error', stuck: 'warning' }[state]}>{t.work[state]}</em>}</button></li>
 }
 
 /** The parts of the list, each folded as a whole or shown by its first few. What waits for the user is always shown. */

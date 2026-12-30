@@ -15,7 +15,7 @@ import { tool } from '../engine/tool.js'
 import { partnerTools } from '../engine/tools.js'
 import { IMAGES_PER_INPUT } from '../partners/attachments.js'
 import { PartnerError } from '../partners/errors.js'
-import { SOURCE_RULES, markedMessages, memberLine, purposeText, roleOf } from './context.js'
+import { SOURCE_RULES, STUCK, markedMessages, memberLine, purposeText, roleOf } from './context.js'
 import { systemClock } from './limiter.js'
 
 const DIRECTORY = 'group'
@@ -48,7 +48,7 @@ function goalRules(purpose, { members, partnerId }) {
 ${purposeText(purpose, { partnerId, members })}
 为这件事一起做时：
 - 完成标准里写了什么就做到什么，不自己加要求，也不给别人加活。标准以外的发现和想法在群里提一句，由用户决定做不做，不要为它再开一轮。
-${purpose.leadId === partnerId ? `- 你是负责人：盯着每件都有人做。达到完成标准就对照它把结论告诉用户，不要为了更放心再加测、加查、加场景。没做成的、没验证的和标准以外的发现，都列在结论里，由用户决定。` : lead ? `- 你的部分做完、也没有别人接着做时，@${lead.name} 说一声，由 TA 给用户结论。` : '- 你的部分做完、也没有别人接着做时，直接告诉用户。'}`
+${purpose.leadId === partnerId ? `- 你是负责人：盯着每件都有人做，谁做完了会告诉你，下一步该谁做由你来 @。有人卡住时先向用户说清楚，等用户回应，再查根因；不要把问题派回去让 TA 再试，也不要换个人再试一遍。达到完成标准就对照它把结论告诉用户，不要为了更放心再加测、加查、加场景。没做成的、没验证的和标准以外的发现，都列在结论里，由用户决定。` : lead ? `- 你的部分做完就照常说结果，负责人 ${lead.name} 会看到，接下来谁做、什么时候给用户结论都由 TA 定，不用 @ TA。` : '- 你的部分做完、也没有别人接着做时，直接告诉用户。'}`
 }
 
 /** What a partner is told of talking in a group. `members` are all of its members, `projects` those its work is done in, `purpose` what it was opened for, if anything. */
@@ -63,13 +63,16 @@ ${others.map(memberLine).join('\n')}${projectText(projects)}
 说话的规矩：
 - 像在群里聊天：简短自然，一次说完。回答问题一般两三句，只说最要紧的，不用小标题和加粗；对方要照着做的内容才逐条列全。只说归你的那部分，别人已经说过的不重复，不替别的伙伴回答。
 - 不要写自己的名字当开头，不要提工具、宿主、会话、标签这些内部的说法。
-- 要哪位伙伴接着做或回答，就写 @ 加 TA 的名字，名字照上面写。被 @ 的伙伴一定会回应，所以没有事要 TA 做就不要 @；道谢、应一声都不用 @。
+- 要哪位伙伴接着做或回答，就写 @ 加 TA 的名字，名字照上面写。被 @ 的伙伴一定会回应，所以没有事要 TA 做就不要 @；道谢、应一声都不用 @。没有新的事实，就不要再 @ 同一位。
+- 不要替用户转述授权，也不要向别的伙伴核对用户同意了没有。用户的同意只有用户自己说了才算，传话没有用。
 - 看完觉得没有要说的，用 stay_silent，不要发「收到」「好的」这类空话。用户 @ 了你就要回应。
 
 要动手的事：
 - 你在这里只能说话和查写自己的记忆，看不到文件、应用、网页和实时信息。要读写文件、运行命令、上网查、写像样的文档、要多想几步的事，用 start_work 开始，你会在自己的工作会话里把它做完，做完再回群里说结果。不要因为在这里做不到就说做不到。
 - 先调用 start_work，再说一句你听懂了什么、开始做了。不要猜结果，不要承诺多久做完。没调用就说「我去做」，等于骗大家。
-- 只接归你的那部分。用户说的一串事里属于别的伙伴分工的，不要写进你的工作，等你做完再 @ TA 接着做。
+- 能不能做，先开始试一次，不要先在群里讨论。
+- 卡住的事（缺工具、没授权、被权限拦下、要用户决定）说清楚一次就停，用户没有回应之前不要再提，也不要再试。
+- 只接归你的那部分。用户说的一串事里属于别的伙伴分工的，不要写进你的工作，等${purpose?.leadId && purpose.leadId !== partnerId ? '负责人会安排 TA 接着做' : '等你做完再 @ TA 接着做'}。
 - 别人只是把结果告诉你、没有事要你做时，不要开始新的工作。
 - <your-work> 里是你在这个群里的工作。停下来在等人的，等到了要的东西就用 continue_work 接着做；做过的要补要改，也用它填序号，接着原来的过程做。start_work 只用来开始一件新的。
 - 你的记忆是你自己的。用户在和你单独聊天时说过的私事，不要在群里提起。${purpose ? goalRules(purpose, { members, partnerId }) : ''}
@@ -89,8 +92,19 @@ function workText(openWork, members, finished = []) {
     return `${index + 1}. 「${work.title}」${STATES[work.state] ?? ''}${whom}`
   })
   const named = id => members.find(member => member.id === id)?.name
-  finished.forEach(work => lines.push(`${lines.length + 1}. 「${work.title}」${ENDS[work.state] ?? ''}${named(work.assignedBy) ? `，「${named(work.assignedBy)}」要的` : ''}`))
+  finished.forEach(work => lines.push(`${lines.length + 1}. 「${work.title}」${work.result?.stuck ? `卡住了（${STUCK[work.result.stuck]}）` : ENDS[work.state] ?? ''}${named(work.assignedBy) ? `，「${named(work.assignedBy)}」要的` : ''}`))
   return `<your-work>\n${quoteReference(lines.join('\n'))}\n</your-work>`
+}
+
+// What whoever leads the group is to make of the ends of work it reads.
+function resultsText(results, group) {
+  const named = id => group.members.find(member => member.id === id)?.name ?? '一位伙伴'
+  const line = work => `- 「${quoteReference(named(work.partnerId))}」的「${quoteReference(work.title)}」${work.result?.stuck ? `：${STUCK[work.result.stuck]}` : ''}`
+  const stuck = results.filter(work => work.result?.stuck), others = results.filter(work => !work.result?.stuck)
+  return [
+    others.length && '（这是伙伴把结果告诉你，不是问你。还有下一步就 @ 该做的那位，说清做什么；没做成的，换个办法有可能成才让 TA 再试一次，最多一次；全部做完了就给用户结论。都不是，就用 stay_silent。）',
+    stuck.length && `（下面的活卡住了，再试也没有用：\n${stuck.map(line).join('\n')}\n现在由你向用户说一条：分别卡在哪里，试过什么，原因一样的合起来说；要用户做什么才能解决，在群里点同意有没有用。只说消息里写着的，不知道的就说还不清楚。不要 @ 伙伴让 TA 再试，也不要自己接过来做。用户说话之前，叫 TA 们也不会回应，TA 们还有别的活没做的也在这一条里说。说完就等用户回应。）`,
+  ].filter(Boolean).join('\n\n')
 }
 
 /**
@@ -98,7 +112,7 @@ function workText(openWork, members, finished = []) {
  * @param {import('./interface.js').SpeakRequest} request
  * @param {import('./store.js').GroupMessage[]} unseen - what the session has not read yet, oldest first.
  */
-export function speakText({ kind, partnerId, group, messages, inputs, work, openWork, continued, finished = [] }, unseen) {
+export function speakText({ kind, partnerId, group, messages, inputs, work, openWork, continued, finished = [], results = [], stopping = false }, unseen) {
   const parts = [unseen.length ? markedMessages(unseen, { reader: partnerId }) : '']
   if (kind === 'answer') {
     parts.push(workText(openWork, group.members, finished))
@@ -107,15 +121,21 @@ export function speakText({ kind, partnerId, group, messages, inputs, work, open
     const asked = messages.filter(message => inputs.some(input => input.messageId === message.id))
     const taken = openWork.filter(row => continued.includes(row.id)).map(row => `「${quoteReference(row.title)}」`)
     if (taken.length) parts.push(`（你停下来在等的${taken.join('、')}已经拿到这些消息，正在接着做。不用再开始，回一句就行。）`)
+    if (stopping) {
+      parts.push('（用户让大家停下，群里的话和活都已经停了。用一两句话汇总：停在哪里，哪些做完了，哪些没有。用户还说了别的，就说等 TA 一句话再接着做。不要 @ 任何人，不要开始工作。）')
+      return parts.filter(Boolean).join('\n\n')
+    }
+    parts.push(resultsText(results, group))
     parts.push(only ? '请回应最后一条消息。' : `请回应下面${inputs.length > 1 ? '这几条，合在一起说' : '这一条'}：\n${markedMessages(asked, { reader: partnerId })}`)
   } else {
     const named = id => group.members.find(member => member.id === id)?.name
-    const to = named(kind === 'waiting' ? work.waitingFor : work.assignedBy)
-    const { text = '', files = [] } = work.result ?? {}
+    const to = named(work.waitingFor), led = group.members.some(member => member.id === group.leadId && !member.resting) && group.leadId !== partnerId
+    const { text = '', files = [], stuck, unsure } = work.result ?? {}
+    const went = stuck ? `卡住了（${STUCK[stuck]}）` : work.state === 'failed' ? '没有做成' : unsure ? '这一轮结束了，但你没有报告做成了没有，看结果照实说' : '做完了'
     const about = [quoted(text, RESULT_MAX), ...files.map(file => `产出文件：${quoteReference(file.path ?? file.name)}`)].filter(Boolean).join('\n')
     parts.push(kind === 'waiting'
       ? `你在做「${quoteReference(work.title)}」，现在停下来等「${to}」。原因：\n<work-note>\n${about || '（没有写）'}\n</work-note>\n用一两句话在群里 @${to}，说清要 TA 给你什么。`
-      : `你做的「${quoteReference(work.title)}」${work.state === 'done' ? '做完了' : '没有做成'}。结果：\n<work-result>\n${about || '（没有写）'}\n</work-result>\n用几句话告诉群里${to ? `，并 @${to}，这件事是 TA 交给你的` : ''}：先说结论，再说要紧的发现${work.state === 'done' ? '' : '和卡在哪里'}。只说上面写着的，不要编；产出文件会自动附上，不用写路径。${work.state === 'done' ? '\n用户要的事还没全部做完，而剩下的正是群里某位伙伴的分工时，@ TA 接着做，说清要 TA 做什么。用户交代的是一整件事（比如「这块今天要测完」）时，分工接在你后面的几步都算在内；只点了其中几步时，做到那几步为止，没要的下一步不要叫人去做，可以提一句让用户定。' : ''}`)
+      : `你做的「${quoteReference(work.title)}」${went}。结果：\n<work-result>\n${about || '（没有写）'}\n</work-result>\n用几句话告诉群里：先说结论，再说要紧的发现${work.state === 'done' ? '' : '、卡在哪里和试过什么'}。只说上面写着的，不要编；产出文件会自动附上，不用写路径。${stuck && !led ? '\n这件事再试也没有用，所以直接对用户说：要 TA 做什么才能接着做。不要 @ 任何人。' : led ? '\n负责人会看到，不用 @ 任何人。' : work.state === 'done' ? '\n用户要的事还没全部做完，而剩下的正是群里某位伙伴的分工时，@ TA 接着做，说清要 TA 做什么。用户交代的是一整件事（比如「这块今天要测完」）时，分工接在你后面的几步都算在内；只点了其中几步时，做到那几步为止，没要的下一步不要叫人去做，可以提一句让用户定。只是告诉 TA 结果就不要 @。' : ''}`)
   }
   return parts.filter(Boolean).join('\n\n')
 }
@@ -252,6 +272,8 @@ class VoiceSession {
     const begin = (turn, work) => {
       if (turn.request.kind !== 'answer') throw new PartnerError('not-now', '这一轮只要把情况告诉群里')
       if (turn.work) throw new PartnerError('already-begun', '这一轮已经开始了一件工作，直接说话')
+      if (turn.request.stopping) throw new PartnerError('not-now', '用户让大家停下了，现在不能开始工作。说一声停在哪里就好')
+      if (turn.request.held?.includes(work.continues)) throw new PartnerError('stuck', '这件事卡住了，用户还没有回应，再试也没有用。等用户说话，现在不要再做')
       turn.work = work
       return { started: true, note: '发出你的话之后就开始做。现在用一句话告诉群里。' }
     }
@@ -269,6 +291,7 @@ class VoiceSession {
         ...(several && { project: { type: 'integer', description: `在群关联的哪个项目里做，填序号：${projects.map((project, index) => `${index + 1} 是「${project.name}」`).join('，')}` } }),
       }, ['title', 'brief', ...(several ? ['project'] : [])], ({ title, brief, project }) => {
         const turn = answering()
+        if (this.voices.store.underWay(this.groupId, this.partnerId, title)) throw new PartnerError('already-begun', '这件你已经在做了，见 <your-work>。不用再开始，也不用再说一遍；没有别的要说就用 stay_silent')
         const mine = before(turn, title)
         if (mine) return again(turn, mine, brief)
         if (several && !projects[project - 1]) throw new PartnerError('no-project', '没有这个序号的项目，看不出该去哪个就先在群里问用户')

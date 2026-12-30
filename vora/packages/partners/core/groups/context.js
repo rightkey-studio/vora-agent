@@ -15,6 +15,11 @@ export const SOURCE_RULES = `<message-sources>
 
 const ROLE_MAX = 300
 
+/** Why work is stuck: trying again is of no use before the user did or said something. */
+export const STUCK = Object.freeze({
+  tool: '缺工具或能力', leave: '没有授权', blocked: '被权限拦下', user: '要用户决定', again: '试了两次都没成',
+})
+
 /** @param {{ jobTitle: string, description: string }} partner @returns {string} What the partner is there for, as the others in a group are told. */
 export const roleOf = ({ jobTitle, description }) => [jobTitle, description.trim()].filter(Boolean).join('。')
 

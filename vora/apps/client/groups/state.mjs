@@ -116,9 +116,9 @@ export function readersOf(message) {
   return { rows, seen: rows.filter(row => row.mark !== 'unread').length, thinking: rows.some(row => row.mark === 'thinking'), failed: rows.filter(row => row.mark === 'failed') }
 }
 
-/** Whether somebody thinks or writes, which the user can stop. Whoever waits for the model's limit does neither. */
+/** Whether somebody thinks, writes or works, which the user can stop. Whoever waits for the model's limit does none of it. */
 export const isBusy = state => state.messages.some(row => row.reads?.some(read => read.state === 'thinking' || read.state === 'typing')) ||
-  [...state.reporting.values()].some(row => row.state !== 'later')
+  [...state.reporting.values()].some(row => row.state !== 'later') || [...state.work.values()].some(row => ['pending', 'running', 'waiting'].includes(row.state))
 
 /** What partners ask for with a system ability, e.g. to open a group. */
 export const requestsOf = requests => (requests ?? []).map(row => ({ id: 'request:' + row.id, kind: 'request', partnerId: row.partnerId, asked: row }))
@@ -189,6 +189,9 @@ export function foundIn(text, term, before = 24) {
 
 /** The words of a message on one line, credentials covered: a link is its label, and the rule under a table's head says nothing. */
 export const plain = text => plainText(maskText(text).replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/gu, '$1').replace(/^[ \t]*\|?[ \t]*:?-{3,}[ \t|:-]*$/gmu, ''))
+
+/** How work stands, finer than its state: `stuck` waits for the user, and of `ended` nobody said that it is done. */
+export const standing = ({ state, result }) => state === 'failed' && result?.stuck ? 'stuck' : state === 'done' && result?.unsure ? 'ended' : state
 
 /** The names of what a message brings, where its words are missing. */
 export const namesOf = ({ content: { images = [], files = [] } }) => [...images, ...files].map(row => row.conversation?.title ?? row.name).join('、')

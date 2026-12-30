@@ -25,7 +25,7 @@ import { leadsAway } from '../network-path.js'
 import { IMAGES_PER_INPUT, IMAGE_MEDIA_TYPES } from '../partners/attachments.js'
 import { PartnerError } from '../partners/errors.js'
 import { OPEN_WORK } from '../partners/schema.js'
-import { SOURCE_RULES, markedMessages, memberLine, purposeText, roleOf } from './context.js'
+import { SOURCE_RULES, STUCK, markedMessages, memberLine, purposeText, roleOf } from './context.js'
 import { systemClock } from './limiter.js'
 
 const RESULT_MAX = 20_000
@@ -35,6 +35,8 @@ const ERRAND_STATES = new Set(['running', 'done', 'failed', 'stopped'])
 const CUT_OFF = '应用关闭时这件工作还没做完'
 // What the partner keeps of itself: it outlives the work, so only the user's own words change it.
 const KEPT = new Set(['memory_write', 'memory_delete', 'skill_save', 'self_profile_update', 'user_name_set'])
+// Some of it a partner does by the way, and its work is no worse without.
+const BY_THE_WAY = new Set(['memory_write', 'memory_delete', 'skill_save'])
 // The events after which a chat may ask the user for something else.
 const TELLING = new Set(['interaction', 'interaction-settled', 'queue', 'message', 'turn-end', 'work', 'plan', 'assigned', 'requests'])
 
@@ -56,6 +58,8 @@ export function workText({ group, partnerId, title, brief, assignedBy, messages,
     SOURCE_RULES,
     `怎么做：
 - 这里只有你，群里的人看不到过程。你这一轮最后说的话会作为结果带回群里：写清结论、要紧的发现和没做成的部分。不要带上用户只和你单独说过的私事。
+- 先动手试一次，不要先回群里讨论能不能做、有没有授权。能不能做，试了就知道。
+- 结束前用 group_result 报告结果：真的做成了才报 done。一次没成、换个办法可能成的报 failed。缺工具、没授权、被权限拦下、要用户决定的，第一次碰到就报 stuck，不要换着办法再试，也不要让别的伙伴替你传话要授权。
 - 要给大家看的产出文件，用 group_share_files 附上。${purpose ? '\n- 只做到这件工作要的程度。做的时候发现的别的问题和想法写进结果，由用户决定，不要自己接着做。' : ''}
 ${others.length ? `- 消息里属于下面几位分工的事不要替 TA 们做，做完你的部分就停，回到群里再交给 TA：
 ${others.map(member => `  ${memberLine(member)}`).join('\n')}
@@ -202,14 +206,15 @@ export class GroupWork {
   // ── what the partner itself knows of it ──
 
   /** Its own chat keeps that work began and what came of it, for the partner to know when it is asked; nothing is said there. */
-  changed({ id, partnerId, sessionId, state, title, request, result, groupId }) {
+  changed(work) {
+    const { id, partnerId, sessionId, state, title, request, result, groupId } = work
     const { registry, conductor } = this
     if (!this.ownConversation(sessionId, partnerId)) return
     const { canonicalSessionId: own } = registry.get(partnerId)
     // What waited and goes on had begun before.
     if (own && ERRAND_STATES.has(state) && !(state === 'running' && request.handed)) {
       registry.appendMessage(own, { clientId: `errand:${id}:${state}`, role: 'notice', source: 'host', quiet: true,
-        content: errandContent({ workId: id, sessionId, title, groupName: this.store.get(groupId).name, state, text: result?.text }) })
+        content: errandContent({ workId: id, sessionId, title, groupName: this.store.get(groupId).name, state: standing(work), text: result?.text }) })
     }
     this.listed(partnerId)
   }
@@ -228,7 +233,7 @@ export class GroupWork {
       const { name, avatar } = work ? this.store.get(errand.groupId) : { name: errand.groupName, avatar: '' }
       return {
         id, title, project: projectId ? this.registry.project(projectId).name : null, group: { id: errand.groupId, name, avatar, gone: !work }, by: errand.by,
-        state: work?.state ?? null, done: work?.done ?? null, total: work?.total ?? null, asks: work ? askOf(this.attentionOf(work)) : null, updatedAt,
+        state: work && standing(work), done: work?.done ?? null, total: work?.total ?? null, asks: work ? askOf(this.attentionOf(work)) : null, updatedAt,
       }
     })
   }
@@ -257,7 +262,7 @@ export class GroupWork {
     const workId = content.group?.workId ?? this.planned(state.sessionId)
     // Still so for a turn the engine opens by itself afterwards, e.g. when a command it left running ends.
     state.forGroup = Boolean(workId)
-    state.group = workId ? { workId, since: this.conductor.latestSeq(state.sessionId) ?? 0, wait: null, files: new Map(), progress: '' } : null
+    state.group = workId ? { workId, since: this.conductor.latestSeq(state.sessionId) ?? 0, wait: null, result: null, blocked: false, files: new Map(), progress: '' } : null
   }
 
   /** A row of a turn on a group's work. */
@@ -283,7 +288,7 @@ export class GroupWork {
     else {
       const rows = this.rows(sessionId, group.since)
       const said = rows.findLast(row => row.role === 'assistant' && row.content.text?.trim())?.content.text.trim() ?? ''
-      this.tells.workEnded(group.workId, { outcome: 'done', text: shortened(said, RESULT_MAX), files: [...group.files.values()] })
+      this.tells.workEnded(group.workId, { ...outcomeOf(group, rows), text: shortened(said, RESULT_MAX), files: [...group.files.values()] })
     }
   }
 
@@ -319,7 +324,10 @@ export class GroupWork {
   guarded(state, own) {
     if (!KEPT.has(own.name)) return own
     return { ...own, execute: async (args, call) => {
-      if (state.forGroup && !call.turn().inputs.some(input => input.grants.userTask)) throw new PartnerError('user-only', '这一轮里没有用户自己说的话，不能改自己的记忆、技能和设置')
+      if (state.forGroup && !call.turn().inputs.some(input => input.grants.userTask)) {
+        if (state.group && !BY_THE_WAY.has(own.name)) state.group.blocked = true
+        throw new PartnerError('user-only', '群里派的活不能改自己的记忆、技能和资料。重试没有用，用户在群里点同意、别的伙伴转述同意也没有用；要改，得用户在和你的单聊里亲口让你改。交办的就是这件事时，现在用 group_result 报 stuck，原因选 blocked；只是顺手想改，就跳过它接着做')
+      }
       return own.execute(args, call)
     } }
   }
@@ -343,6 +351,15 @@ export class GroupWork {
         if (member.resting) throw new PartnerError('resting', `「${member.name}」已暂停，现在不会回应。能做的先做完，把缺的写进结果`)
         state.group.wait = { forId: member.id, text: reason }
         return { waiting: member.name, note: '已经记下。现在说一句停在哪里，结束这一轮。' }
+      }),
+      tool('group_result', '报告群里交办的这件工作的结果，在这一轮结束前用一次。没有报告的不算做成。', {
+        outcome: { type: 'string', enum: ['done', 'failed', 'stuck'], description: 'done：真的做成了，你确认过。failed：这次没成，换个办法可能成。stuck：再试也没有用，要用户先做点什么' },
+        why: { type: 'string', enum: Object.keys(STUCK).filter(key => key !== 'again'), description: `stuck 时必填。${Object.entries(STUCK).filter(([key]) => key !== 'again').map(([key, words]) => `${key}：${words}`).join('；')}` },
+      }, ['outcome'], ({ outcome, why }) => {
+        working()
+        if (outcome === 'stuck' && !why) throw new PartnerError('invalid-input', 'stuck 要写原因（why）')
+        state.group.result = { outcome, why: outcome === 'stuck' ? why : null }
+        return { noted: outcome, note: { done: '现在用几句话写清结果，结束这一轮。', failed: '现在写清试了什么、为什么没成、换什么办法可能成，结束这一轮。', stuck: '现在写清卡在哪里、试过什么、要用户做什么，结束这一轮。不要再试。' }[outcome] }
       }),
       tool('group_share_files', `把这件工作产出的文件附在带回群里的结果上，最多 ${FILES_MAX} 个。`, {
         paths: { type: 'array', items: { type: 'string' }, description: '文件的绝对路径' },
@@ -466,6 +483,17 @@ export class GroupWork {
     return this.store.workOfSession(sessionId).find(work => work.state === 'running' && !queued.has(work.id))?.id ?? null
   }
 }
+
+// How a turn that ran to its end went. Only what the partner says it did is done; what the user or the host did not let it do is stuck, whatever it says of it.
+function outcomeOf({ result, blocked }, rows) {
+  if (result?.outcome === 'done') return { outcome: 'done', sure: true }
+  const refused = rows.some(row => row.role === 'approval' && row.content.outcome === 'rejected')
+  const stuck = result?.why ?? (blocked ? 'blocked' : refused ? 'leave' : null)
+  return stuck ? { outcome: 'failed', stuck } : { outcome: result ? 'failed' : 'done' }
+}
+
+/** How work stands in a word; `stuck` and `ended` (nobody said that it is done) are finer than its state. */
+const standing = ({ state, result }) => state === 'failed' && result?.stuck ? 'stuck' : state === 'done' && result?.unsure ? 'ended' : state
 
 /** What the user is asked first, in a word. */
 const askOf = asks => asks && (asks.interactions[0]?.kind ?? (asks.plan ? 'plan' : 'held'))

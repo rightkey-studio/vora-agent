@@ -510,15 +510,19 @@ export class GroupStore {
     return this.getWork(id)
   }
 
-  /** What a partner did for the group and is not at now, the newest last: the last go at each piece, which it may go on with. */
-  finished(groupId, partnerId) {
+  /** The last go at each piece of work, by itself or by whoever went on with it. */
+  latest(groupId, partnerId = null) {
     const pieces = new Map()
     for (const work of this.work(groupId, { partnerId })) {
       const piece = pieces.get(work.request.continues)?.piece ?? work.id
       pieces.set(work.id, { piece, work })
     }
-    const last = new Map([...pieces.values()].map(({ piece, work }) => [piece, work]))
-    return [...last.values()].filter(work => !OPEN_WORK.includes(work.state)).sort((a, b) => a.createdAt - b.createdAt).slice(-FINISHED_MAX)
+    return [...new Map([...pieces.values()].map(({ piece, work }) => [piece, work])).values()]
+  }
+
+  /** What a partner did for the group and is not at now, the newest last: it may go on with it. */
+  finished(groupId, partnerId) {
+    return this.latest(groupId, partnerId).filter(work => !OPEN_WORK.includes(work.state)).sort((a, b) => a.createdAt - b.createdAt).slice(-FINISHED_MAX)
   }
 
   /**
@@ -538,6 +542,27 @@ export class GroupStore {
       next === 'waiting' ? waitingFor ?? current.waitingFor : null, result === undefined ? current.result && JSON.stringify(current.result) : JSON.stringify(result),
       JSON.stringify(request ?? current.request), untold ? null : current.reportId, at, OPEN_WORK.includes(next) ? null : at, id)
     return this.getWork(id)
+  }
+
+  /** The last message of the user's in a group; 0 without one. */
+  userSeq(groupId) { return Number(this.db.one("SELECT COALESCE(MAX(seq), 0) AS seq FROM group_messages WHERE group_id = ? AND origin = 'user'", groupId).seq) }
+
+  /** Work that is stuck and that the user has said nothing since: nobody is to go on with it. */
+  held(groupId) {
+    const spoke = this.userSeq(groupId)
+    return this.latest(groupId).filter(work => work.state === 'failed' && work.result?.stuck && work.result.seq >= spoke)
+  }
+
+  /** The work whose end a message told, null for any other message. */
+  toldIn(messageId) {
+    const row = this.db.one("SELECT * FROM group_work WHERE report_id = ? AND state IN ('done', 'failed') LIMIT 1", messageId)
+    return row ? toWork(row) : null
+  }
+
+  /** Work of a partner's under this name that is not over: the same piece, not another one. */
+  underWay(groupId, partnerId, title) {
+    const key = text => text.replace(/\s+/g, '')
+    return this.work(groupId, { states: OPEN_WORK, partnerId }).find(work => key(work.title) === key(title)) ?? null
   }
 
   /** The session of work that was over before its start was confirmed. */

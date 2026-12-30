@@ -196,6 +196,7 @@
 .gc-errands em { flex:none; color:var(--vora-muted); font-size:var(--vora-caption); font-style:normal }
 .gc-errands em[data-wants] { color:var(--vora-ink); font-weight:500 }
 .gc-errands em[data-tone=error] { color:var(--vora-error) }
+.gc-errands em[data-tone=warning] { color:var(--vora-warning) }
 /* What the group is there for: a button in the band, and all of it in what it opens. */
 .gc-goal { flex:none; gap:5px; color:var(--vora-muted) }
 .gc-goal:is(:hover,[aria-expanded=true]) { color:var(--vora-ink) }

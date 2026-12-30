@@ -28,6 +28,9 @@
  * @property {object[]} openWork - what the partner is doing for this group.
  * @property {ReturnType<import('./store.js').GroupStore['purpose']>} purpose - what the group was opened for, if anything.
  * @property {object[]} finished - what the partner did for it before and may go on with, numbered after `openWork`.
+ * @property {string[]} held - ids of its work that is stuck: it does not go on with that before the user said something.
+ * @property {object[]} results - the work whose end the messages it answers told.
+ * @property {boolean} stopping - the user said to stop, and everything has: it says so, and begins nothing.
  * @property {string[]} continued - ids of its work that these messages have the host take up again: the partner starts nothing for it.
  * @property {AbortSignal} signal - aborted when the user stops it, the partner leaves or the app closes.
  * @property {() => void} alive - call at any sign of the model working; without one for long enough the request counts as failed.
@@ -80,7 +83,7 @@
 /**
  * How work stands, as its session knows it.
  * @typedef {{ state: 'running', done?: number | null, total?: number | null, now?: string } | { state: 'waiting', forId: string, text?: string }
- *   | { state: 'done' | 'failed' | 'stopped', text?: string, files?: object[] }} WorkStatus
+ *   | { state: 'done' | 'failed' | 'stopped', text?: string, files?: object[], sure?: boolean, stuck?: string | null }} WorkStatus
  */
 
 /**
@@ -89,6 +92,7 @@
  * @property {(request: WorkRequest) => Promise<{ sessionId: string }>} start - resolves once the session holds the work; `sessionId` is a product session of the registry.
  * @property {(request: { workId: string, sessionId: string, groupId: string, partnerId: string, brief: string, inputs: SourcedInput[] }) => Promise<void>} resume -
  *   hands messages to work that waited, in the session it was done in; the same message is handed over once.
+ * @property {(workId: string) => Promise<unknown>} stop - the user's stop on work that runs; its end comes back as `stopped`.
  * @property {(work: object) => void} changed - work began, waits or is over; called before the group hears of it.
  * @property {(work: object) => void} reported - the group was told what came of it.
  * @property {(work: object) => Promise<WorkStatus | null>} inspect - asked after a restart; null when the session no longer works on it.
@@ -101,7 +105,7 @@
  * @property {(listener: (partnerId: string) => void) => () => void} onIdle - told when a partner's work is over; returns how to stop being told.
  */
 
-const PORTS = Object.freeze({ voice: ['account', 'speak'], judge: ['account', 'complete'], work: ['start', 'resume', 'inspect', 'changed', 'reported'], presence: ['busy', 'onIdle'] })
+const PORTS = Object.freeze({ voice: ['account', 'speak'], judge: ['account', 'complete'], work: ['start', 'resume', 'stop', 'inspect', 'changed', 'reported'], presence: ['busy', 'onIdle'] })
 
 /** @param {{ voice: GroupVoice, judge: GroupJudge, work: GroupWork, presence: GroupPresence }} ports */
 export function assertGroupPorts(ports) {

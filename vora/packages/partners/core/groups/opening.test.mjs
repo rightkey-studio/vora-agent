@@ -296,7 +296,7 @@ test('work a group handed out begins nothing else: what the partner may do by it
   const names = sessionId => of(sessionId).spec.tools().map(tool => tool.name)
   const [own, there] = [names(main), names(store.work(group.id)[0].sessionId)]
   assert.deepEqual([own.includes('group_open'), own.includes('group_wait')], [true, false])
-  assert.deepEqual(there.filter(name => !own.includes(name)), ['group_wait', 'group_share_files'])
+  assert.deepEqual(there.filter(name => !own.includes(name)), ['group_wait', 'group_result', 'group_share_files'])
   assert.equal(there.some(name => ['group_open', 'partner_create', 'project_create', 'conversation_open', 'schedule_create'].includes(name)), false)
 })
 

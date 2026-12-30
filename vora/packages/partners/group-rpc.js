@@ -54,7 +54,7 @@ export function groupHandlers({ groups, settings, conversations }) {
         images: images.map(image => (typeof image?.id === 'string' ? image : attachments.save(image ?? {}))), files: conversations.files({ text: words, files }, () => attachments, groupId),
       }) }
     },
-    // Stops whoever is thinking or writing; the work under way goes on (groups/work/stop).
+    // Stops all of it: what is thought and written, and the work the group handed out. One piece alone: groups/work/stop.
     'groups/stop': payload => {
       coordinator.stop(groupOf('groups/stop', payload).groupId)
       return {}

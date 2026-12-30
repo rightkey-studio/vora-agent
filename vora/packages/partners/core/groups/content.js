@@ -53,6 +53,13 @@ export function groupContent({ text = '', images = [], files = [] }, { attachmen
   return { content, kinds, searchText: folded([content.text, ...kept.images.map(row => row.name), ...kept.files.map(row => row.name)].join('\n')) }
 }
 
+// A clause that says nothing but to stop. Anything else in the message is for whoever answers.
+const STOP = /^(?:请|先|都|全部|全都|全|所有人|大家|你们|快|赶紧|马上|立刻|给我|那|就|好了|行了)*(?:停(?:停|下来|下|一下|一停|止|手)?|暂停(?:一下)?|打住|(?:别|不要|不用|先不)(?:再)?(?:做|干|弄|说|聊|讨论|继续|试)(?:下去)?)(?:了|吧|啊|呀|先)*$|^(?:please )?(?:everyone |everybody |all of you |all )?(?:stop|halt|pause)(?: (?:everything|all|it|now|please|working|talking|for now))*$/iu
+const STOP_MAX = 60
+
+/** Whether the user tells those in a group to stop. */
+export const asksToStop = text => text.length <= STOP_MAX && text.replace(/[@＠]\S+\s?/gu, '').split(/[\n，。！？、；,.!?;~～…]+/u).some(clause => STOP.test(clause.trim().replace(/\s+/gu, ' ')))
+
 const LATIN = /[A-Za-z0-9_]/
 /**
  * Whom a text names with an @. The longest name wins where one begins like another; the @ of a mail address names nobody.

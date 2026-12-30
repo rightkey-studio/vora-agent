@@ -39,7 +39,7 @@ type Answer = { decision: 'allow' | 'reject' } | { answers: { id: string; select
 type Draft = Chat & { text: string; revision: number }
 type Task = { id: string; kind: 'dialogue' | 'project'; title: string; project: null | { name: string; path: string } }
 /** A conversation a group had a partner do something in, as the partner's chat lists it (`errands` of `partners/chat`, and the event of that name). `state` is that of the last work in it, null once the group is gone; `asks` is what it waits for from the user. */
-export type Errand = { id: string; title: string; project: string | null; group: { id: string; name: string; avatar: string; gone: boolean }; by: { id: string; name: string } | null; state: GroupWork['state'] | null; done: number | null; total: number | null; asks: 'approval' | 'question' | 'plan' | 'held' | null; updatedAt: number }
+export type Errand = { id: string; title: string; project: string | null; group: { id: string; name: string; avatar: string; gone: boolean }; by: { id: string; name: string } | null; state: GroupWork['state'] | 'ended' | 'stuck' | null; done: number | null; total: number | null; asks: 'approval' | 'question' | 'plan' | 'held' | null; updatedAt: number }
 type Detail = Record<string, unknown>
 type GroupOf = { groupId: string }
 type GroupSettings = {
@@ -91,7 +91,8 @@ type GroupWork = {
   sessionId: string | null
   state: 'pending' | 'running' | 'waiting' | 'done' | 'failed' | 'stopped'
   done: number | null; total: number | null; now: string; waitingFor: string | null
-  result: { text: string; files?: { path: string; name: string }[] } | null
+  /** `unsure`: its turn ended, and nobody said that it is done. `stuck`: why trying again is of no use before the user does something. */
+  result: { text: string; files?: { path: string; name: string }[]; unsure?: true; stuck?: 'tool' | 'leave' | 'blocked' | 'user' | 'again' } | null
   createdAt: number; updatedAt: number; endedAt: number | null
 }
 /** What a work's session asks the user (an approval with the `call` it is about, when the engine names one); answered in the chat it names with `partners/respond`, `partners/plan/start` or `partners/queue/resume`. */

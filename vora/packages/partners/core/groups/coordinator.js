@@ -13,8 +13,8 @@ import { failureOf } from '../engine/failure.js'
 import { shortened } from '../engine/suggestion.js'
 import { DEFAULT_SOUL } from '../partners/home.js'
 import { PartnerError } from '../partners/errors.js'
-import { OPEN_READS } from '../partners/schema.js'
-import { mentionsIn } from './content.js'
+import { OPEN_READS, OPEN_WORK } from '../partners/schema.js'
+import { asksToStop, mentionsIn } from './content.js'
 import { roleOf, sourcedInput } from './context.js'
 import { assertGroupPorts } from './interface.js'
 import { judge, recheck, speakers } from './judge.js'
@@ -22,7 +22,7 @@ import { AccountLimiter, systemClock } from './limiter.js'
 import { readable, whoReadsNow } from './reading.js'
 
 // Without a word of the user's, this many messages on one another's say end in asking the user. In a group with a goal
-// only those count that nothing came of: work that begins, ends or comes back starts the count again.
+// only those count that nothing came of: work that a partner says it did starts the count again.
 export const CHAIN_MAX = 10
 const WINDOW = 60
 const WINDOW_MAX = 200
@@ -35,7 +35,7 @@ const DECIDED = Object.freeze(['chosen', 'typing', 'later'])
 const TIMING = Object.freeze({ requestMs: 20_000, judgeMs: 45_000, recheckMs: 20_000, silenceMs: 90_000 })
 const REASONS = Object.freeze({
   mentioned: '你 @ 了它', appointed: '群里由它来答', turn: '大家都能答，这次轮到我', stopped: '你按了停止', resting: '已暂停',
-  silent: '看完觉得不用回', fallback: '没有判断出结果，由最近说过话的来答',
+  silent: '看完觉得不用回', stuck: '手上的活卡住了，等用户说话', stops: '你让大家停下，由它说一声', fallback: '没有判断出结果，由最近说过话的来答',
 })
 
 const byPartner = message => message.author.kind === 'partner'
@@ -105,10 +105,11 @@ export class GroupCoordinator {
    */
   send(groupId, { clientId, text, images, files, quoteId = null }) {
     this.assertOpen()
-    const { message, duplicate, reads = [], went = false } = this.store.db.transaction(() => {
+    const { message, duplicate, reads = [], went = false, stopped = null } = this.store.db.transaction(() => {
       const kept = this.store.append(groupId, { clientId, text, images, files, quoteId })
       if (kept.duplicate) return kept
       const group = this.store.get(groupId)
+      if (asksToStop(text ?? '') && this.goingOn(group)) return { ...kept, ...this.quiet(group, kept.message) }
       // The user is back in the talk: what waited for that goes on.
       if (group.halt) this.store.setHalt(groupId, null)
       return { ...kept, went: group.halt !== null, reads: this.deal(group, kept.message) }
@@ -116,6 +117,7 @@ export class GroupCoordinator {
     if (duplicate) return message
     this.emit(groupId, { type: 'message', message })
     if (went) this.groupChanged(groupId)
+    if (stopped) this.endAll(groupId, stopped)
     for (const read of reads) this.emit(groupId, { type: 'read', read })
     this.look(groupId, message.mentions)
     this.wake(groupId)
@@ -136,25 +138,55 @@ export class GroupCoordinator {
     return [...now.map(id => add(id, { state: 'unread' })), ...later.map(id => add(id, { state: 'unread', late: true }))]
   }
 
-  /** Stops whoever is thinking, waiting or writing in the group. Work goes on in its sessions. */
+  // Whether there is anything in a group for the user to stop.
+  goingOn(group) {
+    return group.halt !== null || this.speaking(group.id) || this.store.reads(group.id).length > 0 || this.store.work(group.id, { states: OPEN_WORK }).length > 0
+  }
+
+  // The user said to stop, all of them or those the message names. One of them answers it; written with the message.
+  quiet(group, message) {
+    const named = message.mentions
+    const who = named.length ? named : group.members.map(member => member.id)
+    const moved = this.pass(group.id, who)
+    if (!named.length) this.store.setHalt(group.id, 'stopped')
+    else if (group.halt === 'asking') this.store.setHalt(group.id, null)
+    const awake = group.members.filter(member => !member.resting).map(member => member.id)
+    const answers = named.length ? named.filter(id => awake.includes(id)) : !awake.length ? [] : [this.leadOf(group) ?? this.store.lastSpeaker(group.id, awake)]
+    return { went: !named.length || group.halt === 'asking', stopped: who, reads: [...moved, ...answers.map(id => this.store.addRead(message.id, id, { state: 'chosen', verdict: named.length ? 'mentioned' : 'appointed', reason: named.length ? REASONS.mentioned : REASONS.stops }))] }
+  }
+
+  // What they had not answered stays unanswered.
+  pass(groupId, partnerIds) {
+    return this.store.reads(groupId).filter(read => partnerIds.includes(read.partnerId)).map(read => this.store.moveRead(read.messageId, read.partnerId, [read.state], { state: 'passed', reason: REASONS.stopped }))
+  }
+
+  // Ends what these partners say and do in a group.
+  endAll(groupId, partnerIds) {
+    const talk = this.talk(groupId), named = id => partnerIds.includes(id)
+    if (this.store.get(groupId).members.every(member => named(member.id))) {
+      talk.judging.abort(new PartnerError('stopped', REASONS.stopped))
+      talk.judging = new AbortController()
+    }
+    for (const [id, lane] of talk.lanes) if (named(id)) this.halt(lane)
+    const open = this.store.work(groupId, { states: OPEN_WORK }).filter(work => named(work.partnerId))
+    // None that waits its turn may begin once the one before it has ended.
+    for (const work of open) if (work.state !== 'running') this.workEnded(work.id, { outcome: 'stopped' })
+    for (const work of open) if (work.state === 'running') this.track(this.working.stop(work.id), '停止群里的工作失败')
+  }
+
+  /** Stops everything in the group: what is thought, waited for and written, and the work it handed out. */
   stop(groupId) {
     const group = this.store.get(groupId)
-    const talk = this.talk(groupId)
+    if (group.halt === 'stopped' || !this.goingOn(group)) return
     const { reads, note } = this.store.db.transaction(() => {
-      const open = this.store.reads(groupId, ['thinking', ...DECIDED])
-      const moved = open.map(read => this.store.moveRead(read.messageId, read.partnerId, [read.state], { state: 'passed', reason: REASONS.stopped }))
-      if (group.halt !== 'asking') return { reads: moved }
+      const moved = this.pass(groupId, group.members.map(member => member.id))
       this.store.setHalt(groupId, 'stopped')
       return { reads: moved, note: this.store.append(groupId, { clientId: `stopped:${this.store.latestSeq(groupId)}`, note: 'stopped' }).message }
     })
-    talk.judging.abort(new PartnerError('stopped', REASONS.stopped))
-    talk.judging = new AbortController()
-    for (const lane of talk.lanes.values()) this.halt(lane)
+    this.endAll(groupId, group.members.map(member => member.id))
     for (const read of reads) this.emit(groupId, { type: 'read', read })
-    if (note) {
-      this.emit(groupId, { type: 'message', message: note })
-      this.groupChanged(groupId)
-    }
+    this.emit(groupId, { type: 'message', message: note })
+    this.groupChanged(groupId)
   }
 
   halt(lane) {
@@ -220,10 +252,39 @@ export class GroupCoordinator {
     return { group: store.get(id), announce }
   }
 
-  // Whoever a partner's message names is to answer it.
-  name(group, message) {
-    return message.mentions.map(id => this.store.addRead(message.id, id, group.members.find(member => member.id === id).resting
-      ? { state: 'passed', verdict: 'mentioned', reason: REASONS.resting } : { state: 'chosen', verdict: 'mentioned', reason: `${message.author.name} @ 了它` }))
+  // Whoever a partner's message names is to answer it; not one whose work is stuck, which only the user can help.
+  name(group, message, named = message.mentions) {
+    const stuck = new Set(this.store.held(group.id).map(work => work.partnerId))
+    return named.map(id => {
+      const passed = group.members.find(member => member.id === id).resting ? REASONS.resting : stuck.has(id) ? REASONS.stuck : null
+      return this.store.addRead(message.id, id, { verdict: 'mentioned', ...(passed ? { state: 'passed', reason: passed } : { state: 'chosen', reason: `${message.author.name} @ 了它` }) })
+    })
+  }
+
+  // Who leads the group just now.
+  leadOf(group) { return group.members.find(member => member.id === group.leadId && !member.resting)?.id ?? null }
+
+  // Whom the end of a piece of work wakes. It tells, and asks nobody: whoever leads the group reads it and says what is next. Where nobody does, or it is
+  // the lead's own, one that did its part may name who goes on; whoever asked for it is only told.
+  hear(group, message, work) {
+    const lead = this.leadOf(group)
+    if (lead && lead !== work.partnerId) return work.result?.stuck ? [] : [this.toLead(message, lead, work)]
+    return work.state === 'done' ? this.name(group, message, message.mentions.filter(id => id !== work.assignedBy)) : []
+  }
+
+  toLead(message, lead, work) { return this.store.addRead(message.id, lead, { state: 'chosen', verdict: 'mentioned', reason: `「${work.title}」${work.result?.stuck ? '卡住了' : '有结果了'}` }) }
+
+  // Whoever leads the group tells the user of what is stuck, in one message, once everybody else is through with what they were at.
+  summon(groupId) {
+    if (this.closed || !this.store.exists(groupId)) return
+    const group = this.store.get(groupId), lead = this.leadOf(group)
+    if (!lead || group.halt === 'stopped') return
+    const stuck = this.store.held(groupId).filter(work => work.partnerId !== lead && work.reportId && !this.store.read(work.reportId, lead))
+    if (!stuck.length || this.store.work(groupId, { states: ['pending', 'running'] }).length) return
+    const awake = group.members.filter(member => !member.resting).map(member => member.id), { untellable } = this.talk(groupId)
+    if (this.store.untold(groupId).some(work => work.state !== 'waiting' && awake.includes(work.partnerId) && !untellable.has(work.id))) return
+    for (const read of stuck.map(work => this.toLead(this.store.message(work.reportId), lead, work))) this.emit(groupId, { type: 'read', read })
+    this.kick(groupId, lead)
   }
 
   beginWork(work) {
@@ -286,17 +347,36 @@ export class GroupCoordinator {
   workWaiting(workId, { forId, text = '' }) {
     const work = this.store.getWork(workId)
     if (!this.canWaitFor(work, forId)) throw new PartnerError('not-member', '要等的伙伴不在群里')
+    if (this.store.held(work.groupId).some(row => row.partnerId === forId)) return void this.workEnded(workId, { outcome: 'failed', stuck: 'user', text: this.stuckText(work.groupId, forId) })
     if (this.changeWork(workId, { state: 'waiting', waitingFor: forId, result: { text }, untold: true })) this.kick(work.groupId, work.partnerId)
   }
 
   canWaitFor(work, forId) { return forId !== work.partnerId && this.store.get(work.groupId).members.some(member => member.id === forId) }
 
-  /** @param {{ outcome: 'done' | 'failed' | 'stopped', text?: string, files?: object[] }} end - `stopped`, by the user, is not reported. */
-  workEnded(workId, { outcome, text = '', files = [] }) {
-    const work = this.changeWork(workId, { state: outcome, result: { text, ...(files.length ? { files } : {}) }, untold: true })
-    if (work && outcome === 'done') this.store.progressed(work.groupId)
-    if (work && outcome !== 'stopped') this.kick(work.groupId, work.partnerId)
+  /**
+   * @param {{ outcome: 'done' | 'failed' | 'stopped', text?: string, files?: object[], sure?: boolean, stuck?: string | null }} end - `stopped`, by the user, is not reported.
+   *   `sure`: whoever did it says that it is done, and only that counts as something that came of the talk. `stuck` is why trying again is of no use
+   *   (`STUCK` of context.js) until the user says something.
+   */
+  workEnded(workId, { outcome, text = '', files = [], sure = false, stuck = null }) {
+    const { groupId, partnerId, request } = this.store.getWork(workId)
+    const why = outcome !== 'failed' ? null : stuck ?? (this.failedBefore(groupId, request.continues) ? 'again' : null)
+    const work = this.changeWork(workId, { state: outcome, untold: true,
+      result: { text, ...(files.length ? { files } : {}), ...(outcome === 'done' && !sure && { unsure: true }), ...(outcome === 'failed' && { seq: this.store.latestSeq(groupId) }), ...(why && { stuck: why }) } })
+    if (!work) return
+    if (outcome === 'done' && sure) this.store.progressed(groupId)
+    if (why) for (const row of this.store.work(groupId, { states: ['waiting'] })) if (row.waitingFor === partnerId) this.workEnded(row.id, { outcome: 'failed', stuck: 'user', text: this.stuckText(groupId, partnerId) })
+    if (outcome !== 'stopped') this.kick(groupId, partnerId)
+    this.summon(groupId)
   }
+
+  // Tried again without a word of the user's in between.
+  failedBefore(groupId, workId) {
+    const before = workId ? this.store.getWork(workId) : null
+    return before?.state === 'failed' && before.result?.seq >= this.store.userSeq(groupId)
+  }
+
+  stuckText(groupId, partnerId) { return `要等的「${this.store.get(groupId).members.find(member => member.id === partnerId).name}」自己也卡住了，要用户先说话` }
 
   // Whoever does it knows before the group is told: what it says next, here or elsewhere, fits.
   changeWork(workId, changes) {
@@ -329,6 +409,7 @@ export class GroupCoordinator {
       for (const work of this.store.work(id, { states: ['running'] })) this.catchUp(work)
       this.look(id)
       this.wake(id)
+      this.summon(id)
     }
   }
 
@@ -543,16 +624,20 @@ export class GroupCoordinator {
     if (!this.store.exists(groupId)) return null
     const group = this.store.get(groupId)
     if (!group.members.some(member => member.id === partnerId && !member.resting)) return null
-    const goesOn = this.goesOn(group)
+    const goesOn = this.goesOn(group), halted = group.halt === 'stopped'
     const reads = this.store.reads(groupId, DECIDED, partnerId)
     const untold = this.store.untold(groupId, partnerId).filter(work => !talk.untellable.has(work.id))
-    const free = reads.filter(read => goesOn || !byPartner(read.message))
-    if (free.length) return { kind: 'answer', reads: free, work: null }
-    const work = untold.find(row => goesOn || !chainedWork(row))
+    // That work is stuck gets told, however long the partners talked already.
+    const free = reads.filter(read => goesOn || !byPartner(read.message) || !halted && this.store.toldIn(read.messageId)?.result?.stuck)
+    if (free.length) return { kind: 'answer', reads: free, work: null, stopping: free.some(read => !byPartner(read.message) && this.stops(group, read)) }
+    const work = halted ? null : untold.find(row => goesOn || !chainedWork(row) || row.result?.stuck)
     if (work) return { kind: work.state === 'waiting' ? 'waiting' : 'report', reads: [], work }
     if (reads.length || untold.length) this.askUser(group)
     return null
   }
+
+  // Whether a message to answer is the one that had everybody, or the partner it names, stop.
+  stops(group, { message }) { return asksToStop(message.content.text ?? '') && (group.halt === 'stopped' || message.mentions.length > 0) }
 
   // Whether the partners may still say things on one another's word (invariant 8).
   goesOn(group) { return group.halt === null && this.store.chainLength(group.id) < CHAIN_MAX }
@@ -621,7 +706,8 @@ export class GroupCoordinator {
     try {
       const draft = await heeding(both, () => this.voice.speak({
         kind: turn.kind, groupId, partnerId, group, ...about, messages: this.store.saidUpTo(groupId, upTo, WINDOW),
-        inputs: turn.reads.map(read => sourcedInput(read.message)), work: turn.work, openWork: this.store.work(groupId, { states: ['pending', 'running', 'waiting'], partnerId }),
+        inputs: turn.reads.map(read => sourcedInput(read.message)), work: turn.work, stopping: Boolean(turn.stopping), results: turn.reads.map(read => this.store.toldIn(read.messageId)).filter(Boolean),
+        openWork: this.store.work(groupId, { states: OPEN_WORK, partnerId }), held: this.store.held(groupId).filter(work => work.partnerId === partnerId).map(work => work.id),
         continued: this.takenUp(groupId, partnerId, turn.reads).map(work => work.id), signal: both, alive: during(alive),
         limited: during(retryAfterMs => { this.clock.clearTimeout(timer); slot.limited(retryAfterMs); show('later') }),
         resumed: during(() => { alive(); slot.resumed(); show('typing') }),
@@ -709,7 +795,8 @@ export class GroupCoordinator {
       if (turn.work && !this.store.untold(groupId, partnerId).some(work => work.id === turn.work.id && work.state === turn.work.state)) return null
       const last = reads.at(-1)?.message
       const chained = turn.kind === 'answer' ? reads.every(read => byPartner(read.message)) : chainedWork(turn.work)
-      if (chained && !this.goesOn(group)) return { held: reads.map(read => this.store.moveRead(read.messageId, partnerId, DECIDED, { state: 'chosen' })) }
+      const urgent = turn.kind === 'answer' ? reads.some(read => this.store.toldIn(read.messageId)?.result?.stuck) : turn.work.result?.stuck
+      if (group.halt === 'stopped' ? chained || turn.kind !== 'answer' : chained && !urgent && !this.goesOn(group)) return { held: reads.map(read => this.store.moveRead(read.messageId, partnerId, DECIDED, { state: 'chosen' })) }
       const late = reads.filter(read => read.late).map(read => read.messageId)
       const { message } = this.store.append(groupId, {
         clientId: turn.kind === 'answer' ? `answer:${partnerId}:${last.id}` : `${turn.kind}:${turn.work.id}:${turn.work.updatedAt}`, authorId: partnerId,
@@ -719,8 +806,10 @@ export class GroupCoordinator {
       const settled = reads.map(read => this.store.moveRead(read.messageId, partnerId, DECIDED, { state: 'done' }))
       const told = turn.kind === 'answer' ? null : this.store.setReported(turn.work.id, message.id)
       if (told) this.working.reported(told)
-      const woken = this.name(group, message)
-      const begun = this.handOver(groupId, partnerId, { message, reads, last, chained, begins })
+      // That it begins on what somebody asked for is no question to them.
+      const askers = begins ? reads.map(read => read.message.author.id) : []
+      const woken = turn.stopping ? [] : turn.kind === 'report' ? this.hear(group, message, turn.work) : this.name(group, message, message.mentions.filter(id => !askers.includes(id)))
+      const begun = this.handOver(groupId, partnerId, { message, reads, last, chained, askedBy: turn.kind === 'report' ? turn.work.assignedBy : null, begins: turn.stopping ? null : begins })
       return { message, settled, woken, told, begun }
     })
     if (!outcome) return
@@ -735,24 +824,25 @@ export class GroupCoordinator {
     for (const work of begun) this.launch(work)
     this.look(groupId, message.mentions)
     for (const { partnerId: id, state } of woken) if (state === 'chosen') this.kick(groupId, id)
+    this.summon(groupId)
   }
 
   // The work a message begins, and the work that waited for it: written as pending, for `launch`.
-  handOver(groupId, partnerId, { message, reads, last, chained, begins }) {
+  handOver(groupId, partnerId, { message, reads, last, chained, askedBy, begins }) {
     const begun = []
     const again = (work, messageIds, brief) => begun.push(this.store.updateWork(work.id, { state: 'pending', untold: true, request: { ...work.request, handed: { messageIds, brief } } }))
     const waiting = this.store.work(groupId, { states: ['waiting'] })
     const starts = begins && !begins.continues
     // Whoever is only now beginning on it has nothing to hand over yet.
-    for (const work of starts ? [] : waiting.filter(row => row.waitingFor === partnerId && message.mentions.includes(row.partnerId))) again(work, [message.id], '')
+    for (const work of starts ? [] : waiting.filter(row => row.waitingFor === partnerId && (row.partnerId === askedBy || message.mentions.includes(row.partnerId)))) again(work, [message.id], '')
     const messageIds = reads.map(read => read.messageId)
     const own = begins?.continues && waiting.find(row => row.id === begins.continues && row.partnerId === partnerId)
     if (own) again(own, messageIds, begins.brief ?? '')
     // The host took its work up again for these messages; it does not begin the same twice.
-    else if (begins && last && !this.takenUp(groupId, partnerId, reads).length) {
+    else if (begins && last && !this.takenUp(groupId, partnerId, reads).length && !this.store.held(groupId).some(work => work.id === begins.continues)) {
       const before = begins.continues ? this.store.finished(groupId, partnerId).find(work => work.id === begins.continues) : null
-      const projectId = before ? before.request.projectId : begins.projectId
-      begun.push(this.store.addWork({ groupId, partnerId, messageId: message.id, assignedBy: chained ? last.author.id : null, title: before?.title ?? (begins.title?.trim() || last.content.text || '新的工作'), sessionId: before?.sessionId ?? null,
+      const projectId = before ? before.request.projectId : begins.projectId, title = before?.title ?? (begins.title?.trim() || last.content.text || '新的工作')
+      if (!this.store.underWay(groupId, partnerId, title)) begun.push(this.store.addWork({ groupId, partnerId, messageId: message.id, assignedBy: chained ? last.author.id : null, title, sessionId: before?.sessionId ?? null,
         request: { brief: begins.brief ?? '', messageIds, ...(projectId && { projectId }), ...(before && { continues: before.id }) } }))
     }
     return begun
@@ -816,9 +906,7 @@ export class GroupCoordinator {
   }
 
   workStarted(workId, sessionId) {
-    const { state, groupId, request } = this.store.getWork(workId)
-    // Going on with what waited is no news: two could wait for each other for ever.
-    if (state === 'pending' && !request.handed) this.store.progressed(groupId)
+    const { state, groupId } = this.store.getWork(workId)
     // It may have ended before its start was confirmed.
     if (this.changeWork(workId, { sessionId, ...(state === 'pending' ? { state: 'running' } : {}) })) return
     const kept = this.store.keepSession(workId, sessionId)
@@ -838,11 +926,11 @@ async function heeding(signal, run) {
   try { return await Promise.race([run(), stopped]) } finally { signal.removeEventListener('abort', stop) }
 }
 
-// A report names whoever is to read it, whether or not the model did, and says how it went even when the model said nothing.
+// A report says how it went even when the model said nothing. Work that waits names whom it waits for, whether or not the model did.
 function reportText(work, spoken, group) {
-  const { state, title, assignedBy, waitingFor, result } = work
-  const to = group.members.find(member => member.id === (state === 'waiting' ? waitingFor : assignedBy))
+  const { state, title, waitingFor, result } = work
+  const to = state === 'waiting' && group.members.find(member => member.id === waitingFor)
   const about = shortened(result?.text ?? '', RESULT_MAX)
-  const text = spoken.trim() || [{ waiting: `「${title}」在等你`, done: `「${title}」做完了`, failed: `「${title}」没有做成` }[state], about].filter(Boolean).join('：')
+  const text = spoken.trim() || [{ waiting: `「${title}」在等你`, done: `「${title}」${result?.unsure ? '停下来了' : '做完了'}`, failed: `「${title}」${result?.stuck ? '卡住了' : '没有做成'}` }[state], about].filter(Boolean).join('：')
   return to && !mentionsIn(text, [to]).length ? `@${to.name} ${text}` : text
 }

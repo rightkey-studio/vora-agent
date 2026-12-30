@@ -63,7 +63,7 @@ function setup(t, { project = false } = {}) {
 }
 
 test('without a project the work gets a conversation of its own all the same, and the partner\'s own chat only keeps that it began and ended', async t => {
-  const { registry, conductor, coordinator, lin, main, say, begin, state, last, word, end, group, work } = setup(t)
+  const { registry, conductor, coordinator, lin, main, say, begin, state, last, word, use, end, group, work } = setup(t)
   const order = []
   coordinator.observe((_id, event) => { if (event.type === 'work' && event.work.state === 'done') order.push(['group', registry.errandsSince(main).map(row => row.content.state)]) })
   const lists = []
@@ -79,6 +79,7 @@ test('without a project the work gets a conversation of its own all the same, an
   assert.match(sent.text, /<message from="user" [^>]*>\n把登录页测一下\n<\/message>/)
   assert.deepEqual(sent.inputs, [{ text: '把登录页测一下', grants: USER, source: { kind: 'user' } }])
   assert.deepEqual([registry.tasks(), conductor.work(lin)], [[], []], 'nothing of it in the sidebar or in the way of the partner\'s own chat')
+  await use('group_result', { outcome: 'done' })
   word('写完了，一共 12 条')
   await end()
   assert.deepEqual([state(id).state, state(id).result.text], ['done', '写完了，一共 12 条'])
@@ -539,4 +540,27 @@ test('without a goal the work is told nothing of one', async t => {
   const { say, begin, last } = setup(t)
   await begin([say('测登录')])
   assert.doesNotMatch(last().sent.at(-1).text, /group-goal|完成标准|退回/)
+})
+
+test('only what the partner says is done is done; what it was not let do is stuck, whatever it says', async t => {
+  const { say, begin, state, word, use, end, last, conductor, registry, lin } = setup(t)
+  new PartnerSettings({ registry, conductor })
+  const after = async run => { const id = await begin([say('换头像')], { title: `活 ${Math.random()}` }); await run(id); word('说完了'); await end(); const { state: at, result } = state(id); return [at, result.stuck ?? null, result.unsure ?? false] }
+  const refused = () => assert.rejects(use('self_profile_update', { expectedVersion: registry.get(lin).version, name: '小林' }, NOBODY), error => error.code === 'user-only' && /重试没有用/.test(error.message))
+  assert.deepEqual(await after(() => {}), ['done', null, true])
+  assert.deepEqual(await after(() => use('group_result', { outcome: 'done' })), ['done', null, false])
+  assert.deepEqual(await after(() => use('group_result', { outcome: 'failed' })), ['failed', null, false])
+  assert.deepEqual(await after(() => use('group_result', { outcome: 'stuck', why: 'tool' })), ['failed', 'tool', false])
+  assert.deepEqual(await after(refused), ['failed', 'blocked', false])
+  assert.deepEqual(await after(async () => { await refused(); await use('group_result', { outcome: 'done' }) }), ['done', null, false], 'it found another way')
+  assert.deepEqual(await after(() => assert.rejects(use('memory_write', { type: 'user', name: 'x', title: 'x', body: 'x' }, NOBODY), { code: 'user-only' })), ['done', null, true], 'its work is no worse without')
+  assert.deepEqual(await after(async id => {
+    last().emit({ type: 'interaction', interaction: { id: 'a1', kind: 'approval', toolName: 'bash', reason: '删文件' } })
+    await settled()
+    conductor.respond(state(id).sessionId, 'a1', { decision: 'reject' })
+    last().emit({ type: 'interaction-settled', id: 'a1', outcome: 'rejected' })
+    await settled()
+  }), ['failed', 'leave', false])
+  await begin([say('再来')], { title: '最后一件' })
+  await assert.rejects(use('group_result', { outcome: 'stuck' }), { code: 'invalid-input' })
 })

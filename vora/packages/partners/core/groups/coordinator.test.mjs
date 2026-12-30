@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PartnerFeed } from '../engine/feed.js'
 import { PartnerError } from '../partners/errors.js'
+import { asksToStop } from './content.js'
 import { CHAIN_MAX } from './coordinator.js'
 import { markedMessages } from './context.js'
 import { settled } from './test-kit.mjs'
@@ -262,7 +263,7 @@ test('stop ends the thinking, the waiting and the writing, and what comes late s
   replyOf(talk, '林一').say('晚了')
   answer('{}')
   await settled()
-  assert.deepEqual(talk.lines(), ['用户：@林一 @小满 看一下', '用户：还有这个'])
+  assert.deepEqual(talk.lines(), ['用户：@林一 @小满 看一下', '用户：还有这个', '宿主：stopped'])
   assert.deepEqual(new Set([...Object.values(talk.reads(asked)), ...Object.values(talk.reads(second))]), new Set(['passed']))
   assert.equal(talk.read(asked, '林一').reason, '你按了停止')
   assert.deepEqual([talk.limiter.state('deepseek').running, talk.limiter.state('deepseek').waiting, talk.limiter.state('judge').running], [0, 0, 0])
@@ -396,7 +397,7 @@ test('work begins once it is said, reports what it does, and tells the group the
   assert.equal(talk.store.getWork(work.id).state, 'done', 'the end is the end')
 })
 
-test('work another partner asked for goes back to it by name, in the host’s words when the model has none', async t => {
+test('the end of work another partner asked for is told and wakes nobody, in the host’s words when the model has none', async t => {
   const talk = room(t)
   talk.script.speak = request => {
     if (request.kind === 'report') throw new Error('断网')
@@ -407,9 +408,9 @@ test('work another partner asked for goes back to it by name, in the host’s wo
   const [work] = talk.store.work(talk.group.id)
   assert.equal(work.assignedBy, talk.people.林一)
   assert.equal(talk.script.started[0].inputs[0].grants.userTask, false)
-  talk.coordinator.workEnded(work.id, { outcome: 'done', text: '过了 23 条' })
+  talk.coordinator.workEnded(work.id, { outcome: 'done', sure: true, text: '过了 23 条' })
   await settled()
-  assert.deepEqual(talk.lines().slice(-2), ['小满：@林一 「跑登录回归」做完了：过了 23 条', '林一：收到'])
+  assert.deepEqual(talk.lines().slice(-2), ['小满：我去跑', '小满：「跑登录回归」做完了：过了 23 条'])
 })
 
 test('work stopped by the user is not reported; work that could not start is', async t => {
@@ -526,7 +527,7 @@ test('after a restart work is started, asked after, reported or given up', async
   await talk.leave()
   talk.script.started.length = 0
   talk.script.start = async () => null
-  const now = { [id.小满]: { state: 'done', text: '关着的时候做完了' }, [id.方齐]: null, [id.周明澈]: { state: 'running', done: 2, total: 5 } }
+  const now = { [id.小满]: { state: 'done', sure: true, text: '关着的时候做完了' }, [id.方齐]: null, [id.周明澈]: { state: 'running', done: 2, total: 5 } }
   talk.script.inspect = work => now[work.id]
   await talk.reopen()
   const states = Object.fromEntries(Object.entries(id).map(([name, workId]) => [name, talk.store.getWork(workId).state]))
@@ -670,7 +671,7 @@ test('a report whose file is gone is told without it', async t => {
   talk.script.speak = request => (request.kind === 'answer' ? { text: '', work: { title: '出报告', brief: '' } } : { text: '报告在这' })
   await talk.say('@小满 出个报告')
   assert.equal(talk.lines().at(-1), '小满：我来做「出报告」', 'nobody begins without a word')
-  talk.coordinator.workEnded(talk.store.work(talk.group.id)[0].id, { outcome: 'done', text: '写完了', files: [{ id: 'f'.repeat(64), name: '报告.md' }] })
+  talk.coordinator.workEnded(talk.store.work(talk.group.id)[0].id, { outcome: 'done', sure: true, text: '写完了', files: [{ id: 'f'.repeat(64), name: '报告.md' }] })
   await settled()
   assert.equal(talk.lines().at(-1), '小满：「出报告」做完了：写完了')
 })
@@ -733,4 +734,9 @@ test('any order of messages, stops, limits, failures and restarts ends with ever
     const handled = talk.errors.filter(line => !/断开|没有及时|请求太多/.test(line))
     assert.deepEqual(handled, [], `seed ${seed}`)
   }
+})
+
+test('only words that say nothing but to stop, stop them', () => {
+  for (const text of ['停', '停！', '都停一停', '先停下来，别再说了', '大家先停一下吧', '@小满 停一下', '别做了', '不要再试了', '好了，停', '全部停止', '你们都暂停一下', 'stop', 'Please stop everything', 'Everyone stop.']) assert.equal(asksToStop(text), true, text)
+  for (const text of ['停车场页面测了吗', '服务停了吗', '先别做登录了', '把暂停按钮测一下', '不要停', '继续', 'stop button is broken', '停'.repeat(80), '']) assert.equal(asksToStop(text), false, text)
 })

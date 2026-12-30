@@ -10,7 +10,7 @@ import { usePreviewed } from '../conversation/Preview.jsx'
 import { Asked } from './Asked.jsx'
 import { Attached, Drafted } from './Attached.jsx'
 import { Face, Small, Words } from './parts.jsx'
-import { namesOf, plain, readersOf } from './state.mjs'
+import { namesOf, plain, readersOf, standing } from './state.mjs'
 
 // How long the faces stay after everyone made up their mind.
 const DECIDED_MS = 1300
@@ -86,13 +86,13 @@ export const Brief = memo(function Brief({ message, rowKey, names, lang, t }) {
 
 /** The work a message set off: one quiet line that opens the conversation it is done in, beside the group or over it. */
 export function Job({ work, t, act }) {
-  const { state, done, total, title, attention } = work
+  const { done, total, title, attention } = work, state = standing(work)
   const asked = attention && (attention.interactions[0]?.kind ?? (attention.plan ? 'plan' : 'held')), held = asked === 'held'
   const words = asked ? t.asksFor[asked] : state === 'waiting' ? t.waitingFor(act.nameOf(work.waitingFor)) : state === 'running' && total ? `${done}/${total}` : t.work[state]
   const verb = work.request.continues ? t.sentAgain : t.sent
   const shown = usePreviewed(work.sessionId)
-  const inside = <><Icon name={state === 'done' ? 'check' : state === 'failed' || held ? 'alert' : 'tidy'} size={14} absoluteStrokeWidth={false} /><em>{verb}</em><span>{title}</span><small>{words}</small></>
-  const tone = state === 'failed' ? 'error' : held ? 'warning' : undefined
+  const inside = <><Icon name={state === 'done' ? 'check' : ['failed', 'stuck'].includes(state) || held ? 'alert' : 'tidy'} size={14} absoluteStrokeWidth={false} /><em>{verb}</em><span>{title}</span><small>{words}</small></>
+  const tone = state === 'failed' ? 'error' : held || state === 'stuck' ? 'warning' : undefined
   if (!work.sessionId) return <span className="gc-job" data-tone={tone}>{inside}</span>
   const beside = () => act.openBeside(work), over = () => act.openWindow(work)
   return <ContextMenu items={[

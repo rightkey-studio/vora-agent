@@ -14,7 +14,7 @@ export const levels = (system, by = {}) => JSON.stringify(Object.fromEntries([..
  */
 export function scriptedPorts() {
   const script = {
-    judged: [], rechecked: [], replies: [], started: [], resumed: [], changed: [], inspected: [], busy: new Set(), idle: new Set(), hold: false,
+    judged: [], rechecked: [], replies: [], started: [], resumed: [], changed: [], stopped: [], end() {}, inspected: [], busy: new Set(), idle: new Set(), hold: false,
     judge: request => levels(request.system), recheck: () => '{"level":"send","reason":""}', speak: request => ({ text: `${request.partnerId}说` }), start: async () => {}, inspect: () => null, accounts: {},
   }
   const ports = {
@@ -39,6 +39,7 @@ export function scriptedPorts() {
       async start(request) { script.started.push(request); return { sessionId: await script.start(request) ?? null } },
       async resume(request) { script.resumed.push(request) },
       reported() {},
+      async stop(workId) { script.stopped.push(workId); script.end(workId) },
       changed(work) { script.changed.push([work.id, work.state]) },
       async inspect(work) { script.inspected.push(work.id); return script.inspect(work) },
     },
@@ -67,6 +68,7 @@ export function room(t, settings = {}, options = {}) {
   const people = Object.fromEntries(TEAM.map(([name, description]) => [name, app.registry.create({ name, description, soul: `你负责${description}。` }).id]))
   const group = app.store.create({ name: '平台功能测试', members: Object.values(people), ...settings })
   const nameOf = id => Object.keys(people).find(name => people[name] === id)
+  script.end = workId => talk.coordinator.workEnded(workId, { outcome: 'stopped' })
   const talk = {
     ...app, script, clock, errors, people, group, nameOf, root,
     count: 0,

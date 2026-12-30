@@ -75,6 +75,7 @@ test('from a message in the group to the reply, the work, what it asks, its repo
   assert.deepEqual(worker.answers, [['i1', { decision: 'allow' }]])
 
   worker.emit({ type: 'message', role: 'assistant', clientId: 'r1', content: { text: '12 条全过' } })
+  await worker.spec.tools().find(tool => tool.name === 'group_result').execute({ outcome: 'done' }, { callId: 'c', turn: () => ({ id: 't', inputs: [] }) })
   worker.finish()
   await talk.until(says('12 条全过'), 'the report')
   // The report names 周明澈, who has nothing to add.
@@ -181,6 +182,7 @@ test('a partner asks to open a group, the user says yes, and the group goes to w
   const writer = () => workers().find(handle => handle.spec.partnerId === ming)
   await until(writer, 'the work')
   writer().emit({ type: 'message', role: 'assistant', clientId: 'r', content: { text: '22 条' } })
+  await writer().spec.tools().find(tool => tool.name === 'group_result').execute({ outcome: 'done' }, { callId: 'c', turn: () => ({ id: 't', inputs: [] }) })
   writer().finish()
   await until(() => partners.groups.store.work(groupId)[0]?.state === 'done', 'its end')
   assert.deepEqual(warnings, [])

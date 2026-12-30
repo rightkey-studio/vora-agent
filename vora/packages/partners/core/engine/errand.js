@@ -8,12 +8,12 @@ import { quoteReference, shortened } from './suggestion.js'
 
 export const ERRAND = 'errand'
 const SUMMARY_MAX = 1500
-const ENDS = Object.freeze({ done: '做完了', failed: '没做成', stopped: '被停下了，没有做完' })
+const ENDS = Object.freeze({ done: '做完了', failed: '没做成', stuck: '卡住了，再试也没有用，要用户先处理', ended: '这一轮结束了，没有说做成没有', stopped: '被停下了，没有做完' })
 
 export const isErrand = message => message.role === 'notice' && message.content?.kind === ERRAND
 
 /**
- * @param {{ workId: string, sessionId: string, title: string, groupName: string, state: 'running' | 'done' | 'failed' | 'stopped', text?: string }} errand
+ * @param {{ workId: string, sessionId: string, title: string, groupName: string, state: 'running' | 'done' | 'ended' | 'failed' | 'stuck' | 'stopped', text?: string }} errand
  * @returns {object} the row's content.
  */
 export const errandContent = ({ text = '', ...errand }) => ({ kind: ERRAND, ...errand, text: shortened(text, SUMMARY_MAX) })
