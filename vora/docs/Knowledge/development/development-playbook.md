@@ -31,7 +31,7 @@ npm ci --prefix vora            # 第一次，或依赖变了
 npm run dev:mac --prefix vora   # 重打并启动；加 -- --full 强制重建 runtime
 ```
 
-- `.build/independent/mac-arm64/runtime` 的上游提交与 `release.json` 一致时直接复用，只重打 Vora 的 app 层；runtime 缺失或上游提交变了才从上游完整重建，耗时明显更长。每次改完代码都需要退出开发版后重新执行，开发版仍在运行时命令拒绝打包。
+- `.build/independent/mac-arm64/runtime` 的上游提交与 `release.json` 一致时直接复用，只重打 Vora 的 app 层；runtime 缺失或上游提交变了才从上游完整重建，耗时明显更长。每次改完代码都需要退出开发版后重新执行，开发版仍在运行时命令拒绝打包。打包前先跑 `scripts/check-names.mjs`，用了未声明的名字就停下（[KB-412](knowledge-base.md#kb-412两个分支各自正常合并后变量没了声明打包照样通过)）。
 - 产物是 `.build/independent/mac-arm64/unsigned-out/mac-arm64/Vora Agent.app`，跳过安装包检查。数据在 `~/.vora-agent-dev-test`（可用 `VORA_DEV_HOME` 改），与正式安装的 `~/.vora-agent` 分开，启动输出追加到该目录的 `launch.log`。删掉这个目录就是全新安装的状态。
 - 弹出「启动失败」时看 `launch.log` 里的 `desktop: startup failed`。Host 子进程的输出不进日志，`host-startup` 需要用应用自带的 Electron（`ELECTRON_RUN_AS_NODE=1`）直接调用 `Contents/Resources/runtime/boot.mjs` 的 `start({ home })` 看具体错误。预装插件增删后，旧数据目录的 `home/profiles/vora-desktop/package.json` 仍记着旧的层级，扩展策略以 `Extension rejected`（`reason: 'bundles'`）拒绝启动；它没有用户自装插件时，移走该文件即可按当前 runtime 重新生成，其余数据不受影响。
 - 只有签名、公证、首次安装和整包更新的替换需要 CI 出的包来验证，见[发布手册](../../release.md)。

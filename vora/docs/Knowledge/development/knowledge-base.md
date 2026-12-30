@@ -3897,6 +3897,13 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 做法：[message-context.js](../../../packages/partners/core/engine/message-context.js) 的 `OPENING` 列出这些 `kind`。以后按「轮」统计或回看时，先对照 `partners/registry.js` 的 `TURN_INPUT`，不要只筛用户消息。
 - 回归：`message-context.test.mjs` 里交办和定时任务各开一轮，两轮都要出现在工作模型那一列。
 
+## KB-412：两个分支各自正常，合并后变量没了声明，打包照样通过
+
+- 现象：右侧所有标签页，包括子会话和空白的新标签页，都显示「此页面无法显示，请重新打开」，重试无效。
+- 根因：一个分支给 `Tabs` 的参数和传给面板的属性都加了 `groupId`，另一个分支改过同一行参数。解决冲突时参数取了一边、属性取了另一边，`groupId` 只剩使用、没有声明。esbuild 把未声明的名字当成全局变量，打包和 `check.mjs` 都通过，渲染到那一行才抛 `ReferenceError`。
+- 判断：报错占着标签栏的位置，说明崩的是整个工作区，不是标签里的内容。
+- 做法：[check-names.mjs](../../../scripts/check-names.mjs) 用 oxlint 的 `no-undef` 扫描 `apps`、`packages`、`independent` 和 `scripts`，不到一秒。它在 `npm run check` 里，`npm run dev:mac` 打包前也先跑。运行环境特有的全局名字登记在 [undefined-names.json](../../../scripts/undefined-names.json)，不在源码里关掉规则。
+
 ## KB-413：Tela 的媒体库不能替代 FFmpeg 命令行程序
 
 核对 [Tela 0.6.3 的 Windows x64 发布包](https://github.com/sfumato-ai/tela/releases/tag/v0.6.3)发现，压缩目录含 `avcodec-59.dll` 等动态库，缺少 `ffmpeg.exe` 与 `ffprobe.exe`。[doctor](https://github.com/sfumato-ai/tela/blob/v0.6.3/native/apps/tela/doctor.h) 另外调用这两个程序检测版本，未安装视频模型时即使能返回 JSON，退出码也可能非零。[安装检查](../../../packages/app-win-aigc/engine-runtime.js)与生成核心使用相同的 `TELA_FFMPEG`、`TELA_FFPROBE` 绝对路径，独立检查 JSON 中的 `media.ffmpeg` 和 `media.ffprobe`。

@@ -72,7 +72,7 @@ function makeTab(type, number, page) {
 
 const sameAddress = (one, other) => URL.canParse(one) && URL.canParse(other) && new URL(one).href === new URL(other).href
 
-function Tabs({ visible, schedules, project, projectId, chatId, title: name, face, group, chatInFront, lang, notify, pageRequest, consume, collapse, setEdits }) {
+function Tabs({ visible, schedules, project, projectId, chatId, groupId, title: name, face, group, chatInFront, lang, notify, pageRequest, consume, collapse, setEdits }) {
   const t = labels[lang]
   const [tabs, setTabs] = useState(() => [firstTab()])
   const [active, activate] = useState(tabs[0].id)

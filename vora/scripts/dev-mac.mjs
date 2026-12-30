@@ -47,6 +47,7 @@ console.log(reuse
     ? 'dev:mac: runtime boot files changed, rebuilding the runtime (slow)'
     : `dev:mac: rebuilding the runtime for upstream ${release.upstream.commit.slice(0, 10)} (slow)`)
 
+execFileSync(process.execPath, [join(import.meta.dirname, 'check-names.mjs')], { stdio: 'inherit' })
 const args = [join(import.meta.dirname, 'package.mjs'), 'mac-arm64', '--dir', '--skip-verify']
 if (reuse) args.push('--runtime', runtime)
 execFileSync(process.execPath, args, { stdio: 'inherit' })
