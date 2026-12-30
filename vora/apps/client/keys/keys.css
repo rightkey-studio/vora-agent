@@ -1,2 +1,4 @@
 .key-entry-action { margin-right:auto }
 #key-entry-error { display:block; margin-top:8px; color:var(--vora-error) }
+/* The question mark follows the title. */
+.key-entry > header { justify-content:flex-start; gap:4px }

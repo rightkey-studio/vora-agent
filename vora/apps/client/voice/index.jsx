@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react'
 import { Button, Select, useToast } from '../../../packages/ui/index.jsx'
 import { SettingAlert, SettingNotice, SettingRow, Switch } from '../../../packages/ui/settings.jsx'
+import { MossAbout } from './About.jsx'
 import { Calls } from './Calls.jsx'
 import { askForKey, readKey, saveKey, useKey } from './key.mjs'
 import { chooseMicrophone, chosenMicrophone, cleaning, microphones, setCleaning } from './microphone.mjs'
@@ -70,7 +71,7 @@ function Service({ t, lang }) {
   useEffect(load, [])
   if (configured === null) return failed ? <SettingAlert action={<Button size="sm" onClick={load}>{t.retry}</Button>}>{failed}</SettingAlert> : <p className="setting-empty" role="status">{t.loading}</p>
   return <>
-    <SettingRow label={t.key} hint={configured ? t.kept : t.none}>
+    <SettingRow label={t.key} help={<MossAbout lang={lang} />} hint={configured ? t.kept : t.none}>
       {configured && <Button onClick={() => saveKey(null).catch(({ code }) => notify(explain(lang, code)))}>{t.remove}</Button>}
       <Button id="voice-key-edit" variant={configured ? 'secondary' : 'primary'} onClick={() => askForKey()}>{configured ? t.renew : t.fill}</Button>
     </SettingRow>

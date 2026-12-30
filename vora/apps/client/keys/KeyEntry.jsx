@@ -10,9 +10,9 @@ const labels = {
 
 /**
  * @param {object} props `onSave` gets the trimmed key and rejects with words the user can read; the dialog then stays with what was entered.
- *   `about` says what the key is for, `action` stands at the left of the footer.
+ *   `about` says what the key is for, `help` is a question mark after the title, `action` stands at the left of the footer.
  */
-export function KeyEntry({ lang, title, about, action, onSave, close }) {
+export function KeyEntry({ lang, title, help, about, action, onSave, close }) {
   const t = labels[lang], notify = useToast()
   const [key, setKey] = useState('')
   const [busy, setBusy] = useState(false)
@@ -25,7 +25,7 @@ export function KeyEntry({ lang, title, about, action, onSave, close }) {
     catch (failure) { setError(failure.message) }
     setBusy(false)
   }
-  return <Dialog open className="key-entry" dirty={Boolean(key.trim())} title={title} description={about} closeLabel={t.cancel} onOpenChange={open => { if (!open && !busy) close() }} footer={<>
+  return <Dialog open className="key-entry" dirty={Boolean(key.trim())} title={title} headerAction={help} description={about} closeLabel={t.cancel} onOpenChange={open => { if (!open && !busy) close() }} footer={<>
     {action && <span className="key-entry-action">{action}</span>}
     <Button disabled={busy} onClick={close}>{t.cancel}</Button>
     <Button type="submit" form="key-entry-form" variant="primary" busy={busy} disabled={!key.trim()}>{t.save}</Button>

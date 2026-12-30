@@ -7,6 +7,7 @@ import { useSaveMark } from '../../../packages/ui/saving.jsx'
 import { SettingAlert, SettingGroup, SettingItem, SettingRow } from '../../../packages/ui/settings.jsx'
 import { Beta } from '../beta.jsx'
 import { WORDS } from '../partners/words.mjs'
+import { MossAbout } from './About.jsx'
 import { askForKey, useKeyState } from './key.mjs'
 import { speech } from './model.mjs'
 import { hush, toggle, usePlaying } from './player.mjs'
@@ -113,7 +114,7 @@ export function VoicePicker({ partnerId, call, act, lang }) {
       {!VOICES.some(({ id }) => id === speaker) && <SettingAlert>{t.gone}</SettingAlert>}
       <MessageVoices {...{ lang, heard, speaker }} onChoose={id => messages.follow(() => change('voice/speaker/set', { speaker: id }))} />
     </SettingGroup>}
-    <SettingGroup title={<span className="voice-title">{t.calls}<Beta of="call" /></span>} mark={calls.mark}>
+    <SettingGroup title={<span className="voice-title">{t.calls}<Beta of="call" /></span>} help={<MossAbout lang={lang} />} mark={calls.mark}>
       <Voice lang={lang} name={voice?.name ?? t.own} sub={voice ? t.callHint : t.ownSub} sound={'call:' + voice?.id} load={voice && (() => call('voice/preview', { id: voice.id }))}
         action={<Button onClick={() => { hush(); setPicking(true) }}>{t.pick}</Button>} />
     </SettingGroup>
