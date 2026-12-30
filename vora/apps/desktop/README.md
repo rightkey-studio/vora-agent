@@ -55,7 +55,7 @@ Vora 在本机回环地址显示授权结果。DeepSeek 使用浏览器完成页
 
 [更新调度](update-service.mjs)在窗口打开 10 秒后检查一次，之后每 10 分钟一次；上次已知当前版本低于 `minimumVersion` 时立即检查。发现新版本就在后台下载，下载中出现更新的版本时中断并改下新版。上次运行下载好、还没装过的版本，下次启动在打开窗口前装上；装过没成功的不再在启动时重试，等用户点「立即重启」。伙伴或任务的 `running` 为真时不重启，视图带 `deferred`，任务结束后提示自动消失。
 
-macOS 由 [mac-install.mjs](mac-install.mjs) 替换应用包。Windows 当前用户安装版由 [windows-install.mjs](windows-install.mjs) 启动独立助手，收到接手确认后退出。开发版和解压目录仍需手动安装。完整流程见[独立客户端更新机制](../../docs/Knowledge/development/independent-client-updates.md)。
+macOS 由 [mac-install.mjs](mac-install.mjs) 替换应用包。替换前先运行一次新版本的空进程，让系统在旧窗口还开着时扫描完新文件，换上后立即出现窗口。Windows 当前用户安装版由 [windows-install.mjs](windows-install.mjs) 启动独立助手，收到接手确认后退出。开发版和解压目录仍需手动安装。完整流程见[独立客户端更新机制](../../docs/Knowledge/development/independent-client-updates.md)。
 
 ## 工作区终端
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import test from 'node:test'
 import {
   cleanStagedBundles,
@@ -43,6 +43,10 @@ function makeApp(path, version, behavior, healthPath, id = BUNDLE_ID) {
   const exe = join(path, 'Contents', 'MacOS', 'run')
   writeFileSync(exe, `#!/bin/sh\n${body}\n`)
   chmodSync(exe, 0o755)
+  // What macOS runs ahead of the swap: an empty process, not the app.
+  const main = join(path, 'Contents', 'MacOS', basename(path, '.app'))
+  writeFileSync(main, '#!/bin/sh\n[ "$ELECTRON_RUN_AS_NODE" = 1 ] && touch "$0.scanned"\n')
+  chmodSync(main, 0o755)
 }
 
 function setup(t) {
@@ -157,6 +161,7 @@ test('prepareMacInstall rejects a wrong version, bundle id, layout or a corrupt 
 
   const zip = zipApp(env.root, '2.0.0', 'healthy', env.files.healthPath)
   const staged = await prepare(zip)
+  assert.ok(existsSync(join(staged, 'Contents', 'MacOS', 'Vora Agent.scanned')), 'the new version was scanned before the old window goes')
   assert.equal(await prepare(zip), staged, 'a ready extraction of the same version is reused')
   assert.equal(cleanStagedBundles(env.appPath), 1)
   assert.deepEqual(readdirSync(env.apps), [APP])

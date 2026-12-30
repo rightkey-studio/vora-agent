@@ -23,6 +23,9 @@ export const SWAP_EXIT_TIMEOUT_SECONDS = 30
 /** Seconds the swap script waits for the new version's health marker before restoring the old bundle. */
 export const SWAP_HEALTH_TIMEOUT_SECONDS = 60
 
+/** The scan is only waited for this long: without it the first launch of the new version takes that much longer. */
+const SCAN_TIMEOUT_MS = 20_000
+
 /**
  * Resolve the `.app` bundle that contains a macOS executable.
  * @param {string} execPath `process.execPath` of the running app.
@@ -77,6 +80,18 @@ export function cleanStagedBundles(appPath, keep) {
 }
 
 /**
+ * macOS scans every file of a new bundle before its first process may run, about four seconds without a window. It keeps the
+ * result when the bundle moves, so an empty process of the new version is run while the old window is still there.
+ * @param {string} appPath The extracted bundle.
+ */
+async function scanAhead(appPath) {
+  const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1' }
+  for (const key of ['NODE_OPTIONS', 'NODE_PATH']) delete env[key]
+  try { await run(join(appPath, 'Contents', 'MacOS', basename(appPath, '.app')), ['-e', '0'], { env, timeout: SCAN_TIMEOUT_MS }) }
+  catch (error) { console.warn('desktop: the update was not scanned ahead', error.message) }
+}
+
+/**
  * Extract a verified update zip next to the app and check its identity.
  * Reuses an extraction of the same version that is still in place.
  * @param {{ zipPath: string, appPath: string, version: string, bundleId: string }} options
@@ -106,6 +121,7 @@ export async function prepareMacInstall({ zipPath, appPath, version, bundleId })
     if (actualVersion !== version) throw new Error(`update archive version ${actualVersion} !== ${version}`)
     if (actualId !== bundleId) throw new Error(`update archive bundle id ${actualId} !== ${bundleId}`)
     rmSync(join(extractDir, '__MACOSX'), REMOVE_OPTIONS)
+    await scanAhead(extracted)
     writeFileSync(join(extractDir, '.ready'), version + '\n')
     renameWithRetry(extractDir, stageDir)
     return stagedApp
