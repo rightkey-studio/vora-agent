@@ -14,6 +14,7 @@ import { Library } from './Library.jsx'
 import { bare } from './loras.mjs'
 import { Import } from './Import.jsx'
 import { Guide } from './Guide.jsx'
+import { Notice } from './Notice.jsx'
 import { clock, Small } from './parts.jsx'
 import { Look } from './Viewer.jsx'
 import { Works, allOf, criteria } from './Works.jsx'
@@ -203,7 +204,7 @@ export function WinAigc({ visible = true, talk, guide, canvas }) {
     <header className="content-band wn-band" data-window-drag="" data-vora-band="">
       <h1>本地 AI 创作</h1>
       {!pc.unsupported && <><Segmented className="wn-views" label="看什么" value={view} onValueChange={setView} options={views} />
-        <span className="wn-end"><Pill {...{ pc, act }} />{talk && <Small icon="message" label="对话" onClick={talk} />}</span></>}
+        <span className="wn-end">{visible && <Notice />}<Pill {...{ pc, act }} />{talk && <Small icon="message" label="对话" onClick={talk} />}</span></>}
     </header>
     <div className="share-stage wn-stage">
       {pc.unsupported ? <Intro canvas={canvas} />

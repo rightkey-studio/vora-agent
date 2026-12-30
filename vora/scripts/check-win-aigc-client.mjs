@@ -7,6 +7,7 @@ import { compileFunction } from 'node:vm'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import { catalog } from '../packages/app-win-aigc/catalog.js'
+import { licenses, runtimeNotices } from '../packages/app-win-aigc/licenses.js'
 import { emptyDraft, restore, savedOf, submission, withLora } from '../apps/client/win-aigc/flows.mjs'
 import { ago, matches, sized, sorted } from '../apps/client/win-aigc/loras.mjs'
 import { checkSource } from '../independent/client.mjs'
@@ -97,6 +98,11 @@ assert.doesNotMatch(pageCss, /--(?:dsw|dsh|sdsh)-/, 'the page reads only Vora to
   assert.deepEqual(bare, [], 'Vora variables without a fallback must be defined by the client')
 }
 assert.doesNotMatch(pageCode, /__ModuleLoader__|assistantApps\b|dsh-win-aigc/)
+assert.deepEqual(Object.keys(bundled.metafile.inputs).filter(path => path.startsWith('packages/app-win-aigc/')),
+  ['packages/app-win-aigc/licenses.js'], 'only public notices enter the renderer')
+for (const { files } of Object.values(catalog)) {
+  for (const file of files) if (file.url) assert.equal(pageCode.includes(file.url), false)
+}
 const pageModule = { exports: {} }
 compileFunction(pageCode, ['module', 'exports', 'require'])(pageModule, pageModule.exports, require)
 const { WinAigc, UIProvider, Approval, DecisionLine, guideChat } = pageModule.exports
@@ -335,6 +341,7 @@ function makeFakeBackend() {
       switch (endpoint) {
         case 'environment/get':
         case 'environment/refresh':
+          if (state.offline) throw new Error('offline')
           return { ok: true, value: state.env }
         case 'environment/plan':
           Object.assign(state.env, payload, { revision: 'v2' })
@@ -368,7 +375,7 @@ function makeFakeBackend() {
               api_version: 'v1',
               engine_mode: 'real',
               paused: state.paused,
-              gpu: {
+              gpu: state.noGpu ? null : {
                 name: 'NVIDIA GeForce RTX 4060 Ti',
                 driver_version: '581.80',
                 total_mib: 16380,
@@ -409,13 +416,15 @@ function makeFakeBackend() {
               value: {
                 ok: false,
                 engine_mode: 'real',
-                gpu: { name: 'NVIDIA GeForce RTX 4060 Ti', total_gb: 16.0, free_gb: 13.26 },
+                gpu: state.noGpu ? null : { name: 'NVIDIA GeForce RTX 4060 Ti', total_gb: 16.0, free_gb: 13.26 },
                 capabilities: {
                   image: { available: false, engine: 'comfyui', reason_code: 'model_missing' },
                   video: { available: false, engine: 'tela', reason_code: 'ffmpeg_missing' },
                 },
                 checks: [
-                  { id: 'platform_gpu', name: '系统与显卡', status: 'ok', reason_code: 'ok', message: 'RTX 4060 Ti 16 GB', hint: '', details: {} },
+                  state.noGpu
+                    ? { id: 'platform_gpu', status: 'warning', message: '未检测到可用的 NVIDIA 显卡', hint: '建议使用 NVIDIA 显卡和官方驱动，否则可能无法生成' }
+                    : { id: 'platform_gpu', name: '系统与显卡', status: 'ok', reason_code: 'ok', message: 'RTX 4060 Ti 16 GB', hint: '', details: {} },
                   {
                     id: 'comfyui_workflows',
                     name: 'ComfyUI 工作流与模型',
@@ -632,6 +641,11 @@ async function mount(config = {}) {
   const pending = new Map()
   window.vora = { async request(method, payload, id) {
     if (method === 'desktop/cancel') return pending.get(payload.id)?.abort()
+    if (method === 'desktop/openExternal') {
+      backend.state.calls.push({ endpoint: method, payload })
+      if (backend.state.offline) throw new Error('browser unavailable')
+      return true
+    }
     const abort = new AbortController()
     pending.set(id, abort)
     try { return structuredClone(await backend.rpc.call(method.split('/').slice(1).join('/'), structuredClone(payload), abort.signal)) }
@@ -710,10 +724,47 @@ async function esc(node) {
   assert.deepEqual(state.calls.map(row => row.endpoint), ['settings/get'])
 }
 {
-  const state = await mount({ doctorOk: false, jobs: [], prepare(env) {
+  const state = await mount({ offline: true, doctorOk: false, jobs: [] })
+  assert.match(textOf(find('.wn-problem')), /无法连接本地生成/)
+  const trigger = button('重要提示')
+  assert.ok(trigger.nextElementSibling.contains(chip('环境')))
+  await act(async () => trigger.focus())
+  await pointerClick(trigger)
+  const dialog = find('[role=dialog]', /重要提示/)
+  assert.equal(trigger.getAttribute('aria-expanded'), 'true')
+  assert.equal(textOf(document.activeElement), '风险与免责声明')
+  assert.match(textOf(dialog), /风险与免责声明.*防护.*失效.*色情.*暴力.*未成年人.*未经同意.*标明 AI 生成.*法定责任/)
+  assert.match(textOf(dialog), /版权说明.*权利人.*LoRA.*商用/)
+  assert.equal(all('[role=checkbox], input', dialog).length, 0)
+  assert.deepEqual(Object.keys(licenses).sort(), Object.keys(catalog).sort())
+  const links = all('a', dialog).map(link => link.href)
+  for (const [id, item] of Object.entries(catalog)) {
+    const row = all('li', dialog).find(node => textOf(node.querySelector('b')) === item.name)
+    assert.ok(textOf(row).includes(item.license), id)
+    assert.equal(byLabel(item.name + ' 查看许可', row).href, item.terms)
+    for (const source of Object.values(licenses[id].sources)) assert.ok(links.includes(source))
+  }
+  for (const url of Object.values(runtimeNotices)) assert.ok(links.includes(url))
+  for (const url of links) {
+    assert.equal(new URL(url).protocol, 'https:')
+    assert.doesNotMatch(url, /\/(?:resolve|download)\//)
+  }
+  assert.equal(last(state, 'desktop/openExternal'), undefined)
+  await click(byLabel('Krea-2 Turbo 查看许可', dialog))
+  assert.deepEqual(last(state, 'desktop/openExternal'), { url: catalog.krea2_turbo.terms })
+  assert.match(textOf(find('[role=alert]', undefined, dialog)), /无法打开许可页面/)
+  await esc(document.activeElement)
+  assert.equal(dialog.isConnected, false)
+  assert.equal(document.activeElement === trigger, true)
+  assert.equal(trigger.getAttribute('aria-expanded'), 'false')
+  assert.equal(state.calls.some(({ endpoint }) => /^environment\/(?!get|refresh)/.test(endpoint)), false)
+}
+{
+  const state = await mount({ doctorOk: false, jobs: [], noGpu: true, prepare(env) {
     Object.assign(env, { comfy: 'missing', free: 8e9, remaining: -16e9 })
   } })
   assert.match(textOf(document.body), /选好要装的/)
+  assert.match(textOf(find('.we-prepare')), /建议使用 NVIDIA/)
   assert.equal(byLabel('图片模型').getAttribute('aria-checked'), 'mixed')
   await click(byLabel('展开图片模型'))
   assert.ok(!document.querySelector('[role=checkbox][aria-label="Real-ESRGAN"]'))
@@ -735,10 +786,20 @@ async function esc(node) {
   await press(/^同意并安装/)
   assert.deepEqual(last(state, 'environment/start'), { revision: 'v2' })
   assert.match(textOf(find('.wn-state')), /正在下载 45%/)
+  await tap('重要提示')
+  const dialog = find('[role=dialog]')
+  const links = all('a', dialog)
+  await act(async () => { for (const link of links) link.click() })
+  assert.deepEqual(state.calls.filter(({ endpoint }) => endpoint === 'desktop/openExternal').map(row => row.payload.url),
+    links.map(link => link.href))
+  await tap('关闭', dialog)
+  assert.equal(state.env.status, 'running')
+  assert.equal(last(state, 'environment/pause'), undefined)
   await press('暂停')
   assert.equal(state.env.status, 'paused')
   await press('继续')
   assert.equal(state.env.status, 'running')
+  state.noGpu = false
   state.doctorOk = true
   Object.assign(state.env.items.comfy, { installed: true, owned: true })
   Object.assign(state.env.items.krea2_turbo, { installed: true })

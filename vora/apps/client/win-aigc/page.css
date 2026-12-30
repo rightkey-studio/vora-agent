@@ -1,12 +1,28 @@
-/* The shell supplies the window insets. The heading and state chip share the title bar. */
+/* The shell supplies the window insets. */
 .wn-band { position:relative; z-index:3; container:wn-band/inline-size }
 .wn-band > .wn-views { flex:none }
-@container wn-band (width < 165px) { .wn-end .wn-state > span { display:none } }
 .app-stage[data-lead=board]:has(> .wn-page:not([hidden])) { grid-template-columns:clamp(260px,var(--chat-width,66%),100% - 340px) 0 minmax(0,1fr) }
 .wn-end { display:flex; align-items:center; gap:4px; margin-left:auto }
 .app-shell .content-band > .wn-end { padding:0; background:none }
+.wn-end .vora-button.wn-notice { color:var(--vora-error); gap:6px }
 .wn-stage { position:relative; min-width:0; min-height:0; container:wn/inline-size }
 .app-stage > .wn-page > .wn-stage { border-color:transparent; background:transparent }
+
+/* Copyright and usage notice */
+.vora-dialog.wn-notice-dialog { width:min(640px,100vw - 32px); max-height:min(88dvh,860px); padding:0 }
+.wn-notice-dialog > header { flex:none; min-height:56px; margin:0; padding:0 16px 0 20px }
+.wn-notice-dialog h2 { flex:none }
+.wn-notice-dialog [role=alert] { color:var(--vora-error); font-size:var(--vora-caption) }
+.wn-notice-dialog > .vora-dialog-body { padding:0 20px 20px; overscroll-behavior:contain; line-height:1.7 }
+.wn-notice-dialog section + section, .wn-notice-dialog li { border-top:1px solid var(--vora-edge-inner); margin-top:12px; padding-top:12px }
+.wn-notice-dialog :is(h3,p,ul) { margin:0; padding:0 }
+.wn-notice-dialog p { margin-top:4px; font-size:var(--vora-body) }
+.wn-notice-dialog ul { list-style:none }
+.wn-notice-dialog section div { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; font-size:var(--vora-caption); color:var(--vora-muted) }
+.wn-notice-dialog li b { margin-right:auto; font-size:var(--vora-body); font-weight:500; color:var(--vora-ink) }
+.wn-notice-dialog li p { font-size:var(--vora-text); color:var(--vora-muted) }
+.wn-notice-dialog a { color:var(--vora-ink); text-decoration:underline var(--vora-line-strong); text-underline-offset:3px }
+.wn-notice-dialog a:is(:hover,:focus-visible) { text-decoration-color:var(--vora-ink) }
 
 /* This computer */
 .wn-state > i { flex:none; width:8px; height:8px; border-radius:50%; background:var(--vora-success) }

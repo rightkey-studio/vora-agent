@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Button, Dialog, Input, Menu, useToast } from '../../../packages/ui/index.jsx'
 import { SettingRow } from '../../../packages/ui/settings.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
+import { openLicense } from './api.mjs'
 import { gb, installing, notes, pick, progress, selected, space } from './environment.mjs'
 
 export function Bar({ part }) {
@@ -76,7 +77,7 @@ export function InstallProgress({ setup, readOnly = false }) {
 export function Terms({ item }) {
   const notify = useToast()
   return <p><b>{item.name}</b>，{item.source.replace(' · ', '，')}。{item.license}
-    <Button size="sm" variant="ghost" onClick={() => window.vora.request('desktop/openExternal', { url: item.terms }).catch(() => notify('无法打开许可页面'))}>查看许可</Button></p>
+    <Button size="sm" variant="ghost" onClick={() => openLicense(item.terms, notify)}>查看许可</Button></p>
 }
 
 /** @param {object} props The enclosing consent action must pass the revision displayed here. */

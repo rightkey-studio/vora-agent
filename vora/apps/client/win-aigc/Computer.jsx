@@ -5,6 +5,7 @@ import { SettingItem } from '../../../packages/ui/settings.jsx'
 import { About } from '../../../packages/ui/guide.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { Popup } from '../canvas/board/generate/Popup.jsx'
+import { openLicense } from './api.mjs'
 import { installing, modelsOf, pending, progress } from './environment.mjs'
 
 export const check = (doctor, id) => doctor?.checks.find(row => row.id === id)
@@ -49,7 +50,7 @@ export function What({ item, notify }) {
   return <About title={item.name} label={item.name + '是什么'} paragraphs={[item.name === 'ComfyUI'
     ? '在这台电脑上运行的开源图片生成程序。Vora 单独安装官方版本，不会改动你已有的程序。'
     : '在这台电脑上生成视频的程序，要配 MiniMax-H3 模型。', item.license]}
-    links={[[item.name + ' 许可', item.terms]]} onOpen={url => window.vora.request('desktop/openExternal', { url }).catch(() => notify('无法打开许可页面'))} />
+    links={[[item.name + ' 许可', item.terms]]} onOpen={url => openLicense(url, notify)} />
 }
 
 export function gpuInfo(pc) {
