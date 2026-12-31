@@ -140,7 +140,7 @@ Vora Agent 的代码都在 `vora/`。
 ## 参与
 
 - 报告问题或提建议：[新建 Issue](https://github.com/rightkey-studio/vora-agent/issues/new/choose)。请写上应用版本、系统版本和复现步骤。
-- 提交代码：先开 Issue 说明想改什么，再从 `main` 建分支提 Pull Request。开发约定见 [vora/AGENTS.md](../vora/AGENTS.md)，界面规则见 [vora/DESIGN.md](../vora/DESIGN.md)。
+- 提交代码：先开 Issue 说明想改什么，再提 Pull Request，步骤见[参与贡献](CONTRIBUTING.md)。
 
 ## 致谢
 

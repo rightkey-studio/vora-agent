@@ -1,52 +1,33 @@
-# Git hooks (lefthook). Keep these local checkpoints fast; CI owns the full
-# repository-wide gate matrix.
-# Install: `node scripts/install-lefthook.mjs` (runs automatically via postinstall).
+# Git 钩子，只查 Vora 的代码。这里的检查都在几秒内完成，单元测试、打包和跨平台检查由 GitHub 工作流负责。
 
-pre-commit:
+pre-commit: &staged
+  parallel: true
   jobs:
-    - name: translation pairing (staged records)
-      glob: '*.i18n.yaml'
-      exclude:
-        - '.agents/notes/archived/**'
-      run: node_modules/.bin/tsx scripts/verify-translation-pairing.ts --cached {staged_files}
+    - name: 空白字符
+      run: git diff --cached --check
+    - name: 未定义的名字
+      # 写成 **/*.mjs 会漏掉直接放在这些目录下的文件。
+      glob: 'vora/{apps,packages,independent,scripts}/**.{js,jsx,mjs}'
+      run: node vora/scripts/check-names.mjs {staged_files}
+    - name: 上游文件只读
+      run: node vora/scripts/check-upstream-changes.mjs --staged
 
-    - name: archived agent notes
-      glob: '.agents/notes/archived/**'
-      run: node_modules/.bin/tsx scripts/verify-archived-agent-notes.ts
-
-    - name: lint (staged)
-      glob: '*.{ts,tsx,mts,cts,mjs}'
-      exclude:
-        - 'vendor/*/src/**'
-        # VORA-PATCH(hooks-scope): the vora/ plugin workspace runs its own checks (npm run check --prefix vora).
-        - 'vora/**'
-      run: node_modules/.bin/tsx scripts/run-oxlint.ts --config .oxlintrc.staged.json --fix --no-error-on-unmatched-pattern {staged_files}
-      stage_fixed: true
-
-    - name: whitespace (staged)
-      # VORA-PATCH(hooks-scope)
-      run: git diff --cached --check -- . ':!vora'
-
-    - name: pi-ai provider metadata
-      glob: '{pnpm-lock.yaml,packages/llm/llm-pi-ai/package.json,packages/llm/llm-pi-ai/scripts/gen-provider-data.ts,packages/llm/llm-pi-ai/src/provider-data.generated.ts}'
-      run: node_modules/.bin/tsx packages/llm/llm-pi-ai/scripts/gen-provider-data.ts --check --cached
-
-    - name: vendor manifest guard
-      run: scripts/check-vendor-manifest.sh
-
-pre-merge-commit:
-  jobs:
-    - name: translation pairing (staged records)
-      glob: '*.i18n.yaml'
-      exclude:
-        - '.agents/notes/archived/**'
-      run: node_modules/.bin/tsx scripts/verify-translation-pairing.ts --cached {staged_files}
-
-    - name: archived agent notes
-      glob: '.agents/notes/archived/**'
-      run: node_modules/.bin/tsx scripts/verify-archived-agent-notes.ts
+pre-merge-commit: *staged
 
 pre-push:
+  parallel: true
   jobs:
-    - name: typecheck
-      run: pnpm run typecheck
+    - name: 未定义的名字
+      run: node vora/scripts/check-names.mjs
+    - name: 上游文件只读
+      run: node vora/scripts/check-upstream-changes.mjs
+    - name: 内置 App 的依赖边界
+      run: node vora/independent/check-app-boundary.mjs
+    - name: 上下文规则的生成结果
+      run: node vora/scripts/build-clients.mjs --check
+    - name: 与手机端共用的文件
+      run: node vora/scripts/sync-remote-link.mjs --check
+    - name: 移植代码的许可声明
+      run: node vora/scripts/check-notice.mjs
+    - name: 版本信息
+      run: node vora/scripts/release-rules.mjs check

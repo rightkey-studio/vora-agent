@@ -1,25 +1,21 @@
 ---
-name: Bug
-about: 记录现有预期行为的失效
+name: 问题反馈
+about: 功能出错，或和预期不一样
 type: Bug
 ---
 
-## Summary
+<!-- 请先去掉截图和日志里的密钥、账号和聊天内容。 -->
 
-<!-- 简要说明发生了什么错误，以及受影响的用户或场景。 -->
+## 发生了什么
 
-## Reproduction
+## 怎么重现
 
-<!-- 列出能稳定触发问题的最小步骤、输入或代码。 -->
+1.
 
-## Current behavior
+## 应该是什么样
 
-<!-- 说明实际结果，并附上必要的错误信息、日志或截图。 -->
+## 环境
 
-## Expected behavior
-
-<!-- 说明正确结果。 -->
-
-## Environment
-
-<!-- 说明相关版本、平台、配置或运行条件。 -->
+- Vora Agent 版本：
+- 系统和版本（macOS 或 Windows）：
+- 使用的引擎（DeepSeek Harness、Codex 等）：

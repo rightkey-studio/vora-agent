@@ -140,7 +140,7 @@ All Vora Agent code lives in `vora/`.
 ## Contributing
 
 - Report a problem or suggest an idea: [open an issue](https://github.com/rightkey-studio/vora-agent/issues/new/choose). Include the app version, system version and steps to reproduce.
-- Send code: open an issue describing the change first, then branch from `main` and open a pull request. See [vora/AGENTS.md](../vora/AGENTS.md) for development rules and [vora/DESIGN.md](../vora/DESIGN.md) for interface rules.
+- Send code: open an issue describing the change first, then open a pull request. [Contributing](CONTRIBUTING.en.md) has the steps.
 
 ## Acknowledgements
 

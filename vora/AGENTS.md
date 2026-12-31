@@ -44,6 +44,6 @@ Vora Agent 同时发布 macOS 与 Windows，所有模块和共用脚本必须遵
 
 新增或修改模型上下文必须遵循 [上下文模块开发规范](docs/Knowledge/standards/context-modules.md)。可编辑默认规则只在所属包的 `prompts/rules.json` 登记，设置字段由构建生成；稳定 ID、显示分类、类型与注入 slot 分开。禁止按业务名称新增散落的拼接分支，禁止手改生成的 `contextRule` 字段；新增位置须提供发送适配器和对应预览。执行 `npm run build:clients`、`npm run check:context` 及相关完整检查，验证默认/覆盖、目标位置和失败边界。
 
-# Vora Agent 仓库
+# 仓库规则
 
-本目录是 Vora Agent 仓库里的产品工作区，文中路径都相对 `vora/`。仓库其余部分是 DeepSeek Harness 上游代码：对上游文件的改动只能是换品牌所必需的最小改动，加 `VORA-PATCH(<id>)` 标记并登记在 [UPSTREAM_CHANGES.md](UPSTREAM_CHANGES.md)，`node vora/scripts/check-upstream-changes.mjs` 必须通过。产品版本与所基于的上游 tag 在 `release.json`；发版按[发布手册](docs/release.md)，跟进上游见[跟进上游](docs/upstream-sync.md)。
+本文路径都相对 `vora/`。目录、命令、检查、提交和密钥的规则，以及上游源码的处理，见根目录的 [AGENTS.md](../AGENTS.md)。

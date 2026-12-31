@@ -2,11 +2,11 @@
 
 本文记录当前发行方式。独立客户端改造的安装包、运行时与旧数据切换条件见[迁移计划 M6](Knowledge/development/independent-client-migration.md#m6-用户数据迁移安装与发行切换)。
 
-本文是 Vora Agent 仓库结构、换品牌边界、版本号和更新发布的真源。合并上游的操作步骤见[跟进上游](upstream-sync.md)，每一处上游改动见 [UPSTREAM_CHANGES.md](../UPSTREAM_CHANGES.md)。
+本文是 Vora Agent 仓库结构、换品牌边界、版本号和更新发布的真源。引擎升级见[跟进上游](upstream-sync.md)，对上游文件的改动见 [UPSTREAM_CHANGES.md](../UPSTREAM_CHANGES.md)。
 
 ## 1. 不变量
 
-1. **上游合并要便宜**。上游文件尽量不碰，必须碰的改动集中、登记、可由 `check-upstream-changes.mjs` 机器核对。
+1. **引擎从外部取**。打包按锁定的提交号下载 DSH 源码，仓库里剩下的上游文件只读，由 `check-upstream-changes.mjs` 核对。
 2. **与官方 DeepSeek Harness 共存**。应用 ID、用户数据目录、Harness 主目录、URL 协议、安装包名和更新源全部分开，两个应用装在同一台电脑上互不影响。
 3. **外壳和运行时一起发版**。上游的 Electron 外壳与 `app.asar/dsh` 运行时在同一个安装包和更新包里，沿用不拆。
 4. **只改用户看得见的品牌**。`@deepseek-ai/*` 包名、`DSH_*` 环境变量、内部 ID 不动。
@@ -14,7 +14,7 @@
 
 ## 2. 仓库
 
-`rightkey-studio/vora-agent`（2026-12-10 起公开）是上游仓库的完整拷贝，不是 GitHub 的 fork。上游 remote 只用于拉取，push 地址禁用。
+`rightkey-studio/vora-agent`（2026-12-10 起公开）从上游仓库的完整拷贝开始，不是 GitHub 的 fork。现在还留着那份上游源码，不再合并新版本。
 
 - `vora/`：产品工作区（原 dsh-plugins，2026-12-08 不带历史迁入，旧历史留在本地的 dsh-plugins 仓库）、文档、品牌素材、打包与发布脚本、`release.json`。它是独立的 npm 工程，Node 版本见 `.node-version`；上游 pnpm workspace 不包含它。
 - `.github/README.md` 是仓库首页，`.github/README.en.md` 是它的英文版，两份同步修改；配图在 `vora/brand/readme/`。`.github/workflows/vora-*.yml` 是我们的工作流；上游工作流文件保留，由 `vora-disable-upstream-workflows.yml` 在仓库里停用，Dependabot 配置已删除。
