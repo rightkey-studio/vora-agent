@@ -63,6 +63,9 @@ Thumbs.db
 # 内容解析's service binaries, built from packages/app-content/resolver
 /packages/app-content/native/content-parse/
 
+# 设计稿源码只留在本机，定下来的规则写进同目录的 README
+/docs/*/ui/
+
 # External source clones for reference only (see references/README.md); kept local, never committed.
 /references/t3code/
 /references/orca/

@@ -42,7 +42,3 @@
 | [packages/ui/orb.jsx](../../packages/ui/orb.jsx) | 球的画面，由 React Bits 的 SignalOrb 改写 |
 
 页面不用为球做事：新页面只要登记成 `companion: true`，球就会出现。页面右下角有自己的东西，或者底部有输入框时，用 `.canvas-area[data-ball]` 和 `--ball` 让位。
-
-## 设计稿
-
-`ui/` 是定稿时的设计稿，停在写进产品之前，外观设置那一页是临时接进去的，不再随产品更新。

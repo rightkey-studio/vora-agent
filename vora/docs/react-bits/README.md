@@ -1,6 +1,6 @@
 # React Bits 用在哪
 
-第二版稿子已经接进产品（2026-12-31），界面规则在 [DESIGN.md §7.7](../../DESIGN.md)，这里只留设计稿和当时的取舍。`node docs/react-bits/ui/build.mjs` 打包成 `output/react-bits-ui/index.html`，双击打开。
+第二版稿子已经接进产品（2026-12-31），界面规则在 [DESIGN.md §7.7](../../DESIGN.md)，这里只留当时的取舍。设计稿源码不进仓库。
 
 ## 要用户处理的卡片
 
@@ -29,4 +29,4 @@
 
 ## 许可
 
-`ui/bits/ActivityRibbon` 来自 [React Bits](https://reactbits.dev)，其余几样借了它的动效重写。许可是 MIT + Commons Clause，见 [ReactBits-LICENSE.md](../../packages/ui/ReactBits-LICENSE.md)。对话、数字和密钥都是编的。
+[ActivityRibbon.jsx](../../apps/client/developer/ActivityRibbon.jsx) 由 [React Bits](https://reactbits.dev) 的同名组件改写，其余几样借了它的动效重写。许可是 MIT + Commons Clause，见 [ReactBits-LICENSE.md](../../packages/ui/ReactBits-LICENSE.md)。
