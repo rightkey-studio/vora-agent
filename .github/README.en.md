@@ -1,11 +1,11 @@
 <div align="center">
 
-<img src="../vora/brand/readme/icon.webp" width="128" alt="Vora Agent icon">
+<img src="../brand/readme/icon.webp" width="128" alt="Vora Agent icon">
 
 <h1>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../vora/brand/wordmark-dark.svg">
-    <img src="../vora/brand/wordmark.svg" width="300" alt="Vora Agent">
+    <source media="(prefers-color-scheme: dark)" srcset="../brand/wordmark-dark.svg">
+    <img src="../brand/wordmark.svg" width="300" alt="Vora Agent">
   </picture>
 </h1>
 
@@ -21,7 +21,7 @@ Have partners lay out image and video canvases, parse and save social media cont
 
 [Download](https://github.com/rightkey-studio/vora-agent/releases) · [Features](#features) · [Current status](#current-status) · [Run from source](#run-from-source) · [中文](README.md)
 
-<img src="../vora/brand/readme/home.webp" alt="Vora Agent home: five partners on the left, a new conversation on the right">
+<img src="../brand/readme/home.webp" alt="Vora Agent home: five partners on the left, a new conversation on the right">
 
 </div>
 
@@ -31,7 +31,7 @@ Have partners lay out image and video canvases, parse and save social media cont
 
 Vora is the default partner. Add more from 21 templates, or write your own. Each partner has one long-running conversation, plus its own persona, memory, skills, model and linked projects. Partners can read and write files, run commands and use the tools you connect.
 
-<img src="../vora/brand/readme/partners.webp" alt="Partner templates grouped by creative, operations, development and assistant work">
+<img src="../brand/readme/partners.webp" alt="Partner templates grouped by creative, operations, development and assistant work">
 
 ### Works with several AI engines
 
@@ -45,7 +45,7 @@ The app detects the AI tools already on your computer. You can choose a model fo
 | OpenCode | Uses the connections you set up in OpenCode |
 | Pi | Uses your own API key |
 
-<img src="../vora/brand/readme/models.webp" alt="The Models page in Settings, listing accounts, API keys and local apps">
+<img src="../brand/readme/models.webp" alt="The Models page in Settings, listing accounts, API keys and local apps">
 
 ### Gets work done locally
 
@@ -101,7 +101,7 @@ To update, download the new DMG and install it over the old version. Your conver
 
 The development build currently supports Macs with Apple silicon. You need:
 
-- Node.js 26.9.0 (see [`vora/.node-version`](../vora/.node-version)) and npm 11.19.1 or later
+- Node.js 26.9.0 (see [`.node-version`](../.node-version)) and npm 11.19.1 or later
 - pnpm 11.28.5
 - Go 1.25.6 or later
 - Xcode Command Line Tools
@@ -109,8 +109,8 @@ The development build currently supports Macs with Apple silicon. You need:
 ```sh
 git clone https://github.com/rightkey-studio/vora-agent.git
 cd vora-agent
-npm ci --prefix vora
-npm run dev:mac --prefix vora
+npm ci
+npm run dev:mac
 ```
 
 The first run compiles the engine and takes a while. Later runs only repackage the app layer. Development data lives in `~/.vora-agent-dev-test`, separate from the installed app.
@@ -118,23 +118,23 @@ The first run compiles the engine and takes a while. Later runs only repackage t
 To build an installer:
 
 ```sh
-node vora/scripts/package.mjs mac-arm64
+node scripts/package.mjs mac-arm64
 ```
 
-The output is in `vora/.build/artifacts/mac-arm64/`. The [development playbook](../vora/docs/Knowledge/development/development-playbook.md) and [release guide](../vora/docs/release.md) cover checks, releases and other commands (in Chinese).
+The output is in `.build/artifacts/mac-arm64/`. The [development playbook](../docs/Knowledge/development/development-playbook.md) and [release guide](../docs/release.md) cover checks, releases and other commands (in Chinese).
 
 ## Repository layout
 
-All Vora Agent code lives in `vora/`.
+Main folders:
 
 | Directory | Contents |
 | --- | --- |
-| [`vora/apps/client`](../vora/apps/client/README.md) | Client interface |
-| [`vora/apps/desktop`](../vora/apps/desktop/README.md) | Electron shell: windows, updates, phone connection |
-| [`vora/apps/host`](../vora/apps/host/README.md) | Local service that validates requests and dispatches them to the packages |
-| [`vora/packages/partners`](../vora/packages/partners) | Partner profiles, memory, message timeline and engine adapters |
-| [`vora/packages/app-*`](../vora/packages) | Tasks, content, local generation and skill map |
-| [`vora/docs`](../vora/docs/README.md) | Architecture, development and release documents |
+| [`apps/client`](../apps/client/README.md) | Client interface |
+| [`apps/desktop`](../apps/desktop/README.md) | Electron shell: windows, updates, phone connection |
+| [`apps/host`](../apps/host/README.md) | Local service that validates requests and dispatches them to the packages |
+| [`packages/partners`](../packages/partners) | Partner profiles, memory, message timeline and engine adapters |
+| [`packages/app-*`](../packages) | Tasks, content, local generation and skill map |
+| [`docs`](../docs/README.md) | Architecture, development and release documents |
 
 ## Contributing
 
@@ -146,7 +146,7 @@ All Vora Agent code lives in `vora/`.
 Vora Agent draws on many excellent open-source projects:
 
 - [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (MIT): the built-in default engine. Packaging downloads the pinned version from its repository.
-- [Cindy](https://github.com/makecindy/cindy) (Apache-2.0): some product rules of the partner system and the Codex integration are ported from Cindy. See [NOTICE](../vora/NOTICE).
+- [Cindy](https://github.com/makecindy/cindy) (Apache-2.0): some product rules of the partner system and the Codex integration are ported from Cindy. See [NOTICE](../NOTICE).
 - [Orca](https://github.com/stablyai/orca) (MIT): a reference for product design, including partner templates.
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense): the idea behind link parsing in Content.
 
@@ -156,4 +156,4 @@ Vora Agent is developed by RightKey Studio. It is not affiliated with the projec
 
 ## License
 
-[MIT](../LICENSE). Third-party notices are in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and [vora/NOTICE](../vora/NOTICE).
+[MIT](../LICENSE). Third-party notices are in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and [NOTICE](../NOTICE).

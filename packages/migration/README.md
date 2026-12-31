@@ -1,4 +1,4 @@
-# Vora Agent User Data Migration Engine (`vora/packages/migration`)
+# Vora Agent User Data Migration Engine (`packages/migration`)
 
 Framework-agnostic, crash-safe migration engine moving Vora Agent 0.1.7 / 0.1.8 user data (`U`, `H`, `P`) to the Independent Client layout. Usable from both Electron startup and offline CLI recovery.
 
@@ -26,15 +26,15 @@ Progress is persisted atomically in `<stateDir>/migration-journal.json`. A crash
 ## CLI Usage
 
 ```sh
-node vora/packages/migration/index.mjs inspect  --user-data <U> --home <H> --plugins <P>
-node vora/packages/migration/index.mjs migrate  --user-data <U> --home <H> --plugins <P> --runtime <runtime>
-node vora/packages/migration/index.mjs verify   --user-data <U> --home <H> --plugins <P>
-node vora/packages/migration/index.mjs rollback --user-data <U> --home <H> --plugins <P> [--confirm-delta]
+node packages/migration/index.mjs inspect  --user-data <U> --home <H> --plugins <P>
+node packages/migration/index.mjs migrate  --user-data <U> --home <H> --plugins <P> --runtime <runtime>
+node packages/migration/index.mjs verify   --user-data <U> --home <H> --plugins <P>
+node packages/migration/index.mjs rollback --user-data <U> --home <H> --plugins <P> [--confirm-delta]
 ```
 
 ## Testing
 
 ```sh
-node --test vora/packages/migration/migration.test.mjs
-node vora/independent/tests/migration-smoke.mjs "/path/to/Vora Agent.app/Contents/Resources/runtime"
+node --test packages/migration/migration.test.mjs
+node independent/tests/migration-smoke.mjs "/path/to/Vora Agent.app/Contents/Resources/runtime"
 ```

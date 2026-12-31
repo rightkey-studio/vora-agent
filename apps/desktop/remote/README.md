@@ -30,8 +30,8 @@
 ## 验证
 
 ```sh
-node --test vora/apps/desktop/remote/remote.test.mjs vora/apps/client/remote/remote.test.mjs
-node vora/apps/desktop/remote/e2e.mjs '<Vora Agent.app>' --shots <目录>
+node --test apps/desktop/remote/remote.test.mjs apps/client/remote/remote.test.mjs
+node apps/desktop/remote/e2e.mjs '<Vora Agent.app>' --shots <目录>
 ```
 
 第二条用打包好的应用、本地远程服务和模拟手机走完整流程，需要的本地服务写在 [e2e.mjs](e2e.mjs) 开头。它使用单独的数据目录和模拟钥匙串，不发邮件，结束时删除测试用户。

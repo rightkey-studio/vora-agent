@@ -6,7 +6,7 @@
 
 | 对象 | 现有依据 | 迁移责任与验收 |
 | --- | --- | --- |
-| 应用身份 | [品牌常量](../../../../apps/desktop/src/product-brand.ts)和[打包环境](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/desktop/scripts/desktop-package-environment.mjs)指定 `studio.rightkey.vora-agent`、`Vora Agent`、包名 `vora-agent` | Desktop 保留应用 ID、产品名、签名身份和更新缓存名称。M6 核对两个平台的安装记录、实际数据路径、单实例和覆盖升级 |
+| 应用身份 | [品牌常量](../../../apps/desktop/src/product-brand.ts)和[打包环境](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/desktop/scripts/desktop-package-environment.mjs)指定 `studio.rightkey.vora-agent`、`Vora Agent`、包名 `vora-agent` | Desktop 保留应用 ID、产品名、签名身份和更新缓存名称。M6 核对两个平台的安装记录、实际数据路径、单实例和覆盖升级 |
 | 外部 URL | [安装器](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/desktop/scripts/electron-builder-config.mjs)声明 `vora-agent`。[主进程](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/desktop/src/main.ts)还注册 `dsh`，只处理 `dsh://open` 及尾斜线形式 | M2 明确旧链接兼容策略。建议产品注册 `vora-agent://open`，保留处理已送达的旧打开请求。禁止自动抢占其他应用的协议。M6 检查冷启动、已有窗口、共存、卸载和无效参数 |
 | 内部页面 | 主进程使用 `dsh-app://app` 及 `dsh-app://shell`。页面源参与请求校验及浏览器数据隔离 | Desktop 通过可信旧源读取允许迁移的设置。新源独立校验 IPC、网络来源和导航。禁止向远程页面暴露迁移入口 |
 | 系统授权 | [麦克风权限](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/desktop/src/microphone-permissions.ts)、系统目录选择、电脑操作辅助程序各有权限范围 | Desktop 按功能验证授权、拒绝、撤销和重启。macOS 核对签名、辅助功能、录屏和麦克风。Windows 核对用户身份、目录访问和隐私设置。禁止将旧授权标记用作系统授权 |
@@ -15,7 +15,7 @@
 
 ## 目录和配置映射
 
-`H` 表示 [Desktop 配置的 DSH_HOME](../../../../apps/desktop/src/product-environment.ts)，默认 `~/.vora-agent`。`P` 表示[插件根目录](../../../packages/dsh-vora/dsh/paths.js)，由绝对路径 `DSH_PLUGINS_HOME` 指定，默认 `~/.dsh-plugins`。`U` 表示 Electron 的 `app.getPath('userData')`。迁移程序分别解析各个目录，记录覆盖来源、真实路径和所属系统账户。测试必须同时隔离三个目录和系统账户。
+`H` 表示 [Desktop 配置的 DSH_HOME](../../../apps/desktop/src/product-environment.ts)，默认 `~/.vora-agent`。`P` 表示[插件根目录](../../../packages/dsh-vora/dsh/paths.js)，由绝对路径 `DSH_PLUGINS_HOME` 指定，默认 `~/.dsh-plugins`。`U` 表示 Electron 的 `app.getPath('userData')`。迁移程序分别解析各个目录，记录覆盖来源、真实路径和所属系统账户。测试必须同时隔离三个目录和系统账户。
 
 ```text
 U --> Desktop settings, keybindings, browser storage
@@ -69,7 +69,7 @@ OS --> permissions, browser encryption, WebKit stores
 
 ## M0 离线样本
 
-在仓库根目录执行 `node vora/scripts/independent-client/data-baseline.mjs`。[校验脚本](../../../scripts/independent-client/data-baseline.mjs)将主目录、插件根目录和下载目录放入临时目录。Node 权限限制测试子进程的写入。脚本关闭存储后复制数据，将原目录移开，再从备份恢复。每次输出每个文件的完整 SHA-256。数据库 ID 和下载绝对路径随运行变化，按同一次运行的备份核验。
+在仓库根目录执行 `node scripts/independent-client/data-baseline.mjs`。[校验脚本](../../../scripts/independent-client/data-baseline.mjs)将主目录、插件根目录和下载目录放入临时目录。Node 权限限制测试子进程的写入。脚本关闭存储后复制数据，将原目录移开，再从备份恢复。每次输出每个文件的完整 SHA-256。数据库 ID 和下载绝对路径随运行变化，按同一次运行的备份核验。
 
 | 样本 | 恢复操作和验收证据 |
 | --- | --- |

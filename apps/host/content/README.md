@@ -16,9 +16,9 @@ Content.jsx
 在仓库根目录执行。第二条命令需要当前平台的独立运行时目录。最后一条命令需要设置 VORA_CHROMIUM，并指定新的截图输出目录。
 
 ```sh
-node --test vora/apps/host/content/content.test.mjs
-node vora/apps/host/content/smoke.mjs "$RUNTIME"
-node vora/independent/visual.mjs "$SCREENSHOTS"
+node --test apps/host/content/content.test.mjs
+node apps/host/content/smoke.mjs "$RUNTIME"
+node independent/visual.mjs "$SCREENSHOTS"
 ```
 
 1. 本机集成测试使用临时目录、模拟平台会话和模拟解析响应。测试覆盖登录、喜欢与收藏、四个平台的链接识别、重试、停止、分段预览、打开文件夹、移除记录和越权拒绝。

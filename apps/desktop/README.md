@@ -73,13 +73,13 @@ xterm.js 解析完上一批数据再请求下一批。积压达到 262144 个 UT
 
 ## 自检
 
-1. 从仓库根目录运行 `node --test vora/apps/desktop/*.test.mjs`。
+1. 从仓库根目录运行 `node --test apps/desktop/*.test.mjs`。
 2. macOS 在签名前编译测试专用模块。将下方的 `NODE_HEADERS` 指向 Node 的头文件目录，`APP` 指向已打包应用的 `Contents/Resources/app`。Windows 通过独立 Node 进程加载运行时自带的 Koffi。启动脚本须把 Node 可执行文件的绝对路径传入 `VORA_NODE_BINARY`。
-3. 使用 `VORA_NATIVE_CI=1 node vora/independent/desktop-test.mjs <安装目录>` 启动隔离验收。Windows 在启动前设置同名环境变量。
+3. 使用 `VORA_NATIVE_CI=1 node independent/desktop-test.mjs <安装目录>` 启动隔离验收。Windows 在启动前设置同名环境变量。
 4. 检查退出码和脚本输出。测试目录中的 `desktop.json` 记录通过的检查、最后阶段和 `startupMs`。各时间从进程启动起算，单位毫秒。`feedback` 是显示启动页，`verified` 是 Host 完成校验并加载服务定义，`hostReady` 是可接受请求，`client` 是业务页面加载完成。启动脚本读取报告后清理临时目录。应用自检超时为 90 秒，关闭流程最多额外等待 8 秒。
 
 ```sh
-clang -fobjc-arc -bundle -undefined dynamic_lookup -framework AppKit -I "$NODE_HEADERS" vora/apps/desktop/native-test.m -o "$APP/apps/desktop/native-test.node"
+clang -fobjc-arc -bundle -undefined dynamic_lookup -framework AppKit -I "$NODE_HEADERS" apps/desktop/native-test.m -o "$APP/apps/desktop/native-test.node"
 ```
 
 自检通过调试协议让页面始终视为有焦点，运行期间其他应用抢到前台不影响按键。等待超时时，报告的 `waiting` 字段记录没有等到的条件。发送任务前，`model-select` 选定离线模型，全新目录没有可用模型时发送按钮不可用。

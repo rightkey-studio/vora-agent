@@ -47,9 +47,9 @@ gh variable set VORA_SIGNED_RELEASES -R rightkey-studio/vora-agent -b true
 
 ## 打包时发生什么
 
-- `vora/scripts/mac-signing-setup.sh` 把证书导入临时钥匙串，读出签名身份，交给后面的步骤。少一项密钥就停下。
-- `vora/independent/package.mjs --signed` 先检查签名身份和公证凭据，再开始打包。electron-builder 找不到公证凭据时只警告、照样出包，所以由我们自己拦。
-- 应用和里面的原生程序都用同一张证书签名，启用强化运行时。应用先公证，再装进 DMG；DMG 自己也公证一次（`vora/independent/notarize.mjs`）。
+- `scripts/mac-signing-setup.sh` 把证书导入临时钥匙串，读出签名身份，交给后面的步骤。少一项密钥就停下。
+- `independent/package.mjs --signed` 先检查签名身份和公证凭据，再开始打包。electron-builder 找不到公证凭据时只警告、照样出包，所以由我们自己拦。
+- 应用和里面的原生程序都用同一张证书签名，启用强化运行时。应用先公证，再装进 DMG；DMG 自己也公证一次（`independent/notarize.mjs`）。
 - 打包结束时检查应用和 DMG 都带公证凭证，而且系统把来源认作 `Notarized Developer ID`，否则整次发布失败。
 
 ## 边界

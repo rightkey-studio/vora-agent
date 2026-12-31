@@ -81,7 +81,7 @@ M4 和 M5 共用 M2、M3 的接口。按本轮执行要求，M4 验收通过后�
 2026-12-17，迁移负责人 Codex 核验通过。提交和依赖摘要见[发行基线](independent-client-release.md)。最低迁移版本为 0.1.7。生产基准为 0.1.8。
 
 1. [入口清单](independent-client-inventory.md)登记负责人和验收场景。保留已发布入口。通话维持关闭。六个非预装包按安装情况保留。自定义 Profile 和冲突处理见[数据映射](independent-client-data.md)。
-2. 在 macOS arm64 使用 Node.js 26 执行 `node vora/scripts/independent-client/baseline.mjs`。脚本从生产提交提取旧模块。macOS 沙箱仅允许样本进程写入独立临时目录。测试结束后删除副本。每次运行输出当次数据的 SHA-256。
+2. 在 macOS arm64 使用 Node.js 26 执行 `node scripts/independent-client/baseline.mjs`。脚本从生产提交提取旧模块。macOS 沙箱仅允许样本进程写入独立临时目录。测试结束后删除副本。每次运行输出当次数据的 SHA-256。
 3. 空白、访客、模拟登录、媒体、资讯及工作台样本通过复制与重开校验。[伙伴、对话及项目](../../../scripts/independent-client/fixtures.md)保留三条引擎关联。模拟 Codex 在同一项目线程增加两条消息。原始记录校验值保持一致。
 4. [原生会话测试](../../../scripts/independent-client/native-session.mjs)通过已安装的 0.1.8 启动 Host。固定响应模型完成一次带文件的请求和一次压缩。新进程从副本继续同一会话。消息从两条增加至四条。原始目录、历史、摘要及附件校验值保持一致。
 5. 已核验八个发布包、macOS 安装版及 Windows x64 的文件裁剪规则。M1 验证双平台独立 Host。M2 处理 URL 协议差异。M4 验证 Windows 项目盘符路径。M6 验收真实账户、系统密钥及两平台安装升级。
@@ -170,7 +170,7 @@ M4 和 M5 共用 M2、M3 的接口。按本轮执行要求，M4 验收通过后�
 
 2026-12-17，迁移负责人 Codex。沿用 M2 引擎和 Electron，使用 Vora 的 npm 锁文件。构建器检查渲染依赖图，安装目录只包含编译结果和字体、授权文件等资源。错误样本覆盖宿主加载器、官方页面、样式回退和手写选择框。69 项测试通过。macOS arm64 安装目录使用固定模型，17 项桌面检查通过。[Windows x64 安装目录验收](https://github.com/rightkey-studio/vora-agent/actions/runs/49912852195/job/153830482516)通过。提交 `7f2b673f9b`。
 
-[页面验收](../../../independent/README.md#独立页面验收)在 macOS 无头 Chromium 上运行真实页面和固定数据。原版使用迁移前的 Vora Web 预览。对照文件存放在本机 `vora/output/m3/index.html`。测量结果在同目录的 `measurements.json`。原版与独立版对照覆盖首页、更多、伙伴、设置、解析、错误提示和伴随面板。伙伴使用 1024×700 浅色，其他使用 1280×800 深色，中文，100% 缩放。
+[页面验收](../../../independent/README.md#独立页面验收)在 macOS 无头 Chromium 上运行真实页面和固定数据。原版使用迁移前的 Vora Web 预览。对照文件存放在本机 `output/m3/index.html`。测量结果在同目录的 `measurements.json`。原版与独立版对照覆盖首页、更多、伙伴、设置、解析、错误提示和伴随面板。伙伴使用 1024×700 浅色，其他使用 1280×800 深色，中文，100% 缩放。
 
 - 1024×700、1280×800、1600×1000，中英文和两种主题共 12 组通过。检查长名称、浮层关闭顺序、焦点恢复和反复注册。另测 760×600、120% 缩放和多行输入滚动。
 - 正文、菜单和弹窗的首选字体为 Google Sans Flex，13px，行高 19.5px，字宽 92%。解析标题 20px，行高 27px。数字快捷键使用 IBM Plex Mono，13px，行高 19.5px。
@@ -215,7 +215,7 @@ macOS 已验证两个伙伴、普通任务和两个项目的记忆与目录隔�
 
 ### M4 视觉对照与主动变更
 
-原版和独立版均使用 macOS 深色模式、中文、1280 × 800、100% 缩放。原版来自 0.1.8 桌面运行时和 0.1.5 Web 测试页。独立版使用隔离 Host 和固定模型。不同测试数据会影响项目、技能、模型列表和消息位置。本机对照文件为 `vora/output/m4/index.html`。使用[页面测试](../../../independent/task-visual.mjs)重新采集独立版。
+原版和独立版均使用 macOS 深色模式、中文、1280 × 800、100% 缩放。原版来自 0.1.8 桌面运行时和 0.1.5 Web 测试页。独立版使用隔离 Host 和固定模型。不同测试数据会影响项目、技能、模型列表和消息位置。本机对照文件为 `output/m4/index.html`。使用[页面测试](../../../independent/task-visual.mjs)重新采集独立版。
 
 1. [伙伴与任务](../../../apps/client/conversation/README.md)沿用创建、设置、记忆、检索、能力、命令、模型、审批、排队和提问组件。发送状态支持查询。消息评价按需打开。保存冲突时重新读取。
 2. [工作区](../../../apps/client/workspace/README.md)将分支选择移至项目工具栏。文件、终端和浏览器共用固定页签。终端使用单独的命令输入框。全屏终端程序的逐键输入仍有限制。
@@ -247,7 +247,7 @@ macOS 已验证两个伙伴、普通任务和两个项目的记忆与目录隔�
 2. 模拟 Vora 服务验证验证码、令牌失效和退出。打包 Host 验证访客、登录、取消、重新加载和退出。供应商测试使用虚构密钥。三次启动验证添加、切换、冲突拒绝和删除。M4 已有 DeepSeek 账号和 Codex 的真实调用记录。M5 新页面仍需真人授权。
 3. 外观验证九套壁纸、上传、摘要、恢复和版本冲突。执行设置验证权限、工具并发、Shell、子 Agent、网页和日志。插件测试执行八次隔离启动，覆盖确认摘要、启停、重装、失败回滚和再次启动恢复。原生确认使用模拟返回值。六个可选包见[兼容清单](../../../apps/client/plugins/README.md#兼容范围)。
 4. 工作台验证同一对象的页面及工具操作，重启后核对记录。[资讯热点](../../../apps/client/news/README.md)验证检索、收藏、采集回执和任务恢复。[内容运营](../../../apps/host/content/README.md)验证原生解析器启动。扫码、解析结果、下载、取消、预览与重复投递使用隔离样本。
-5. 本地报告位于 vora/output/m5/index.html。34 组原版与独立页面使用 macOS、中文、深色、1280 × 800 和 100% 缩放。另有 12 组尺寸、主题和语言检查。原版使用 0.1.8 桌面运行时和隔离数据。解析页使用配套解析器。更新日志原版预览显示默认版本。
+5. 本地报告位于 output/m5/index.html。34 组原版与独立页面使用 macOS、中文、深色、1280 × 800 和 100% 缩放。另有 12 组尺寸、主题和语言检查。原版使用 0.1.8 桌面运行时和隔离数据。解析页使用配套解析器。更新日志原版预览显示默认版本。
 6. M4 补充 CI 的 macOS 检查通过。Windows 已通过完整路径验证，项目终端读取和桌面终端中断测试超时。Windows 实机及发布前条件保留。
 
 ### M5 现场反馈与复测
@@ -257,8 +257,8 @@ macOS 已验证两个伙伴、普通任务和两个项目的记忆与目录隔�
 1. 桌面副本重现拼音首个字母消失。修复后使用 Electron 键盘事件和 Chromium 输入法合成接口，验证两页连续键入、候选文字、确认、焦点和 Host 草稿。测试已覆盖切换会话和迟到的保存失败。
 2. Vora 授权在本机完成。DeepSeek 使用浏览器授权来源。模拟测试覆盖成功、取消、错误和失效。头像由 Host 读取并转换。测试使用本地图片和模拟账号。实际账号的返回、照片、失效和退出仍待本人验证。
 3. macOS 自检通过 28 项，包含中断 Host 和渲染进程后的恢复。原生测试使用隔离模型。已确认截图中的错误来自旧版开发进程。其他偶发退出仍需结合退出记录定位。
-4. 本地对照报告位于 `vora/output/m5-repair/index.html`。34 组页面使用与原版相同的窗口尺寸、主题和语言。另有 12 组窗口、主题和语言检查。桌面截图额外核对原生标题栏预留区域、输入框及模型设置。正式验收仍需核对登录后的布局和未迁移功能。
-5. 关闭模型设置页后，窗口继续跟踪 DeepSeek 授权。测试覆盖取消、授权失效和迟到的资料响应。新增键盘验证覆盖侧栏、伙伴搜索、打开会话、新建对话、文件面板和关闭页面。相关测试共通过 308 项。最新 34 组页面对照位于 `vora/output/m5-keys/index.html`。
+4. 本地对照报告位于 `output/m5-repair/index.html`。34 组页面使用与原版相同的窗口尺寸、主题和语言。另有 12 组窗口、主题和语言检查。桌面截图额外核对原生标题栏预留区域、输入框及模型设置。正式验收仍需核对登录后的布局和未迁移功能。
+5. 关闭模型设置页后，窗口继续跟踪 DeepSeek 授权。测试覆盖取消、授权失效和迟到的资料响应。新增键盘验证覆盖侧栏、伙伴搜索、打开会话、新建对话、文件面板和关闭页面。相关测试共通过 308 项。最新 34 组页面对照位于 `output/m5-keys/index.html`。
 6. 最新 macOS 副本通过 27 项本地自检，包含快捷键速查面板和原生菜单命令隔离。本机锁屏时无法验证前台系统快捷键与文件对话框。双平台 CI 保留这两项检查。
 7. 2026-12-18 补齐 M5 剩余工程项（提交 `66d13bba5f`、`5012ba3b27`、`548d8f55d8`、`68d2ab1ada`）：允许 `dsh-assistant` 侧栏持久化 `panel:` 官方面板前缀；串行化终端中断与发送并在 `\x03` 后等待提示符恢复（Windows `cmd.exe` + ConPTY 路径待 Windows CI 复核）；恢复 `--vora-border-l1`/`--vora-border-l2` 边框对比度；恢复内置插件目录的失败/预设/全局分组、详情展开与受控启停；代码工作视图接入 `dsh-workspace-changes` 工作区快照与外部命令逐文件 diff（含会话/工作区二次鉴权、密文脱敏与体积上限）。在 macOS arm64 完成集成回归：`check-vora.mjs`、`check-assistant.mjs`、`check-upstream-changes.mjs` 全通过，24 个测试文件共 326/326 项单元测试通过，隔离独立运行时 8/8 项 Host 冒烟测试通过。M5 仍保持待验收，等待真实账号现场验证。
 
@@ -309,11 +309,11 @@ macOS 已验证两个伙伴、普通任务和两个项目的记忆与目录隔�
 
 | 范围 | 实测结果 |
 | --- | --- |
-| 数据迁移引擎（M6-A） | `node --test vora/packages/migration/migration.test.mjs` 14/14 项通过：覆盖 0.1.7 与 0.1.8 样本迁移、两次幂等零重复、损坏 SQLite/JSON 拒绝、模拟 `ENOSPC`（<2.2×）、排他锁与活动 Host/挂起操作拦截、`P/inspiration`+`P/content` 冲突拦截、自定义 Profile 不兼容 UI 扩展标记、中段崩溃恢复、无新写入原子回退与有新写入增量导出确认、引用完整性校验、嵌套目录重叠拒绝、只读目录复制与路径穿越拒绝 |
-| 真实运行时迁移冒烟 | `node vora/independent/tests/migration-smoke.mjs` 使用隔离的 macOS arm64 独立运行时通过：完成迁移提交（`committed`）、二次运行幂等（`already-committed`）、真实独立 Host 续聊并保存新任务（`messagesAfterContinue: 2`、`workbenchSpaces: 1`）、有 post-cutover 写入时回退需二次确认并导出 delta 后恢复 22 个文件 |
-| 独立打包、离线校验与更新器（M6-B） | `node --test vora/independent/verify-installer.test.mjs vora/apps/desktop/updater.test.mjs vora/apps/desktop/desktop.test.mjs` 25/25 项通过：覆盖品牌常量、macOS/Windows `electron-builder` 配置、`stageAppDirectory` 包含 `packages/migration/*.mjs` 与 `independent/brand.mjs` 且排除 `*.test.mjs` 并零 `ERR_MODULE_NOT_FOUND` 动态导入、ASAR/目录/ZIP/blockmap/channel YAML 校验与官方 UI 泄漏拒绝、未签名 macOS 跳发布页、SHA-512/SHA-256/签名校验、活动任务更新锁、中断与损坏恢复、插件原子热更新与回退 |
+| 数据迁移引擎（M6-A） | `node --test packages/migration/migration.test.mjs` 14/14 项通过：覆盖 0.1.7 与 0.1.8 样本迁移、两次幂等零重复、损坏 SQLite/JSON 拒绝、模拟 `ENOSPC`（<2.2×）、排他锁与活动 Host/挂起操作拦截、`P/inspiration`+`P/content` 冲突拦截、自定义 Profile 不兼容 UI 扩展标记、中段崩溃恢复、无新写入原子回退与有新写入增量导出确认、引用完整性校验、嵌套目录重叠拒绝、只读目录复制与路径穿越拒绝 |
+| 真实运行时迁移冒烟 | `node independent/tests/migration-smoke.mjs` 使用隔离的 macOS arm64 独立运行时通过：完成迁移提交（`committed`）、二次运行幂等（`already-committed`）、真实独立 Host 续聊并保存新任务（`messagesAfterContinue: 2`、`workbenchSpaces: 1`）、有 post-cutover 写入时回退需二次确认并导出 delta 后恢复 22 个文件 |
+| 独立打包、离线校验与更新器（M6-B） | `node --test independent/verify-installer.test.mjs apps/desktop/updater.test.mjs apps/desktop/desktop.test.mjs` 25/25 项通过：覆盖品牌常量、macOS/Windows `electron-builder` 配置、`stageAppDirectory` 包含 `packages/migration/*.mjs` 与 `independent/brand.mjs` 且排除 `*.test.mjs` 并零 `ERR_MODULE_NOT_FOUND` 动态导入、ASAR/目录/ZIP/blockmap/channel YAML 校验与官方 UI 泄漏拒绝、未签名 macOS 跳发布页、SHA-512/SHA-256/签名校验、活动任务更新锁、中断与损坏恢复、插件原子热更新与回退 |
 | 离线 macOS 应用包校验 | 更正（2026-12-18）：原记录校验的是本机手工组装的目录，没有经过 electron-builder，`package.mjs mac-arm64 --dir` 实际在四处失败：`win.signingHashAlgorithms` 不符合 electron-builder 26 配置格式；推断不出 Electron 版本；`extraResources` 丢弃运行时 `node_modules`；macOS 签名改写 12 个原生二进制和 1 个嵌套 bundle，使 Host 启动时的运行时摘要复算失败，签名后的应用无法启动。现由 [sign-runtime.mjs](../../../independent/sign-runtime.mjs) 先签名运行时副本再记录摘要，electron-builder 跳过 `Resources/runtime`，打包后自检也不再误判迁移清单里的官方 UI 检测正则。复测：`package.mjs mac-arm64 --dir` 打包与安装包自检通过，`codesign --verify --deep --strict` 通过，包内运行时摘要与 `runtime.json` 一致，隔离数据目录启动后 Host 正常就绪并打开主窗口 |
-| 桌面接入、发布脚本与上游补丁核销（M6-C） | `vora/apps/desktop/main.mjs` 默认数据路径切换至 `~/.vora-agent`、`~/.dsh-plugins` 与系统 `userData`（保留 `DSH_HOME`/`DSH_PLUGINS_HOME`/`VORA_INDEPENDENT_HOME`/`VORA_DESKTOP_TEST` 隔离覆盖），启动前接入自动迁移、更新器恢复与插件热更新切换；`vora/scripts/{package,pack-plugins,plugin-release,publish-release}.mjs` 及 `.github/workflows/vora-{release,upstream-gate}.yml` 切换至独立打包与校验路径；核销还原 22 条旧版 Desktop/官方 Client/`preinstall` 上游补丁，`node vora/scripts/check-upstream-changes.mjs` 通过（仅保留 `agents-entry`、`hooks-scope`、`upstream-automation` 3 条仓库级登记）；`check-vora.mjs`、`check-assistant.mjs`、`changelog.mjs check`、`plugin-release.mjs check` 全通过 |
+| 桌面接入、发布脚本与上游补丁核销（M6-C） | `apps/desktop/main.mjs` 默认数据路径切换至 `~/.vora-agent`、`~/.dsh-plugins` 与系统 `userData`（保留 `DSH_HOME`/`DSH_PLUGINS_HOME`/`VORA_INDEPENDENT_HOME`/`VORA_DESKTOP_TEST` 隔离覆盖），启动前接入自动迁移、更新器恢复与插件热更新切换；`scripts/{package,pack-plugins,plugin-release,publish-release}.mjs` 及 `.github/workflows/vora-{release,upstream-gate}.yml` 切换至独立打包与校验路径；核销还原 22 条旧版 Desktop/官方 Client/`preinstall` 上游补丁，`node scripts/check-upstream-changes.mjs` 通过（仅保留 `agents-entry`、`hooks-scope`、`upstream-automation` 3 条仓库级登记）；`check-vora.mjs`、`check-assistant.mjs`、`changelog.mjs check`、`plugin-release.mjs check` 全通过 |
 
 **尚未完成（保留为正式发布与更新源切换前条件）**
 
@@ -339,11 +339,11 @@ macOS 已验证两个伙伴、普通任务和两个项目的记忆与目录隔�
 
 ### M7 验收记录
 
-2026-12-18，macOS arm64 工程与实测演练完成。**阶段状态为验证中**（Windows 实机与双平台签名安装包升级演练保留为发布前条件）。批准的生产运行时锁为 `vora/independent/runtime-lock.json`（`dsh-v0.2.2-rc.5` / `9c2670d3bce5275e0d1610272958121af87787bb`，`lockDigest: e65209468a7080006a77b792c313ef9afa5b65df03e90cecfae2cf37ee4ada37`）。
+2026-12-18，macOS arm64 工程与实测演练完成。**阶段状态为验证中**（Windows 实机与双平台签名安装包升级演练保留为发布前条件）。批准的生产运行时锁为 `independent/runtime-lock.json`（`dsh-v0.2.2-rc.5` / `9c2670d3bce5275e0d1610272958121af87787bb`，`lockDigest: e65209468a7080006a77b792c313ef9afa5b65df03e90cecfae2cf37ee4ada37`）。
 
 | 范围 | 实测结果 |
 | --- | --- |
-| 运行时锁定、发现与晋升 | 新增 `vora/independent/runtime-lock.json`、`upstream-decisions.json` 与 `upgrade/{lock,discover,promote}.mjs`；`export.mjs`、`profile/generate.mjs`、`build.mjs`、`verify.mjs` 生产模式强制读取批准的精确锁并核对 `vora/release.json`，候选模式支持隔离导出、编译与校验且不改写生产锁；`eval.test.mjs` 7/7 通过 |
+| 运行时锁定、发现与晋升 | 新增 `independent/runtime-lock.json`、`upstream-decisions.json` 与 `upgrade/{lock,discover,promote}.mjs`；`export.mjs`、`profile/generate.mjs`、`build.mjs`、`verify.mjs` 生产模式强制读取批准的精确锁并核对 `release.json`，候选模式支持隔离导出、编译与校验且不改写生产锁；`eval.test.mjs` 7/7 通过 |
 | 9 维度契约比对与对抗门禁 | 新增 `upgrade/{diff-contract,compat-gate}.mjs` 覆盖 Host 服务方法、关键事件、默认配置、预设、权限、插件解析、Session 相邻迁移链与业务库格式、原生模块及依赖摘要；`compat-gate.test.mjs` 8/8 通过，故意移除必要方法、移除/破坏关键事件、引入不兼容插件、缺失相邻数据转换器（`4→5` / `3→4`）均拒绝发布且保持锁定文件与用户数据字节一致 |
 | 仅官方 UI 跳过与单独发布不变性 | 仅修改官方 UI 的提交经 `discover.mjs` 分类为 `official-ui-only` 并推荐 `skip`，`promote.mjs --decision skip` 记账后 `runtime-lock.json` 与 `release.json` 字节一致；将 `release.json` 产品版本从 `0.1.8` 升至 `0.1.9` 后 `lock.mjs --check` 通过且 `lockDigest` 保持 `e65209468a7080006a77b792c313ef9afa5b65df03e90cecfae2cf37ee4ada37` 不变 |
 | 真实候选 `dsh-v0.3.0-rc.3` 评估与延期 | `compat-gate.mjs --base dsh-v0.2.2-rc.5 --candidate dsh-v0.3.0-rc.3` 阻断（退出码 1），静态捕获 4 项破坏性变更（`connection.authenticatedUrl` 与 `connection.authorizeIndex` 迁出至 `authentication-token`、`cordis-inspect-providers` 导出移除、`agent-preset-registry` 迁入 `base`、预设包更名）；实机隔离编译并启动 `dsh-v0.3.0-rc.3` 额外暴露 `@deepseek-ai/cordis-plugin-include` 移除 `entryListSchema`（已将 `dsh-assistant` 适配为双版本兼容 `parseEntryYaml`/`entryListSchema`）；`promote.mjs --decision adopt` 拒绝未通过门禁的候选且不改写生产文件，已以 `defer` 登记至 `upstream-decisions.json` |
@@ -380,14 +380,14 @@ macOS 已验证两个伙伴、普通任务和两个项目的记忆与目录隔�
 
 | 范围 | 实测结果 |
 | --- | --- |
-| 自带 App 与导入边界门禁 | 工作台（`vora/packages/app-workbench`）与内容运营（`vora/packages/app-content`）迁为 Vora Host 直接启动的自带 App，删除 `vora/apps/host/plugin-rpc.mjs`（全仓代码零引用），账号/Hub/偏好/插件管理改走同进程服务；`check-app-boundary.mjs` 扫描 2 个 App 目录共 71 个文件通过，`check-app-boundary.test.mjs` 5/5 通过（覆盖静态导入、重导出、动态 `import()`、CJS `require`/`createRequire`、`package.json` 依赖与 `ctx.connection`/`ctx.inject` 故意违规样本），已接入 `stageAppDirectory()` 与 `check-vora.mjs` |
-| DSH 与 Codex 引擎一致性 | `vora/apps/host/workbench/engine-parity.test.mjs`、`app-workbench/workbench.test.mjs`、`client/workbench/workbench.test.mjs`（9/9）、`app-content/app-content.test.mjs` 与 `host/content/content.test.mjs`（9/9）全通过；在 DSH 与 Codex 引擎及原地切换（`dsh → codex → dsh`）下，页面 RPC、单次模型调用（`completeMainText`）、`organizer_*` Agent 工具、`workbenchCapture` v2 桥接与本地媒体流产生一致的 SQLite 记录、对象 ID 与回执，无「暂不可用」回退；`createHttpsMediaFetch` 替代 `undici` 且放行代理 fake-IP 网段 |
+| 自带 App 与导入边界门禁 | 工作台（`packages/app-workbench`）与内容运营（`packages/app-content`）迁为 Vora Host 直接启动的自带 App，删除 `apps/host/plugin-rpc.mjs`（全仓代码零引用），账号/Hub/偏好/插件管理改走同进程服务；`check-app-boundary.mjs` 扫描 2 个 App 目录共 71 个文件通过，`check-app-boundary.test.mjs` 5/5 通过（覆盖静态导入、重导出、动态 `import()`、CJS `require`/`createRequire`、`package.json` 依赖与 `ctx.connection`/`ctx.inject` 故意违规样本），已接入 `stageAppDirectory()` 与 `check-vora.mjs` |
+| DSH 与 Codex 引擎一致性 | `apps/host/workbench/engine-parity.test.mjs`、`app-workbench/workbench.test.mjs`、`client/workbench/workbench.test.mjs`（9/9）、`app-content/app-content.test.mjs` 与 `host/content/content.test.mjs`（9/9）全通过；在 DSH 与 Codex 引擎及原地切换（`dsh → codex → dsh`）下，页面 RPC、单次模型调用（`completeMainText`）、`organizer_*` Agent 工具、`workbenchCapture` v2 桥接与本地媒体流产生一致的 SQLite 记录、对象 ID 与回执，无「暂不可用」回退；`createHttpsMediaFetch` 替代 `undici` 且放行代理 fake-IP 网段 |
 | 0.1.8 与 `0314ceda72` 升级与回退 | 隔离临时目录实测（未触碰 `~/.vora-agent`）：0.1.8 → M8 5 插件清单迁移提交（`committed`，`verification.ok: true`）后，`P/workbench/workbench.sqlite`（`0x44535742`、v5）、`P/content/douyin/dsh-auth-state.json`（`0o600`）、`P/content/parse-downloads.json` 与 `P/news/news.sqlite`（SHA-256 一致）完好保留，M8 自带 App 读出原空间与对象 ID，回退后旧版 `WorkbenchStore` 完整读回；`0314ceda72` 基线经 M8 写入新空间与捕获条目后，旧版 `WorkbenchStore` 可直接重开读取全部原有与新增 ID |
 | 上游候选兼容性与门禁 | `compat-gate.mjs --base dsh-v0.2.2-rc.5 --candidate dsh-v0.3.0-rc.3 --json` 确认 `hostServices.missingServices` 与 `hostServices.missingMethods` 均为空，原阻断 `connection.authenticatedUrl` 与 `connection.authorizeIndex` 已消除（仅余 2 项 `defaultConfig` 适配项），App 代码无需随候选运行时修改；`lock.mjs --check`、`check-vora.mjs`、`check-assistant.mjs`、`check-upstream-changes.mjs`（3 条登记）全通过 |
-| macOS 真实打包、签名与隔离启动 | `node vora/scripts/package.mjs mac-arm64 --dir` 完整重建通过（5 个插件 tarball）；`Contents/Resources/apps/content/native/` 下 `DSHContentBrowser` 与 `content-parse` 经 `codesign --verify --strict`（`adhoc,runtime`）且 `manifest.json` `binaryHash` 与磁盘一致；`app.asar` 内确认包含 `packages/app-workbench/skills/organizer/SKILL.md`；通过 `ELECTRON_RUN_AS_NODE=1` 在隔离 `VORA_INDEPENDENT_HOME` 启动打包后的 Host，通过 `runtime-check.mjs` 摘要校验并实测 7 项实时 RPC（`workbench/shell/get`、`workbench/spaces/create`、`content/social/status`、`content/parse/records`、`account/session/get`、`preferences/plugins`、`plugins/catalog`）全通过；实机运行时冒烟 `verify-host.mjs`、`service-smoke.mjs`、`content/smoke.mjs` 全通过；单测汇总 `sign-runtime`/`verify-installer`/`desktop`/`updater`/`migration` 44/44、`eval`/`compat-gate`/`verify-candidate` 全通过、M8 App 与适配套件 237/237 通过 |
+| macOS 真实打包、签名与隔离启动 | `node scripts/package.mjs mac-arm64 --dir` 完整重建通过（5 个插件 tarball）；`Contents/Resources/apps/content/native/` 下 `DSHContentBrowser` 与 `content-parse` 经 `codesign --verify --strict`（`adhoc,runtime`）且 `manifest.json` `binaryHash` 与磁盘一致；`app.asar` 内确认包含 `packages/app-workbench/skills/organizer/SKILL.md`；通过 `ELECTRON_RUN_AS_NODE=1` 在隔离 `VORA_INDEPENDENT_HOME` 启动打包后的 Host，通过 `runtime-check.mjs` 摘要校验并实测 7 项实时 RPC（`workbench/shell/get`、`workbench/spaces/create`、`content/social/status`、`content/parse/records`、`account/session/get`、`preferences/plugins`、`plugins/catalog`）全通过；实机运行时冒烟 `verify-host.mjs`、`service-smoke.mjs`、`content/smoke.mjs` 全通过；单测汇总 `sign-runtime`/`verify-installer`/`desktop`/`updater`/`migration` 44/44、`eval`/`compat-gate`/`verify-candidate` 全通过、M8 App 与适配套件 237/237 通过 |
 | M8 后全量回归（2026-12-18 补跑） | 复核发现 4 个脚本仍按旧插件编写：`apps/host/plugins/smoke.mjs` 切换已移出预装的 `dsh-workbench`（旧版在 `active` 阶段报 `access-denied`），`tests/verify-host.mjs` 仍要求 8 个预装插件，`tests/migration-smoke.mjs` 经已删除的 `dsh-organizer` 路由读取工作台，`app-content/native/build-windows.mjs` 导入不存在的 `../dsh/social-browser.js`。修正后，对本机 M8 运行时（`.build/independent/mac-arm64/runtime`）执行 `verify-candidate.mjs --mode production --full`，16/16 通过；`product-visual.mjs` 已同步去掉资讯页，未实跑 |
 
-**资讯热点封存说明**：`vora/packages/dsh-news/` 代码保留在仓库中，已从预装插件与客户端入口移除；已安装用户的 `P/news/news.sqlite` 与 `P/config.json["dsh-news"]` 在迁移与回退中保持原样（静默保留，不阻塞迁移）。`dsh-news` 本身不向 DSH `ctx.schedule` 注册定时任务，但原内建轮询与 `news_*` 助手工具不再激活——若用户曾自建调用 `news_search`/`news_collect`/`news_report` 的自动化任务（`Automation`），升级后该任务将找不到对应工具，需在发布说明中提示用户。
+**资讯热点封存说明**：`packages/dsh-news/` 代码保留在仓库中，已从预装插件与客户端入口移除；已安装用户的 `P/news/news.sqlite` 与 `P/config.json["dsh-news"]` 在迁移与回退中保持原样（静默保留，不阻塞迁移）。`dsh-news` 本身不向 DSH `ctx.schedule` 注册定时任务，但原内建轮询与 `news_*` 助手工具不再激活——若用户曾自建调用 `news_search`/`news_collect`/`news_report` 的自动化任务（`Automation`），升级后该任务将找不到对应工具，需在发布说明中提示用户。
 
 ## 隔离实验记录
 
@@ -417,7 +417,7 @@ macOS 已验证两个伙伴、普通任务和两个项目的记忆与目录隔�
 
 ### 复现实验的配置范围
 
-以 [web-app 配置](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/bundle/web-app/cordis.patch.yml)为版本对照。实验在 `dsh-base` 之上保留以下 32 个配置项，随后加载该版本的四套预设和[桌面预装清单](../../../../apps/desktop/src/product-brand.ts)中的八个插件。正式清单由 M1 的构建和运行测试共同确定。
+以 [web-app 配置](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/bundle/web-app/cordis.patch.yml)为版本对照。实验在 `dsh-base` 之上保留以下 32 个配置项，随后加载该版本的四套预设和[桌面预装清单](../../../apps/desktop/src/product-brand.ts)中的八个插件。正式清单由 M1 的构建和运行测试共同确定。
 
 | 用途 | 配置 ID |
 | --- | --- |

@@ -30,8 +30,8 @@
 从仓库根目录运行。第二条命令需要已构建的独立运行时。
 
 ```sh
-node --test vora/apps/client/conversation/conversation.test.mjs vora/apps/client/conversation/draft-input.test.mjs vora/packages/client-api/index.test.mjs
-node vora/apps/client/conversation/host-smoke.mjs <runtime>
+node --test apps/client/conversation/conversation.test.mjs apps/client/conversation/draft-input.test.mjs packages/client-api/index.test.mjs
+node apps/client/conversation/host-smoke.mjs <runtime>
 ```
 
 [单元测试](conversation.test.mjs) 验证队列租期、草稿隔离、快速切换与重连、重复事件替换、文件路径与未知结果恢复。[输入测试](draft-input.test.mjs) 在 jsdom 中使用任务页和伙伴页的实际组件（不在项目里的任务不显示审批方式，伙伴显示），验证连续键入、中文输入法事件和保存冲突。[Host 验证](host-smoke.mjs) 仅使用临时目录、离线 DSH 模型和脚本模拟的 Codex。验证包含两个伙伴、两个项目、普通对话、关联项目的写入范围、附件隔离、引用、记忆、排队编辑和移除。测试在 Codex 压缩后重启进程，继续原会话，再切回 DSH，检查交接摘要、插话去重和停止，以及停止时未读的插话留在队列里、恢复后只发送一次。真实提供方和桌面截图由迁移计划单独验收。
@@ -46,4 +46,4 @@ node vora/apps/client/conversation/host-smoke.mjs <runtime>
 
 [显示规则](../../../packages/client-api/tool-details.mjs)处理 Host 即将返回的工具行、思考、错误、审批理由和实时事件。客户端在生成卡片前也应用这些规则。工具详情识别结构化凭据字段、常见密钥和令牌、认证头、地址密码、私钥及部分命令参数。匹配的值显示为 `[redacted]`。已发送的用户消息在页面上默认遮盖匹配值，用户可以按消息切换显示。原始数据库和模型输入保留原文。自定义格式、未标记的短字符串和附件内容可能包含无法识别的敏感值。
 
-从根目录执行 `node --test vora/apps/client/conversation/tool-details.test.mjs`。[测试](tool-details.test.mjs)将模拟 DSH 事件通过现有的 `eventRows` 写入临时伙伴数据库。关闭并重新打开数据库后，测试在 jsdom 中展开实际工具卡片，检查成功、失败、未知工具、敏感值遮盖和结果重写去重。实时事件另行检查游标与原始数据保持不变。
+从根目录执行 `node --test apps/client/conversation/tool-details.test.mjs`。[测试](tool-details.test.mjs)将模拟 DSH 事件通过现有的 `eventRows` 写入临时伙伴数据库。关闭并重新打开数据库后，测试在 jsdom 中展开实际工具卡片，检查成功、失败、未知工具、敏感值遮盖和结果重写去重。实时事件另行检查游标与原始数据保持不变。

@@ -48,12 +48,12 @@ Tela 程序路径留空时，环境页依次查找 `PATH` 和 `%LOCALAPPDATA%\te
 单独运行：
 
 ```sh
-uv run --project vora/packages/app-win-aigc/core win-aigc doctor
-uv run --project vora/packages/app-win-aigc/core win-aigc options --json
-uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow krea2_turbo --prompt "雨夜街头的女孩" --params '{"count":2,"ratio":"9:16"}' --json
-uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow krea2_i2i --inputs '{"source":"ast_1234"}' --prompt "换成雪天" --params '{"denoise":0.6}' --json
-uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow upscale --inputs '{"source":"ast_1234"}' --params '{"scale":2}' --json
-uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow minimax_h3_i2v --inputs '{"frame":"ast_1234"}' --prompt "镜头缓慢推进" --params '{"seconds":8}' --json
+uv run --project packages/app-win-aigc/core win-aigc doctor
+uv run --project packages/app-win-aigc/core win-aigc options --json
+uv run --project packages/app-win-aigc/core win-aigc generate --workflow krea2_turbo --prompt "雨夜街头的女孩" --params '{"count":2,"ratio":"9:16"}' --json
+uv run --project packages/app-win-aigc/core win-aigc generate --workflow krea2_i2i --inputs '{"source":"ast_1234"}' --prompt "换成雪天" --params '{"denoise":0.6}' --json
+uv run --project packages/app-win-aigc/core win-aigc generate --workflow upscale --inputs '{"source":"ast_1234"}' --params '{"scale":2}' --json
+uv run --project packages/app-win-aigc/core win-aigc generate --workflow minimax_h3_i2v --inputs '{"frame":"ast_1234"}' --prompt "镜头缓慢推进" --params '{"seconds":8}' --json
 ```
 
 离线测试可设置 `WIN_AIGC_ENGINE=mock`。模拟引擎使用相同的声明、校验和数据库，生成占位 PNG 和供测试的 MP4 容器。安装包把 `core/` 解包到 `app.asar.unpacked`，uv 直接读取其中的文件。

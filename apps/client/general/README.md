@@ -27,7 +27,7 @@
 在仓库根目录运行以下命令。测试使用内存页面和隔离临时数据库。链接测试使用模拟桌面请求。
 
 ```sh
-node --test vora/apps/client/general/*.test.mjs vora/apps/client/conversation/conversation.test.mjs vora/apps/client/conversation/tool-details.test.mjs
+node --test apps/client/general/*.test.mjs apps/client/conversation/conversation.test.mjs apps/client/conversation/tool-details.test.mjs
 ```
 
 界面验收使用同一语言、主题和窗口尺寸的原版通用页面。修改工作步骤展示后重启应用。重新打开设置，确认选项保持。测试快捷键冲突时保留当前焦点。用隔离对话核对中间回复、工具记录和引用跳转。

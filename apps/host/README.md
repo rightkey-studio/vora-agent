@@ -28,9 +28,9 @@ window.vora -> main frame check -> supervisor -> child
 在项目根目录把 RUNTIME 替换为[独立 Host](../../independent/README.md)的绝对路径。测试使用临时目录、固定响应模型和模拟账号。终端测试在本机新建临时工作区，执行输出固定文本的命令。
 
 ```sh
-node --test vora/apps/host/protocol.test.mjs
-node vora/apps/host/service-smoke.mjs RUNTIME
-node vora/apps/host/integration.mjs RUNTIME
+node --test apps/host/protocol.test.mjs
+node apps/host/service-smoke.mjs RUNTIME
+node apps/host/integration.mjs RUNTIME
 ```
 
 首次读取导航偏好时，Host 从当前独立数据目录的 `plugins/assistant/navigation.json` 读取版本 2 或 3。Host 把结果存入 `vora-client-v1.sqlite`，保留原文件。标识冲突、格式错误和未知版本会中止导入。旧版用户目录的复制与切换由迁移计划 M6 管理。

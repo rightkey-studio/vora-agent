@@ -5,8 +5,8 @@
 `test/fake-relay.mjs` 一起复制过来，电脑端的测试用它代替远程服务。不要直接改这些文件。先改源头并提交，再复制过来：
 
 ```sh
-node vora/scripts/sync-remote-link.mjs <vora-mobile 目录>
-node vora/scripts/sync-remote-link.mjs --check
+node scripts/sync-remote-link.mjs <vora-mobile 目录>
+node scripts/sync-remote-link.mjs --check
 ```
 
 `source.json` 记录来源提交和每个文件的摘要，`npm run check` 会核对。协议变化时，手机和 `micro-service` 的 `services/remote` 要一起改。电脑端的使用见[Vora 移动端](../../apps/desktop/remote/README.md)。

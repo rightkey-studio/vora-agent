@@ -14,16 +14,16 @@
 应用只跟随用我们的密钥签过名的更新清单。第一次发版前由有仓库管理权限的人运行一次：
 
 ```sh
-node vora/scripts/update-signing-key.mjs
+node scripts/update-signing-key.mjs
 ```
 
-它把私钥存进仓库密钥 `VORA_UPDATE_SIGNING_KEY` 和本机备份，把公钥写进 `vora/independent/brand.mjs`；提交公钥，备份转存到密码管理器。公钥为空时 `release-rules.mjs check` 拒绝发版；工作流在打包前先试签一次，密钥缺失或对不上就停下。
+它把私钥存进仓库密钥 `VORA_UPDATE_SIGNING_KEY` 和本机备份，把公钥写进 `independent/brand.mjs`；提交公钥，备份转存到密码管理器。公钥为空时 `release-rules.mjs check` 拒绝发版；工作流在打包前先试签一次，密钥缺失或对不上就停下。
 
 ## 版本与最低可用版本
 
-`vora/release.json` 只有四个字段：`version`、`minimumVersion`、`onboardingVersion` 和 `upstream`（只在升级引擎时改写）。每次发版都打工作流矩阵里的全部安装包目标，不再区分插件发布和安装包发布。
+`release.json` 只有四个字段：`version`、`minimumVersion`、`onboardingVersion` 和 `upstream`（只在升级引擎时改写）。每次发版都打工作流矩阵里的全部安装包目标，不再区分插件发布和安装包发布。
 
-`minimumVersion` 是还能继续使用的最旧版本，低于它的安装副本打开后先更新。默认沿用上一版的值；只在后端接口不再兼容、需要立即修补的安全问题或旧版本会损坏数据时提高，并在这一版更新日志的头部写一行 `minimumVersionReason: <原因>`，原因会写进 GitHub 发布说明。`node vora/scripts/release-rules.mjs check` 执行这些规则，CI 的检查任务也先跑它：缺失、格式不对、高于 `version`、低于上一个 `v*` tag 的值，或提高了却没写原因，都会失败并说明原因。
+`minimumVersion` 是还能继续使用的最旧版本，低于它的安装副本打开后先更新。默认沿用上一版的值；只在后端接口不再兼容、需要立即修补的安全问题或旧版本会损坏数据时提高，并在这一版更新日志的头部写一行 `minimumVersionReason: <原因>`，原因会写进 GitHub 发布说明。`node scripts/release-rules.mjs check` 执行这些规则，CI 的检查任务也先跑它：缺失、格式不对、高于 `version`、低于上一个 `v*` tag 的值，或提高了却没写原因，都会失败并说明原因。
 
 ### 让所有用户重走引导
 
@@ -48,7 +48,7 @@ node vora/scripts/update-signing-key.mjs
 ```sh
 cd ~/github/vora-agent
 git switch main && git fetch origin && git status -sb   # 必须是 "## main...origin/main"，下面没有任何文件
-node --version                                          # 与 vora/.node-version 一致（26.9.0）
+node --version                                          # 与 .node-version 一致（26.9.0）
 gh auth status                                          # 账号对 rightkey-studio/vora-agent 有 contents: write
 gh api repos/rightkey-studio/vora-agent/actions/permissions -q .enabled   # true
 ```
@@ -60,27 +60,27 @@ gh api repos/rightkey-studio/vora-agent/actions/permissions -q .enabled   # true
 CI 的检查任务会再跑一遍，本机先跑是为了不让一次推送白白消耗 runner：
 
 ```sh
-npm run build:clients --prefix vora && git status --short   # 不能出现改动：客户端产物必须已经提交
-npm ci --prefix vora/runtime
-DSH_RUNTIME_ROOT=$(realpath vora/runtime/node_modules/@deepseek-ai/dsh) npm run check --prefix vora
+npm run build:clients && git status --short   # 不能出现改动：客户端产物必须已经提交
+npm ci --prefix runtime
+DSH_RUNTIME_ROOT=$(realpath runtime/node_modules/@deepseek-ai/dsh) npm run check
 ```
 
-插件检查跑在 `vora/runtime` 固定的全新官方运行时上，不用本机长期使用、可能打过补丁的运行时（[KB-276](Knowledge/development/knowledge-base.md#kb-276插件检查在-voraruntime-固定的官方-web-dsh-上跑)）。任何一项不通过就停下修复，不发版。
+插件检查跑在 `runtime` 固定的全新官方运行时上，不用本机长期使用、可能打过补丁的运行时（[KB-276](Knowledge/development/knowledge-base.md#kb-276插件检查在-runtime-固定的官方-web-dsh-上跑)）。任何一项不通过就停下修复，不发版。
 
 CI 的机器没有装 `uv`，本地 AI 创作的检查在那里改用脚本自带的模拟核心；本机装了 `uv` 时跑的是真实核心，发现不了模拟核心的问题（0.1.15 因此第一次没过）。本机再用一个只有 `node` 的目录跑一次：
 
 ```sh
 mkdir -p /tmp/vora-node && ln -sf "$(node -p process.execPath)" /tmp/vora-node/node
-(cd vora && PATH=/tmp/vora-node:/usr/bin:/bin node scripts/check-win-aigc.mjs)
+PATH=/tmp/vora-node:/usr/bin:/bin node scripts/check-win-aigc.mjs
 ```
 
 ## 3. 定版本并推送 tag
 
-改 `vora/release.json` 的 `version`，`minimumVersion` 和 `onboardingVersion` 按上节保持或提高（`upstream` 只在升级引擎时改写）；先跑 `node vora/scripts/release-rules.mjs check` 确认；按 [changelog/README.md](../packages/changelog/README.md) 新增 `vora/packages/changelog/entries/<版本>.md`。提交、打 tag 并推送；推送是对外动作，先向用户确认，用户明确要求发版时视为已确认：
+改 `release.json` 的 `version`，`minimumVersion` 和 `onboardingVersion` 按上节保持或提高（`upstream` 只在升级引擎时改写）；先跑 `node scripts/release-rules.mjs check` 确认；按 [changelog/README.md](../packages/changelog/README.md) 新增 `packages/changelog/entries/<版本>.md`。提交、打 tag 并推送；推送是对外动作，先向用户确认，用户明确要求发版时视为已确认：
 
 ```sh
-node vora/scripts/changelog.mjs check
-git add vora/release.json vora/packages/changelog && git commit -m "chore(release): <版本>"
+node scripts/changelog.mjs check
+git add release.json packages/changelog && git commit -m "chore(release): <版本>"
 git tag v<版本>
 git push origin main v<版本>
 ```
@@ -147,7 +147,7 @@ git status -sb                                                                  
 
 ## 本机打包
 
-`node vora/scripts/package.mjs mac-arm64` 在本机仍然可用，只用于排查打包问题。本机打出的文件不上传：发布只走 CI，保证发布的产物来自 tag 指向的提交和干净的构建环境。
+`node scripts/package.mjs mac-arm64` 在本机仍然可用，只用于排查打包问题。本机打出的文件不上传：发布只走 CI，保证发布的产物来自 tag 指向的提交和干净的构建环境。
 
 ## 已知缺口
 

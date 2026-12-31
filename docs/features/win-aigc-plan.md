@@ -381,7 +381,7 @@ win-aigc video --asset <asset_id> --prompt "..."
 核心（第 1、2 步）只需要仓库、`uv` 和本机引擎，不需要构建 Vora Agent：
 
 ```sh
-uv run --project vora/packages/app-win-aigc/core win-aigc doctor
+uv run --project packages/app-win-aigc/core win-aigc doctor
 ```
 
 第 3 步开始按[开发手册](../Knowledge/development/development-playbook.md#vora-agent-开发版)从源码运行 Vora Agent。改 Host 要重启应用，改页面要重新构建再刷新。

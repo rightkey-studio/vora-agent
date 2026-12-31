@@ -25,8 +25,8 @@ Automation -> Client API -> createService -> createAutomation
 在仓库根目录运行以下命令。第二条命令接受已经通过 M1 的独立运行时目录。测试需要 Node.js 24.9 或更高版本、可用的本地回环端口，以及启动 DSH 受限工作流进程的权限。
 
 ```sh
-node --test --test-name-pattern='automation/' vora/packages/client-api/index.test.mjs
-node vora/apps/host/automation/smoke.mjs /path/to/runtime
+node --test --test-name-pattern='automation/' packages/client-api/index.test.mjs
+node apps/host/automation/smoke.mjs /path/to/runtime
 ```
 
 测试创建临时账户、独立 HOME、独立 DSH_HOME 和离线模型。结束时删除临时目录。测试过程中依次启动三个 Host 进程。

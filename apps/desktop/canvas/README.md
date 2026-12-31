@@ -35,7 +35,7 @@
 ## 验证
 
 ```sh
-node --test vora/apps/desktop/canvas/*.test.mjs
+node --test apps/desktop/canvas/*.test.mjs
 ```
 
 连本机后端开发时，启动客户端前设置 `DSH_VORA_ORIGIN=http://127.0.0.1:5392`，并用 `VORA_DEV_HOME` 另开一份数据目录：换了来源，原来的登录会失效。

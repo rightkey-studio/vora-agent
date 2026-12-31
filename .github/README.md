@@ -1,11 +1,11 @@
 <div align="center">
 
-<img src="../vora/brand/readme/icon.webp" width="128" alt="Vora Agent 图标">
+<img src="../brand/readme/icon.webp" width="128" alt="Vora Agent 图标">
 
 <h1>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../vora/brand/wordmark-dark.svg">
-    <img src="../vora/brand/wordmark.svg" width="300" alt="Vora Agent">
+    <source media="(prefers-color-scheme: dark)" srcset="../brand/wordmark-dark.svg">
+    <img src="../brand/wordmark.svg" width="300" alt="Vora Agent">
   </picture>
 </h1>
 
@@ -21,7 +21,7 @@ Vora 从 AIGC 画布工作流起步，一步步走到桌面和 Agent。<br>
 
 [下载](https://github.com/rightkey-studio/vora-agent/releases) · [功能](#功能) · [当前状态](#当前状态) · [从源码运行](#从源码运行) · [English](README.en.md)
 
-<img src="../vora/brand/readme/home.webp" alt="Vora Agent 首页：左侧是五位伙伴，右侧是新对话">
+<img src="../brand/readme/home.webp" alt="Vora Agent 首页：左侧是五位伙伴，右侧是新对话">
 
 </div>
 
@@ -31,7 +31,7 @@ Vora 从 AIGC 画布工作流起步，一步步走到桌面和 Agent。<br>
 
 Vora 是默认伙伴。你可以再从 21 个模板里挑人，或自己写一位。每位伙伴有一条长期对话，以及自己的人设、记忆、技能、模型和关联项目，能读写文件、运行命令、使用你接入的工具。
 
-<img src="../vora/brand/readme/partners.webp" alt="伙伴模板：按创作、运营、开发、助理分类">
+<img src="../brand/readme/partners.webp" alt="伙伴模板：按创作、运营、开发、助理分类">
 
 ### 兼容多个 AI 引擎
 
@@ -45,7 +45,7 @@ Vora 是默认伙伴。你可以再从 21 个模板里挑人，或自己写一�
 | OpenCode | 使用你在 OpenCode 里的连接 |
 | Pi | 使用你自己的 API 密钥 |
 
-<img src="../vora/brand/readme/models.webp" alt="设置里的模型页，列出账号、API 密钥和本机应用">
+<img src="../brand/readme/models.webp" alt="设置里的模型页，列出账号、API 密钥和本机应用">
 
 ### 在本机做事
 
@@ -101,7 +101,7 @@ Vora Agent 处于 Beta 阶段，版本之间可能有不兼容的改动。
 
 开发版目前支持 Apple 芯片的 Mac。需要：
 
-- Node.js 26.9.0（见 [`vora/.node-version`](../vora/.node-version)）和 npm 11.19.1 以上
+- Node.js 26.9.0（见 [`.node-version`](../.node-version)）和 npm 11.19.1 以上
 - pnpm 11.28.5
 - Go 1.25.6 以上
 - Xcode Command Line Tools
@@ -109,8 +109,8 @@ Vora Agent 处于 Beta 阶段，版本之间可能有不兼容的改动。
 ```sh
 git clone https://github.com/rightkey-studio/vora-agent.git
 cd vora-agent
-npm ci --prefix vora
-npm run dev:mac --prefix vora
+npm ci
+npm run dev:mac
 ```
 
 首次运行要编译引擎，耗时较长，之后只重新打包应用层。开发版的数据在 `~/.vora-agent-dev-test`，与正式版分开。
@@ -118,23 +118,23 @@ npm run dev:mac --prefix vora
 打包安装包：
 
 ```sh
-node vora/scripts/package.mjs mac-arm64
+node scripts/package.mjs mac-arm64
 ```
 
-产物在 `vora/.build/artifacts/mac-arm64/`。检查、发布和更多命令见[开发手册](../vora/docs/Knowledge/development/development-playbook.md)与[发布手册](../vora/docs/release.md)。
+产物在 `.build/artifacts/mac-arm64/`。检查、发布和更多命令见[开发手册](../docs/Knowledge/development/development-playbook.md)与[发布手册](../docs/release.md)。
 
 ## 仓库结构
 
-Vora Agent 的代码都在 `vora/`。
+主要目录：
 
 | 目录 | 内容 |
 | --- | --- |
-| [`vora/apps/client`](../vora/apps/client/README.md) | 客户端界面 |
-| [`vora/apps/desktop`](../vora/apps/desktop/README.md) | Electron 桌面外壳：窗口、更新、手机连接 |
-| [`vora/apps/host`](../vora/apps/host/README.md) | 本地服务：校验请求并分派给各个包 |
-| [`vora/packages/partners`](../vora/packages/partners) | 伙伴的资料、记忆、消息时间线和各引擎的适配 |
-| [`vora/packages/app-*`](../vora/packages) | 任务、内容运营、本地生成、技能地图 |
-| [`vora/docs`](../vora/docs/README.md) | 架构、开发和发布文档 |
+| [`apps/client`](../apps/client/README.md) | 客户端界面 |
+| [`apps/desktop`](../apps/desktop/README.md) | Electron 桌面外壳：窗口、更新、手机连接 |
+| [`apps/host`](../apps/host/README.md) | 本地服务：校验请求并分派给各个包 |
+| [`packages/partners`](../packages/partners) | 伙伴的资料、记忆、消息时间线和各引擎的适配 |
+| [`packages/app-*`](../packages) | 任务、内容运营、本地生成、技能地图 |
+| [`docs`](../docs/README.md) | 架构、开发和发布文档 |
 
 ## 参与
 
@@ -146,7 +146,7 @@ Vora Agent 的代码都在 `vora/`。
 Vora Agent 参考了很多优秀的开源项目：
 
 - [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（MIT）：内置的默认引擎，打包时按锁定的版本从它的仓库下载。
-- [Cindy](https://github.com/makecindy/cindy)（Apache-2.0）：伙伴系统的部分产品规则和 Codex 接入代码移植自 Cindy，明细见 [NOTICE](../vora/NOTICE)。
+- [Cindy](https://github.com/makecindy/cindy)（Apache-2.0）：伙伴系统的部分产品规则和 Codex 接入代码移植自 Cindy，明细见 [NOTICE](../NOTICE)。
 - [Orca](https://github.com/stablyai/orca)（MIT）：伙伴模板等产品设计的参考。
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp)（Unlicense）：内容运营里链接解析的思路来源。
 
@@ -156,4 +156,4 @@ Vora Agent 由 RightKey Studio 开发，与文中提到的项目、产品和模�
 
 ## 许可证
 
-[MIT](../LICENSE)。第三方组件的许可见 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) 与 [vora/NOTICE](../vora/NOTICE)。
+[MIT](../LICENSE)。第三方组件的许可见 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) 与 [NOTICE](../NOTICE)。

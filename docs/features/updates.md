@@ -4,16 +4,16 @@ Vora Agent 使用整包更新。macOS 和 Windows 安装版在后台下载，校
 
 ## 1. 版本
 
-- **产品版本**：`vora/release.json` 的 `version`，用户看到的唯一版本号，也是安装包、`app.getVersion()` 和更新日志的版本号。每次发版都递增。
-- **最低可用版本**：`release.json` 的 `minimumVersion`。低于它的版本必须先更新才能继续用。默认沿用上一版的值，只在后端接口不再兼容、需要立即修补的安全问题或旧版本会损坏数据时提高，提高时在这一版更新日志的头部写 `minimumVersionReason`。`node vora/scripts/release-rules.mjs check` 拒绝缺失、格式不对、高于 `version`、低于上一版的值，也拒绝没写原因的提高。
+- **产品版本**：`release.json` 的 `version`，用户看到的唯一版本号，也是安装包、`app.getVersion()` 和更新日志的版本号。每次发版都递增。
+- **最低可用版本**：`release.json` 的 `minimumVersion`。低于它的版本必须先更新才能继续用。默认沿用上一版的值，只在后端接口不再兼容、需要立即修补的安全问题或旧版本会损坏数据时提高，提高时在这一版更新日志的头部写 `minimumVersionReason`。`node scripts/release-rules.mjs check` 拒绝缺失、格式不对、高于 `version`、低于上一版的值，也拒绝没写原因的提高。
 - **重走引导**：`release.json` 的 `onboardingVersion`，最近一次让所有用户重走新手引导的版本，默认沿用上一版的值，见[发布手册](../release.md#让所有用户重走引导)。
 - 预装插件打包时都盖上产品版本号，仓库里插件 `package.json` 的版本号不代表发布版本。
 
 ## 2. 更新日志
 
-每个产品版本一个文件 `vora/packages/changelog/entries/<版本>.md`，格式和写作规则见 [changelog/README.md](../../packages/changelog/README.md)。条目放在自己的包里而不是打包时拷进去：打包期间不能改工作区（[KB-274](../Knowledge/development/knowledge-base.md#kb-274把插件预装进-desktop-运行时要过的三道上游检查)）。
+每个产品版本一个文件 `packages/changelog/entries/<版本>.md`，格式和写作规则见 [changelog/README.md](../../packages/changelog/README.md)。条目放在自己的包里而不是打包时拷进去：打包期间不能改工作区（[KB-274](../Knowledge/development/knowledge-base.md#kb-274把插件预装进-desktop-运行时要过的三道上游检查)）。
 
-- 发布前 `node vora/scripts/changelog.mjs check` 必须通过：当前产品版本有条目，格式正确，版本号比已有条目都大。打包与发布脚本都先跑它。GitHub 发布说明的正文也用当前版本这一条。
+- 发布前 `node scripts/changelog.mjs check` 必须通过：当前产品版本有条目，格式正确，版本号比已有条目都大。打包与发布脚本都先跑它。GitHub 发布说明的正文也用当前版本这一条。
 - 每一版可以配一段亮点动画 `changelog/media/<版本>.mp4`（或 `.webp`），显示在更新卡片顶部，要求见 changelog/README.md。最近 5 条日志和动画随更新清单下发，用户在更新前就能看到。动画不打进安装包。
 - 独立客户端的更新公告、更新卡片和设置里的「更新日志」在 `apps/client/updates/` 与 `apps/client/preferences/`，读 Host 的 `preferences/changes`（`apps/host/preferences.mjs`）。首次打开新版本时弹一次更新公告，已读版本记在页面存储里；带[更新后的引导](../whats-new/README.md)的版本不弹公告，由引导讲。
 

@@ -46,6 +46,6 @@
 
 输入框聚焦时保留原有边界和阴影。会话输入区的外框由共享控件统一绘制，见 [U-034](../../DESIGN.md#62-输入)。画布节点和本地 AI 创作的输入框用 `.vora-composer-surface` 复用会话底色和薄档滤镜。玻璃画在 `::after` 上，使框内的悬停预览可以独立模糊背景。画布节点的输入框在有壁纸时改用厚档，见 [DESIGN §5.1](../../DESIGN.md#51-三档玻璃)。
 
-从仓库根目录执行 `node --test vora/packages/ui/*.test.mjs`。组件测试检查输入法、换行、发送、焦点和下拉触发器。鼠标、窗口缩放、浮层位置和截图对照需要实机验收。
+从仓库根目录执行 `node --test packages/ui/*.test.mjs`。组件测试检查输入法、换行、发送、焦点和下拉触发器。鼠标、窗口缩放、浮层位置和截图对照需要实机验收。
 
 Composer 接受可选的 InputComponent 和 chatId。任务页用这两个参数挂载原版 SuggestingInput，保留命令、技能和引用选择。输入法组合期间的 Enter 和 Shift+Enter 均保留在编辑器中。

@@ -27,8 +27,8 @@
 本机迭代从当前源码打出未签名的独立客户端并直接启动，不用等 CI。在仓库根目录执行：
 
 ```sh
-npm ci --prefix vora            # 第一次，或依赖变了
-npm run dev:mac --prefix vora   # 重打并启动；加 -- --full 强制重建 runtime
+npm ci              # 第一次，或依赖变了
+npm run dev:mac     # 重打并启动；加 -- --full 强制重建 runtime
 ```
 
 - `.build/independent/mac-arm64/runtime` 的上游提交与 `release.json` 一致时直接复用，只重打 Vora 的 app 层；runtime 缺失或上游提交变了才从上游完整重建，耗时明显更长。每次改完代码都需要退出开发版后重新执行，开发版仍在运行时命令拒绝打包。打包前先跑 `scripts/check-names.mjs`，用了未声明的名字就停下（[KB-412](knowledge-base.md#kb-412两个分支各自正常合并后变量没了声明打包照样通过)）。

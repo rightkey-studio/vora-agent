@@ -30,7 +30,7 @@ Vora Agent 是 Vora 的本地 Agent 桌面客户端。界面、账号、伙伴�
 
 ## 运行
 
-在 `vora/` 目录安装依赖并启动 macOS 开发版：
+在仓库根目录安装依赖并启动 macOS 开发版：
 
 ```sh
 npm ci

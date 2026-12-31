@@ -335,7 +335,7 @@ Host 入口挂载 `dsh/partner-runtime.js`：它在 `~/.dsh-plugins/assistant/` 
 
 [下载器](../../packages/partners/core/engine/windows-release.js)使用环境变量代理或 Windows 系统代理，按 GitHub 的 SHA-256 或 Google 的 SHA-512 校验下载内容。[安装器](../../packages/partners/core/engine/windows-program.js)用系统 `tar.exe` 在解压前检查路径、链接和展开大小。程序在同盘临时目录内通过 `--version` 核验后才改名发布。更新后重新绑定引擎，保留旧版本目录供运行中的进程使用。安装可取消，失败后可重试。安装完成后重新检查连接状态，登录和配置密钥仍需用户操作。
 
-在 `vora/` 下执行 `node --test packages/partners/core/engine/windows-program.test.mjs` 可离线检查安装来源、摘要、解包、取消重试、引擎切换和 Node.js 选择。真实发布包还需在隔离的用户目录中验证下载、重启后发现和 CLI 启动。
+在仓库根目录执行 `node --test packages/partners/core/engine/windows-program.test.mjs` 可离线检查安装来源、摘要、解包、取消重试、引擎切换和 Node.js 选择。真实发布包还需在隔离的用户目录中验证下载、重启后发现和 CLI 启动。
 
 ### Antigravity 引擎
 

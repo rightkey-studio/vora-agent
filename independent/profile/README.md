@@ -3,9 +3,9 @@
 从仓库根目录执行生成命令。构建机需要 Node.js 26.9.0 和 Vora 工作区依赖。
 
 ```sh
-node --test vora/independent/profile/generate.test.mjs
-node vora/independent/profile/generate.mjs --modules
-node vora/independent/profile/generate.mjs runtime/profile
+node --test independent/profile/generate.test.mjs
+node independent/profile/generate.mjs --modules
+node independent/profile/generate.mjs runtime/profile
 ```
 
 生成器要求新的暂存目录。遇到已有文件时停止写入。构建失败后丢弃该暂存目录。用户 Profile 由桌面应用单独管理。

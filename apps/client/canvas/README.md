@@ -56,5 +56,5 @@ Board.jsx（页面、画布名、询问） -> Flow.jsx（React Flow：拖动、�
 ## 验证
 
 ```sh
-node --test --test-concurrency=1 "vora/apps/client/canvas/**/*.test.mjs"
+node --test --test-concurrency=1 "apps/client/canvas/**/*.test.mjs"
 ```

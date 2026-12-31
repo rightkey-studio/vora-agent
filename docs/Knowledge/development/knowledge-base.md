@@ -2743,25 +2743,25 @@
 
 ## KB-274：把插件预装进 Desktop 运行时要过的三道上游检查
 
-- 适用：`vora/scripts/package.mjs` 调上游 `package:desktop:*`，DSH `0.2.2-rc.5`、pnpm 11。
+- 适用：`scripts/package.mjs` 调上游 `package:desktop:*`，DSH `0.2.2-rc.5`、pnpm 11。
 - 安装脚本：运行时用 pnpm 安装，未登记的依赖安装脚本一律报 `ERR_PNPM_IGNORED_BUILDS`。预装插件依赖的脚本在 `PRODUCT_RUNTIME_BUILD_DECISIONS` 逐个决定。`onnxruntime-node` 的 postinstall 只为 Linux 下载 CUDA 版二进制，macOS 与 Windows 的二进制在包内，拒绝即可。
 - 完整性校验：打包后冒烟用封存的文件清单逐字节核对 `app.asar/dsh`。electron-builder 复制时默认丢掉 `.gitkeep`、`.npmignore`、`.github` 等名字（`app-builder-lib/out/fileMatcher.js` 的 `excludedNames`），上游自己的依赖碰巧没有，插件的依赖（`undici` 的 `lib/llhttp/.gitkeep`）有，于是报 `ASAR integrity verification failed`。修法是运行时文件策略直接读 `excludedNames` 省略这些条目（登记 `builder-exclusions`）。扩展名排除表（`excludedExts`）是否同样生效未实测，上游测试要求保留 `.obj`、`.pdb`，没有一并处理。
 - 打包源：`npm pack` 会把插件目录里未被忽略的本地文件一起打进 tarball。曾因 `dsh-call/local-voice` 下 8.5 GB 本地模型得到 7 GB 的包。打包只从干净检出（或 `git archive`）进行。
 - 打包期间不改工作区：上游在多个步骤记录 git 是否有未提交改动（`DSH_CLIENT_GIT_DIRTY`），前后不一致就报 `client build environment differs from the required artifact profile`。发布用的包从干净的提交打。
 - 失败排查：每次打包的步骤与证据在 `apps/desktop/.desktop-build/packaging-runs/<时间>/events.jsonl`；完整性失败时用同样逻辑对比 ASAR 与 `dsh/desktop-runtime.json` 的 `files`，能直接列出缺失或多出的路径。
 
-## KB-275：插件工作区嵌在上游仓库里，要挡住上层配置
+## KB-275：构建工具会向上读配置，根目录要有自己的 `tsconfig.json`
 
-- 适用：Vora Agent 仓库，插件工作区在 `vora/`，上层是 DeepSeek Harness 的根目录。
-- BUG 根因：esbuild 对每个源文件使用最近的 `tsconfig.json`。迁入后 `vora/` 上层是上游的 `tsconfig.json`（继承 `strict: true`），`build:clients` 的每个产物都多出 `"use strict";`，`npm run check` 报全部客户端过期。
-- 规则：`vora/tsconfig.json` 只写空的 `compilerOptions`，把插件工作区和上游配置隔开；产物与原 dsh-plugins 逐字节一致。新增的构建工具同样先确认它会不会向上查找配置（tsconfig、`.npmrc`、`pnpm-workspace.yaml`、lefthook）。
-- 回归验证：`node scripts/build-clients.mjs --check` 在 `vora/` 通过，且重建后的 `dsh/client.js` 与迁入前相同。
+- 适用：仓库所在的上层目录里有别的工程，例如 `.worktrees/` 里的工作目录。
+- BUG 根因：esbuild 对每个源文件使用最近的 `tsconfig.json`。2026-12-31 以前产品代码嵌在上游仓库的子目录里，上层是上游的 `tsconfig.json`（继承 `strict: true`），`build:clients` 的每个产物都多出 `"use strict";`，`npm run check` 报全部客户端过期。
+- 规则：根目录的 `tsconfig.json` 只写空的 `compilerOptions`，把产品代码和上层配置隔开；产物与原 dsh-plugins 逐字节一致。新增的构建工具同样先确认它会不会向上查找配置（tsconfig、`.npmrc`、`pnpm-workspace.yaml`、lefthook）。
+- 回归验证：`node scripts/build-clients.mjs --check` 通过，且重建后的 `dsh/client.js` 与迁入前相同。
 
-## KB-276：插件检查在 `vora/runtime` 固定的官方 Web DSH 上跑
+## KB-276：插件检查在 `runtime` 固定的官方 Web DSH 上跑
 
-- 适用：`npm run check --prefix vora`（Web DSH `0.1.5-rc.2`、Node `26.9.0`）。
+- 适用：`npm run check`（Web DSH `0.1.5-rc.2`、Node `26.9.0`）。
 - 契约：`run-checks.mjs` 默认读 `~/.dsh/profiles/web` 的运行时，`DSH_RUNTIME_ROOT` 可指定别处。本机长期使用的运行时被打过补丁时，`check-queue-recovery.mjs` 报「dsh-agent-loop 既不是官方文件，也不是这份补丁的结果」并中止后面的全部检查。
-- 规则：`npm ci --prefix vora/runtime` 装一份全新的官方运行时，`DSH_RUNTIME_ROOT` 指向其中的 `@deepseek-ai/dsh` 再检查；CI 门禁同样这样做，并跑在 macOS 上（含 Call 伴随窗口等 macOS 专属检查）。`check-notice.mjs` 用 `git grep`，插件文件未提交时会误报失败。
+- 规则：`npm ci --prefix runtime` 装一份全新的官方运行时，`DSH_RUNTIME_ROOT` 指向其中的 `@deepseek-ai/dsh` 再检查；CI 门禁同样这样做，并跑在 macOS 上（含 Call 伴随窗口等 macOS 专属检查）。`check-notice.mjs` 用 `git grep`，插件文件未提交时会误报失败。
 - 回归验证：2026-12-08 迁入后的工作区按此方式完整通过。
 
 
@@ -2802,7 +2802,7 @@
 - 根因二：全新 profile 也注册了 `deepseek-account`，它的设置不声明 key。按「已注册且不需要 key 就算可用」的通用规则，它总是可用。官方模型页对它单独判断：`session.modelCatalog()` 里 `deepseek-account` 分组有模型（已登录 DeepSeek 账号）才算可用。
 - 规则：对两个服务名各注入一次（每个宿主只提供其中一个）；`deepseek-account` 不参与 key 引用，只看模型目录；`credentials/record-updated` 也触发重读。原来原生欢迎窗拦着没登录也没 key 的用户进不了工作区，所以这两个问题一直没暴露。
 - 诊断：插件状态没有全局句柄时，从 `#root` 的 React fiber 找到带 `readiness` 的组件读快照；找到 props 或 hooks 里的 Cordis context 后，用 `ctx.inject([名])` 逐个探测哪个服务名在当前宿主可用。
-- 回归验证：2026-12-09 `vora/scripts/check-vora.mjs` 覆盖未登录、已登录 DeepSeek 账号两种情况和两个服务名；0.1.2 全新目录实测见 KB-279。
+- 回归验证：2026-12-09 `scripts/check-vora.mjs` 覆盖未登录、已登录 DeepSeek 账号两种情况和两个服务名；0.1.2 全新目录实测见 KB-279。
 
 ## KB-281：插件热更新只换代码，依赖留在安装包里
 
@@ -2810,7 +2810,7 @@
 - 事实：预装插件和它们的依赖都平铺在 `app.asar/dsh/node_modules`，Host 是 Electron 以 `ELECTRON_RUN_AS_NODE` 跑的子进程，能读 asar。Loader 以 profile 目录为基准解析插件行名，profile 里有实体目录 `node_modules/@dsh-plugins/<名>` 时插件代码和 Web 客户端都从这里取；`VORA-PATCH(preinstall)` 只删掉该包自己的解析表项，它的依赖表项仍以安装包那份 `package.json` 为声明方，裸导入照样解析到 asar。
 - 限制：`resolveBundleDir` 先查安装树，所以 `cordis.patch.yml`、`dsh.bundle` 和兼容性检查仍读安装包那份；解析表在 Host 启动时算一次，运行中换目录会被拒绝，只能在 Host 启动前替换。
 - 失败方案：官方 `pluginManager.installBundle(file:…)` 走 `pnpm add`，会从 npm 拉全部依赖（`dsh-call` 的原生依赖几百 MB）并要求批准安装脚本；`link:` 或指向 profile 之外的软链接会被当成 linked root，只解析 peer 依赖，普通依赖全部失败。
-- 回归验证：2026-12-09 用 0.1.2 安装版，把 0.1.3 的插件集放进隔离 profile 的 `node_modules`，Hub 报告插件集 0.1.3、其余插件无加载错误；Hub 从本地镜像下载 0.1.4 并暂存，替换后运行 0.1.4。替换逻辑的单元测试在 `apps/desktop/tests/product-plugin-updates.spec.ts`，下载校验在 `vora/scripts/check-hub.mjs`。
+- 回归验证：2026-12-09 用 0.1.2 安装版，把 0.1.3 的插件集放进隔离 profile 的 `node_modules`，Hub 报告插件集 0.1.3、其余插件无加载错误；Hub 从本地镜像下载 0.1.4 并暂存，替换后运行 0.1.4。替换逻辑的单元测试在 `apps/desktop/tests/product-plugin-updates.spec.ts`，下载校验在 `scripts/check-hub.mjs`。
 
 ## KB-282：Host 里用 fetch 下载大文件会让 Host 崩溃
 
@@ -2818,14 +2818,14 @@
 - 现象：插件热更新下载 55 MB 的 `dsh-call` 时，Host 以 `fatal uncaught exception: AssertionError ... assert(!this.paused)` 退出（栈在 `Parser.finish` ← `Socket.onHttpSocketEnd`），Desktop 不会重新拉起 Host，窗口失去后端。
 - 根因：`fetch` 的响应体因写盘背压暂停解析时，服务器关闭连接（`Connection: close`）触发 undici 内部断言；异常抛在 socket 事件里，任何 try/catch 都接不住。同一 Node 单独运行、慢速消费都没复现，Host 启动期间事件循环被插件加载占住时出现。
 - 做法：插件里下载大文件用 `node:http(s)` 流加 `stream.pipeline`（`dsh-hub/dsh/plugin-updates.js` 的 `httpGet`），自己处理重定向和空闲超时；小的 JSON 也走同一个客户端，不混用。
-- 回归验证：`vora/scripts/check-hub.mjs` 用真实 HTTP 服务器覆盖重定向、`Connection: close`、重定向循环、卡住超时和崩溃残留清理；在安装包的 Electron Node 下对本地镜像连续下载整套插件三次都完整通过。
+- 回归验证：`scripts/check-hub.mjs` 用真实 HTTP 服务器覆盖重定向、`Connection: close`、重定向循环、卡住超时和崩溃残留清理；在安装包的 Electron Node 下对本地镜像连续下载整套插件三次都完整通过。
 
 ## KB-283：jsdom 检查里对 Radix 浮层按 Esc 要等它成为最上层
 
 - 适用：插件检查脚本在 jsdom 里驱动 Radix Dialog、AlertDialog、Select 等浮层，并对它们发 Esc。
 - 现象：本机稳定通过，CI 的 macOS runner 上 `check-partner-settings` 偶发 `timed out waiting for the settings home`：确认框关掉后立刻对设置抽屉按 Esc，抽屉没有返回上一页。
 - 根因：Radix 只把 Esc 交给最上层的浮层，而浮层登记和注销最上层、挂上 Esc 监听都在 React 的 passive effect 里，晚于 DOM 出现或消失。检查只看 DOM 就按键，落在这段空档里的 Esc 会被已经关掉的浮层吞掉，或者落到下层浮层。机器越慢，空档越长。
-- 做法：按 Esc 前先等目标浮层 `style.pointerEvents` 不是 `none`（它重新成为最上层的那次更新会把它设回来），再让出一轮事件循环（`setImmediate`）让挂监听的 effect 跑完，见 `vora/scripts/partner-settings-client.mjs` 的 `pressEsc`。不要用重复按 Esc 掩盖丢键。
+- 做法：按 Esc 前先等目标浮层 `style.pointerEvents` 不是 `none`（它重新成为最上层的那次更新会把它设回来），再让出一轮事件循环（`setImmediate`）让挂监听的 effect 跑完，见 `scripts/partner-settings-client.mjs` 的 `pressEsc`。不要用重复按 Esc 掩盖丢键。
 
 ## KB-284：CI 发版不经过 workflow artifact，Windows 上 npm 要经 shell 调
 
@@ -2872,7 +2872,7 @@
 - 读写会话草稿：`sessions.scope(sessionId).get('conversation').input.for(scope)`，读用 `.state.getSnapshot().draft`，写用 `.setDraft(text)`。
 - 会话属于哪个项目：读 `sessions.list.getSnapshot().byId[sessionId].cwd`，再到 `workspaces.list` 里按 `path` 找项目（项目名是 `title`，不是 `name`）。不要用项目的 `sessionIds`：首屏还没发过消息的新会话已经有 `cwd`，却要到第一条消息后才进项目的会话列表，按它判断时这一行在最常用的首屏上不出现。槽位组件里用 `props.useSessions(selector)` 读，会话换项目时跟着更新。
 - 跨插件：别的插件要做同一件事时不 import，由本插件 `ctx.provide('assistantCodex', { version: 1, continueSession({ sessionId }) })`，dsh-vora 首屏用 `ctx.inject(['assistantCodex'])` 调用；会话不在任何项目里时 `continueSession` 拒绝并说明原因。
-- 预览：Web 预览（`preview-partners.mjs` 在 Node 下）用 `vora/runtime` 的 DSH 0.1.5-rc.2，没有这个槽位，菜单里看不到这一行；要在 0.2.2-rc.5 的界面上看，得用已安装应用的 Electron 跑预览（`ELECTRON_RUN_AS_NODE=1`）。但 `scripts/desktop/runtime.mjs` 的 `desktopVersion` 仍是 0.2.1-rc.3，与 2026-12-09 已安装的 Vora Agent、DeepSeek Harness 自带的 0.2.2-rc.5 不符，直接运行会报版本不符。开发版 Desktop 不设 `DSH_PLUGINS_HOME` 时读写用户真实的 `~/.dsh-plugins`，Host 代码改了伙伴库结构时不能拿它验证，否则真实库被升级，已安装的旧版就打不开了。
+- 预览：Web 预览（`preview-partners.mjs` 在 Node 下）用 `runtime` 的 DSH 0.1.5-rc.2，没有这个槽位，菜单里看不到这一行；要在 0.2.2-rc.5 的界面上看，得用已安装应用的 Electron 跑预览（`ELECTRON_RUN_AS_NODE=1`）。但 `scripts/desktop/runtime.mjs` 的 `desktopVersion` 仍是 0.2.1-rc.3，与 2026-12-09 已安装的 Vora Agent、DeepSeek Harness 自带的 0.2.2-rc.5 不符，直接运行会报版本不符。开发版 Desktop 不设 `DSH_PLUGINS_HOME` 时读写用户真实的 `~/.dsh-plugins`，Host 代码改了伙伴库结构时不能拿它验证，否则真实库被升级，已安装的旧版就打不开了。
 - 回归验证：`check-assistant.mjs` 核对槽位注册、会话不在项目里时这一行不出现和服务的拒绝。2026-12-09 在隔离副本上用 Vora Agent 自带的 0.2.2-rc.5 运行预览，深浅两种主题目检：首屏新会话的模型菜单里有「用 Codex 对话 · hx-项目乙」，点下后带着草稿打开该项目的 Codex 会话。
 
 ## KB-290：对话端点改用 `chatId` 时，别用全局替换改名
@@ -3059,7 +3059,7 @@
 - Windows 下 `process.getuid` 缺失，目录执行 `chmod(0700)` 后仍可能读回 `0666`。启动时校验失败会让插件在注册 RPC 前退出，客户端 POST 可能收到静态资源处理器的 405。排查时先检查各插件初始化与带认证的 RPC 结果。
 - 保存设置时，Windows 同步临时文件再原子替换，避免对目录执行会返回 EPERM 的同步。macOS 保留目录同步。文件和目录仍需分别检查类型与链接。
 - Codex 的无 shell 传输不能直接启动 npm 的 `codex.cmd`，会收到 `spawn EINVAL`。Windows 桌面版在 `%LOCALAPPDATA%\OpenAI\Codex\bin` 下可同时存在多个版本，忽略暂存目录，优先选择修改时间最新的可执行文件。
-- 运行 `node vora/scripts/check-desktop-platform.mjs` 检查目录、登录状态和显示设置读写、链接拒绝与程序发现。在隔离的桌面配置下另验伙伴、模型目录、工作台及内容运营，区分未配置凭据的空模型目录和接口未注册。
+- 运行 `node scripts/check-desktop-platform.mjs` 检查目录、登录状态和显示设置读写、链接拒绝与程序发现。在隔离的桌面配置下另验伙伴、模型目录、工作台及内容运营，区分未配置凭据的空模型目录和接口未注册。
 
 ## KB-311：Windows 内容运营连接窗口验收（已失效）
 
@@ -3097,7 +3097,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 
 - 适用：Desktop 安装包封存（`apps/desktop/scripts/runtime-file-policy.ts`，`VORA-PATCH(plugin-platform-pruning)`）与各预装插件的 `package.json`（不含 `dsh-call`）。
 - 平台裁剪：`dsh-content` 的通用插件 tarball 为兼容跨平台热更新携带全部目标平台的 `native/binaries/*` 与 `native/content-parse/*`，在 Desktop 打包进入 `prepare-dsh.ts` 时由 `desktopRuntimeFileExclusion` 按 `target.platform + '-' + target.arch` 裁剪异平台目录、异平台浏览器校验源码（macOS 仅留 `SocialBrowser.swift`，Windows 仅留 `SocialBrowser.cs`，因运行期各自哈希校验本平台源码）及构建脚本 `native/build*.js`，保留 `THIRD_PARTY_NOTICES.txt`。裁剪发生在 `writeDesktopRuntime` 封存 `desktop-runtime.json` 之前，与 ASAR 完整性校验一致。
-- 依赖分离：凡只被 `scripts/build-clients.mjs` 打进 `dsh/client.js`、Host（`dsh/index.js`）运行期绝不导入的包（如 `@tailwindcss/oxide`、`@tailwindcss/node`、`tailwindcss`、`@base-ui/react`、`motion`、`react-router`、`react-day-picker`、`radix-ui`、`@hugeicons/*`）应声明在 `devDependencies` 而非 `dependencies`，避免把 Rust 原生二进制与巨量前端构建依赖打进桌面安装包（调整后须同步 `vora/package-lock.json`）。
+- 依赖分离：凡只被 `scripts/build-clients.mjs` 打进 `dsh/client.js`、Host（`dsh/index.js`）运行期绝不导入的包（如 `@tailwindcss/oxide`、`@tailwindcss/node`、`tailwindcss`、`@base-ui/react`、`motion`、`react-router`、`react-day-picker`、`radix-ui`、`@hugeicons/*`）应声明在 `devDependencies` 而非 `dependencies`，避免把 Rust 原生二进制与巨量前端构建依赖打进桌面安装包（调整后须同步 `package-lock.json`）。
 - 白名单：各插件 `package.json` 声明 `files` 白名单，只保留 Host 运行期文件、`dsh/client.js`、运行期素材（壁纸/规则/技能/变更日志）与许可证文本，排除已内联进 `client.js` 的字体原文件、`client.source.js`、`dsh/ui`、`client/` 等构建源码。
 - 回归验证：`apps/desktop/tests/runtime-file-policy.spec.ts` 覆盖 `win32-x64` / `darwin-arm64` / `darwin-x64` 裁剪；`scripts/check-upstream-changes.mjs`、`scripts/check-theme.mjs`、`scripts/check-hub.mjs` 与各插件 `npm pack --dry-run` 核对运行期文件闭包完整。
 
@@ -3121,7 +3121,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
   - 第 3 步回归：`core/tests/` 增至 36 项通过（含 `/v1/assets/{id}/reveal` 本机/远程测试），`check-win-aigc.mjs` 6/6、`check-hub.mjs`（含 `stage: "beta"` 门禁与徽标）、`check-plugin-paths.mjs`、`check-upstream-changes.mjs` 全通过；Windows 开发版实机验过 `link:` 安装重启持久、Hub Beta 角标与 5 项设置、经 Vora 主对话完成 4 张生图 → 中途重启无缝续跑零重复 → 图生视频入库（`ast_7e380ea7b95c`，4.46 s MP4）、同源媒体 200/Range 206/thumb、停用核心清零再启用工具恢复及退出零残留进程。
 - 前端页面与明暗双主题实机验收（第 4 步，2026-12-17）：
   - **轮询副作用的 `AbortController` 竞态**：根据 `activeJobsCount` 动态切换高频/低频轮询的 `useEffect` 若把轮询自身的 `controller.signal` 传给任务完成时触发的 `assets/list` 刷新，会在 `setJobs()` 使 `activeJobsCount` 从 1 降为 0 的瞬间触发清理函数并 `abort()` 刚发出的列表请求，表现为占位卡消失但画廊不刷新。完成态触发的列表刷新必须使用独立 `AbortController`（仅在卸载或被更新请求覆盖时中止），并已补入 `check-win-aigc-client.mjs` 回归用例。
-  - **Windows 路径检查脚本兼容**：`vora/scripts/check-style-contract.mjs` 与 `vora/scripts/check.mjs` 原用 `new URL('..', import.meta.url).pathname` 在 Windows 产生 `/E:/...` 拼接错误，已改为 `fileURLToPath` 并统一正斜杠归一化。
+  - **Windows 路径检查脚本兼容**：`scripts/check-style-contract.mjs` 与 `scripts/check.mjs` 原用 `new URL('..', import.meta.url).pathname` 在 Windows 产生 `/E:/...` 拼接错误，已改为 `fileURLToPath` 并统一正斜杠归一化。
   - 第 4 步回归：离线通过 `check-win-aigc.mjs`、`check-win-aigc-client.mjs`（覆盖生命周期、macOS 提示态、首启检查清单→自动进入、部分就绪、图片+LoRA 提交/取消/重试、视频首帧导入、筛选/搜索/翻页、自定义 VideoPlayer 查看器/再来一次/删除撤回/回收站恢复、环境胶囊暂停与释放显存、分级 Esc 及完成态独立信号回归）、`check-hub.mjs`、`check-style-contract.mjs`、`check.mjs`、`check-upstream-changes.mjs`；Windows 开发版实机验过真实 ComfyUI 生图自动入库、查看器参数与打开文件位置、一键转 Tela MiniMax-H3 图生视频（ComfyUI 自动释放显存→Tela 完成即归零回 13.8 GB）及自定义无原生条播放器播放（`readyState=4`）、删除撤回与回收站恢复、环境胶囊暂停/继续/释放显存、明暗双主题顶栏 Windows 窗口按钮避让与零原生 `<select>`，以及停用再启用样式清零无重复注册。
 - 图生图和高清放大（`packages/app-win-aigc/core`，ComfyUI 0.48.0）：
   - `/object_info` 中 `CLIPLoader.clip_name` 用旧式数组，`UpscaleModelLoader.model_name` 用 `["COMBO", {"options": [...]}]`。只读数组会把已安装的放大模型误报为缺失。
@@ -3144,7 +3144,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 
 ## KB-319：DSH `0.3.0-rc.3` 候选升级实测暴露的契约变更与 M7 选择性升级门禁
 
-- 适用：`vora/independent/upgrade/*`、`vora/independent/profile/*`、`vora/packages/dsh-assistant/dsh/index.js`；2026-12-18 在 macOS arm64 对 `dsh-v0.2.2-rc.5` → `dsh-v0.3.0-rc.3` 实测验证。
+- 适用：`independent/upgrade/*`、`independent/profile/*`、`packages/dsh-assistant/dsh/index.js`；2026-12-18 在 macOS arm64 对 `dsh-v0.2.2-rc.5` → `dsh-v0.3.0-rc.3` 实测验证。
 - `cordis-plugin-include` YAML API 变更：`dsh-v0.3.0-rc.3` 将 `vendor/include` 从 `js-yaml`（导出 `entryListSchema`）切换为 `yaml`（导出 `parseEntryYaml`）并移除了 `entryListSchema`，导致 `dsh-assistant/dsh/index.js` 在模块导入阶段直接报 `SyntaxError`。已改为按运行时导出优先调用 `parseEntryYaml`，旧版回退 `load(content, { schema: entryListSchema })`，同时兼容 0.2.x 与 0.3.x。
 - `dsh-client-connection` 认证拆分：`dsh-v0.3.0-rc.3` 从 `ctx.connection` 移除 `authenticatedUrl` 与 `authorizeIndex`，认证逻辑迁至新服务 `authentication-token`。已将 `connection` 纳入 `upgrade/diff-contract.mjs` 的 Host 服务静态扫描清单，升级门禁（`compat-gate.mjs`）可在 4 秒内静态阻断此类移除。
 - Profile 与预设包结构变化：`dsh-v0.3.0-rc.3` 移除了 `@deepseek-ai/dsh-tool-cordis/host` 子路径（`cordis-inspect-providers` 并入 `cordis-host-runner`）、将 `agent-preset-registry` 移入 `base`、新增全局禁用项 `tool-session-control`、将预设包 `@deepseek-ai/dsh-tool-office` 更名为 `@deepseek-ai/dsh-tool-document`、`@deepseek-ai/dsh-tool-executor-ptc` 更名为 `@deepseek-ai/dsh-tool-registry-ptc`，并新增 `chat` 预设；`SESSION_FORMAT_VERSION` 维持 `4` 且 `0→1→2→3→4` 相邻迁移链完整。
@@ -3152,28 +3152,28 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 
 ## KB-320：代理 fake-IP 模式下账号头像全部缺失
 
-- 适用：`vora/apps/host/account-avatars.mjs`；2026-12-18 在 macOS 开发版的真实账号上复现。
+- 适用：`apps/host/account-avatars.mjs`；2026-12-18 在 macOS 开发版的真实账号上复现。
 - Clash、Surge、Shadowrocket 等代理的 fake-IP 模式会把所有域名解析到 `198.18.0.0/15`，同时返回一个内嵌同一 IPv4 地址的 IPv6 答复（如 `::ffff:0:c612:6fa`）；连接由代理再转到真实主机。`scutil --dns` 显示的 nameserver 是 `198.18.0.2` 时即为这种情况。
 - 头像下载为了防止被引向内网，要求每个解析结果都是公网地址。原来的拦截名单包含 `198.18.0.0/15`，而且内嵌 IPv4 的 IPv6 地址又不在 `2000::/3` 内，所以 Vora 和 DeepSeek 头像全部返回空，界面只显示首字母。
 - 现在放行 `198.18.0.0/15`；对 IPv4-mapped 和 IPv4-translated 的 IPv6 答复，取出其中的 IPv4 再按 IPv4 规则判断。其余私有、回环、链路本地和文档网段仍然拦截。
 
 ## KB-321：M8 自带 App 原生二进制预签名与 `SKILL.md` 打包保留约束
 
-- 适用：`vora/independent/package.mjs`、`vora/independent/builder-config.mjs`、`vora/packages/app-content`、`vora/packages/app-workbench`；2026-12-18 在 macOS arm64 真实打包与隔离启动验证。
+- 适用：`independent/package.mjs`、`independent/builder-config.mjs`、`packages/app-content`、`packages/app-workbench`；2026-12-18 在 macOS arm64 真实打包与隔离启动验证。
 - 内容运营原生二进制预签名与摘要同步：将 `DSHContentBrowser` 与 `content-parse` 迁出 `Resources/runtime` 放至 `Contents/Resources/apps/content/native/` 后，必须在 `afterPack` 拷贝前对二者执行 `codesign --force --sign <identity> --options runtime`（即使 ad-hoc `-` 也必须带 `--options runtime`，否则 `verifyBrowserBundle` 与 macOS 运行时检查失败），签名完成后立即重算并回写各自 `manifest.json` 的 `binaryHash`，同时将 `'/Contents/Resources/apps/content/native/'` 加入 `mac.signIgnore`，防止 `electron-builder` 二次改写二进制导致运行期哈希校验失败。
 - `stageAppDirectory()` 与 `SKILL.md`：`EXCLUDED_APP_BASENAME` 默认按 `\.md` 排除文档文件，若不对 `SKILL.md` 例外放行，`packages/app-workbench/skills/organizer/SKILL.md` 会在打包阶段被静默裁剪，导致主助手在打包应用中缺失工作台技能。须在复制过滤器中显式放行 `SKILL.md`，并在打包验收中核对 `app.asar` 内存在该文件。
 
 
 ## KB-322：整包更新实机测试副本必须换 bundle ID，重新打开的新版本拿不到启动时的环境变量
 
-- 适用：`vora/apps/desktop/mac-install.mjs` 的替换脚本、`update-service.mjs` 的实机走查；2026-12-18 在 macOS arm64 用 M8 包换入新代码验证。
+- 适用：`apps/desktop/mac-install.mjs` 的替换脚本、`update-service.mjs` 的实机走查；2026-12-18 在 macOS arm64 用 M8 包换入新代码验证。
 - 替换脚本用 `/usr/bin/open "<App 路径>"` 打开新版本。同一 bundle ID 的 App 已在运行时（本机正式版或开发版），LaunchServices 会唤起那个进程，不打开刚换进来的 App，脚本等不到健康标记，60 秒后回退。测试副本要改 `Info.plist` 的 `CFBundleIdentifier`，并同步改 `app.asar` 里 `independent/brand.mjs` 的 `PRODUCT_APP_ID`，否则 `prepareMacInstall` 的 bundle ID 核对不过。
 - 经 `open` 启动的进程不继承调用方的环境变量，`VORA_INDEPENDENT_HOME` 和 `VORA_AGENT_UPDATE_FEED_URL` 都会丢失，换进来的新版本会读写默认数据目录。只有直接执行 `Contents/MacOS/Vora Agent` 才能带上这两个变量；这样启动的副本又不在「应用程序」文件夹里，`macInstallBlocker` 判为 `not-in-applications`，只能走到「下载安装包」。完整的「重启更新」走查要在没有其他 Vora Agent 运行的机器或账号上进行。
 - 改测试副本的 `app.asar` 后，要把 `Info.plist` 里 `ElectronAsarIntegrity` → `Resources/app.asar` → `hash` 改成新 asar 头部字符串（`@electron/asar` 的 `getRawHeader(path).headerString`）的 SHA-256，再 ad-hoc 重签整个 App，否则 Electron 启动时拒绝加载。
 
 ## KB-323：`packages/` 下每个目录都要有 `package.json`，加包后同步锁文件
 
-- 适用：`vora/package.json` 的 `workspaces: ["packages/*"]`、`scripts/build-context-modules.mjs`（`npm run build:clients` 的第一步）、CI 的 `npm ci --prefix vora`；2026-12-18 在 macOS arm64 验证。
+- 适用：`package.json` 的 `workspaces: ["packages/*"]`、`scripts/build-context-modules.mjs`（`npm run build:clients` 的第一步）、CI 的 `npm ci`；2026-12-18 在 macOS arm64 验证。
 - `build-context-modules.mjs` 逐个读取 `packages/<名>/package.json`，有一个目录缺这个文件，`build:clients` 就以 `ENOENT` 中止，后面的插件浏览器包一个都不重建。`packages/migration` 曾因此让 `build:clients` 无法运行，已提交的 `dsh-assistant`、`dsh-content` 浏览器包随之和源码脱节，直到补上 `package.json` 才被重建出来。
 - 新增或重命名 `packages/` 下的目录时，同时写一个私有 `package.json`（`name: @vora/<名>`、`private: true`、`type: module`，照 `@vora/ui`、`@vora/runtime-adapter`），再运行 `npm install --package-lock-only --ignore-scripts --offline` 让 `package-lock.json` 收录它。`app-content`、`app-workbench` 曾漏收，提交的锁文件和工作区不一致；同步后检查 `git diff package-lock.json` 只多出新包的链接条目。
 
@@ -3189,7 +3189,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 
 ## KB-325：Windows 独立客户端冷启摘要超时、受限终端 Ctrl-C 失效与测试清理顺序
 
-- 适用：`vora/apps/host/runtime-check.mjs`、`vora/apps/host/child.mjs`、`vora/packages/runtime-adapter/terminal.mjs`、`vora/apps/host/content/content.test.mjs`、`vora/apps/client/conversation/host-smoke.mjs`；2026-12-18 在 Windows 11 x64（Build 22631）独立运行时与桌面自检（`VORA_NATIVE_CI=1`）实机验证。
+- 适用：`apps/host/runtime-check.mjs`、`apps/host/child.mjs`、`packages/runtime-adapter/terminal.mjs`、`apps/host/content/content.test.mjs`、`apps/client/conversation/host-smoke.mjs`；2026-12-18 在 Windows 11 x64（Build 22631）独立运行时与桌面自检（`VORA_NATIVE_CI=1`）实机验证。
 - 冷启运行时摘要校验超时：`verifyRuntime()` 单线程同步 `readFileSync` 遍历 23,554 个运行时文件，在全新复制的目录上会被 Windows Defender 实时扫描逐个阻塞，总耗时超过 `supervisor.mjs` 的 60 s `host-timeout`（热缓存后 1.6 s）。`child.mjs` 改用 `verifyRuntimeAsync()` 以有界并发（32）并行读取并按排序路径折叠出完全一致的 SHA-256，冷启目录安装一次通过全部 29 项桌面自检。
 - Windows 交互终端 Ctrl-C 失效：上游 `dsh-v0.2.2-rc.5` 的 `sandbox-windows-acl/runner.ts` 在 `CreateProcessAsUserW` 前调用 `SetConsoleCtrlHandler(NULL, TRUE)`；按 Win32 语义该标志会由子进程继承，导致 `workspace-write` 下的 `cmd.exe`、`ping.exe`、`node.exe` 静默丢弃 ConPTY 发出的 `\x03`。`terminal.mjs` 在 Windows 上以 `danger-full-access` 启动用户交互终端（与官方 DSH 用户终端一致），Agent 工具调用仍走原有沙箱策略；修改后 `project-smoke.mjs` 与 `desktop-test.mjs` 的 `workspace-terminal` 中断均即时生效。
 - 测试句柄与环境边界：`node:test` 的 `t.after()` 按注册顺序（FIFO）执行，`content.test.mjs` 先注册 `rm(root)` 后注册 `workbenchApp.close()` 在 macOS 被 POSIX unlink 掩盖，在 Windows 报 `EBUSY`，合并为单处 `try/finally` 先关句柄再删目录。`host-smoke.mjs` 硬编码 POSIX `PATH: [root, '/usr/bin', '/bin']` 导致 Windows 上 `spawnSync('git')` 报 `ENOENT`，Windows 分支须保留原 `PATH`、`PATHEXT`、`ComSpec` 并将 stub 目录置前。`compat-gate.mjs` 与 M7 单测的基线自比对改用 `runtime-lock.json` 的 `upstream.commit`，避免 `origin` 未推送上游 `dsh-*` tag 时在 CI 与新克隆环境阻断。
@@ -3201,28 +3201,28 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 
 ## KB-326：无密钥时 DSH 仍上报默认模型 `deepseek-official` 与回合错误客户端分类
 
-- 适用：`vora/packages/runtime-adapter/dsh-engine.mjs`、`vora/packages/partners/core/engine/conductor.js`、`vora/packages/partners/ui/composer-tools.js`、`vora/apps/client/conversation/turn-failure.mjs`；2026-12-19 在 macOS arm64 单测与 jsdom 验证。
+- 适用：`packages/runtime-adapter/dsh-engine.mjs`、`packages/partners/core/engine/conductor.js`、`packages/partners/ui/composer-tools.js`、`apps/client/conversation/turn-failure.mjs`；2026-12-19 在 macOS arm64 单测与 jsdom 验证。
 - 上游 DSH 在未配置 `DEEPSEEK_API_KEY` 时，`agentDefaultModel.currentSelection()` 仍会返回 `deepseek-official / deepseek-v4-flash`，但 `llm.listModels('deepseek-official')` 返回空数组。`DshEngine.catalog()` 必须只在对应 provider 的模型列表实际包含所选模型时才返回 `fallback`，否则返回 `fallback: null`。
 - 当会话路由未显式指定模型且目标引擎 `catalog().fallback` 为 `null` 时，`PartnerConductor.send()` 在入队前直接拒绝 `model-unavailable`（同步在 `packages/client-api/index.mjs` 与 `apps/client/conversation/session.mjs` 登记），同时输入框通过 `ModelControls` 的 `onModelReady` 禁用发送，避免消息进入时间线后才报 `MISSING_CREDENTIAL`。
 - 已知的 `turn-failed` 错误码（如 Codex 的 `codex-usage-limit-exceeded`、DSH 的 `QUOTA`/`ACCOUNT_QUOTA`/`RATE_LIMIT`/`MISSING_CREDENTIAL`/`ACCOUNT_SIGN_IN_REQUIRED` 等）在客户端 `turn-failure.mjs` 统一分类为友好提示与一键恢复动作（换个模型、去设置、去登录），并在卡片底部弱化保留原始报错（含恢复时间等细节）。
 
 ## KB-327：独立包 `copyAppSources` 只排除 README Markdown，Host 子进程 stderr 透传到日志
 
-- 适用：`vora/independent/package.mjs`、`vora/apps/host/supervisor.mjs`；2026-12-19 在 macOS arm64 `dev:mac` 实机验证。
+- 适用：`independent/package.mjs`、`apps/host/supervisor.mjs`；2026-12-19 在 macOS arm64 `dev:mac` 实机验证。
 - `copyAppSources()` 原先用 `EXCLUDED_APP_BASENAME` 排除了除 `SKILL.md` 外的全部 `.md` 文件，`packages/partners` 拆分迁入 `app.asar` 后导致运行时读取的 `packages/partners/core/partners/default-soul.md` 与 `vora-soul.md` 缺失，Host 子进程在 import 阶段即以 `ENOENT` 退出并表现为 `host-closed`「启动失败」。改为仅排除 `^README(?:\.[A-Za-z-]+)?\.md$`，保留运行时读取的非 README Markdown。
 - `supervisor.mjs` 原以 `stdio: ['ignore', 'ignore', 'ignore', 'ipc']` 启动 `child.mjs`，导致子进程启动崩盘的堆栈不会写入 `~/.vora-agent-dev-test/launch.log`；改为 `['ignore', 'ignore', 'inherit', 'ipc']` 后，开发脚本日志可直接看到 Host 子进程报错，Finder 启动时 stderr 仍被系统丢弃，不影响正式包行为。
 - 持久化的 `profiles/vora-desktop/package.json` 在 `boot.mjs` 启动时经 `reconcileBaseLayers()` 与随包基础层对齐（剔除已退役的内置插件、保留已批准的用户扩展），避免升级到精简基础层的新版时因旧 profile 触发 `Extension rejected { reason: 'bundles' }`；`dev-mac.mjs` 仅在复制进 runtime 的 `boot.mjs` 与 `extension-policy.mjs` 字节一致时才复用已有 runtime。
 
 ## KB-328：多文件夹项目与两引擎额外可写目录契约
 
-- 适用：`vora/packages/partners/core/partners/schema.js`（v4）、`registry.js`、`conductor.js`、`vora/packages/runtime-adapter/dsh-engine.mjs`、`vora/packages/partners/core/codex/engine.js`、`vora/apps/host/service.mjs`；2026-12-19 在 macOS arm64 单测与本机 Codex JSON Schema 核验。
+- 适用：`packages/partners/core/partners/schema.js`（v4）、`registry.js`、`conductor.js`、`packages/runtime-adapter/dsh-engine.mjs`、`packages/partners/core/codex/engine.js`、`apps/host/service.mjs`；2026-12-19 在 macOS arm64 单测与本机 Codex JSON Schema 核验。
 - **DSH 额外可写目录**：`ctx.sandboxPolicy.registerWritableRoot(agent.session, dir)` 授予的目录权限仅在当前运行时有效，会话恢复（`resume`）时不会自动持久化；因此必须在 `DshEngineHandle.compose()` 中注册（`start` 与 `resume` 均走 `compose`）。Windows 下仅文件工具遵守额外目录授权，子进程沙箱不生效。
 - **Codex 额外可写目录**：经本机 `/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex app-server generate-json-schema` 核验，线程配置使用 `config['sandbox_workspace_write.writable_roots']: string[]`（见 `ConfigReadResponse.json`），回合级 `TurnStartParams.sandboxPolicy` 在 `type: 'workspaceWrite'` 下使用 `writableRoots: string[]`（见 `TurnStartParams.json`）。
 - **下一条消息生效与安全边界**：`sessions.workspace_json` 记录当前原生会话创建时的 `{ cwd, roots }` 快照；项目文件夹修改后不中断正在运行的回合，`PartnerConductor.pump()` 在派发下一条消息前比对期望工作区与快照，不一致时以 `reason: 'project-folders'` 重建原生会话并携带交接摘要。删除项目与删除任务只删除数据库记录及 Vora 私有目录（`taskRoot`、`dialogueRoot`、`projectRoot`），绝不删除任何用户文件夹。
 
 ## KB-329：界面取值对齐 vora-frontend 时的共享层做法与实机截图注意
 
-- 适用：`vora/packages/design-tokens/index.css`、`vora/packages/ui/`、`vora/apps/client/`、`vora/packages/dsh-hub/dsh/client.source.js`；2026-12-21 在 macOS arm64 `dev:mac` 实机验证，Windows 未实机验证。
+- 适用：`packages/design-tokens/index.css`、`packages/ui/`、`apps/client/`、`packages/dsh-hub/dsh/client.source.js`；2026-12-21 在 macOS arm64 `dev:mac` 实机验证，Windows 未实机验证。
 - 取值以 vora-frontend 的 `DESIGN.md` 与 `src/index.css` 为准，先在 `design-tokens` 补令牌，再让各包的别名（`--pc-*`、`--dshp-*`）指向令牌；开关、键帽、菜单项这类跨包控件只在 `packages/ui/controls.css` 写一份规则。
 - `Button` 的纯图标自动提示和 `Menu`、`Dialog` 的提示只在 `UIProvider` 内启用；单元测试里直接渲染组件时没有 `TooltipProvider`，无条件包 `Tooltip` 会抛错。
 - `client.source.js` 的样式写在单行 JS 字符串里，插入换行会让 esbuild 报 `Unterminated string literal`；改后运行 `npm run build:clients` 生成 `client.js`。
@@ -3272,9 +3272,9 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 规则：把插件改成进程内模块时，同一次改动里逐个核对原 `ctx.get('<服务名>')`、RPC 通道和检查脚本。`ctx.get` 取不到服务时返回空，不会报错；没有一并迁移的检查会全部失败，从而失去提醒作用。
 - Host 新增跨包引用时，要同时加进[暂存清单](../../../independent/package.mjs)和[打包清单](../../../independent/builder-config.mjs)。漏掉任意一份，源码检查和运行时冒烟仍会通过，但打包后的应用启动即报 `host-closed`。`verify-installer.test.mjs` 从桌面与 Host 入口沿引用核对两份清单。
 - `app.asar` 里的模块解析不到 `Resources/runtime/node_modules`。它们导入的第三方包由 `package.mjs` 按各包的 `dependencies` 连同传递依赖放进 `app/node_modules`，再由打包清单里单独的一项带入；electron-builder 会忽略主清单里的根 `node_modules`。只给页面用的库放 `devDependencies`，否则会随安装包发布。伙伴核心直接导入 `js-yaml` 时漏了这一步，安装包离开仓库即报 `ERR_MODULE_NOT_FOUND` 和 `host-closed`。
-- 开发版 `.app` 位于 `vora/.build/` 下，会沿上级目录找到 `vora/node_modules`，因此能启动不代表包是完整的。[安装包校验](../../../independent/verify-installer.mjs)从各进程入口沿导入核对包内文件，不受上级目录影响；新增按路径启动的进程或 Worker 时，把入口加进其中的 `PROCESS_ENTRIES`。启动验收要把 `.app` 复制到仓库以外，并用全新的 `VORA_INDEPENDENT_HOME`。
-- `dev:mac` 带 `--skip-verify`，不会执行这项校验。改动打包内容后，用不带该参数的 `node vora/scripts/package.mjs mac-arm64 --dir` 验证。`packages/account` 和 `packages/theme` 的页面源码曾被整包带入，其中的 `--dsw-*` 样式变量让正式打包停在官方界面检查；现在由 `package.mjs` 的 `CLIENT_SOURCES` 排除。
-- 回归验证：`node --test vora/apps/host/app-capabilities.test.mjs vora/packages/migration/migration.test.mjs`，以及 `apps/host/plugins/smoke.mjs`、`independent/preferences-test.mjs`。
+- 开发版 `.app` 位于 `.build/` 下，会沿上级目录找到 `node_modules`，因此能启动不代表包是完整的。[安装包校验](../../../independent/verify-installer.mjs)从各进程入口沿导入核对包内文件，不受上级目录影响；新增按路径启动的进程或 Worker 时，把入口加进其中的 `PROCESS_ENTRIES`。启动验收要把 `.app` 复制到仓库以外，并用全新的 `VORA_INDEPENDENT_HOME`。
+- `dev:mac` 带 `--skip-verify`，不会执行这项校验。改动打包内容后，用不带该参数的 `node scripts/package.mjs mac-arm64 --dir` 验证。`packages/account` 和 `packages/theme` 的页面源码曾被整包带入，其中的 `--dsw-*` 样式变量让正式打包停在官方界面检查；现在由 `package.mjs` 的 `CLIENT_SOURCES` 排除。
+- 回归验证：`node --test apps/host/app-capabilities.test.mjs packages/migration/migration.test.mjs`，以及 `apps/host/plugins/smoke.mjs`、`independent/preferences-test.mjs`。
 
 ## KB-335：主窗口拒绝全部网页权限时，复制按钮也会失效
 
@@ -3292,8 +3292,8 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - Codex 读插话很快：正在等待的命令会提前让出；正在写的回复直接作废并重新生成，旧回复不会再有 `item/completed`。[translator.js](../../../packages/partners/core/codex/translator.js) 收到 `userMessage` 时先把已写出的部分落成一行。漏掉这一步时，插话会排到半截回复上方，新旧两段文字还会连在一起。DSH 则写完当前回复才读插话。
 - 语音委托独占一轮（KB-255），不能插话，也不显示按钮。
 - 桌面端跨进程只传错误码，渲染进程拿到的 `message` 就是错误码。界面要展示的新错误码须登记到 [client-api](../../../packages/client-api/index.mjs)，再由会话控制器转成文字。
-- 打包输出放在 `/private/tmp` 时 electron-builder 会拒绝，临时验证包应放在 `vora/.build` 下的独立目录。
-- 回归验证：`check-partner-queue.mjs`、`check-partner-codex-engine.mjs`、`check-partner-engine.mjs`、`check-voice-port.mjs`、`node --test vora/apps/client/conversation/*.test.mjs`，以及对打包运行时执行的 `vora/apps/client/conversation/host-smoke.mjs`。
+- 打包输出放在 `/private/tmp` 时 electron-builder 会拒绝，临时验证包应放在 `.build` 下的独立目录。
+- 回归验证：`check-partner-queue.mjs`、`check-partner-codex-engine.mjs`、`check-partner-engine.mjs`、`check-voice-port.mjs`、`node --test apps/client/conversation/*.test.mjs`，以及对打包运行时执行的 `apps/client/conversation/host-smoke.mjs`。
 
 ## KB-337：提示气泡会吃掉第一次 Esc
 
@@ -3304,7 +3304,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 按键注入另有环境因素：窗口不在前台时，Chromium 会丢弃 `sendInputEvent` 的按键。自检用 `Emulation.setFocusEmulationEnabled` 固定焦点；渲染进程重启后要重新设置。
 - 全新目录没有默认模型时发送按钮不可用。自动化发送前先选模型，不要归因于焦点或选择器。
 - 没有消息的新对话不在 `tasks/list` 里。判断“当前对话是否属于某个项目”要用当前对话的 `projectId`，查任务列表会漏掉草稿对话；删除或归档项目后曾因此停在已不存在的对话里。
-- 回归验证：`node --test vora/packages/ui/index.test.mjs`，以及打包应用的 `independent/desktop-test.mjs`。
+- 回归验证：`node --test packages/ui/index.test.mjs`，以及打包应用的 `independent/desktop-test.mjs`。
 
 ## KB-338：淡出中的登录舞台仍算弹窗，焦点会丢在 `body`
 
@@ -3323,7 +3323,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 规则：用户的选择单独保存；界面和新任务都读同一个解析结果，再把结果写回引擎。不要把引擎当前值当成用户选过的值。判断草稿该不该跟随默认模型，要看包含待切换的下一条路由；只看会话当前路由时，旧的待切换会一直留着，手动选的跨引擎模型也可能被覆盖。
 - 对象存储常用 `binary/octet-stream` 或不带类型返回用户上传的图片。头像下载对这类响应按文件签名判断，明确声明为其他类型的仍拒绝。2026-12-22 用真实 DeepSeek 账号核对：同一账号修改前没有头像，修改后正常显示。
 - 头像读不到时界面只有占位，原因写进 Host 日志（`[account-avatars]`），不含带签名的地址。没有这行日志说明账号没有返回头像。
-- 回归验证：`check-partner-settings.mjs`、`independent/preferences-test.mjs`，以及 `node --test vora/apps/client/models/models.test.mjs vora/apps/host/account-avatars.test.mjs`。
+- 回归验证：`check-partner-settings.mjs`、`independent/preferences-test.mjs`，以及 `node --test apps/client/models/models.test.mjs apps/host/account-avatars.test.mjs`。
 
 ## KB-340：同一个 `agy acp` 进程里，一个项目的规则会作用到其他会话
 
@@ -3346,7 +3346,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 后果：DSH 启动时安装的 `installFailLoud` 会让 Host 打印 `fatal uncaught exception` 并以 1 退出，进行中的任务随之中断。Desktop 在整个运行期间最多自动重启 Host 三次，次数不清零。桌面主进程没有自己的处理函数，按 Electron 默认行为弹出错误框。
 - 规则：这类媒体流用 [toWebStream](../../../packages/client-api/web-stream.mjs)。它放在 `client-api`，因为内置 App 不得引用 `runtime-adapter`，违反时打包会失败。它在 `pull` 里逐块读取，迟到的结果由 Web 流丢弃；取消 Web 流是释放来源的唯一途径，不再另外返回 `cancel` 去销毁来源。
 - 复现方法：先读一块，等几毫秒让缓冲区重新填满，再发起一次读取并立即离开，每次都会触发。打开后立刻中断时缓冲区往往还是空的，只会偶发。
-- 回归验证：`check-win-aigc.mjs` 的「读取途中拖动进度或关闭窗口」和 `node --test vora/packages/runtime-adapter/index.test.mjs`。
+- 回归验证：`check-win-aigc.mjs` 的「读取途中拖动进度或关闭窗口」和 `node --test packages/runtime-adapter/index.test.mjs`。
 
 ## KB-342：在临时目录里验证沙箱写入范围，结果永远是“能写”
 
@@ -3354,7 +3354,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：检查把项目文件夹建在测试根目录下，没有授权的文件夹也写得进去，看起来像授权没有生效，或者让只查“能写”的检查白白通过。
 - 根因：DSH 的 `workspace-write` 除了工作目录和额外授权的目录，还放行 `/tmp` 和 `os.tmpdir()`。测试把 `TMPDIR` 指到根目录时，根目录下的一切都可写。
 - 规则：给 Host 单独的 `TMPDIR`（根目录下的 `tmp/`），被测文件夹放在它外面，并同时检查一个该被拒绝的文件夹。
-- 回归验证：`node vora/apps/client/conversation/host-smoke.mjs <runtime>` 检查关联的文件夹能写、没关联的被拒，对话中途关联和取消都从下一轮生效。
+- 回归验证：`node apps/client/conversation/host-smoke.mjs <runtime>` 检查关联的文件夹能写、没关联的被拒，对话中途关联和取消都从下一轮生效。
 
 ## KB-343：弹窗里有自动聚焦的字段时，关闭后焦点回不到触发它的控件
 
@@ -3362,7 +3362,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：关闭弹窗后焦点落到 `body`，键盘用户要从头开始找。
 - 根因：在 `onOpenAutoFocus` 里记录“原来的焦点”太晚了。带 `autoFocus` 的字段在内容挂载时已经拿走焦点，记下来的是弹窗里的字段，关闭后它已不存在。
 - 规则：在 `open` 变为真的那次渲染里记录 `document.activeElement`，此时内容还没有挂载。
-- 回归验证：`node --test vora/packages/ui/index.test.mjs`。
+- 回归验证：`node --test packages/ui/index.test.mjs`。
 
 ## KB-344：弹窗叠在弹窗上时，`autoFocus` 会被下层抢回，jsdom 测不出来
 
@@ -3370,7 +3370,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：从设置里打开的弹窗，焦点落在右上角的关闭按钮，而不是写了 `autoFocus` 的输入框。单独打开的弹窗正常。
 - 根因：内容挂载时下层弹窗的焦点限制还在生效。Chromium 里它在 `focusout` 时就把焦点抢回，新字段收不到 `focusin`；随后上层弹窗自己找第一个可聚焦元素，找到的是关闭按钮。jsdom 的事件顺序不同，用 `onFocus` 记录目标的修法在单测里通过，在真实应用里无效。
 - 规则：字段用 `data-autofocus` 标记，由上层弹窗在 `onOpenAutoFocus` 里聚焦它，不依赖挂载时的焦点事件。焦点类的修复必须在打包应用里再看一次。
-- 回归验证：`node --test vora/packages/ui/index.test.mjs`。
+- 回归验证：`node --test packages/ui/index.test.mjs`。
 
 ## KB-345：本机 MCP 服务在终端里能启动，从程序坞打开的应用里找不到 `npx`、`uvx`
 
@@ -3378,7 +3378,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：开发时从终端启动一切正常，从程序坞或访达打开后报找不到命令。
 - 根因：macOS 图形应用只有系统的 `PATH`，用户在 shell 配置里加的目录不在其中。
 - 规则：用登录加交互的 shell 跑 `/usr/bin/env` 读取 `PATH`，只读一次并限时；取最后一行 `PATH=`，因为用户的配置可能先打印别的内容。子进程还要去掉 Electron 与 Node 自己的变量（`ELECTRON_RUN_AS_NODE`、`NODE_OPTIONS` 等），否则用户的 Node 程序行为会变。
-- 回归验证：`node --test vora/apps/host/connectors/connectors.test.mjs`。
+- 回归验证：`node --test apps/host/connectors/connectors.test.mjs`。
 
 ## KB-346：DSH 会话里重新登记同名工具，会让正在进行的一步失去全部工具
 
@@ -3386,7 +3386,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：模型正在生成时有一个连接器连上，随后的调用报 `unknown tool`，连没有变化的记忆和应用工具也一样，下一步又恢复。
 - 根因：DSH 在每一步开始时记下可用的工具登记，执行时只认同一次登记。原来的做法是名单有变化就全部注销再登记，同名工具也成了新的登记。
 - 规则：按工具名比较，只注销消失的、只登记新增的。
-- 回归验证：`node vora/apps/host/connectors/smoke.mjs <runtime>` 在模型生成途中新增连接器，再确认原有工具照常执行。
+- 回归验证：`node apps/host/connectors/smoke.mjs <runtime>` 在模型生成途中新增连接器，再确认原有工具照常执行。
 
 ## KB-347：断言直接比较 jsdom 元素，失败时测试会卡住并吃掉几个 GB 内存
 
@@ -3402,7 +3402,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：点「新建项目」再按 Esc，指针已经移开，「新建项目」的提示仍然弹出并一直停着；工作台「自定义」、内容运营「连接设置」相同。
 - 根因：弹窗关闭时把焦点还给触发按钮，Radix 的 `Tooltip.Trigger` 把任何非指针按下带来的聚焦都当成键盘走到了控件上。
 - 规则：触发控件的 `onFocus` 在 `relatedTarget` 为空时 `preventDefault`。退回的焦点来自已卸载的弹窗，没有来源控件；Tab 和方向键带来的焦点有来源控件，提示照常显示。外壳写在 [tip.mjs](../../../packages/ui/tip.mjs)，内置 App 只能引用自己目录里的界面文件，各自在提示组件里写同一行。
-- 回归验证：`node --test vora/packages/ui/index.test.mjs`；开发包中打开再关闭上述弹窗，指针放在别处，页面里没有 `[role=tooltip]`。
+- 回归验证：`node --test packages/ui/index.test.mjs`；开发包中打开再关闭上述弹窗，指针放在别处，页面里没有 `[role=tooltip]`。
 
 ## KB-349：放在 Host 里的令牌，本机 Agent 都拿得到
 
@@ -3411,7 +3411,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 规则：权限比 Agent 大的令牌只留在桌面主进程，用系统钥匙串加密，请求也从主进程发出；Host 只在登录那一刻经手并立即交出。只有真正用到的构建才申请它。
 - 刷新令牌用过一次就作废，重复使用会断开这台电脑的整条授权，所以同一对令牌的刷新必须合并成一次，换到的新令牌先写盘再使用。
 - 局限：同一台电脑、同一个用户下没有绝对隔离，它挡的是 Agent 误用和顺手读取。
-- 回归验证：`node --test vora/apps/desktop/canvas/token.test.mjs`。
+- 回归验证：`node --test apps/desktop/canvas/token.test.mjs`。
 
 ## KB-350：Vora 不为视频签缩略图，封面用 `<img>` 会显示破图
 
@@ -3425,7 +3425,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：云端封面偶尔缺一格，重新挂载后又正常；清空搜索后刚显示过的封面会重新读取。
 - 已确认的原因：`<img>` 失败一次就触发 `onError`，不说明原因，组件不重试就一直停在占位。响应头写 `max-age` 不起作用，清空一次搜索仍向存储重新读取 7 次。线上那次读取为什么失败没有查到，本机 9 次冷启动没有复现。
 - 规则：主进程对瞬时失败重试并以 503 告诉界面「可以再问」，404 表示文件不存在、不重试；要避免重复读取，就在主进程内存里保留缩略图，不靠响应头。
-- 回归验证：`node --test vora/apps/desktop/canvas/canvas.test.mjs vora/apps/client/canvas/recover.test.mjs`；打包应用里让一半存储读取失败，全部封面在约 11 秒内补齐。
+- 回归验证：`node --test apps/desktop/canvas/canvas.test.mjs apps/client/canvas/recover.test.mjs`；打包应用里让一半存储读取失败，全部封面在约 11 秒内补齐。
 
 ## KB-352：各侧页面同时挂载，共用控件不能写死 id
 
@@ -3444,7 +3444,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 局限：用户在系统弹窗里只点「允许」时，应用分辨不出来，同一版本下次启动会直接弹窗，没有事先说明。
 - 现状：beta 期的正式包也是临时签名，每个版本的签名都不同，用户每次更新后都可能遇到这个弹窗。换成固定的开发者签名后不再出现。
 - 未验证：Windows 用 DPAPI，不经过钥匙串，没有在实机上确认。
-- 回归验证：`node --test vora/apps/desktop/keychain.test.mjs vora/apps/desktop/canvas/token.test.mjs vora/apps/client/canvas/store.test.mjs vora/apps/client/remote/remote.test.mjs`。
+- 回归验证：`node --test apps/desktop/keychain.test.mjs apps/desktop/canvas/token.test.mjs apps/client/canvas/store.test.mjs apps/client/remote/remote.test.mjs`。
 
 ## KB-354：伙伴晚到时输入框会被换掉，焦点跟着丢
 
@@ -3460,7 +3460,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：ChatGPT 更新重启后先载入了同一个对话，Vora Agent 发送时停在「发送结果未知」，输入框一直锁着，重启也不恢复。
 - 根因：第二个进程的 `thread/resume` 返回 -32600 `thread <id> already has an active writer`。协调器的 `send` 没有像其他投递失败那样暂停队列，把错误抛给了界面；用户再删掉排队的消息，Host 就永远回答 `unknown`，而界面把它当成「还不知道」。
 - 规则：占用报 `thread-in-use`，消息留在队列，由用户选「重试」或「新开对话继续」。新对话用新线程，只带交接摘要和原线程记录文件的路径（`thread/read` 在被占用时仍可读），不自动执行。不用 `thread/fork`：副本带着全部历史，在 Codex 里是两个同名会话，且副本依赖原线程的记录文件；实测一个带 13 张图（约 29 MB）的线程分叉后，首轮 94 秒没有任何输出（原因未证实）。占用方只是 `thread/unsubscribe` 不会马上释放，提示要写「完全退出」；`thread/archive` 会释放，但归档的线程要先取消归档才能恢复。查询类接口要能给出终局答案，界面不能因为一个不会再变的回答一直锁着。
-- 回归验证：`node --test vora/packages/partners/core/engine/opening.test.mjs vora/apps/client/conversation/conversation.test.mjs`，`node vora/scripts/check-partner-codex-engine.mjs`，`node vora/apps/host/service-smoke.mjs RUNTIME`。
+- 回归验证：`node --test packages/partners/core/engine/opening.test.mjs apps/client/conversation/conversation.test.mjs`，`node scripts/check-partner-codex-engine.mjs`，`node apps/host/service-smoke.mjs RUNTIME`。
 
 ## KB-356：入场动画写了 `both`，里面的菜单就模糊不到背后的页面
 
@@ -3483,7 +3483,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：模型输出或命令结果里带有这两个字符时，这条消息解析失败，可能一直等不到回应。
 - 根因：Node.js 的 `readline` 把它们当作换行，而 JSON 允许它们原样出现在字符串里。
 - 规则：按行传输的 JSON 只在 `\n` 处切分，去掉行尾的 `\r`。
-- 回归验证：`node vora/scripts/check-partner-pi.mjs`。
+- 回归验证：`node scripts/check-partner-pi.mjs`。
 
 ## KB-359：DSH 设置里的模型信息要按提供商补默认值
 
@@ -3491,7 +3491,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：传给 Pi 的模型没有上下文长度，输入类型为空。
 - 根因：没有写的 `input` 会被设置结构补成空数组，不是 `undefined`；`defaultContextWindow`、`defaultMaxTokens`、`defaultInput` 在每个提供商里，不在顶层。DeepSeek 的设置在这个版本叫 `llm-deepseek`，主干源码里已改名。
 - 规则：空数组按没有写处理；找 DeepSeek 的设置时看它用的密钥名，不看设置的名字。
-- 回归验证：`node vora/scripts/check-partner-pi-switch.mjs`。
+- 回归验证：`node scripts/check-partner-pi-switch.mjs`。
 
 ## KB-360：设置里的一行只能给当前状态生成文案
 
@@ -3499,7 +3499,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：有一个引擎还没安装时，打开“模型供应商”整页崩溃，报 `Cannot read properties of undefined`。
 - 根因：文案写成“状态 → 文字”的对象，每次渲染会把所有状态的文字都算一遍，而 Host 只返回当前状态才有的字段。只用“已连接”的数据测页面时发现不了。
 - 规则：对象里放函数，只调用当前状态那一个；新增状态或字段时，用只带该状态字段的数据测一遍每一行。
-- 回归验证：`node --test vora/apps/client/models/programs.test.mjs`。
+- 回归验证：`node --test apps/client/models/programs.test.mjs`。
 
 ## KB-361：伙伴默认能写系统临时目录，测审批要用别处的路径
 
@@ -3507,7 +3507,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：测试让伙伴写临时目录里的文件，一直等不到确认框，文件直接写成了。
 - 根因：沙箱把系统临时目录算在可写范围内。写到范围外时也不会马上询问：第一次调用先返回 `file access denied`，模型带 `sandbox_permissions` 和 `justification` 再调用一次，才出现确认框。
 - 规则：用假模型测审批时，目标路径放在工作区和临时目录之外，并让假模型在被拒绝后带这两个参数重试。
-- 回归验证：`vora/apps/desktop/remote/e2e.mjs` 第 4 项。
+- 回归验证：`apps/desktop/remote/e2e.mjs` 第 4 项。
 
 ## KB-362：普通的「已允许」不会每次都在对话里留一行
 
@@ -3515,7 +3515,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：审批记录里有手机名，界面上却找不到；只有“已拒绝”会显示。
 - 根因：允许后工具照常执行，时间线因此有意省略，只计入它的序号。同一段工作里只留最近一次，伙伴私聊里一次也不留。
 - 规则：记录带 `by`（在手机上允许）或 `always`（始终允许，还能恢复询问）时要显示，判断在 `isPlainGrant`。给审批记录加新信息后，在真实对话里分别看允许和拒绝，只测组件发现不了。
-- 回归验证：`node vora/scripts/check-partner-chat.mjs`。
+- 回归验证：`node scripts/check-partner-chat.mjs`。
 
 ## KB-363：Windows 上命令不存在，要等外壳退出后才从 `onerror` 报出来
 
@@ -3523,7 +3523,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：连接一个没安装的本地程序，macOS 上原因是 `command-missing`，Windows 上是 `exited`，附带系统语言的“不是内部或外部命令”。
 - 根因：`cross-spawn` 在 Windows 上找不到可执行文件时改由 `cmd.exe` 启动。外壳本身启动成功，`start()` 随之完成；外壳以 1 退出后，`cross-spawn` 才补发 `ENOENT`。这时 `connect` 只会因管道关闭而失败，`ENOENT` 只到达 `client.onerror`。
 - 规则：判断启动失败的原因时，同时看 `connect` 抛出的错误和 `client.onerror` 收到的 `spawn` 错误。不解析 `cmd.exe` 的提示文字，它随系统语言变化。
-- 回归验证：Windows 上运行 `node vora/apps/host/connectors/smoke.mjs RUNTIME`。
+- 回归验证：Windows 上运行 `node apps/host/connectors/smoke.mjs RUNTIME`。
 
 ## KB-364：测试只在 Windows CI 上失败的两种写法
 
@@ -3531,7 +3531,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：路径断言里一边是 `C:\Users\RUNNER~1`，另一边是 `C:\Users\runneradmin`；或者用例全部通过，最后删除临时目录报 `EPERM`。
 - 根因：运行器的临时目录是 8.3 短路径，`realpathSync.native` 会展开成长路径，`realpathSync` 不会，而产品和 DSH 沙箱都用前者。Windows 也不允许删除仍被打开的 SQLite 数据库。
 - 规则：期望值用 `realpathSync.native` 计算。测试打开的 `PartnerRegistry` 等数据库在删除目录前关闭，不靠重试或忽略错误。
-- 回归验证：`node --test vora/packages/runtime-adapter/index.test.mjs vora/apps/desktop/remote/remote.test.mjs`。
+- 回归验证：`node --test packages/runtime-adapter/index.test.mjs apps/desktop/remote/remote.test.mjs`。
 
 ## KB-365：回答里的图片要在写完那一刻留一份
 
@@ -3539,7 +3539,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 症状：当天能看的图，过几天打开同一条对话变成「文件已不存在」。
 - 根因：各引擎把生成的图放在系统临时目录或自己的缓存目录，系统会清理；同一路径也可能被下一次生成覆盖，旧回答因此显示新图。
 - 规则：回答入库时就复制项目以外的媒体，副本按「消息 ID + 路径」命名；读取时有副本就用副本。项目里的文件不复制，显示当前内容。
-- 回归验证：`node --test vora/apps/host/reply-files.test.mjs`。
+- 回归验证：`node --test apps/host/reply-files.test.mjs`。
 
 ## KB-366：请求过滤拦不住 WebRTC 和 DNS 预解析
 
@@ -3727,7 +3727,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 ## KB-389：`package.mjs --dir` 不认 `--output`，会覆盖开发版
 
 - 适用：想打一个单独的测试包，又不想动用户正在用的开发版时。
-- 症状：执行 `node vora/scripts/package.mjs darwin-arm64 --dir --output <自己的目录>`，自己的目录是空的，`.build/independent/mac-arm64/unsigned-out/` 里的开发版被换成了新代码（2026-12-27）。
+- 症状：执行 `node scripts/package.mjs darwin-arm64 --dir --output <自己的目录>`，自己的目录是空的，`.build/independent/mac-arm64/unsigned-out/` 里的开发版被换成了新代码（2026-12-27）。
 - 根因：`--dir` 模式直接返回固定工作目录 `unsigned-out` 里的应用，`--output` 只决定正式安装包放在哪。`dev-mac.mjs` 启动的正是这个目录。
 - 规则：测试包不要用 `--dir --output`。要单独打包，就复制暂存目录，再让 electron-builder 输出到自己的目录。改动升了伙伴库版本时，先备份 `partners.db`，因为旧版应用读不了升级后的库。
 - 回归验证：打包前后各看一次 `unsigned-out` 的修改时间，应该不变。
@@ -3750,7 +3750,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 
 - 适用：从项目外的脚本调用 electron-builder 打测试包。
 - 症状：`package.json not found at <脚本所在目录>`，目录里只剩半个应用。
-- 规则：先切到 `vora/` 再运行打包脚本。
+- 规则：先切到仓库根目录再运行打包脚本。
 
 ## KB-393：在应用窗口里显示第三方登录页要注意的几件事
 
@@ -3802,7 +3802,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 
 - 登录由引擎进程执行系统的 `open` 打开浏览器。测试时在 `PATH` 最前面放一个只记录地址的 `open`，再用测试浏览器打开那个地址授权，就不会动用户的浏览器。
 - 同一份登录只认原来的来源地址，经本机代理换端口会在授权最后一步失败。要模拟断网，启动时加 `--inspect`，把主进程的 `globalThis[Symbol.for('undici.globalDispatcher.1')]` 换成总是报错的分发器，并销毁原来的；恢复时换回新的 `Agent`。这个属性只能赋值，不能重新定义。
-- 在 git worktree 里打包：先在它的 `vora/` 下运行 `npm ci`，再从主目录克隆 `.build/independent/mac-arm64` 下的 `runtime` 和 `engine`，可以省去重新编译引擎。打包输出接管道时要单独看退出码。
+- 在 git worktree 里打包：先在它的根目录运行 `npm ci`，再从主目录克隆 `.build/independent/mac-arm64` 下的 `runtime` 和 `engine`，可以省去重新编译引擎。打包输出接管道时要单独看退出码。
 - 配合 `--use-mock-keychain` 和单独的 `VORA_INDEPENDENT_HOME`，不弹钥匙串，也不碰日常数据。
 
 ## KB-399：Windows 上的桌面伙伴要检查原生置顶状态
@@ -3825,7 +3825,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 走完整流程时，只把花积分的两个接口和查进度的接口转给替身，其余仍连真实后端，并在前后各读一次余额。换回真实连接时要新建原始的 `Agent`，不能用替身那个类的构造函数，否则请求还是发给了替身。
 - 替身的图片要有横有竖：缩略图用网格居中而没有写死行高时，竖图会撑出方框，只有横图时看不出来。
 - 账号会话的余额一分钟内只读一次。刚花过或刚充值时用 `account/session/get` 的 `fresh`，否则会用旧余额误报「积分不足」。
-- 回归验证：`node vora/scripts/check-vora.mjs`、`node --test vora/apps/client/canvas/board/generator.test.mjs`。
+- 回归验证：`node scripts/check-vora.mjs`、`node --test apps/client/canvas/board/generator.test.mjs`。
 
 ## KB-402：隔离测试数据要用 `VORA_INDEPENDENT_HOME`，`VORA_DATA_HOME` 不够
 
@@ -3843,7 +3843,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 现象：上传进度到 100% 后立刻退出，应用不询问就关了，文件没有留在画布上。
 - 根因：「正在上传的数量」在字节发完时就减掉了，之后 Vora 还要核对文件，本机后端实测 2 秒以上。
 - 做法：`uploads.mjs` 到 `complete` 成功才算结束；`complete` 暂时失败、等用户重试的不算，免得一直拦着退出和更新。
-- 回归验证：`node --test vora/apps/desktop/canvas/files.test.mjs`。
+- 回归验证：`node --test apps/desktop/canvas/files.test.mjs`。
 
 ## KB-405：画布里的 `:has()` 会让拖动变慢，性能要用客户端的全部样式量
 
@@ -3881,7 +3881,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 做法：汇报不叫醒派活的人，由 [coordinator.js](../../../packages/partners/core/groups/coordinator.js) 的 `hear` 决定谁来看；做没做成由伙伴用 `group_result` 报，没报的不算；只有明确做成才清零；卡住的活在用户说话之前，重试和 @ 都由程序拒绝。
 - 汇报改成不 @ 之后，等着它的那件工作要靠「谁派的」接上（`handOver` 的 `askedBy`），只看 @ 会让它一直等下去。
 - 写这类回归测试时，假的伙伴要「故意不听话」：每次都 @、每次都想再试。只写配合的伙伴，测不出重复开工这种漏洞。
-- 回归验证：`node --test vora/packages/partners/core/groups/goal.test.mjs`。
+- 回归验证：`node --test packages/partners/core/groups/goal.test.mjs`。
 
 ## KB-410：给伙伴的提示词要用真实模型演一遍，假引擎测不出「它怎么理解」
 
@@ -3977,7 +3977,7 @@ electron-builder 26.17.0 的 NSIS 模板先运行 `addStartMenuLink`，再运行
 
 ## KB-428：Codex 打开了哪个网页、命令读了哪些文件，要从协议的动作字段取
 
-Codex app-server 的 `webSearch` 条目在 `item/started` 时还不知道做了什么，`action` 要到 `item/completed` 才有：`search` 只是搜索，`openPage` 和 `findInPage` 才带打开的网址。命令读过的文件在 `commandExecution` 的 `commandActions` 里，`type` 为 `read` 的带 `path`，可能是相对 `cwd` 的路径。[翻译层](../../../packages/partners/core/codex/translator.js)把它们写进步骤，[来源](../../../apps/client/conversation/sources.mjs)才分得清「搜到」和「读过」。回归验证：`node --test vora/apps/client/conversation/sources.test.mjs`。
+Codex app-server 的 `webSearch` 条目在 `item/started` 时还不知道做了什么，`action` 要到 `item/completed` 才有：`search` 只是搜索，`openPage` 和 `findInPage` 才带打开的网址。命令读过的文件在 `commandExecution` 的 `commandActions` 里，`type` 为 `read` 的带 `path`，可能是相对 `cwd` 的路径。[翻译层](../../../packages/partners/core/codex/translator.js)把它们写进步骤，[来源](../../../apps/client/conversation/sources.mjs)才分得清「搜到」和「读过」。回归验证：`node --test apps/client/conversation/sources.test.mjs`。
 
 ## KB-429：SVG 分组上的 `clip-path` 百分比按图形外框算
 
@@ -3988,4 +3988,4 @@ Codex app-server 的 `webSearch` 条目在 `item/started` 时还不知道做了�
 - `git fetch --depth=1` 只取一个提交，适合拿源码（DSH 约 50 MB、5 秒）。它把提交的父级都截断了，`git log 旧..新` 因此不准。用 `--shallow-exclude=<旧版本>` 也会漏：从 `dsh-v0.2.2-rc.5` 到 `dsh-v0.3.0-rc.3` 实有 5,166 条提交，只拿到 4,867 条，早于旧版本分出去的支线丢了。升级检查靠提交标题认安全修复，漏了就会误判。
 - 做法：提交记录另放一个仓库，用 `--filter=tree:0` 只拉提交不拉文件，10 MB、2 秒，条数完整。两者不能合用一个仓库，截断标记对整个仓库生效。
 - 两个进程同时往一个浅仓库拉，后完成的会报 `shallow file has changed since we read it`，拉到一半时还可能撞上 `.lock`。两种都要等一下重试；判断报错文字前设 `LC_ALL=C`，否则中文系统上是翻译过的。
-- 实现在 [engine-source.mjs](../../../independent/engine-source.mjs)。回归验证：删掉 `vora/.build/engine-source` 后运行 `node --test vora/independent/upgrade/*.test.mjs`，几个测试文件会同时下载。
+- 实现在 [engine-source.mjs](../../../independent/engine-source.mjs)。回归验证：删掉 `.build/engine-source` 后运行 `node --test independent/upgrade/*.test.mjs`，几个测试文件会同时下载。

@@ -1,11 +1,11 @@
 # Vora Agent 更新日志
 
-用户在 Vora Agent 里看到的「更新公告」、右下角的更新卡片和设置里的「更新日志」，内容都来自这个目录。每个产品版本（`vora/release.json` 的 `version`）一个文件，每次发版都要写。机制见[更新与更新日志](../../docs/features/updates.md)。
+用户在 Vora Agent 里看到的「更新公告」、右下角的更新卡片和设置里的「更新日志」，内容都来自这个目录。每个产品版本（`release.json` 的 `version`）一个文件，每次发版都要写。机制见[更新与更新日志](../../docs/features/updates.md)。
 
 ## 怎么新增一条
 
 1. 新建 `<版本号>.md`，版本号就是这次要发布的产品版本，照下面的模板填写。
-2. 运行 `node vora/scripts/changelog.mjs check`，看到打印出新版本号即通过。打包和发布脚本会先跑这一步，不通过就拒绝。
+2. 运行 `node scripts/changelog.mjs check`，看到打印出新版本号即通过。打包和发布脚本会先跑这一步，不通过就拒绝。
 3. 有能看出变化的画面时，录一小段真实界面，存成 `media/<版本号>.mp4`（或 `.webp`），规则见下面「亮点动画」。
 4. 和 `release.json` 的版本改动一起提交。
 

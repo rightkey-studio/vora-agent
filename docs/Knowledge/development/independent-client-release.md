@@ -8,7 +8,7 @@
 | [生产发行](https://github.com/rightkey-studio/vora-agent/releases/tag/v0.1.8) | 0.1.8 | `production` | 2026-12-16 18:02:25 UTC 发布，外壳及插件均为 0.1.8 |
 | 合并主干后的迁移起点 | 0.1.8 | `migration` | 新增 dsh-win-aigc 工作区，预装清单仍有八项 |
 
-三个提交均使用 DSH `dsh-v0.2.2-rc.5`，提交见清单中的 upstream.commit。安装版 macOS 的封存记录显示 Host 协议 4、Node.js 24.21.0 和 pnpm 11.28.5。三个提交的 `pnpm-lock.yaml` 摘要均为 `c24a38565023f08480f3832a554a676ad7479d36c0868063c85ad66ba6d3e68a`。六份锁文件中只有 `vora/package-lock.json` 的摘要随提交变化。生产值为 `283d12b3319edb7abd313bda43323e6e58c3879cd2e5bd4929dcae00bf683b41`，迁移起点为 `0b53e4898dcbced18d880a746cc72ac854c61b89747a093f82ae9a8d1f22ebd0`。
+三个提交均使用 DSH `dsh-v0.2.2-rc.5`，提交见清单中的 upstream.commit。安装版 macOS 的封存记录显示 Host 协议 4、Node.js 24.21.0 和 pnpm 11.28.5。三个提交的 `pnpm-lock.yaml` 摘要均为 `c24a38565023f08480f3832a554a676ad7479d36c0868063c85ad66ba6d3e68a`。六份锁文件中只有 `package-lock.json` 的摘要随提交变化。生产值为 `283d12b3319edb7abd313bda43323e6e58c3879cd2e5bd4929dcae00bf683b41`，迁移起点为 `0b53e4898dcbced18d880a746cc72ac854c61b89747a093f82ae9a8d1f22ebd0`。
 
 ## 生产包和预装插件
 
@@ -44,22 +44,22 @@ Windows 的 node-pty 保留 win32-x64 预编译文件与 ConPTY，排除调试�
 ## 构建目录
 
 ```text
-vora/packages/
-  -> vora/.build/plugin-stage/                 打包时写入发行版本并生成解析程序
-  -> vora/.build/plugin-tarballs/             通用插件包
+packages/
+  -> .build/plugin-stage/                 打包时写入发行版本并生成解析程序
+  -> .build/plugin-tarballs/             通用插件包
   -> apps/desktop/.desktop-build/targets/<target>/
        package-set/ -> dsh/ -> packed/ -> unsigned-artifacts/
-  -> vora/.build/artifacts/<target>/          安装包和更新文件
+  -> .build/artifacts/<target>/          安装包和更新文件
 ```
 
-[打包脚本](../../../scripts/package.mjs)还将通用插件包复制到 `vora/.build/artifacts/plugins/`。签名构建使用目标目录下的 `artifacts/`。本机旧构建目录包含 0.1.3 安装包和 0.1.4 插件包。此次仅使用独立下载目录检查 0.1.8 插件。
+[打包脚本](../../../scripts/package.mjs)还将通用插件包复制到 `.build/artifacts/plugins/`。签名构建使用目标目录下的 `artifacts/`。本机旧构建目录包含 0.1.3 安装包和 0.1.4 插件包。此次仅使用独立下载目录检查 0.1.8 插件。
 
 ## 复现
 
 在具有三个提交的完整仓库中安装 pnpm 工作区依赖。基础检查使用 Node.js 24.9 以上版本和 Git。它核对清单 revisions 字段、锁文件、预装清单及裁剪规则。
 
 ```sh
-node vora/scripts/independent-client/release.mjs
+node scripts/independent-client/release.mjs
 ```
 
 完整检查还需要 GitHub CLI、系统 tar 和 mac-arm64 的 0.1.8 安装版。以下命令在 macOS 下使用独立目录。检查在 Node.js 26.0.0 下通过。缺少可选参数时，脚本将对应结果标为 `unchecked`。
@@ -67,7 +67,7 @@ node vora/scripts/independent-client/release.mjs
 ```sh
 assets="$(mktemp -d)"
 gh release download v0.1.8 --repo rightkey-studio/vora-agent --pattern '*.tgz' --dir "$assets"
-node vora/scripts/independent-client/release.mjs --tarballs "$assets" --asar '/Applications/Vora Agent.app/Contents/Resources/app.asar'
+node scripts/independent-client/release.mjs --tarballs "$assets" --asar '/Applications/Vora Agent.app/Contents/Resources/app.asar'
 ```
 
 命令保留下载目录供复核。脚本只读取安装文件，无需启动应用或访问用户会话。

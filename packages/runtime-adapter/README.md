@@ -44,4 +44,4 @@ DSH 工具返回的图片只是附件引用。[dsh-engine.mjs](dsh-engine.mjs) �
 
 `terminal/resize` 通过 DSH 的公开 attach 方法发送单条尺寸调整命令。收到提供方确认后，适配器释放临时输入通道并保留终端进程。
 
-在仓库根目录运行 `node --test vora/packages/runtime-adapter/*.test.mjs`。使用 `node vora/packages/runtime-adapter/project-smoke.mjs <runtime>` 验证两个实际项目、Git 分支、终端运行和中断、移除与恢复。脚本使用临时目录，要求本机有 Git 和对应平台的完整独立运行时。
+在仓库根目录运行 `node --test packages/runtime-adapter/*.test.mjs`。使用 `node packages/runtime-adapter/project-smoke.mjs <runtime>` 验证两个实际项目、Git 分支、终端运行和中断、移除与恢复。脚本使用临时目录，要求本机有 Git 和对应平台的完整独立运行时。

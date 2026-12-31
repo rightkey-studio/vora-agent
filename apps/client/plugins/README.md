@@ -39,9 +39,9 @@
 ## 验证
 
 ```sh
-node --test vora/apps/client/plugins/plugins.test.mjs
-node vora/apps/host/plugins/policy-smoke.mjs <runtime>
-node vora/apps/host/plugins/smoke.mjs <runtime>
+node --test apps/client/plugins/plugins.test.mjs
+node apps/host/plugins/policy-smoke.mjs <runtime>
+node apps/host/plugins/smoke.mjs <runtime>
 ```
 
 页面测试使用 jsdom 和模拟桌面接口。静态测试核对启动校验。集成测试创建临时目录、独立 Host 和本地测试插件。测试替代原生目录选择和信任对话框的返回值。测试核对配置冲突、密钥遮蔽、启停、重启、故障恢复、卸载及重新安装。

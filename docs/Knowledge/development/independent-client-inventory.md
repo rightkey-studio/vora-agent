@@ -4,9 +4,9 @@
 
 ## 核对范围
 
-[发行配置](../../../release.json)指定产品和桌面版本 `0.1.8`、上游 `dsh-v0.2.2-rc.5`。[发行工作流](../../../../.github/workflows/vora-release.yml)覆盖 macOS arm64 和 Windows x64。历史基准为 `0.1.7`。此清单依据[迁移起点](independent-client-release.md)的源码。发行包检查见发行基线。平台入口可见性由 M6 实机验证。
+[发行配置](../../../release.json)指定产品和桌面版本 `0.1.8`、上游 `dsh-v0.2.2-rc.5`。[发行工作流](../../../.github/workflows/vora-release.yml)覆盖 macOS arm64 和 Windows x64。历史基准为 `0.1.7`。此清单依据[迁移起点](independent-client-release.md)的源码。发行包检查见发行基线。平台入口可见性由 M6 实机验证。
 
-[桌面预装清单](../../../../apps/desktop/src/product-brand.ts)、当时的打包脚本 `scripts/pack-plugins.mjs` 和插件发布脚本 `scripts/plugin-release.mjs`（2026-12-18 随插件热更新删除）确定 P01–P08。下表包名均带 `@dsh-plugins/` 前缀。[14 个包](../../../packages/)的源码清单版本为 `0.1.0`，要求 DSH `>=0.2.1-rc.3`。打包脚本将预装副本版本写为发行版本。非预装包的发行状态单独核对。
+[桌面预装清单](../../../apps/desktop/src/product-brand.ts)、当时的打包脚本 `scripts/pack-plugins.mjs` 和插件发布脚本 `scripts/plugin-release.mjs`（2026-12-18 随插件热更新删除）确定 P01–P08。下表包名均带 `@dsh-plugins/` 前缀。[14 个包](../../../packages/)的源码清单版本为 `0.1.0`，要求 DSH `>=0.2.1-rc.3`。打包脚本将预装副本版本写为发行版本。非预装包的发行状态单独核对。
 
 | 状态 | 处理要求 |
 | --- | --- |
@@ -17,7 +17,7 @@
 
 ## 桌面与应用
 
-D01–D05 均保留。桌面责任模块为 `vora/apps/desktop`，应用责任模块为 `vora/apps/client`。M2 验证系统接口，M3 验证用户操作，M6 在各平台安装包复测。
+D01–D05 均保留。桌面责任模块为 `apps/desktop`，应用责任模块为 `apps/client`。M2 验证系统接口，M3 验证用户操作，M6 在各平台安装包复测。
 
 | 编号 | 旧入口 → 目标入口 | 责任 | 依赖和数据 | 测试场景 |
 | --- | --- | --- | --- | --- |

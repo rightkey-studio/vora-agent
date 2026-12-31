@@ -7,9 +7,9 @@
 在仓库根目录执行命令。每个目标使用单独的新暂存目录。可以先生成 [Profile](../profile/README.md)。构建中断时丢弃该目标的暂存目录。
 
 ```sh
-node vora/independent/plugins/build.mjs runtime-mac mac-arm64
-node vora/independent/plugins/build.mjs runtime-win win-x64
-node --test vora/independent/plugins/build.test.mjs
+node independent/plugins/build.mjs runtime-mac mac-arm64
+node independent/plugins/build.mjs runtime-win win-x64
+node --test independent/plugins/build.test.mjs
 ```
 
 ```text
