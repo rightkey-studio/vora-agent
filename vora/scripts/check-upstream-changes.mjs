@@ -4,6 +4,7 @@
  * the upstream base in agreement. Fails when:
  * - a marker names an id the registry lacks, or a registered id has no marker and no listed file;
  * - a file outside the Vora-owned paths differs from the upstream tag but no registry row lists it.
+ * `--staged` looks at what is about to be committed; without it, at the working tree.
  */
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -11,7 +12,9 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const OWNED = [/^vora\//u, /^\.github\/README(\.en)?\.md$/u, /^\.github\/workflows\/vora-[^/]+\.yml$/u, /^\.github\/release\.yml$/u]
+const STAGED = process.argv.includes('--staged')
+const OWNED = [/^vora\//u, /^AGENTS\.md$/u, /^lefthook\.yml$/u, /^\.github\/(README|README\.en|AGENTS|pull_request_template)\.md$/u,
+  /^\.github\/ISSUE_TEMPLATE\//u, /^\.github\/workflows\/vora-[^/]+\.yml$/u, /^\.github\/release\.yml$/u]
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
 
 const { upstream } = JSON.parse(readFileSync(join(ROOT, 'vora', 'release.json'), 'utf8'))
@@ -31,8 +34,8 @@ const listed = (path) => {
 }
 
 const problems = []
-const changed = git('diff', '--name-only', upstream.commit, '--', '.').split('\n').filter(Boolean)
-  .concat(git('ls-files', '--others', '--exclude-standard').split('\n').filter(Boolean))
+const changed = git('diff', ...STAGED ? ['--cached'] : [], '--name-only', '--no-renames', upstream.commit, '--', '.').split('\n').filter(Boolean)
+  .concat(STAGED ? [] : git('ls-files', '--others', '--exclude-standard').split('\n').filter(Boolean))
 const markers = new Map()
 for (const path of new Set(changed)) {
   if (OWNED.some(pattern => pattern.test(path))) continue

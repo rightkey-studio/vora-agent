@@ -2,7 +2,7 @@
 
 本文描述 Vora Agent 的 DeepSeek Harness（DSH）**选择性升级与候选评估流程**（M7）。独立客户端生产构建只读取 [runtime-lock.json](../independent/runtime-lock.json) 中批准的精确上游版本，不再自动合并上游提交；所有采纳、延期和跳过决策统一登记在 [upstream-decisions.json](../independent/upstream-decisions.json)。
 
-构建用的 DSH 源码由 [engine-source.mjs](../independent/engine-source.mjs) 按提交号从 DSH 仓库下载，不读本仓库里的上游文件（[构建步骤](../independent/README.md#构建与验证)）。本仓库里还留着一份上游文件，它们保持原样，改动只出现在 `vora/` 和登记过的 `VORA-PATCH` 位置（[UPSTREAM_CHANGES.md](../UPSTREAM_CHANGES.md)，M6 后仅保留 3 条仓库级登记）。
+构建用的 DSH 源码由 [engine-source.mjs](../independent/engine-source.mjs) 按提交号从 DSH 仓库下载，不读本仓库里的上游文件（[构建步骤](../independent/README.md#构建与验证)）。本仓库里还留着一份上游文件，已有的改动登记在 [UPSTREAM_CHANGES.md](../UPSTREAM_CHANGES.md)。
 
 ## 跟哪些版本
 
@@ -30,21 +30,11 @@
    候选用 tag 或完整提交号指定，需要的源码和提交记录会自动下载到 `vora/.build`。晋升同时更新 `independent/profile/upstream` 里的预设副本，和锁定文件一起提交。任一门禁或回归未通过时，`promote.mjs` 拒绝晋升，生产锁定文件、预设副本与用户数据保持原状态。
 4. [vora-upstream-gate](../../.github/workflows/vora-upstream-gate.yml)、[vora-independent-host](../../.github/workflows/vora-independent-host.yml) 与 [vora-release](../../.github/workflows/vora-release.yml) 均执行 `lock.mjs --check`，确保 CI 与发布使用完全一致的批准运行时组合。
 
-## 仓库同步
+## 仓库里的上游文件
 
-产品构建不依赖把上游合并进本仓库。M6 已还原旧版 Desktop、官方 Client 与 `preinstall` 补丁，[UPSTREAM_CHANGES.md](../UPSTREAM_CHANGES.md) 只剩 `agents-entry`、`hooks-scope`、`upstream-automation` 三条仓库级登记。仓库迁移另行安排。
+不再把上游合并进本仓库。升级引擎只改 `runtime-lock.json` 和随它更新的文件，步骤见上一节。
 
-需要让本仓库跟上某个已采纳的 tag 时，手动合并：
-
-```bash
-git remote add upstream https://github.com/deepseek-ai/deepseek-harness.git
-git remote set-url --push upstream DISABLED
-git fetch upstream --tags
-git switch -c sync/<tag>
-git merge --no-ff <tag>
-```
-
-上游改动全部保留，再按登记表放回三条仓库级改动。冲突落在登记表以外的文件，说明有未登记的改动，先查清来源再处理。解决后运行 `node vora/scripts/check-upstream-changes.mjs`，推送分支并开 PR，用 merge commit 合并，不要 squash。
+仓库里剩下的上游文件只读，提交钩子和 CI 用 `node vora/scripts/check-upstream-changes.mjs` 核对。
 
 ## 采纳前的真机验收
 
