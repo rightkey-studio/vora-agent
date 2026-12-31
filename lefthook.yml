@@ -1,4 +1,4 @@
-# Git 钩子，只查 Vora 的代码。这里的检查都在几秒内完成，单元测试、打包和跨平台检查由 GitHub 工作流负责。
+# Git 钩子，由 vora/scripts/git-hooks.mjs 安装和运行。这里的检查都在几秒内完成，单元测试、打包和跨平台检查由 GitHub 工作流负责。
 
 pre-commit: &staged
   parallel: true
