@@ -2,7 +2,7 @@
 
 独立客户端改造入口包括[目标架构](architecture/independent-client.md)、[迁移计划及验收记录](development/independent-client-migration.md)与[更新机制方案](development/independent-client-updates.md)。
 
-这里维护已确定的架构、工程规范和经过验证的开发知识。探索过程保存在仓库根目录的 `references/research/`，不作为当前实现的补充规范；单个功能的说明见[功能说明](../features/README.md)，已删除的功能见[归档](../archive/README.md)。
+这里维护已确定的架构、工程规范和经过验证的开发知识。探索过程只留在本机，不进仓库；单个功能的说明见[功能说明](../features/README.md)，已删除的功能见[归档](../archive/README.md)。
 
 ## 架构
 

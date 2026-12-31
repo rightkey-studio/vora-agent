@@ -316,9 +316,9 @@ DSH 插件机制只保留给引擎扩展，以及经 Vora 适配后上架 Vora �
 | `docs/Knowledge/development/knowledge-base.md`、`troubleshooting.md`、`official-sources.md` | 已验证的非显然技术经验、症状索引、官方证据与版本边界 |
 | `docs/features/<功能>.md`、包内 `README.md` 等 | 单个功能的领域模型、详细接口、使用方法、当前实现和验收限制 |
 | `docs/archive/` | 已经删除或被替换的功能的说明，只作查历史用 |
-| `references/research/` | 前期探索、候选方案与历史调研；不作为正式文档之外的当前开发依据 |
+| `references/` | 前期探索、历史调研和外部参考源码；只留在本机，Git 忽略，不作为开发依据 |
 | `output/`、`.playwright-cli/` | 本地验收报告、诊断、原型和浏览器测试产物；Git 忽略 |
-| `AGENTS.md`、`.agents/skills/` | 开发行为约束与任务加载、学习审计流程；技能引用真源，不复制架构 |
+| `AGENTS.md` | 开发行为约束与学习审计要求；引用真源，不复制架构 |
 | `apps/`、`packages/`、`scripts/` | 模块源码、包内资源与运行时技能，以及仓库构建与验证脚本 |
 
 产品决策更新本文；技术事实更新实现文档；只有新验证、可复用且不能直接从代码读出的技术规律进入知识库。过时的当前说明直接修正，有诊断价值的历史故障保留适用版本。文档任务不因职责映射而自动重构业务代码、拆包或改变现有权限。

@@ -40,7 +40,9 @@
 
 Vora Agent 同时发布 macOS 与 Windows，所有模块和共用脚本必须遵循 [macOS 与 Windows 兼容规则](docs/Knowledge/standards/conventions.md#macos-与-windows-兼容)。改动涉及文件路径、链接、改名删除、子进程、解包、代理、窗口设置或标题栏与侧栏折叠这类窗口外壳布局时，动手前先读该节，并主动提示另一平台的风险；没有在 Windows 实机验证的，交付时明确说明。新发现的平台问题，诊断写进知识库，通用做法补进该节。
 
-每个开发任务完成前必须执行“学习审计”。发现已验证、可复用且无法直接从代码获得的新 API 契约、BUG 根因、失败方案或回归验证时，在同一任务更新 `docs/Knowledge/development/knowledge-base.md` 及相关架构/流程文档；开发 Agent 应在任务内主动判断验收报告、诊断结果和失败尝试中哪些结论值得沉淀，核验后直接更新对应真源；不自动归档或批量复制报告，没有新知识时不制造记录。调研只保留在 `references/research/`，正式文档必须独立表达已采纳的结论，不要求继续阅读调研；`output/` 与 `.playwright-cli/` 是本地产物。不得沉淀猜测、密钥、会话 ID、临时路径或一次性日志。
+涉及引擎的开发和排查，先从 [Knowledge](docs/Knowledge/README.md) 读对应文档，结论以当前安装版本的类型、实现和实际运行为准。沿“用户操作、界面、Host、会话、模型、界面”这条链查完整状态，在真正出错的边界上复现，再修根因；不改生成的 profile 文件。
+
+每个开发任务完成前必须执行“学习审计”。发现已验证、可复用且无法直接从代码获得的新 API 契约、BUG 根因、失败方案或回归验证时，在同一任务更新 `docs/Knowledge/development/knowledge-base.md` 及相关架构/流程文档；开发 Agent 应在任务内主动判断验收报告、诊断结果和失败尝试中哪些结论值得沉淀，核验后直接更新对应真源；不自动归档或批量复制报告，没有新知识时不制造记录。调研只留在本机的 `references/`，不提交；正式文档必须独立表达已采纳的结论，不要求继续阅读调研。`output/` 与 `.playwright-cli/` 也是本地产物。不得沉淀猜测、密钥、会话 ID、临时路径或一次性日志。
 
 新增或修改模型上下文必须遵循 [上下文模块开发规范](docs/Knowledge/standards/context-modules.md)。可编辑默认规则只在所属包的 `prompts/rules.json` 登记，设置字段由构建生成；稳定 ID、显示分类、类型与注入 slot 分开。禁止按业务名称新增散落的拼接分支，禁止手改生成的 `contextRule` 字段；新增位置须提供发送适配器和对应预览。执行 `npm run build:clients`、`npm run check:context` 及相关完整检查，验证默认/覆盖、目标位置和失败边界。
 

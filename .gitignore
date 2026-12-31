@@ -72,7 +72,5 @@ Thumbs.db
 !/docs/Knowledge/**
 !/docs/group-chat/reply-eval/**
 
-# 只供参考的外部源码，留在本机，见 references/README.md
-/references/t3code/
-/references/orca/
-/references/cindy/
+# 调研和只供参考的外部源码，只留在本机
+/references/

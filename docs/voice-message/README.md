@@ -50,7 +50,7 @@
 
 ## 模型
 
-Qwen3-TTS 0.6B CustomVoice（Q5_K），由 speech.cpp 在单独的进程里运行。实测和来源见[调研](../../references/research/local-tts-four-languages-2026-12-28.md)。
+Qwen3-TTS 0.6B CustomVoice（Q5_K），由 speech.cpp 在单独的进程里运行。
 
 - 第一次用时下载约 874 MB，合成时进程占用约 1 GB 内存。运行程序随安装包带上，由打包脚本按固定版本下载并校验（`independent/speech-program.mjs`）。
 - **搭载 Intel 芯片的 Mac 没有这个功能**：speech.cpp 不提供这一版。那里伙伴没有发语音的工具，设置里也不出现。

@@ -71,7 +71,7 @@ Vora Agent 是桌面应用（Electron + Node，macOS 和 Windows）。用户在�
 
 ## 已知的用户偏好
 
-2026-10-13 用户试听过一条本机合成的短句，评价是「更符合我个人喜好」。那条是 VoxCPM2（LM 4bit、6 步、temperature 1、cfg 2）加一段名为 Vivi 的参考录音，记录在 [local-voice-mac-benchmark-2026-10-13.md](../../references/research/local-voice-mac-benchmark-2026-10-13.md)。
+2026-10-13 用户试听过一条本机合成的短句，评价是「更符合我个人喜好」。那条是 VoxCPM2（LM 4bit、6 步、temperature 1、cfg 2）加一段名为 Vivi 的参考录音，记录在本机的 `references/research/local-voice-mac-benchmark-2026-10-13.md`。
 
 - 可以把它当**听感标杆**。原音频文件我没找到。
 - 不能直接用：主权重 4.58 GB，而且同一句评价里他说参考录音「很像豆包语音」，音色来源有版权风险。
@@ -101,7 +101,7 @@ AI 听不了音频，**听感只能由用户判断**。自动指标只用来筛�
 
 ## 要交付的
 
-1. 调研报告放 `references/research/`：候选对比表，每条事实附官方链接和日期，区分「官方说的」「实测的」「推测的」。
+1. 调研报告放本机的 `references/research/`，不提交：候选对比表，每条事实附官方链接和日期，区分「官方说的」「实测的」「推测的」。
 2. 盲听页放 `output/voice-message/`，样音不进仓库。
 3. 一个推荐和一个备选，写明模型、精度、运行方式、下载大小、内存、速度、许可、音色从哪来、Mac 和 Windows 各怎么跑、接入大概要多少工作量。
 4. 没有验证的平台和假设单独列出来。
@@ -121,7 +121,7 @@ AI 听不了音频，**听感只能由用户判断**。自动指标只用来筛�
 
 脚本是临时写的，依赖本机的 Python 环境，路径要按参数传，当参考看就行。
 
-- 旧调研在 `references/research/`，文件名带 `voice` 的几份有 VoxCPM2、Qwen3-TTS 的实测和对比，写于 2026 年 10 月，要重新核实。
+- 旧调研在本机的 `references/research/`，文件名带 `voice` 的几份有 VoxCPM2、Qwen3-TTS 的实测和对比，写于 2026 年 10 月，要重新核实。
 - 本机 Hugging Face 缓存里的 `VoxCPM2-bf16` 没下完整，不能用。
 
 ## 规矩

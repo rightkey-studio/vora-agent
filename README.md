@@ -52,6 +52,6 @@ npm run dev:mac
 - [设计系统](DESIGN.md)：界面的视觉与交互规则。
 - [工程约定](docs/Knowledge/standards/conventions.md)：模块、数据、设置、界面和跨平台的规则。
 - [DSH 开发知识索引](docs/Knowledge/README.md)：技术架构、验证流程、官方资料与已验证故障经验。
-- [项目规范](AGENTS.md)与[必用开发技能](.agents/skills/dsh-plugin-development/SKILL.md)：任务边界、首次成稿原则与学习审计。
+- [项目规范](AGENTS.md)：任务边界、首次成稿原则与学习审计。
 
 依赖安装使用 npm `11.19.1` 或更高版本；旧版会漏掉跨 workspace 链接的安全 override。安装、Client 构建和 `npm run check` 的适用范围见[开发手册](docs/Knowledge/development/development-playbook.md)。纯文档修改按该手册检查链接、图表、术语和证据范围，无需启动设备或服务。

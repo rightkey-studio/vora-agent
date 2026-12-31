@@ -30,4 +30,4 @@
 - [更新与更新日志](features/updates.md)：版本号、最低可用版本与更新日志。
 - [跟进上游](upstream-sync.md)：合并 DeepSeek Harness 新版本、真机验收与发布。
 
-历史调研和外部参考统一放在仓库根目录的 [references](../references/README.md)。调研结论只有经验证、取舍并写入相应正式文档后，才成为当前开发依据。
+历史调研和外部参考只留在本机的 `references/`，不进仓库。调研结论只有经验证、取舍并写入相应正式文档后，才成为当前开发依据。

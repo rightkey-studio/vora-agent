@@ -8,7 +8,7 @@
 
 ## 精灵图素材制作
 
-项目技能 [eva-sprite-production](../../.agents/skills/eva-sprite-production/SKILL.md) 保存已确认造型、提示词和最终图集。[制作规范](../../.agents/skills/eva-sprite-production/references/production-guide.md) 记录透明通道、公共锚点、下巴和肩颈修复等问题。[动作契约](../../.agents/skills/eva-sprite-production/references/sprite-contract.md) 与[跟随契约](../../.agents/skills/eva-sprite-production/references/follow-contract.md) 维护素材边界。
+这套形象已经停用，造型、提示词、图集和制作规范 2027-01-01 移出仓库。制作时遇到的透明通道、锚点和朝向问题见知识库 KB-186。
 
 2026-11-03，用户确认八项动作和修订后的动态跟随素材。悬浮模式使用同一套像素精灵图。用户随后指定沉浸模式只显示已确认的原版高清全身立绘。应用内沉浸及移动端沉浸入口使用静态立绘；应用内悬浮与系统伴随窗口保留动画。原 Live2D 模型、Core、Pixi 依赖和舞蹈调度已移除。
 
@@ -38,7 +38,7 @@ flowchart LR
 
 像素版：`illustration.png` 保留用户指定原图的原始字节，尺寸 1024×1536，具有渐变透明通道。另有 17 张独立动作 PNG：8 项动作、8 张附加方向图和 1 张过渡姿势图。中心方向复用待机图。每张为 1024×1536，按 4×4 行优先排列。单帧为 256×384，公共锚点为 `[128,368]`，透明通道仅含 0 和 255。
 
-插画版包含相同的八项动作、九方向循环和十六个过渡姿势。图集为 1024×1664，单帧 256×416，锚点 `[128,400]`。播放器依据清单尺寸切片；插画版启用平滑缩放，保留渐变透明度。两套动画完成本地皮肤选区调色，原图保留。配色与校验规则见[配色规范](../../.agents/skills/eva-sprite-production/references/color-consistency.md)。调色结果的美术确认由用户另行完成。
+插画版包含相同的八项动作、九方向循环和十六个过渡姿势。图集为 1024×1664，单帧 256×416，锚点 `[128,400]`。播放器依据清单尺寸切片；插画版启用平滑缩放，保留渐变透明度。两套动画完成本地皮肤选区调色，原图保留。调色结果的美术确认由用户另行完成。
 
 `/dsh-call-visual/assets/` 只提供包内资源。服务检查本机连接、Host、同源、GET/HEAD、文件类型和大小。服务拒绝路径穿越、符号链接和目录读取。SHA-256 ETag 用于缓存重新验证。`assets/asset-manifest.json` 保存逐文件哈希与来源，许可说明见 `THIRD_PARTY_NOTICES.md`。
 
