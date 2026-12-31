@@ -21,11 +21,11 @@
 
 | slot | 所属插件 | 实际注入位置 | 约束 |
 |---|---|---|---|
-| `main.rules` | assistant | Vora 主任务（默认伙伴的 `canonical` 会话）DSH 会话 `system` 的 `assistant:task-rules` 段，order 30；其他会话的这一段为空 | 可增加多个模块；每项上限 6,000 字符 |
+| `main.rules` | assistant | Vora 主任务（默认伙伴的 `canonical` 会话）DSH 会话 `system` 的 `assistant:task-rules` 段，order 30；其他会话的这一段不带这些规则 | 可增加多个模块；每项上限 6,000 字符 |
 | `partner.persona` | assistant | 伙伴 DSH 会话 `system` 的 `deployment:persona-prefix` 段（Agent 作用域），后接伙伴名字与 `SOUL.md`；交给伙伴的项目任务同样注入 | 仅 `partnerPersona`；上限 1,000 字符 |
 | `partner.memory` | assistant | 伙伴 DSH 会话 `system` 的 `assistant:partner-memory` 段，后接用户资料（全局一份）、`MEMORY.md` 索引（只有整理类型的记忆，归档记忆 `digest` 不进）与关联项目列表（有已关联且 DSH 仍登记的项目时）；交给伙伴的项目任务不列关联项目，只写这个任务的项目 | 仅 `partnerMemory`；上限 3,000 字符 |
 
-`main.*` 原本注入伙伴系统之前的 Assistant Main；Main 退役后，用户的主助理是 Vora 的主任务，同样的键与配置值改由伙伴的 DSH 引擎送达，用户改写过的规则不需迁移。Main/Call 同一位置的模块遵循文件数组顺序，正文用换行连接。伙伴的 SOUL、记忆索引与关联项目（`workbench.json`）是各伙伴自己的资料，用户资料全局一份，都由伙伴运行时每次请求现读，不是可编辑规则，也不进入 `rules.json`。Vora 的语音通话记录（`voice-call` 行）与语音任务的标记由协调器在投递输入时放在输入正文前（`core/engine/voice-call.js`、`conductor.js` 的 `voiceText`），是由真实通话构造的运行时数据，没有可编辑正文，也不进 `rules.json`。伙伴的时钟（`partner.time`）是运行时模块：DSH 引擎给每个伙伴会话挂 DSH 自带的 `dsh-time-context`，每个模型步骤追加一条当前时间快照，时区取自这一轮输入所带的浏览器时区；它由真实时钟与输入构造，没有可编辑正文，所以不在 `rules.json` 登记，Assistant 的预览只读展示它的说明与最近一步的原文。新增规则默认在规则区域中排序，不会插入工具参数、历史正文或鉴权字段。
+`main.*` 原本注入伙伴系统之前的 Assistant Main；Main 退役后，用户的主助理是 Vora 的主任务，同样的键与配置值改由伙伴的 DSH 引擎送达，用户改写过的规则不需迁移。Main/Call 同一位置的模块遵循文件数组顺序，正文用换行连接。伙伴的 SOUL、记忆索引与关联项目（`workbench.json`）是各伙伴自己的资料，用户资料全局一份，都由伙伴运行时每次请求现读，不是可编辑规则，也不进入 `rules.json`。伙伴开着的应用（`<apps>`）同样如此，它跟在 `main.rules` 后面，内容来自各应用登记的说明和工具名。Vora 的语音通话记录（`voice-call` 行）与语音任务的标记由协调器在投递输入时放在输入正文前（`core/engine/voice-call.js`、`conductor.js` 的 `voiceText`），是由真实通话构造的运行时数据，没有可编辑正文，也不进 `rules.json`。伙伴的时钟（`partner.time`）是运行时模块：DSH 引擎给每个伙伴会话挂 DSH 自带的 `dsh-time-context`，每个模型步骤追加一条当前时间快照，时区取自这一轮输入所带的浏览器时区；它由真实时钟与输入构造，没有可编辑正文，所以不在 `rules.json` 登记，Assistant 的预览只读展示它的说明与最近一步的原文。新增规则默认在规则区域中排序，不会插入工具参数、历史正文或鉴权字段。
 
 只读位置包括 `main.tools`、`main.systemSnapshot`、`partner.time`。它们不能作为普通文本规则的 slot。新增供应商字段、动态数据源或不同生效时机时，先实现发送适配器和只读预览，再扩展契约校验与边界测试；不能只增加一个字符串后宣称已经接入。
 
