@@ -82,6 +82,10 @@ node vora/independent/task-visual.mjs RUNTIME vora/output/m4
 
 ### Windows 打包与校验
 
+桌面快捷方式使用 EXE 内嵌图标，主窗口从 `app.asar` 加载 `icon.png`。两处都使用 [Windows 图标](../brand/icon-windows.png)，白色圆角底板铺满画布。macOS 保留底板四周的留白和阴影。更换头像后，在 `vora/` 下运行 `node scripts/render-brand-assets.mjs` 重新生成两版图标。
+
+Windows 新装和升级时，[NSIS 安装脚本](windows-shortcut.nsh)将开始菜单快捷方式的默认图标索引 0 改为 EXE 的图标组资源 ID 1（`Vora Agent.exe,-1`）。它保留应用 ID、启动参数和自定义图标，不恢复用户已删除的快捷方式。升级 electron-builder 时要核对新 EXE 的图标组编号，并从旧版升级后检查任务栏实际显示的尺寸（[KB-427](../docs/Knowledge/development/knowledge-base.md#kb-427windows-桌面和任务栏图标同时偏小)）。
+
 Windows 打包机需要 .NET Framework 4.x 的 `Framework64\v4.0.30319\csc.exe`。`afterPack` 将 [windows-update.cs](windows-update.cs) 编译到 `resources/windows-update.exe`。产物检查要求该文件存在且非空。`node --test vora/independent/verify-installer.test.mjs` 在 Windows 上实际运行助手，检查退出顺序、安装参数、校验失败和重新启动。
 
 Windows x64 本地验收使用 Visual Studio 2022 的「使用 C++ 的桌面开发」工作负载、Windows SDK 和 PATH 中的 CMake（实测 3.31.10）。先准备本页的构建依赖和仓库 Electron。首次打包会从 GitHub 拉取固定提交的 sherpa-onnx、CMake 依赖、speech.cpp 和 NSIS 工具。缺少生成器时确认已安装 VS 2022 的 x64 编译器，下载失败时检查代理和网络后重试。

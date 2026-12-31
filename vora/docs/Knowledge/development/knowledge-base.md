@@ -3965,3 +3965,11 @@ Windows 上用 Chromium 和 NVIDIA D3D11 测试[开屏引导](../../../apps/clie
 在 M5 Pro 上启动新复制的未签名应用，窗口要 4.2～4.5 秒才出现，日常启动约 0.34 秒。用 `ELECTRON_RUN_AS_NODE=1` 运行同一份新复制的程序、不加载任何应用代码，第一次也要 4.2 秒，第二次 0.03 秒，日志里对应的是 `syspolicyd` 和 `XprotectService` 的扫描。应用代码无法缩短全新安装的这段时间。扫描结果在应用包改名移动后仍有效，所以[应用内更新](../../../apps/desktop/mac-install.mjs)在替换前先运行一次新版本的空进程。签名并公证的安装包没有测过。
 
 清空本应用的 Metal 缓存后走完新手引导，把[预绘](../../../apps/client/setup/Warm.jsx)分散在各页时，画面超过 50 毫秒没有更新的时间合计约 2.7 秒，第一题出现后会停约 0.6 秒。全部移到启动外壳后面以后合计约 0.33 秒，欢迎页为 0，代价是首次安装多等约 3.7 秒。剩下的停顿在选模式、接引擎和离开引导时，各约 0.1 秒。测量时给测试包单独的 bundle id，每次清空 `$(getconf DARWIN_USER_CACHE_DIR)/<bundle id>`，新旧版本交替运行。Windows 未重测。
+
+## KB-427：Windows 桌面和任务栏图标同时偏小
+
+macOS 图标在 1024 像素画布上放了 824 像素的白色底板。Windows 缩放时保留了两侧留白。用 `PrivateExtractIcons` 从新旧 EXE 提取图标，沿水平中线数透明度通道值不低于 128 的像素，36 像素档的底板宽度从 30 增至 36，48 像素档从 38 增至 48。窗口还会单独加载 `app.asar` 内的 `icon.png`，检查打包结果时要把这份文件与 [Windows 原图](../../../brand/icon-windows.png)逐字节比对。
+
+Windows 11 在 150% 缩放下实测，原位更换 EXE 和窗口图标后，桌面已更新，`WM_GETICON` 和 `shell:AppsFolder` 也都返回新图，任务栏仍显示旧图。完全退出再从开始菜单启动，开始菜单快捷方式的 `IconLocation` 取 `Vora Agent.exe,0` 时白底宽 29 像素，改用独立 ICO 后为 36 像素，恢复原引用后又变回 29 像素。确认该版 EXE 的图标组资源 ID 为 1 后，改用 `Vora Agent.exe,-1` 直接引用该组，移除独立 ICO 后重启仍为 36 像素。桌面快捷方式、目标程序和应用 ID 均保持原值。验收要测任务栏上实际显示的白底宽度。
+
+electron-builder 26.17.0 的 NSIS 模板先运行 `addStartMenuLink`，再运行 `customInstall`。升级时 `keepShortcuts` 为真且快捷方式路径不变，前者会保留旧图标引用。[安装回归测试](../../../independent/tests/windows-shortcut.nsi)在临时目录中调用同一组宏，覆盖新建和保留两条路径。用 `IShellLink::SetIconLocation` 原地更新后，实测应用 ID 和启动参数均保留。

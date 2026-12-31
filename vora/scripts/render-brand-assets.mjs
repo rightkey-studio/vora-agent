@@ -3,7 +3,7 @@
  * Render every brand image from the two portraits and the wordmark source.
  *
  * Sources: brand/portrait.webp (hair breaks out of the circle), brand/portrait-round.webp (all inside the circle) and
- * packages/theme/wordmark.js. Outputs: the application icon, the Windows tray icon, the standalone wordmarks, the
+ * packages/theme/wordmark.js. Outputs: the application icons, the Windows tray icon, the standalone wordmarks, the
  * new-conversation portrait, the round avatar, the default partner's embedded copy of it, and the repository's README
  * icon and link preview (brand/readme; GitHub takes the preview by hand under Settings > Social preview). Rerun after
  * changing a source.
@@ -30,11 +30,13 @@ const plate = (offset, size) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/
   <defs><filter id="s" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-opacity="${offset ? .3 : 0}"/></filter></defs>
   <rect x="${offset}" y="${offset}" width="${PLATE}" height="${PLATE}" rx="${RADIUS}" fill="#fff" filter="url(#s)"/></svg>`)
 
-/** The application icon, used by macOS, Windows, the window and the tray menu. */
-async function renderIcon() {
+/** Only macOS needs space around the white plate for its icon grid and shadow. */
+async function renderIcons() {
   const portrait = await sharp(brand('portrait.webp')).resize(FRAME, FRAME).toBuffer()
-  const at = (CANVAS - FRAME) / 2
-  await sharp(plate((CANVAS - PLATE) / 2, CANVAS)).composite([{ input: portrait, left: at, top: at }]).png().toFile(brand('icon-1024.png'))
+  for (const [file, size] of [['icon-1024.png', CANVAS], ['icon-windows.png', PLATE]]) {
+    const at = (size - FRAME) / 2
+    await sharp(plate((size - PLATE) / 2, size)).composite([{ input: portrait, left: at, top: at }]).png().toFile(brand(file))
+  }
 }
 
 /** Round portrait without its transparent margin; tiny sizes need every pixel for the face. */
@@ -88,7 +90,7 @@ async function renderRepository() {
   ]).png({ compressionLevel: 9 }).toFile(brand('readme/social-preview.png'))
 }
 
-await renderIcon()
+await renderIcons()
 await renderTray()
 await renderAppImages()
 await renderRepository()

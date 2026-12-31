@@ -32,7 +32,7 @@ import {
   PRODUCT_UPDATE_CHANNEL,
   SUPPORTED_INSTALLER_TARGETS,
 } from './brand.mjs'
-import { createBuilderConfig, MACOS_ENTITLEMENTS, parseTarget, resolveMacIdentity, resolveUpdateFeedUrl, writeAppUpdateYml, writeChecksumManifest } from './builder-config.mjs'
+import { APP_ICON_PNG, createBuilderConfig, MACOS_ENTITLEMENTS, parseTarget, resolveMacIdentity, resolveUpdateFeedUrl, writeAppUpdateYml, writeChecksumManifest } from './builder-config.mjs'
 import { buildClient } from './client.mjs'
 import { copyLockedPackage } from './locked-package.mjs'
 import { notaryCredentials } from './notarize.mjs'
@@ -135,12 +135,13 @@ export function assembleRuntime(target, workDir) {
 }
 
 /**
- * Copy the Desktop, Host, shared packages and built-in Vora App sources into an Electron `app/` directory,
+ * Copy the platform icon, Desktop, Host, shared packages and built-in Vora App sources into an Electron `app/` directory,
  * leaving out tests, docs, app UIs and native sources that are staged separately.
  * @param {string} appDir Target `app/` directory.
  * @param {string} target Target identifier (`mac-arm64`, `mac-x64`, `win-x64`).
  */
 export function copyAppSources(appDir, target) {
+  copyFileSync(APP_ICON_PNG[parseTarget(target).os], join(appDir, 'icon.png'))
   for (const rel of ['apps/desktop', 'apps/host', 'packages/account', 'packages/remote-link', 'packages/theme', 'packages/companion', 'packages/client-api', 'packages/runtime-adapter', 'packages/migration', 'packages/data-home', 'packages/speech']) {
     cpSync(join(VORA_ROOT, rel), join(appDir, rel), {
       recursive: true,
@@ -243,7 +244,6 @@ export async function stageAppDirectory({ appDir, runtimeDir, version, signed = 
     'utf8',
   )
 
-  copyFileSync(join(VORA_ROOT, 'brand', 'icon-1024.png'), join(resolvedApp, 'icon.png'))
   copyFileSync(join(VORA_ROOT, 'NOTICE'), join(resolvedApp, 'NOTICE'))
   copyFileSync(join(import.meta.dirname, 'Apache-2.0.txt'), join(resolvedApp, 'Apache-2.0.txt'))
   mkdirSync(join(resolvedApp, 'independent'), { recursive: true })

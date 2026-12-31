@@ -48,7 +48,6 @@ const contract = JSON.parse(readFileSync(join(root, 'apps/host/protocol.json')))
 assert.equal(identity.upstream.commit, contract.engine)
 const installed = await copyDesktopRuntime(source, join(resources, 'runtime'))
 write('apps/host/protocol.json', { ...contract, digest: installed.sha256 })
-copyFileSync(join(root, 'brand/icon-1024.png'), join(app, 'icon.png'))
 if (mac) {
   const headers = resolve(dirname(process.execPath), '../include/node')
   execFileSync('clang', ['-fobjc-arc', '-bundle', '-undefined', 'dynamic_lookup', '-framework', 'AppKit',
