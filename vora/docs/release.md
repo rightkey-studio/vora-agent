@@ -1,6 +1,6 @@
 # 发布 Vora Agent 新版本
 
-本文是发版的执行手册：本机定版本并推送 tag，GitHub Actions（`.github/workflows/vora-release.yml`）检查、打包并发布为 GitHub 预发布版本，推进更新源，最后装到本机验收。版本号、更新源和安装包命名的设计见[发行](distribution.md)，版本规则与更新日志见[更新与更新日志](features/updates.md)，合并上游后的验收项见[跟进上游](upstream-sync.md#合并前的真机验收)。脚本或工作流的行为与本文不一致时以它们为准，并在同一次改动里更新本文。
+本文是发版的执行手册：本机定版本并推送 tag，GitHub Actions（`.github/workflows/vora-release.yml`）检查、打包并发布为 GitHub 预发布版本，推进更新源，最后装到本机验收。版本号、更新源和安装包命名的设计见[发行](distribution.md)，版本规则与更新日志见[更新与更新日志](features/updates.md)，升级引擎后的验收项见[跟进上游](upstream-sync.md#采纳前的真机验收)。脚本或工作流的行为与本文不一致时以它们为准，并在同一次改动里更新本文。
 
 ## 分工
 
@@ -21,7 +21,7 @@ node vora/scripts/update-signing-key.mjs
 
 ## 版本与最低可用版本
 
-`vora/release.json` 只有四个字段：`version`、`minimumVersion`、`onboardingVersion` 和 `upstream`（只由上游同步改写）。每次发版都打工作流矩阵里的全部安装包目标，不再区分插件发布和安装包发布。
+`vora/release.json` 只有四个字段：`version`、`minimumVersion`、`onboardingVersion` 和 `upstream`（只在升级引擎时改写）。每次发版都打工作流矩阵里的全部安装包目标，不再区分插件发布和安装包发布。
 
 `minimumVersion` 是还能继续使用的最旧版本，低于它的安装副本打开后先更新。默认沿用上一版的值；只在后端接口不再兼容、需要立即修补的安全问题或旧版本会损坏数据时提高，并在这一版更新日志的头部写一行 `minimumVersionReason: <原因>`，原因会写进 GitHub 发布说明。`node vora/scripts/release-rules.mjs check` 执行这些规则，CI 的检查任务也先跑它：缺失、格式不对、高于 `version`、低于上一个 `v*` tag 的值，或提高了却没写原因，都会失败并说明原因。
 
@@ -53,14 +53,13 @@ gh auth status                                          # 账号对 rightkey-stu
 gh api repos/rightkey-studio/vora-agent/actions/permissions -q .enabled   # true
 ```
 
-工作区必须干净（[KB-274](Knowledge/development/knowledge-base.md#kb-274把插件预装进-desktop-运行时要过的三道上游检查)）：CI 打包的是 tag 指向的提交，本机未提交的改动不会进安装包。上游的工作流在本仓库被 `vora-disable-upstream-workflows.yml` 关掉，只有 `vora-*` 工作流会运行。
+工作区必须干净（[KB-274](Knowledge/development/knowledge-base.md#kb-274把插件预装进-desktop-运行时要过的三道上游检查)）：CI 打包的是 tag 指向的提交，本机未提交的改动不会进安装包。
 
 ## 2. 发布前检查
 
 CI 的检查任务会再跑一遍，本机先跑是为了不让一次推送白白消耗 runner：
 
 ```sh
-node vora/scripts/check-upstream-changes.mjs
 npm run build:clients --prefix vora && git status --short   # 不能出现改动：客户端产物必须已经提交
 npm ci --prefix vora/runtime
 DSH_RUNTIME_ROOT=$(realpath vora/runtime/node_modules/@deepseek-ai/dsh) npm run check --prefix vora
@@ -77,7 +76,7 @@ mkdir -p /tmp/vora-node && ln -sf "$(node -p process.execPath)" /tmp/vora-node/n
 
 ## 3. 定版本并推送 tag
 
-改 `vora/release.json` 的 `version`，`minimumVersion` 和 `onboardingVersion` 按上节保持或提高（`upstream` 只由上游同步改写）；先跑 `node vora/scripts/release-rules.mjs check` 确认；按 [changelog/README.md](../packages/changelog/README.md) 新增 `vora/packages/changelog/entries/<版本>.md`。提交、打 tag 并推送；推送是对外动作，先向用户确认，用户明确要求发版时视为已确认：
+改 `vora/release.json` 的 `version`，`minimumVersion` 和 `onboardingVersion` 按上节保持或提高（`upstream` 只在升级引擎时改写）；先跑 `node vora/scripts/release-rules.mjs check` 确认；按 [changelog/README.md](../packages/changelog/README.md) 新增 `vora/packages/changelog/entries/<版本>.md`。提交、打 tag 并推送；推送是对外动作，先向用户确认，用户明确要求发版时视为已确认：
 
 ```sh
 node vora/scripts/changelog.mjs check

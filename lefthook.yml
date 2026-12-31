@@ -9,8 +9,6 @@ pre-commit: &staged
       # 写成 **/*.mjs 会漏掉直接放在这些目录下的文件。
       glob: 'vora/{apps,packages,independent,scripts}/**.{js,jsx,mjs}'
       run: node vora/scripts/check-names.mjs {staged_files}
-    - name: 上游文件只读
-      run: node vora/scripts/check-upstream-changes.mjs --staged
 
 pre-merge-commit: *staged
 
@@ -19,8 +17,6 @@ pre-push:
   jobs:
     - name: 未定义的名字
       run: node vora/scripts/check-names.mjs
-    - name: 上游文件只读
-      run: node vora/scripts/check-upstream-changes.mjs
     - name: 内置 App 的依赖边界
       run: node vora/independent/check-app-boundary.mjs
     - name: 上下文规则的生成结果

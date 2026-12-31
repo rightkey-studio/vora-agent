@@ -57,7 +57,6 @@ jobs:
           fi
           node vora/scripts/release-rules.mjs check
       - run: node vora/scripts/changelog.mjs check
-      - run: node vora/scripts/check-upstream-changes.mjs
       - name: Verify runtime lock
         run: node vora/independent/upgrade/lock.mjs --check
       - run: npm ci --prefix vora && npm ci --prefix vora/runtime
