@@ -105,7 +105,7 @@ test('What needs the user names one thing to do, where it is wrong', async t => 
   page.button('登录').click()
   await page.until(() => page.window.log.length === 2)
   assert.deepEqual(page.window.log.splice(0), ['close', 'sign-in'])
-  for (const [state, button, operation] of [['locked', '重新打开', 'desktop/relaunch'], ['replaced', '重新连接', 'desktop/remote/retry'], ['failed', '重新连接', 'desktop/remote/retry']]) {
+  for (const [state, button, operation] of [['locked', '重新打开', 'desktop/relaunch'], ['key-unavailable', '重试', 'desktop/remote/retry'], ['replaced', '重新连接', 'desktop/remote/retry'], ['failed', '重新连接', 'desktop/remote/retry']]) {
     page.tell({ enabled: true, signedIn: true, state })
     await page.until(() => page.document.querySelector('[role=alert]')?.textContent === labels.zh.problems[state][0])
     page.sent.length = 0

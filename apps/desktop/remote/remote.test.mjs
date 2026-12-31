@@ -1,8 +1,9 @@
 /** The partner interface is the real one with a scripted engine; Vora, the relay, the key store and the computer's power are made up. */
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { existsSync, linkSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import fs, { existsSync, linkSync, mkdirSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
+import { basename, dirname, join } from 'node:path'
 import { after, test } from 'node:test'
 import { RemoteClient, createIdentity } from '../../../packages/remote-link/src/index.js'
 import { ApiError, validate } from '../../../packages/client-api/index.mjs'
@@ -724,7 +725,20 @@ test('Settings are checked and last; the system owns opening at login', async t 
   assert.deepEqual(world.opened, ['x-system:login'])
 })
 
-test('The device key lasts, is written encrypted, and is made anew only when it is lost', t => {
+/** Makes one operation of the file system fail for one file, on every system alike: Windows does not look at permission bits. */
+function failing(t, operation, file, code) {
+  const real = fs[operation]
+  const mocked = t.mock.method(fs, operation, (path, ...rest) => {
+    if (path === file) throw Object.assign(new Error(code), { code })
+    return real(path, ...rest)
+  })
+  syncBuiltinESMExports()
+  const restore = () => { mocked.mock.restore(); syncBuiltinESMExports() }
+  t.after(restore)
+  return restore
+}
+
+test('The device key lasts, is written encrypted, and is kept while the system withholds its own', () => {
   const file = join(isolation.root, 'device', 'key.json')
   const first = readDeviceKey({ file, cipher })
   assert(!readFileSync(file, 'utf8').includes(Buffer.from(first.secretKey).toString('base64').slice(0, 20)))
@@ -733,7 +747,72 @@ test('The device key lasts, is written encrypted, and is made anew only when it 
   assert.deepEqual([...again.secretKey], [...first.secretKey])
   assert.throws(() => readDeviceKey({ file, cipher: { ...cipher, isEncryptionAvailable: () => false } }), { code: 'locked' })
   assert.equal(readDeviceKey({ file, cipher }).id, first.id, 'withheld, it is kept')
-  assert.notEqual(readDeviceKey({ file, cipher: { ...cipher, decryptString: () => { throw new Error('other key') } } }).id, first.id)
+  assert.deepEqual(readdirSync(dirname(file)), ['key.json'])
+})
+
+test('A device key that cannot be read right now stays as it is', t => {
+  const file = join(isolation.root, 'device-unread', 'key.json')
+  const first = readDeviceKey({ file, cipher })
+  const written = readFileSync(file, 'utf8')
+  for (const code of ['EACCES', 'EPERM', 'EBUSY', 'EIO']) {
+    const restore = failing(t, 'readFileSync', file, code)
+    assert.throws(() => readDeviceKey({ file, cipher }), { code: 'key-unavailable' }, code)
+    restore()
+    assert.equal(readFileSync(file, 'utf8'), written, code)
+  }
+  assert.deepEqual(readdirSync(dirname(file)), ['key.json'])
+  assert.equal(readDeviceKey({ file, cipher }).id, first.id)
+})
+
+test('A damaged device key makes way for a new one and is kept beside it', t => {
+  const damage = {
+    'cut short': text => text.slice(0, 20), empty: () => '', 'not an object': () => 'null', 'without a key': () => '{}',
+    'not a key': () => JSON.stringify({ sealed: cipher.encryptString('c2hvcnQ=').toString('base64') }), 'of another system user': text => text,
+  }
+  for (const [name, spoil] of Object.entries(damage)) {
+    const file = join(isolation.root, 'device ' + name, 'key.json')
+    const first = readDeviceKey({ file, cipher })
+    const spoilt = spoil(readFileSync(file, 'utf8'))
+    writeFileSync(file, spoilt)
+    const reading = name === 'of another system user' ? { ...cipher, decryptString: () => { throw new Error('other key') } } : cipher
+    // Where the old one cannot be put aside, it is not replaced either.
+    const restore = failing(t, 'renameSync', file, 'EPERM')
+    assert.throws(() => readDeviceKey({ file, cipher: reading }), { code: 'key-unavailable' }, name)
+    restore()
+    assert.equal(readFileSync(file, 'utf8'), spoilt, name)
+    const next = readDeviceKey({ file, cipher: reading })
+    assert.notEqual(next.id, first.id, name)
+    assert.equal(readDeviceKey({ file, cipher }).id, next.id, name)
+    const kept = readdirSync(dirname(file)).filter(entry => entry !== basename(file))
+    assert.equal(kept.length, 1, name)
+    assert.match(kept[0], /^key\.json\.unreadable-\d+$/u)
+    assert.equal(readFileSync(join(dirname(file), kept[0]), 'utf8'), spoilt, name)
+  }
+})
+
+test('While the device key cannot be read the app goes on, says so, and is the same computer after a retry', async t => {
+  const world = await setup(t)
+  const [id] = world.relay.online.keys()
+  const { dials } = world.relay
+  const restore = failing(t, 'readFileSync', world.files.key, 'EACCES')
+  world.who.account = { id: 'u2' }
+  world.remote.accountChanged({ owner: 'u2', credentials: {} })
+  assert.equal((await world.view()).state, 'key-unavailable')
+  assert.equal(world.views.at(-1).state, 'key-unavailable')
+  assert.equal((await world.ask('retry')).state, 'key-unavailable')
+  assert.equal(world.relay.dials, dials)
+  restore()
+  await world.ask('retry')
+  await world.online()
+  assert.deepEqual([...world.relay.online.keys()], [id])
+})
+
+test('A new device key that cannot be written is not used', t => {
+  const file = join(isolation.root, 'device-unwritten', 'key.json')
+  const restore = failing(t, 'writeFileSync', file + '.tmp', 'ENOSPC')
+  assert.throws(() => readDeviceKey({ file, cipher }), { code: 'key-unavailable' })
+  restore()
+  assert.equal(readDeviceKey({ file, cipher }).id, readDeviceKey({ file, cipher }).id)
 })
 
 test('The newest Android app that is really there is offered', async () => {

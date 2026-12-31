@@ -14,6 +14,8 @@ import { createKeepAwake } from './power.mjs'
 const defaults = { enabled: false, awakeOnPower: true, awakeOnBattery: false }
 const MIN_DELAY = 1000
 const MAX_DELAY = 30_000
+/** Why this computer's own keys are out of reach; only the user can change that. */
+const withholding = ['locked', 'key-unavailable']
 /** What the page shows for a connection that ended for good (packages/remote-link, FINAL). */
 const ended = { signed_out: 'sign-in', removed: 'sign-in', replaced: 'replaced', version: 'outdated', protocol: 'failed' }
 
@@ -46,7 +48,7 @@ export function createRemote({ files, account, cipher, host, power, loginItem, o
   const awake = createKeepAwake(power)
   let link = null
   let linkOwner = null
-  let locked = false
+  let withheld = null
   let asleep = false
   let closed = false
   let hasBattery = false
@@ -60,7 +62,7 @@ export function createRemote({ files, account, cipher, host, power, loginItem, o
   function state() {
     if (!settings.enabled) return 'off'
     if (!signedIn()) return 'sign-in'
-    if (locked) return 'locked'
+    if (withheld) return withheld
     if (!link) return 'off'
     if (link.state === 'stopped') return ended[link.stopReason] ?? 'off'
     return link.state !== 'online' && link.failures > 1 ? 'offline' : link.state
@@ -70,9 +72,9 @@ export function createRemote({ files, account, cipher, host, power, loginItem, o
 
   async function getToken({ rejected }) {
     try { return await account.accessToken({ rejected }) } catch (error) {
-      locked = error.code === 'locked'
+      withheld = error.code === 'locked' ? 'locked' : null
       // Refused by the system or by Vora, asking again cannot help; anything else is tried again.
-      throw locked || error.code === 'signed-out' ? Object.assign(new Error(error.code), { code: 'SIGNED_OUT' }) : error
+      throw withheld || error.code === 'signed-out' ? Object.assign(new Error(error.code), { code: 'SIGNED_OUT' }) : error
     }
   }
 
@@ -98,14 +100,14 @@ export function createRemote({ files, account, cipher, host, power, loginItem, o
       // One link per account: it remembers what phones asked, also over a sleep.
       if (linkOwner !== owner()) link = null
     }
-    if (again) locked = false
-    if (wanted && !locked) {
+    if (again) withheld = null
+    if (wanted && !withheld) {
       try {
         if (!link) createLink()
         if (link.state === 'stopped' && (again || !link.stopReason)) link.start()
       } catch (error) {
-        if (error.code !== 'locked') throw error
-        locked = true
+        if (!withholding.includes(error.code)) throw error
+        withheld = error.code
       }
     }
     awake.apply({ onPower: settings.enabled && settings.awakeOnPower, onBattery: settings.enabled && settings.awakeOnBattery })

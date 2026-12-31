@@ -15,7 +15,8 @@ export const labels = {
     busy: '有任务正在运行，请结束后再试', relaunchFailed: '没能重新打开，请手动退出后再打开',
     problems: {
       'sign-in': ['需要登录 Vora 账号', '登录', 'signIn'], 'sign-in-again': ['需要重新登录一次', '重新登录', 'signInAgain'],
-      ask: ['连接手机需要使用系统钥匙串', '授权', 'allow'], locked: ['没有得到系统钥匙串的允许，手机连不上', '重新打开', 'relaunch'], replaced: ['另一台电脑正在使用同一个连接', '重新连接', 'reconnect'],
+      ask: ['连接手机需要使用系统钥匙串', '授权', 'allow'], locked: ['没有得到系统钥匙串的允许，手机连不上', '重新打开', 'relaunch'],
+      'key-unavailable': ['连接密钥读写失败，手机连不上，请检查磁盘空间和文件权限', '重试', 'reconnect'], replaced: ['另一台电脑正在使用同一个连接', '重新连接', 'reconnect'],
       outdated: ['当前版本太旧，请更新 Vora Agent'], failed: ['连接出错了', '重新连接', 'reconnect'],
     },
   },
@@ -29,7 +30,8 @@ export const labels = {
     busy: 'Work is running. Try again when it is done', relaunchFailed: 'Could not reopen. Quit and open the app yourself',
     problems: {
       'sign-in': ['Sign in to your Vora account', 'Sign in', 'signIn'], 'sign-in-again': ['You need to sign in once more', 'Sign in again', 'signInAgain'],
-      ask: ['Connecting phones needs the system keychain', 'Allow', 'allow'], locked: ['The system keychain was not allowed, so phones cannot connect', 'Reopen', 'relaunch'], replaced: ['Another computer is using the same connection', 'Reconnect', 'reconnect'],
+      ask: ['Connecting phones needs the system keychain', 'Allow', 'allow'], locked: ['The system keychain was not allowed, so phones cannot connect', 'Reopen', 'relaunch'],
+      'key-unavailable': ['The connection key could not be read or saved, so phones cannot connect. Check disk space and file permissions', 'Retry', 'reconnect'], replaced: ['Another computer is using the same connection', 'Reconnect', 'reconnect'],
       outdated: ['This version is too old. Update Vora Agent'], failed: ['The connection failed', 'Reconnect', 'reconnect'],
     },
   },

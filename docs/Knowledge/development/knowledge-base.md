@@ -1750,8 +1750,9 @@
   - 读和写之前都确认目录是当前用户的真实目录，不是符号链接。macOS 上目录用 `0700`、文件用 `0600`。不要对符号链接用会跟随到目标的 `chmod`。Windows 不看权限位。
   - 写入用临时文件加改名。撤销和退出要先写盘成功，再更新内存和通知界面，否则重启后旧授权又会出现。
   - [social-session-state.mjs](../../../packages/app-content/social-session-state.mjs) 是现成的例子：读不出来时抛 `state-unavailable`，由用户处理。
-  - [device-key.mjs](../../../apps/desktop/remote/device-key.mjs) 目前不区分这两种情况：钥匙串可用时，任何读取或解密错误都会生成新的设备密钥并覆盖旧文件，手机会把它看成另一台电脑。改这里时要注意。
-- 验证：[app-content.test.mjs](../../../packages/app-content/app-content.test.mjs) 把登录状态文件的权限改松，断言拒绝读取，改回后能照常读出。
+  - 损坏后要重新生成的，先把旧文件改名为 `<原名>.unreadable-<时间>` 留下，改名失败就不写新的。[device-key.mjs](../../../apps/desktop/remote/device-key.mjs) 是例子：手机靠设备密钥认电脑，换了密钥就成了另一台。`decryptString` 失败时不说明原因，分不清文件损坏和系统密钥换了，两种都按损坏处理。
+  - 桌面主进程里读这类文件的错误要变成界面状态，不能一路抛出去：`remote.start()` 在启动流程里，抛错会让整个应用打不开。
+- 验证：[app-content.test.mjs](../../../packages/app-content/app-content.test.mjs) 把登录状态文件的权限改松，断言拒绝读取，改回后能照常读出。[remote.test.mjs](../../../apps/desktop/remote/remote.test.mjs) 替换 `node:fs` 的函数来模拟读写错误，再调用 `syncBuiltinESMExports()` 让具名导入也生效，不依赖权限位，两个平台都能跑。
 
 ### KB-320：账号头像缺失：代理 fake-IP 和不带类型的图片
 
