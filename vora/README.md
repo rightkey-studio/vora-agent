@@ -1,6 +1,6 @@
 # Vora Agent
 
-Vora Agent 是 Vora 的本地 Agent 桌面客户端。界面、账号、伙伴与内置 App 由 Vora 自己实现，[DSH](../docs/architecture.md) 只作为执行引擎。Host 服务在一个进程里启动全部内置能力，运行时不预装任何 DSH 插件。用户的数据都在 `~/.vora-agent/data`，见[数据目录](packages/data-home/README.md)。职责和数据所有权见[系统与产品架构](docs/Knowledge/architecture/system-architecture.md)。
+Vora Agent 是 Vora 的本地 Agent 桌面客户端。界面、账号、伙伴与内置 App 由 Vora 自己实现，[DSH](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/docs/architecture.md) 只作为执行引擎。Host 服务在一个进程里启动全部内置能力，运行时不预装任何 DSH 插件。用户的数据都在 `~/.vora-agent/data`，见[数据目录](packages/data-home/README.md)。职责和数据所有权见[系统与产品架构](docs/Knowledge/architecture/system-architecture.md)。
 
 独立客户端的结构见[目标架构](docs/Knowledge/architecture/independent-client.md)与[迁移计划](docs/Knowledge/development/independent-client-migration.md)。
 

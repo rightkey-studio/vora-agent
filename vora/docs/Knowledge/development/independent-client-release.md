@@ -29,7 +29,7 @@ GitHub 发布记录列出未签名的 mac-arm64 DMG、ZIP 和 ZIP blockmap，以
 
 ## 原生依赖和平台裁剪
 
-[运行时文件规则](../../../../apps/desktop/scripts/runtime-file-policy.ts)在封存前处理插件。打包器将插件的 `native/` 放入 `app.asar.unpacked`。此次按真实 tarball 路径运行规则，检查每个保留文件，并验证规则排除 `native/build-parse.js`。
+[运行时文件规则](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/desktop/scripts/runtime-file-policy.ts)在封存前处理插件。打包器将插件的 `native/` 放入 `app.asar.unpacked`。此次按真实 tarball 路径运行规则，检查每个保留文件，并验证规则排除 `native/build-parse.js`。
 
 | 平台 | dsh-content 保留的原生文件 | 证据 |
 | --- | --- | --- |

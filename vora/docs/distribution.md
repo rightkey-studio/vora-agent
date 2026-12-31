@@ -2,27 +2,27 @@
 
 本文记录当前发行方式。独立客户端改造的安装包、运行时与旧数据切换条件见[迁移计划 M6](Knowledge/development/independent-client-migration.md#m6-用户数据迁移安装与发行切换)。
 
-本文是 Vora Agent 仓库结构、换品牌边界、版本号和更新发布的真源。引擎升级见[跟进上游](upstream-sync.md)，对上游文件的改动见 [UPSTREAM_CHANGES.md](../UPSTREAM_CHANGES.md)。
+本文是 Vora Agent 仓库结构、换品牌边界、版本号和更新发布的真源。引擎升级见[跟进上游](upstream-sync.md)。
 
 ## 1. 不变量
 
-1. **引擎从外部取**。打包按锁定的提交号下载 DSH 源码，仓库里剩下的上游文件只读，由 `check-upstream-changes.mjs` 核对。
+1. **引擎从外部取**。仓库里没有 DSH 源码，打包按锁定的提交号下载。
 2. **与官方 DeepSeek Harness 共存**。应用 ID、用户数据目录、Harness 主目录、URL 协议、安装包名和更新源全部分开，两个应用装在同一台电脑上互不影响。
 3. **外壳和运行时一起发版**。上游的 Electron 外壳与 `app.asar/dsh` 运行时在同一个安装包和更新包里，沿用不拆。
 4. **只改用户看得见的品牌**。`@deepseek-ai/*` 包名、`DSH_*` 环境变量、内部 ID 不动。
-5. **许可与商标**。上游 MIT（Copyright DeepSeek），根目录 `LICENSE` 与 `THIRD_PARTY_NOTICES.md` 原样保留。按上游 BRAND_GUIDELINES，可以说明「基于 DeepSeek Harness 构建」，但不用它的名称和鲸鱼标识作为我们的产品，不暗示官方背书。
+5. **许可与商标**。上游 MIT（Copyright DeepSeek），根目录 `LICENSE` 保留它的版权行，另加 Right Key Studio 一行；`THIRD_PARTY_NOTICES.md` 留在根目录，0.1.15 起的客户端直接打开它。按上游 BRAND_GUIDELINES，可以说明「基于 DeepSeek Harness 构建」，但不用它的名称和鲸鱼标识作为我们的产品，不暗示官方背书。
 
 ## 2. 仓库
 
-`rightkey-studio/vora-agent`（2026-12-10 起公开）从上游仓库的完整拷贝开始，不是 GitHub 的 fork。现在还留着那份上游源码，不再合并新版本。
+`rightkey-studio/vora-agent`（2026-12-10 起公开）从 DSH 仓库的完整拷贝开始，不是 GitHub 的 fork。上游源码已在 2026-12-31 删除，要查旧代码看 Git 历史或 DSH 仓库。
 
-- `vora/`：产品工作区（原 dsh-plugins，2026-12-08 不带历史迁入，旧历史留在本地的 dsh-plugins 仓库）、文档、品牌素材、打包与发布脚本、`release.json`。它是独立的 npm 工程，Node 版本见 `.node-version`；上游 pnpm workspace 不包含它。
-- `.github/README.md` 是仓库首页，`.github/README.en.md` 是它的英文版，两份同步修改；配图在 `vora/brand/readme/`。`.github/workflows/vora-*.yml` 是我们的工作流；上游工作流文件保留，由 `vora-disable-upstream-workflows.yml` 在仓库里停用，Dependabot 配置已删除。
+- `vora/`：产品工作区（原 dsh-plugins，2026-12-08 不带历史迁入，旧历史留在本地的 dsh-plugins 仓库）、文档、品牌素材、打包与发布脚本、`release.json`。它是独立的 npm 工程，Node 版本见 `.node-version`。
+- `.github/README.md` 是仓库首页，`.github/README.en.md` 是它的英文版，两份同步修改；配图在 `vora/brand/readme/`。`.github/workflows/` 里是我们的工作流。
 - 迁入时排除：`.harness/`、Eva 官网 `apps/eva-site/`（含鲸鱼素材，官网不在本仓库范围）、`references/cindy` 与 `references/dsh-remote-web-ui` 两份上游快照、含鲸鱼标识与来源不明参考图的 `references/research/eva-pet-study`、`eva-site-accent`、`eva-site-cindy`。本机路径和用户名已从迁入内容中去掉。
 
 ## 3. 换品牌
 
-`apps/desktop/src/product-brand.ts` 是所有产品身份的唯一来源，主进程和打包脚本都读它：
+[`independent/brand.mjs`](../independent/brand.mjs) 是所有产品身份的唯一来源，主进程和打包脚本都读它：
 
 | 项目 | Vora Agent | 官方 DSH |
 | --- | --- | --- |

@@ -6,11 +6,11 @@
 
 | 对象 | 现有依据 | 迁移责任与验收 |
 | --- | --- | --- |
-| 应用身份 | [品牌常量](../../../../apps/desktop/src/product-brand.ts)和[打包环境](../../../../apps/desktop/scripts/desktop-package-environment.mjs)指定 `studio.rightkey.vora-agent`、`Vora Agent`、包名 `vora-agent` | Desktop 保留应用 ID、产品名、签名身份和更新缓存名称。M6 核对两个平台的安装记录、实际数据路径、单实例和覆盖升级 |
-| 外部 URL | [安装器](../../../../apps/desktop/scripts/electron-builder-config.mjs)声明 `vora-agent`。[主进程](../../../../apps/desktop/src/main.ts)还注册 `dsh`，只处理 `dsh://open` 及尾斜线形式 | M2 明确旧链接兼容策略。建议产品注册 `vora-agent://open`，保留处理已送达的旧打开请求。禁止自动抢占其他应用的协议。M6 检查冷启动、已有窗口、共存、卸载和无效参数 |
+| 应用身份 | [品牌常量](../../../../apps/desktop/src/product-brand.ts)和[打包环境](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/desktop/scripts/desktop-package-environment.mjs)指定 `studio.rightkey.vora-agent`、`Vora Agent`、包名 `vora-agent` | Desktop 保留应用 ID、产品名、签名身份和更新缓存名称。M6 核对两个平台的安装记录、实际数据路径、单实例和覆盖升级 |
+| 外部 URL | [安装器](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/desktop/scripts/electron-builder-config.mjs)声明 `vora-agent`。[主进程](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/desktop/src/main.ts)还注册 `dsh`，只处理 `dsh://open` 及尾斜线形式 | M2 明确旧链接兼容策略。建议产品注册 `vora-agent://open`，保留处理已送达的旧打开请求。禁止自动抢占其他应用的协议。M6 检查冷启动、已有窗口、共存、卸载和无效参数 |
 | 内部页面 | 主进程使用 `dsh-app://app` 及 `dsh-app://shell`。页面源参与请求校验及浏览器数据隔离 | Desktop 通过可信旧源读取允许迁移的设置。新源独立校验 IPC、网络来源和导航。禁止向远程页面暴露迁移入口 |
-| 系统授权 | [麦克风权限](../../../../apps/desktop/src/microphone-permissions.ts)、系统目录选择、电脑操作辅助程序各有权限范围 | Desktop 按功能验证授权、拒绝、撤销和重启。macOS 核对签名、辅助功能、录屏和麦克风。Windows 核对用户身份、目录访问和隐私设置。禁止将旧授权标记用作系统授权 |
-| 引擎密钥 | [本地凭据提供方](../../../../packages/credentials/credentials-local/src/index.ts)依次读取 `$DSH_HOME/.credentials.yaml`、继承环境、启动目录的 `.env`、`$DSH_HOME/.env` | Host 保留引用、优先级与文件权限。启动目录变化需报告引用失效。禁止收集环境变量值、将凭据展开到设置或发给页面 |
+| 系统授权 | [麦克风权限](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/desktop/src/microphone-permissions.ts)、系统目录选择、电脑操作辅助程序各有权限范围 | Desktop 按功能验证授权、拒绝、撤销和重启。macOS 核对签名、辅助功能、录屏和麦克风。Windows 核对用户身份、目录访问和隐私设置。禁止将旧授权标记用作系统授权 |
+| 引擎密钥 | [本地凭据提供方](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/credentials/credentials-local/src/index.ts)依次读取 `$DSH_HOME/.credentials.yaml`、继承环境、启动目录的 `.env`、`$DSH_HOME/.env` | Host 保留引用、优先级与文件权限。启动目录变化需报告引用失效。禁止收集环境变量值、将凭据展开到设置或发给页面 |
 | 系统密钥与账户 | [账户记录](../../../packages/dsh-vora/dsh/session.js)由 Host 管理。上述引擎提供方采用文件存储。发行签名的钥匙串与 DPAPI 由发行流程管理 | M6 使用测试身份验证同一系统账户能读取原有加密浏览器数据。拒绝钥匙串访问、解密失败或更换系统账户时保留原文件，要求重新授权。禁止导出系统密钥、复制签名凭据或记录令牌 |
 
 ## 目录和配置映射
@@ -29,9 +29,9 @@ OS --> permissions, browser encryption, WebKit stores
 | --- | --- |
 | `U/desktop/settings.json`、`U/keybindings.json`、`U/desktop/locale-cache`、`U/background-close-confirmed` | Desktop 分字段读取更新渠道、弹窗选项、快捷键和关闭提示。重新生成语言缓存。保留未知字段。快捷键冲突列出原命令、平台和目标命令，等待用户处理 |
 | `U/plugin-operations`、`H/vora-updates` | Desktop 核对进行中的插件操作和更新版本。未完成操作先由对应版本恢复。禁止将暂存包当作已安装插件 |
-| `H/profiles/desktop`、`H/profiles/<name>` | Host 读取[有序插件清单与补丁](../../../../packages/boot/app-boot/src/profile.ts)。保存 `package.json`、`cordis.patch.yml`、`compatibility.json`、包管理器配置、锁文件和依赖来源。逐项区分预装、用户扩展、用户修改和外部链接 |
-| `H/settings.yaml`、用户补丁与启动时的 `--patch` | Host 识别[历史设置迁移](../../../../packages/settings/settings/src/index.ts)。按插件条目 ID 和字段映射。保留原始补丁、顺序、禁用状态与作用域。记录启动参数来源。禁止将临时参数写回永久配置 |
-| `H/sessions`、`H/attachments/v1`、`H/storages`、`H/.anonymous-user-id` | Host 保持[会话和存储目录](../../../../packages/bundle/base/cordis.patch.yml)及[附件引用](../../../../packages/attachment/attachment-local/src/index.ts)。恢复时核对会话、工作区、附件和任务关联。只重建明确可再生的缓存 |
+| `H/profiles/desktop`、`H/profiles/<name>` | Host 读取[有序插件清单与补丁](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/boot/app-boot/src/profile.ts)。保存 `package.json`、`cordis.patch.yml`、`compatibility.json`、包管理器配置、锁文件和依赖来源。逐项区分预装、用户扩展、用户修改和外部链接 |
+| `H/settings.yaml`、用户补丁与启动时的 `--patch` | Host 识别[历史设置迁移](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/settings/settings/src/index.ts)。按插件条目 ID 和字段映射。保留原始补丁、顺序、禁用状态与作用域。记录启动参数来源。禁止将临时参数写回永久配置 |
+| `H/sessions`、`H/attachments/v1`、`H/storages`、`H/.anonymous-user-id` | Host 保持[会话和存储目录](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/bundle/base/cordis.patch.yml)及[附件引用](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/attachment/attachment-local/src/index.ts)。恢复时核对会话、工作区、附件和任务关联。只重建明确可再生的缓存 |
 | `P/config.json`、`P/vora/` | 各插件只更新自己的配置字段。账户模块保留 `session.json`、`device.json`、`guest.json`、`login-methods.json`。按提供方和格式验证登录。失效记录交给账户模块处理 |
 | `P/assistant/`、`P/workbench/workbench.sqlite`、`P/news/news.sqlite` | 伙伴模块保留导航、工作目录与原会话关联。[资讯](../../../packages/dsh-news/dsh/store.js)检查 SQLite 应用 ID、版本和外键，保留文章来源及阅读状态。旧任务看板的 `workbench.sqlite` 不打开，原样复制 |
 | `P/content/`、`~/Downloads` | 内容模块保留平台子目录、[解析记录和媒体](../../../packages/dsh-content/resolver/cmd/content-parse/store.go)及[下载台账](../../../packages/dsh-content/dsh/parse-service.js)。下载路径仅指向授权下载目录。移动或缺失时提示重新定位。旧 `P/inspiration` 和新目录同时存在时按[原规则](../../../packages/dsh-content/dsh/config.js)停止迁移 |
@@ -44,10 +44,10 @@ OS --> permissions, browser encryption, WebKit stores
 | 来源 | 恢复规则 |
 | --- | --- |
 | Electron 默认分区中的应用页面 | 按旧源、键名和版本读取。保留工作区及会话后缀。仅迁移已识别字段。禁止整目录导入 Chromium 数据库 |
-| [侧栏浏览器](../../../../apps/desktop/src/browser-guests.ts) | 每个工作区使用临时 `dsh-sidebar-browser-<UUID>` 分区。恢复页面列表时重新建立隔离分区。禁止将临时 Cookie 写入持久分区 |
-| [平台窗口](../../../../apps/desktop/src/platform-view.ts) | 匿名窗口使用临时分区。已识别账户按来源和用户 ID 的 JSON 数组计算 SHA-256，使用 `persist:dsh-platform-<摘要>`。沿用窗口启动时的认证清理程序。跨账户切换验证隔离 |
+| [侧栏浏览器](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/desktop/src/browser-guests.ts) | 每个工作区使用临时 `dsh-sidebar-browser-<UUID>` 分区。恢复页面列表时重新建立隔离分区。禁止将临时 Cookie 写入持久分区 |
+| [平台窗口](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/desktop/src/platform-view.ts) | 匿名窗口使用临时分区。已识别账户按来源和用户 ID 的 JSON 数组计算 SHA-256，使用 `persist:dsh-platform-<摘要>`。沿用窗口启动时的认证清理程序。跨账户切换验证隔离 |
 | [内容连接窗口](../../../packages/dsh-content/dsh/social-browser.js) | macOS 按平台使用 `~/Library/WebKit/<binary>/WebsiteDataStore/<id>`。单独隔离系统账户。验证旧连接、重新登录和退出清理。Windows 需单独确认连接方式和支持范围 |
-| [工作区偏好](../../../../packages/client/ui-workspace/src/client/stores.ts)与输入 | 将 `dsh.workspace.view.v5`、`dsh.sessions.current`、`dsh.user-questions.drafts.v1` 映射到导航、当前会话和问题草稿。先校验目标对象归属。无法关联的草稿保留待恢复 |
+| [工作区偏好](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/client/ui-workspace/src/client/stores.ts)与输入 | 将 `dsh.workspace.view.v5`、`dsh.sessions.current`、`dsh.user-questions.drafts.v1` 映射到导航、当前会话和问题草稿。先校验目标对象归属。无法关联的草稿保留待恢复 |
 | 侧栏与自动化 | 将 `dsh.sidebar-right.v1`、`dsh.sidebar-browser.v1`、`dsh.sidebar-files.workspace-search.v1` 映射到面板、浏览器和文件搜索。将 `dsh.schedule.recent-time-zones.v1`、`dsh.schedule.task-tab.v1.*` 映射到时区与任务页签。禁止因此重复注册任务 |
 | 工具与扩展 | 轨迹时长和折行读取 `dsh.trajectory.duration`、`dsh.trajectory.jsonStringWrapping`。读取 `dsh.open-in-app.choice`、`dsh.plugin-manager.install-registry` 前检查应用及来源。Web 的 `dsh.keybindings.v1` 保留在原站点。桌面使用文件快捷键 |
 | 产品页面 | 迁移 `dsh-vora.home-suggestions.hidden`、`vora-agent.update-card.dismissed`、`dsh-workbench:view`、`dsh-skill-map:prefs`。核对版本与空间 ID。单独验证 `dsh-vora.consent` 和 `dsh-assistant.confirm-skip:*` 的适用范围。范围变化时重新确认 |

@@ -50,7 +50,7 @@ P01 的通知占位、P06 的对标入口均维持关闭。验收时核对用户
 
 ## DSH 客户端能力
 
-[Web Profile](../../../../packages/bundle/web-app/cordis.patch.yml)中的 55 个客户端注册项按用户操作归组。各项均条件保留。注册项说明源码提供的能力。实际开放情况取决于桌面覆盖配置、插件、平台和权限。对每项记录旧版可见性，未能确认的项目保持待核验。
+[Web Profile](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/bundle/web-app/cordis.patch.yml)中的 55 个客户端注册项按用户操作归组。各项均条件保留。注册项说明源码提供的能力。实际开放情况取决于桌面覆盖配置、插件、平台和权限。对每项记录旧版可见性，未能确认的项目保持待核验。
 
 M3 的显示和交互由 `apps/client` 与 `packages/ui` 负责。M4 的 Host 调用由 `packages/runtime-adapter` 负责。M5 的设置由 P01 接入。表中责任列指定各自的功能模块。原 `ui-*` 仅用于追踪来源。目标界面由 Vora 实现。
 

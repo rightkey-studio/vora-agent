@@ -417,7 +417,7 @@ macOS 已验证两个伙伴、普通任务和两个项目的记忆与目录隔�
 
 ### 复现实验的配置范围
 
-以 [web-app 配置](../../../../packages/bundle/web-app/cordis.patch.yml)为版本对照。实验在 `dsh-base` 之上保留以下 32 个配置项，随后加载该版本的四套预设和[桌面预装清单](../../../../apps/desktop/src/product-brand.ts)中的八个插件。正式清单由 M1 的构建和运行测试共同确定。
+以 [web-app 配置](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/bundle/web-app/cordis.patch.yml)为版本对照。实验在 `dsh-base` 之上保留以下 32 个配置项，随后加载该版本的四套预设和[桌面预装清单](../../../../apps/desktop/src/product-brand.ts)中的八个插件。正式清单由 M1 的构建和运行测试共同确定。
 
 | 用途 | 配置 ID |
 | --- | --- |
