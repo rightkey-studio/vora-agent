@@ -228,7 +228,7 @@ flowchart TB
 
 ## 8. 本地群聊
 
-2026-12-26 和用户逐条定下，取代之前抄自 Cindy 的排队发言、分工卡和每张安排一个 worktree。标「建议」的是提过、用户没有异议、也没单独确认的，设计稿里再过一遍。底层、真实引擎和界面都已接好（`packages/partners/core/groups/` 与 `apps/client/groups/`，接口是 `groups/*`），2026-12-26 用 ChatGPT 和 Gemini 的真实账号走过一遍。设计稿在 [docs/group-chat/ui](../group-chat/ui/main.jsx)，运行 `node docs/group-chat/ui/build.mjs` 生成。
+2026-12-26 和用户逐条定下，取代之前抄自 Cindy 的排队发言、分工卡和每张安排一个 worktree。标「建议」的是提过、用户没有异议、也没单独确认的，设计稿里再过一遍。底层、真实引擎和界面都已接好（`packages/partners/core/groups/` 与 `apps/client/groups/`，接口是 `groups/*`），2026-12-26 用 ChatGPT 和 Gemini 的真实账号走过一遍。
 
 **群是什么**
 

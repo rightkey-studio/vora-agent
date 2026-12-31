@@ -181,7 +181,7 @@ flowchart TD
 
 ### 顺序和说明
 
-2026-12-29 用户试用后定稿并要求直接开发，同日做进产品。设计稿：运行 `node docs/onboarding/engines/build.mjs`，双击 `output/onboarding-engines-ui/index.html` 打开。
+2026-12-29 用户试用后定稿并要求直接开发，同日做进产品。
 
 | 引擎 | 没有时怎么说 | 按钮 |
 | --- | --- | --- |
@@ -271,8 +271,6 @@ OpenCode 不用账号就能用，所以排在内置的后面。设置里的「�
 - **勾选**：「默认模型」下面是「语音功能」，两项并排：语音输入（约 240 MB）、语音消息（约 874 MB）。默认都不勾。勾了以后写明「进入后在后台下载，共 1.1 GB」。勾的时候就查磁盘空间，不够的写明还差多少，勾不上。已经下载好的不再出现；搭载 Intel 芯片的 Mac 只有语音输入一项。
 - **开始**。按「开始使用」「先进入」或「稍后设置」进入主界面时开始。下载、排队、续传和进度的规则见[语音输入](../voice/README.md)的「下载模型」。
 - **矮窗口**：不到 760 高时各行收紧，仍能看到「开始使用」。
-
-设计稿：运行 `node docs/onboarding/voice/build.mjs` 生成 `output/onboarding-voice-ui/index.html`，双击打开。
 
 ### 还没定的
 
@@ -484,7 +482,7 @@ OpenCode 不用账号就能用，所以排在内置的后面。设置里的「�
 | 3 | 已定稿模块的讲解 | 内容运营等定稿 |
 | 4 | 网页端画布的首次引导 | 主站单独排期 |
 
-开场几屏（欢迎、问卷、选模式、接引擎）的设计稿在 [ui](ui)（还是小窗口的版本，窗口大小以本文为准），在 `vora/` 下运行 `node docs/onboarding/ui/build.mjs`，双击 `output/onboarding-ui/index.html` 打开。全屏引导和第一次对话的设计稿在 [tour](tour)，运行 `node docs/onboarding/tour/build.mjs`，双击 `output/onboarding-tour-ui/index.html` 打开，只有中文。模块讲解和帮助页的设计稿还没做。界面文字中英文都要写。
+模块讲解和帮助页的设计稿还没做。界面文字中英文都要写。
 
 ## 验收
 

@@ -2,8 +2,6 @@
 
 状态：2026-12-30 已照稿子写进产品，代码和数据来源见[上下文与开发者工具](../features/developer-tools.md)。
 
-稿子：`node docs/context-inspector/ui/build.mjs`，双击 `output/context-inspector-ui/index.html`。
-
 一共两样东西，共用同一套组件：
 
 - **上下文**：每段对话右侧的一个标签页，看这段对话占了多少、由什么组成。

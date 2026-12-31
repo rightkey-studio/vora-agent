@@ -4,7 +4,7 @@
 
 2026-12-30 与用户定下方向，同日设计稿定稿，已写进产品。文中「已定」是用户说过的，「建议」是定稿时没有另说、默认照做的。和[群聊设计方案](../group-chat/README.md)、[任务看板方案](../archive/task-board/README.md)不一致时，以这里为准。
 
-设计稿：在 `vora/` 下运行 `node docs/group-rework/ui/build.mjs`，双击打开 `output/group-rework-ui/index.html`。电脑和手机都有，用户已定稿。
+电脑和手机的设计稿用户都已定稿。
 
 ## 一句话说明
 

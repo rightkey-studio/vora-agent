@@ -1,6 +1,6 @@
 # 计划模式：方案与设计稿
 
-状态：2026-12-26 定稿并已实现，机制见 [Assistant](../features/assistant.md)，界面规则见 [DESIGN.md §7.7](../../DESIGN.md)。设计稿保留作参考，`node docs/plan-ui/build.mjs` 生成 `output/plan-ui/index.html`，用浏览器打开，整个流程可以点通。
+状态：2026-12-26 定稿并已实现，机制见 [Assistant](../features/assistant.md)，界面规则见 [DESIGN.md §7.7](../../DESIGN.md)。
 
 ## 各引擎怎么做计划（2026-12-26 动手前本机录制）
 

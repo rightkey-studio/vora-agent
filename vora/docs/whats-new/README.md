@@ -4,8 +4,6 @@
 
 状态：2026-12-30 用户说「按稿子做」，当天写进产品，等用户试用。代码在 `apps/client/whats-new/`，第一份引导跟 0.1.15 走。
 
-设计稿（留作对照，没有「画布」这一步）：在 `vora/` 下运行 `node docs/whats-new/ui/build.mjs`，双击 `output/whats-new-ui/index.html`。顶部可以选从哪一步看、窗口大小和主题。
-
 ## 用户看到什么
 
 整个窗口压暗，Q 版 Vora 站在说明卡旁边讲。画面有两种：

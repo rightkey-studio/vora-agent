@@ -259,5 +259,4 @@ Gemini 的这套规则只在 Mac 上有。Windows 上，或者开着「沿用我
 
 ## 相关材料
 
-- 界面设计稿：在 `vora/` 下运行 `node docs/group-chat/ui/build.mjs` 生成，源文件是 [ui/main.jsx](ui/main.jsx)。
 - 接话判断的实测：[reply-eval](reply-eval/README.md)。

@@ -1,6 +1,6 @@
 # 语音消息
 
-> 2026-12-28 用户听过两轮样音，选定 Qwen3-TTS 0.6B 和其中四个音色，并同意「直接选音色，Vora 默认用 Serena」。同日设计稿定稿，第一批（私聊）的产品代码写完，等用户试用。设计稿：运行 `node docs/voice-message/ui/build.mjs` 生成 `output/voice-message/index.html`，双击打开；样音放在 `output/voice-message/audio`，不进仓库。
+> 2026-12-28 用户听过两轮样音，选定 Qwen3-TTS 0.6B 和其中四个音色，并同意「直接选音色，Vora 默认用 Serena」。同日设计稿定稿，第一批（私聊）的产品代码写完，等用户试用。样音放在 `output/voice-message/audio`，不进仓库。
 
 用户在聊天里说「发条语音给我」，伙伴就回一条语音消息。声音在这台电脑上合成，不联网、不收费。
 

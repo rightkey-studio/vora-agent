@@ -63,8 +63,13 @@ Thumbs.db
 # 内容解析's service binaries, built from packages/app-content/resolver
 /packages/app-content/native/content-parse/
 
-# 设计稿源码只留在本机，定下来的规则写进同目录的 README
-/docs/*/ui/
+# docs 只收 Markdown：设计稿的源码、截图和打包页留在本机，定下来的规则写进同目录的 README。
+# 例外是升级验收的截图和群聊回复评测的脚本。
+/docs/**
+!/docs/**/
+!/docs/**/*.md
+!/docs/Knowledge/**
+!/docs/group-chat/reply-eval/**
 
 # External source clones for reference only (see references/README.md); kept local, never committed.
 /references/t3code/

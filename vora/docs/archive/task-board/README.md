@@ -261,5 +261,4 @@ flowchart LR
 
 ## 相关材料
 
-- 界面设计稿：源文件是 [ui/main.jsx](ui/main.jsx)；六幕演示的剧本是 [ui/demo.mjs](ui/demo.mjs)，播放器是 [ui/player.jsx](ui/player.jsx)。
 - 群里怎么交办、怎么汇报：[群聊设计方案](../../group-chat/README.md)。

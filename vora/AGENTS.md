@@ -32,7 +32,7 @@
 
 文档须区分设计约束、当前源码事实和演进方向；注册能力不代表实机验收，聊天历史保留不代表长期记忆全链路已实现。根 README 只维护入口，产品决策写系统架构，技术细节写对应实现文档，技能引用真源而不复制架构。纯文档任务核验链接、Mermaid、术语、版本和事实边界，不因此启动服务、操作设备或修改业务代码。
 
-设计稿源码、截图和打包页只留在本机，不提交：源码放 `docs/<主题>/ui/`（已忽略），打包结果放 `output/`。定下来的规则写进同目录的 `README.md` 和 `DESIGN.md`。样例里的密钥写成 `示例密钥` 这类一眼能看出是假的内容。
+设计稿源码、截图和打包页只留在本机，不提交：源码放 `docs/<主题>/ui/`，打包结果放 `output/`；`docs/` 里除 Markdown 外的文件默认忽略。定下来的规则写进同目录的 `README.md` 和 `DESIGN.md`。样例里的密钥写成 `示例密钥` 这类一眼能看出是假的内容。
 
 独立客户端的应用和页面统一使用 `packages/ui`、`packages/icons`、`packages/design-tokens` 和 `packages/plugin-sdk`。这些私有包由 Vora 构建工具一起编译。独立客户端禁止依赖官方客户端、宿主样式和模块加载器。按[截图验收规则](docs/Knowledge/development/independent-client-migration.md#页面截图验收)保存证据。
 

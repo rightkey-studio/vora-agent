@@ -1,7 +1,6 @@
 # 定时任务方案
 
 > 状态：2026-12-27 底层规则和界面设计稿用户都已确认，当天做完并在 Mac 测试包里用真实模型走通；Windows 还没实测。
-> 设计稿：`node docs/scheduled-tasks/ui/build.mjs` 生成 `output/scheduled-tasks-ui/index.html`，双击打开。
 
 ## 一句话
 
