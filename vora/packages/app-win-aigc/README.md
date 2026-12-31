@@ -53,7 +53,7 @@ uv run --project vora/packages/app-win-aigc/core win-aigc options --json
 uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow krea2_turbo --prompt "雨夜街头的女孩" --params '{"count":2,"ratio":"9:16"}' --json
 uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow krea2_i2i --inputs '{"source":"ast_1234"}' --prompt "换成雪天" --params '{"denoise":0.6}' --json
 uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow upscale --inputs '{"source":"ast_1234"}' --params '{"scale":2}' --json
-uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow minimax_h3_i2v --inputs '{"frame":"ast_1234"}' --prompt "镜头缓慢推进" --json
+uv run --project vora/packages/app-win-aigc/core win-aigc generate --workflow minimax_h3_i2v --inputs '{"frame":"ast_1234"}' --prompt "镜头缓慢推进" --params '{"seconds":8}' --json
 ```
 
 离线测试可设置 `WIN_AIGC_ENGINE=mock`。模拟引擎使用相同的声明、校验和数据库，生成占位 PNG 和供测试的 MP4 容器。安装包把 `core/` 解包到 `app.asar.unpacked`，uv 直接读取其中的文件。
@@ -72,7 +72,9 @@ ComfyUI 通过 `/ws?clientId=…` 发送节点进度，核心按 `prompt_id` 匹
 | 高清放大，2 倍 | 1536×2688 | 9.14 秒 | 2288 / 6385 |
 | 高清放大，4 倍 | 3072×5376 | 9.95 秒 | 2284 / 6385 |
 
-图生视频用本机 Tela 0.5.21 和 MiniMax-H3 INT4。时长按 24 帧/秒估算，实际帧数由 Tela 对齐。RTX 4060 Ti 16 GB 上，768×1344 有声视频选「约 4 秒」实测 4.458 秒，耗时 196.56 秒，显存峰值 15573 MiB。选「约 5 秒」实测 5.167 秒，耗时 230.39 秒，峰值 15641 MiB。新视频关闭 Tela 的生成参数元数据，避免把本机路径写进成品。旧文件不作修改。
+MiniMax-H3 INT4 图生视频的 `params.seconds` 接受 1–27 整秒，默认 4 秒。[Tela 单次 Spark 模式](https://github.com/sfumato-ai/tela/blob/v0.6.3/skills/tela/tasks/minimax-h3/long-video.md) 在显存足够时可达 651 帧。核心按 24 帧/秒选取最接近目标的 `17k + 5` 帧，成片误差最多 8 帧。旧版 `frames` 字符串 `"97"`、`"121"` 在新提交和重新编辑时分别转成 4、5 秒，不能与 `seconds` 同传。按原任务重试沿用旧快照的帧数。新视频关闭 Tela 的生成参数元数据，避免把本机路径写进成品。
+
+生成耗时从任务开始运行算到成功入库。核心取本机最近 32 条成功的 Tela 图生视频，按对齐后的帧数取中位数，同一帧数优先采用声音设置一致的记录。相邻两档之间线性插值，超出样本范围按最近一档的每帧用时折算。无可用记录时采用 RTX 4060 Ti 16 GB、768×1344 有声实测值（107 帧用时 196.56 秒，124 帧用时 230.39 秒）。分辨率、显存和其他程序的负载会影响实际用时。
 
 ## LoRA 与本机状态
 
@@ -122,7 +124,7 @@ ComfyUI 通过 `/ws?clientId=…` 发送节点进度，核心按 `prompt_id` 匹
 | --- | --- |
 | `ratio` | `options: [["9:16",768,1344],["1:1",1024,1024]]`，`bind: {"width":["22","width"],"height":["22","height"]}`，提交比例名 |
 | `number` | `min`、`max`、`step`，步长从最小值起算 |
-| `choice` | `options: [["97","约 4 秒"],["121","约 5 秒"]]`，提交每对的第一项，保留原类型 |
+| `choice` | `options: [[2,"2 倍"],[4,"4 倍"]]`，提交每对的第一项，保留原类型 |
 | `switch` | 表单和记录用布尔值，`words` 设开、关文案，`values: ["generate","none"]` 只在发给引擎时转换 |
 | `text` | 单行文字，可写 `hint` |
 | `seed` | 省略时沿用声明默认值，无默认值或主动清空时随机。记录实际种子，多张按起始种子递增。隐藏时需声明固定整数 |
@@ -130,6 +132,8 @@ ComfyUI 通过 `/ws?clientId=…` 发送节点进度，核心按 `prompt_id` 匹
 | `loras` | `max` 指定上限，默认空数组，提交 `[{name,weight}]`。由 `lora_chain` 指定模型连线 |
 
 ### 调用与历史
+
+`batches/list` 首屏另带 `video_timings`。`local` 表示是否使用本机记录，`seconds` 按目标秒数列出预计成片秒数 `duration` 和有声、无声的生成耗时 `sound`、`silent`（秒）。拖动滑杆直接查表，队列刷新时同步更新。
 
 `jobs/submit` 和 `POST /v1/jobs` 接受 `{request_id,workflow_id,prompt,params,inputs,source}`，类型来自声明。输入写成 `{"frame":"ast_1234"}`，来源用 `{"by":"me"}` 或 `{"by":"vora"}`。原来的顶层尺寸、参数、类型及单图字段均已移除。旧命令行的 `image` 和 `video` 统一改用上面的 `generate`。
 

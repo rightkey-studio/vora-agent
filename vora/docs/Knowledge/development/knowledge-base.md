@@ -3133,6 +3133,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 导入试跑（Windows，ComfyUI 0.48.0）：`POST /upload/image` 表单传 `type=temp` 时，`LoadImage.image` 需要文件名加空格和 `[temp]`。把试跑图的 `SaveImage` 换成 `PreviewImage` 并去掉文件前缀，按原保存节点编号和 `type=temp` 从历史记录取结果，可以避开图中其他预览节点。实机从 ComfyUI 前端导出双图混合与缩放的 API 图，试跑时 Vora 的任务和作品列表均为空，关闭后两份上传、结果和三张缩略图全部清除。ComfyUI 的临时目录保留自己的缓存，正式输出目录只有正常生成的图。
 
 - Windows 上的 Tela 0.5.21 默认把生成命令写进 MP4 的 `comment` 标签，其中含模型和首帧的本机绝对路径。用 `tela render --metadata none` 生成后，`ffprobe -show_format -show_streams` 验证没有该标签。MiniMax-H3 以 `17k + 5` 帧对齐，两档 `--frames 97`、`--frames 121` 实测分别为 107 帧（4.458 秒）和 124 帧（5.167 秒），均为 24 帧/秒。应保留请求值，成品读容器时长。
+- [Tela 0.5.21](https://github.com/sfumato-ai/tela/blob/v0.5.21/native/src/models/h3/geometry.cpp) 和 [0.6.3](https://github.com/sfumato-ai/tela/blob/v0.6.3/native/src/models/h3/geometry.cpp) 对显式帧数向上对齐。Windows、RTX 4060 Ti 16 GB、0.5.21 有声图生视频实测，1 秒向上对齐到 39 帧会得到 1.625 秒，改取最近的合法帧数 22 帧，`ffprobe` 读到 0.917 秒（768×1344）。27 秒以 288×512 验证单次生成 651 帧、27.125 秒。这个低分辨率测试只确认时长，不能据此推断相同显存下 768×1344 也能跑满。
 - 视频入库后立即释放显存会遇到短暂的 `engine_busy`。任务已写成成功，工作线程还在查询显存，内存里的活动编号尚未清除。缓存读数应先于完成状态写入，手动释放以数据库里的运行状态为准。回归时在清除活动编号前暂停工作线程，确认已成功的任务可以立即释放显存。
 
 ## KB-318：桌面中文输入、授权返回与 Codex 启动验证
@@ -3966,10 +3967,18 @@ Windows 上用 Chromium 和 NVIDIA D3D11 测试[开屏引导](../../../apps/clie
 
 清空本应用的 Metal 缓存后走完新手引导，把[预绘](../../../apps/client/setup/Warm.jsx)分散在各页时，画面超过 50 毫秒没有更新的时间合计约 2.7 秒，第一题出现后会停约 0.6 秒。全部移到启动外壳后面以后合计约 0.33 秒，欢迎页为 0，代价是首次安装多等约 3.7 秒。剩下的停顿在选模式、接引擎和离开引导时，各约 0.1 秒。测量时给测试包单独的 bundle id，每次清空 `$(getconf DARWIN_USER_CACHE_DIR)/<bundle id>`，新旧版本交替运行。Windows 未重测。
 
-## KB-427：Codex 打开了哪个网页、命令读了哪些文件，要从协议的动作字段取
+## KB-427：Windows 桌面和任务栏图标同时偏小
+
+macOS 图标在 1024 像素画布上放了 824 像素的白色底板。Windows 缩放时保留了两侧留白。用 `PrivateExtractIcons` 从新旧 EXE 提取图标，沿水平中线数透明度通道值不低于 128 的像素，36 像素档的底板宽度从 30 增至 36，48 像素档从 38 增至 48。窗口还会单独加载 `app.asar` 内的 `icon.png`，检查打包结果时要把这份文件与 [Windows 原图](../../../brand/icon-windows.png)逐字节比对。
+
+Windows 11 在 150% 缩放下实测，原位更换 EXE 和窗口图标后，桌面已更新，`WM_GETICON` 和 `shell:AppsFolder` 也都返回新图，任务栏仍显示旧图。完全退出再从开始菜单启动，开始菜单快捷方式的 `IconLocation` 取 `Vora Agent.exe,0` 时白底宽 29 像素，改用独立 ICO 后为 36 像素，恢复原引用后又变回 29 像素。确认该版 EXE 的图标组资源 ID 为 1 后，改用 `Vora Agent.exe,-1` 直接引用该组，移除独立 ICO 后重启仍为 36 像素。桌面快捷方式、目标程序和应用 ID 均保持原值。验收要测任务栏上实际显示的白底宽度。
+
+electron-builder 26.17.0 的 NSIS 模板先运行 `addStartMenuLink`，再运行 `customInstall`。升级时 `keepShortcuts` 为真且快捷方式路径不变，前者会保留旧图标引用。[安装回归测试](../../../independent/tests/windows-shortcut.nsi)在临时目录中调用同一组宏，覆盖新建和保留两条路径。用 `IShellLink::SetIconLocation` 原地更新后，实测应用 ID 和启动参数均保留。
+
+## KB-428：Codex 打开了哪个网页、命令读了哪些文件，要从协议的动作字段取
 
 Codex app-server 的 `webSearch` 条目在 `item/started` 时还不知道做了什么，`action` 要到 `item/completed` 才有：`search` 只是搜索，`openPage` 和 `findInPage` 才带打开的网址。命令读过的文件在 `commandExecution` 的 `commandActions` 里，`type` 为 `read` 的带 `path`，可能是相对 `cwd` 的路径。[翻译层](../../../packages/partners/core/codex/translator.js)把它们写进步骤，[来源](../../../apps/client/conversation/sources.mjs)才分得清「搜到」和「读过」。回归验证：`node --test vora/apps/client/conversation/sources.test.mjs`。
 
-## KB-428：SVG 分组上的 `clip-path` 百分比按图形外框算
+## KB-429：SVG 分组上的 `clip-path` 百分比按图形外框算
 
 [用量曲线](../../../apps/client/developer/ActivityRibbon.jsx)只画到当前钟点后，黑色部分停在光标左边很远的地方。`inset()` 的百分比默认按 `<g>` 里图形的外框计算，曲线变短，外框也跟着变窄。写成 `inset(…) view-box` 后按整个画布计算，和用容器宽度定位的光标对齐。

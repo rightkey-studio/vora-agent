@@ -88,7 +88,7 @@ export function Inputs({ dropRef, flow, inputs, change, pictures, look, notify, 
 }
 
 /** @param {object} props Submission keeps a draft intact until the queue acknowledges it. */
-export function Composer({ flows, flow, draft, setDraft, loras, pictures, focus, act, blocked, sending }) {
+export function Composer({ flows, flow, draft, setDraft, loras, pictures, focus, act, blocked, sending, timings }) {
   const { params, inputs } = savedOf(draft, flow)
   const [over, setOver] = useState(false), [busy, setBusy] = useState(false)
   const field = useRef(null), go = useRef(null), images = useRef(null)
@@ -140,7 +140,7 @@ export function Composer({ flows, flow, draft, setDraft, loras, pictures, focus,
       <Kinds kind={flow.kind} onPick={kind => pick(current(flows, draft, kind))} />
       <i className="wn-line" aria-hidden="true" />
       <Flows shelves={act.shelves} flow={flow} onPick={pick} bring={act.bring} />
-      {!issue && <MainParams {...{ flow, params }} onChange={param} />}
+      {!issue && <MainParams {...{ flow, params, timings }} onChange={param} />}
       {!issue && lora && placeOf(lora) === 'main' && <Popup label={lora.label} hint={names.join('、') || lora.label} value={names.join('、')} sheet="wn-lora-sheet" chip="board-chip wn-lora-chip" face={<>{names.length ? <span className="wn-stack">{chosen.slice(0, 3).map(({ name }) => <LoraFace key={name} sample={act.loraInfo.get(name)?.sample} />)}</span> : <Icon name="layers" size={14} />}
         <span className="board-summary"><span>{names.length > 1 ? names.length + ' 个 LoRA' : names[0] ?? lora.label}</span></span><Icon name="chevronDown" size={14} /></>}>
         {() => editor}</Popup>}

@@ -10,7 +10,7 @@
   "inputs": [{"key": "frame", "label": "首帧", "type": "image", "required": true}],
   "prompt": {"hint": "画面怎么动，镜头怎么走", "required": true},
   "params": [
-    {"key": "frames", "label": "时长", "type": "choice", "options": [["97", "约 4 秒"], ["121", "约 5 秒"]], "default": "97"},
+    {"key": "seconds", "label": "时长", "type": "number", "unit": " 秒", "short": "{}", "min": 1, "max": 27, "step": 1, "default": 4},
     {"key": "audio", "label": "声音", "type": "switch", "words": ["有声", "无声"], "values": ["generate", "none"], "default": true},
     {"key": "ratio", "label": "比例", "type": "ratio", "options": [["9:16", 768, 1344], ["16:9", 1344, 768], ["1:1", 1024, 1024], ["3:4", 896, 1152], ["4:3", 1152, 896]], "default": "9:16", "group": "more"},
     {"key": "shift", "label": "时间偏移", "type": "text", "default": "7/3", "group": "more"},

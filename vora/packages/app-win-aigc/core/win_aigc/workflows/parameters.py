@@ -9,6 +9,7 @@ import re
 from fractions import Fraction
 from typing import Any
 
+from win_aigc import h3
 from win_aigc.errors import CoreError
 
 MAX_SEED = 2**53 - 1
@@ -165,6 +166,12 @@ def resolve(spec: dict[str, Any], prompt: str, params: dict[str, Any], inputs: d
         check(not prompt, "该工作流不接受提示词")
     elif spec["prompt"].get("required"):
         check(prompt.strip(), "提示词不能为空")
+    if (spec.get("id") == h3.WORKFLOW and isinstance(params, dict) and "frames" in params
+            and any(item["key"] == "seconds" for item in spec["params"])):
+        check("seconds" not in params and isinstance(params["frames"], str)
+              and params["frames"] in h3.LEGACY_SECONDS, "请按秒设置时长")
+        params = params.copy()
+        params["seconds"] = h3.LEGACY_SECONDS[params.pop("frames")]
     for data, group, label in ((inputs, "inputs", "图片输入"), (params, "params", "参数")):
         check(isinstance(data, dict), f"{label}必须是对象")
         unknown = data.keys() - {item["key"] for item in spec[group]}

@@ -3,7 +3,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from '../../../../../packages/icons/index.jsx'
 import { Input, Segmented, Select, Tooltip } from '../../../../../packages/ui/index.jsx'
 import { still } from '../../../../../packages/ui/motion.mjs'
-import { Slider } from '../../../../../packages/ui/settings.jsx'
+import { DurationPicker } from './DurationPicker.jsx'
 import { useBoard } from '../context.jsx'
 import { paramsLayout, ratioValue, valueAllowed, valueOf } from '../model/params.mjs'
 import { audioOn, videoLayout } from '../model/video.mjs'
@@ -119,9 +119,11 @@ export function VideoParams({ op, parameters, onChange }) {
       {() => <>{row(ratio, true)}{row(resolution)}
         {audio && <div className="board-param"><p>{say('param.audio')}</p><Segmented label={say('param.audio')} value={String(sound)} onValueChange={value => onChange(audio.name, value)} options={[{ value: 'true', label: say('withSound') }, { value: 'false', label: say('silent') }]} /></div>}
         {row(count)}</>}</Popup>}
-    {seconds && <Popup label={say('param.seconds')} value={say('secondsValue', { count: length })} sheet="board-params board-params-length" face={<span className="board-summary"><span>{say('secondsValue', { count: length })}</span></span>}>
-      {() => range ? <div className="board-param"><p>{say('param.seconds')}<span>{say('secondsRange', { min: seconds.min, max: seconds.max })}</span></p>
-        <Slider label={say('param.seconds')} unit={say('secondsUnit')} value={Number(length) || seconds.min} min={seconds.min} max={seconds.max} onChange={value => onChange(seconds.name, String(value))} /></div> : row(seconds)}</Popup>}
+    {seconds && <DurationPicker label={say('param.seconds')} summary={say('secondsValue', { count: length })}
+      range={range && say('secondsRange', { min: seconds.min, max: seconds.max })} unit={say('secondsUnit')}
+      min={seconds.min} max={seconds.max} value={Number(length) || seconds.min} onChange={value => onChange(seconds.name, String(value))}>
+      {range ? null : row(seconds)}
+    </DurationPicker>}
   </>
 }
 

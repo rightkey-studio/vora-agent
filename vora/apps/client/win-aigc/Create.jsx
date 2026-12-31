@@ -88,7 +88,7 @@ export function Create({ history, paused, hint, ...props }) {
   const composer = <div className="wn-dock">
     {hint || (away && !empty && <Button className="wn-pill" onClick={() => bottom(true)}><Icon name="chevronDown" size={14} />回到最新</Button>)}
     {reason && <Notice quiet words={reason} action={blocked && !issueOf(flow) ? act.remedy(flow) : undefined} />}
-    <Composer {...props} />
+    <Composer {...props} timings={history.timings} />
   </div>
   if (empty) return <div className="wn-start"><h2>想做什么画面？</h2>{composer}
     {Object.hasOwn(examples, flow.id) && !reason && <section><h3>试试这些</h3><div className="wn-examples">{examples[flow.id].map(([src, ratio, prompt]) =>

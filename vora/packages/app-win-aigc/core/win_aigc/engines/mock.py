@@ -10,6 +10,7 @@ from typing import Any
 
 from PIL import Image, ImageDraw
 
+from win_aigc import h3
 from win_aigc.engines.base import (
     Engine,
     EngineJobRef,
@@ -123,8 +124,7 @@ class MockEngine(Engine):
             media_info: dict[str, Any] = {"width": w, "height": h}
         else:
             out_path = request.output_dir / f".tmp_{ref_id}.mp4"
-            frames = int(resolved["frames"])
-            duration_ms = int(round(frames * 1000 / 24.0))
+            duration_ms = round(h3.frame_count(resolved) * 1000 / h3.FPS)
             out_path.write_bytes(build_minimal_mp4_bytes(duration_ms=duration_ms))
             media_info = {
                 "width": w,

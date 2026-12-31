@@ -112,6 +112,11 @@ export function restore(draft, item, flows, loras) {
   for (const old of before.params) {
     if (!Object.hasOwn(item.params, old.key) || placeOf(old) === 'hidden') continue
     const value = item.params[old.key]
+    if (flow.engine === 'tela' && old.key === 'frames' && ['97', '121'].includes(value)
+        && flow.params.some(spec => spec.key === 'seconds')) {
+      params.seconds = value === '97' ? 4 : 5
+      continue
+    }
     const spec = flow.params.find(row => row.key === old.key && row.type === old.type && placeOf(row) !== 'hidden')
     if (!spec) lost.push(old.label)
     else if (!accepts(spec, value)) lost.push(old.label + (old.type === 'loras' ? '' : ' ' + wordOf(old, value)))

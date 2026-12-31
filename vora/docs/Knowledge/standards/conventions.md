@@ -73,6 +73,7 @@ Vora Agent 同时发布 macOS 与 Windows，各模块、共用脚本和检查默
 
 **窗口外壳**
 
+- 应用图标按目标平台生成，Windows 的白色底板铺满画布，macOS 保留外边距。Windows 更新图标后，检查可执行文件和窗口图标，并在完全退出再启动后分别测量桌面与任务栏的实际显示尺寸（KB-427）。
 - 置顶窗口在 Windows 上要检查实际窗口层级和 `WS_EX_TOPMOST` 标志。多个同级浮窗还要验证每次打开时的前后顺序（KB-399）。
 - 侧栏、会话头、工作区面板和菜单的 React 代码两个平台共用，改一处即可。平台差异集中在三处：`apps/client/shell.css` 里 `:root[data-mac-desktop]` 与 `:root[data-windows-titlebar]` 两组标题栏布局样式，`apps/desktop/main.mjs` 的窗口选项（macOS 红绿灯与半透明，Windows 无边框标题栏与 `titleBarOverlay`），`apps/desktop/preload.cjs` 给根元素加的平台标记。
 - 改动碰到窗口顶部那一行时（加按钮、挪位置、侧栏折叠前后的布局、拖拽区），两组样式都要检查并同步。只改了一边的，交付时说明另一边是否受影响。

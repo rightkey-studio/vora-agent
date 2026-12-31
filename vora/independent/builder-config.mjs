@@ -27,6 +27,11 @@ import { notarizeDiskImage } from './notarize.mjs'
 
 const VORA_ROOT = resolve(import.meta.dirname, '..')
 const REPO_ROOT = resolve(VORA_ROOT, '..')
+/** The executable and its Electron windows share the target platform's artwork. */
+export const APP_ICON_PNG = Object.freeze({
+  darwin: join(VORA_ROOT, 'brand', 'icon-1024.png'),
+  win32: join(VORA_ROOT, 'brand', 'icon-windows.png'),
+})
 const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/u
 /** Entitlements for the app executable and for runtime executables signed by `sign-runtime.mjs`. */
 export const MACOS_ENTITLEMENTS = join(import.meta.dirname, 'macos-entitlements.plist')
@@ -161,7 +166,6 @@ export function createBuilderConfig(options) {
 
   const unsigned = !signed
   const feedUrl = resolveUpdateFeedUrl(env)
-  const iconPng = join(VORA_ROOT, 'brand', 'icon-1024.png')
   const noticeFile = join(VORA_ROOT, 'NOTICE')
   const apacheLicense = join(import.meta.dirname, 'Apache-2.0.txt')
   const voraTrayIco = join(VORA_ROOT, 'brand', 'tray-windows.ico')
@@ -169,7 +173,7 @@ export function createBuilderConfig(options) {
   const trayIco = existsSync(voraTrayIco) ? voraTrayIco : (existsSync(fallbackTrayIco) ? fallbackTrayIco : null)
 
   const extraResources = [
-    { from: iconPng, to: 'icon.png' },
+    { from: APP_ICON_PNG[parsed.os], to: 'icon.png' },
     { from: noticeFile, to: 'NOTICE' },
     { from: apacheLicense, to: 'Apache-2.0.txt' },
   ]
@@ -256,7 +260,7 @@ export function createBuilderConfig(options) {
     ],
     extraResources,
     mac: {
-      icon: iconPng,
+      icon: APP_ICON_PNG.darwin,
       category: 'public.app-category.developer-tools',
       extendInfo: {
         CFBundleLocalizations: ['en', 'zh_CN', 'ja', 'es', 'fr', 'de', 'ru', 'pt'],
@@ -280,7 +284,7 @@ export function createBuilderConfig(options) {
       writeUpdateInfo: false,
     },
     win: {
-      icon: iconPng,
+      icon: APP_ICON_PNG.win32,
       forceCodeSigning: signed,
       signtoolOptions: { signingHashAlgorithms: ['sha256'] },
       target: [
@@ -288,6 +292,7 @@ export function createBuilderConfig(options) {
       ],
     },
     nsis: {
+      include: join(import.meta.dirname, 'windows-shortcut.nsh'),
       uninstallDisplayName: '${productName}',
       oneClick: false,
       perMachine: false,

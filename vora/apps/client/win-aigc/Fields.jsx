@@ -2,9 +2,11 @@
 import { Button, HelpTip, Input, Segmented, Select, Tooltip } from '../../../packages/ui/index.jsx'
 import { Slider, Switch } from '../../../packages/ui/settings.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
+import { DurationPicker } from '../canvas/board/generate/DurationPicker.jsx'
 import { RatioChoices, RatioIcon } from '../canvas/board/generate/Params.jsx'
 import { Popup } from '../canvas/board/generate/Popup.jsx'
 import { ratioShape, briefOf, shownIn, valueOf } from './flows.mjs'
+import { lasted } from './parts.jsx'
 
 // A short range of whole numbers, or few choices, lies open.
 const FEW = 5
@@ -40,15 +42,30 @@ export function Field({ spec, params, onChange, open }) {
       : type === 'switch' ? <Switch label={label} checked={value} onChange={set} /> : <Typed {...{ spec, value }} onChange={set} />}</div>
 }
 
+function VideoDuration({ spec, audio, params, onChange, timings }) {
+  const value = valueOf(spec, params)
+  const time = timings?.seconds[value]
+  const elapsed = time?.[audio && valueOf(audio, params) ? 'sound' : 'silent']
+  return <DurationPicker label={spec.label} summary={briefOf(spec, value)} unit="秒"
+    min={spec.min} max={spec.max} range={spec.min + '–' + spec.max + ' 秒'}
+    value={value} onChange={next => onChange(spec.key, next)}
+    estimate={elapsed ? '预计生成约 ' + lasted(elapsed) + (timings.local ? '（本机记录）' : '（参考值）') : '暂时无法预估生成时间'}
+    detail={(time ? '成片约 ' + time.duration + ' 秒。' : '') + '长视频需要更多显存。'} />
+}
+
 const plain = spec => spec.type !== 'loras'
-/** What a workflow puts first, summed up on one chip. */
-export function MainParams({ flow, params, onChange }) {
-  const specs = shownIn(flow, params, 'main').filter(plain), ratio = specs.find(spec => spec.type === 'ratio')
-  if (!specs.length) return null
+/** A separate duration chip leaves the rest of the workflow settings together. */
+export function MainParams({ flow, params, onChange, timings }) {
+  const main = shownIn(flow, params, 'main').filter(plain)
+  const duration = flow.engine === 'tela' && main.find(spec => spec.key === 'seconds' && spec.type === 'number')
+  const specs = main.filter(spec => spec !== duration), ratio = specs.find(spec => spec.type === 'ratio')
   const words = specs.map(spec => briefOf(spec, valueOf(spec, params))).filter(Boolean)
   if (!words.length) words.push('参数')
-  return <Popup label="参数" value={words.join(' ')} sheet="board-params" face={<>{ratio && <RatioIcon value={ratioShape(ratio, valueOf(ratio, params))} />}<span className="board-summary">{words.map((word, index) => <span key={index}>{word}</span>)}</span></>}>
-    {() => specs.map(spec => <Field key={spec.key} {...{ spec, params, onChange }} open />)}</Popup>
+  return <>
+    {specs.length > 0 && <Popup label="参数" value={words.join(' ')} sheet="board-params" face={<>{ratio && <RatioIcon value={ratioShape(ratio, valueOf(ratio, params))} />}<span className="board-summary">{words.map((word, index) => <span key={index}>{word}</span>)}</span></>}>
+      {() => specs.map(spec => <Field key={spec.key} {...{ spec, params, onChange }} open />)}</Popup>}
+    {duration && <VideoDuration spec={duration} audio={main.find(spec => spec.key === 'audio')} {...{ params, onChange, timings }} />}
+  </>
 }
 export function MoreParams({ flow, params, onChange, onReset, children }) {
   const specs = shownIn(flow, params, 'more').filter(plain)

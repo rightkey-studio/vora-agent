@@ -38,6 +38,7 @@ class RunResult:
 def build_engines(
     config: CoreConfig,
     *,
+    video_timings: Callable[[], dict[str, Any]] | None = None,
     gpu_query_fn: Callable[[], GpuInfo] = query_gpu,
     comfy_external_wait_s: float = 120.0,
 ) -> dict[str, Engine]:
@@ -54,6 +55,7 @@ def build_engines(
     tela = TelaEngine(
         tela_bin=config.tela_bin,
         models_dir=config.tela_models_dir,
+        video_timings=video_timings,
         gpu_query_fn=gpu_query_fn,
     )
     comfy.user_dir = config.data_dir / "workflows"

@@ -444,6 +444,7 @@ class CoreServer:
             if self.engines is None:
                 self.engines = build_engines(
                     self.config,
+                    video_timings=self.store.video_timings,
                     gpu_query_fn=self._gpu_query_fn,
                     comfy_external_wait_s=0.0,
                 )
@@ -904,6 +905,8 @@ class CoreServer:
                         raise CoreError("method_not_allowed", "该接口仅支持 GET 请求")
                     page = core.store.list_batches(cursor=query.get("cursor", [None])[0],
                                                    limit=self._query_int(query, "limit", 20))
+                    if not query.get("cursor"):
+                        page["video_timings"] = core.store.video_timings()
                     for batch in page["batches"]:
                         batch["jobs"] = [{**_serialize_job(job), "asset": job["asset"]} for job in batch["jobs"]]
                     self._send_json(200, page)

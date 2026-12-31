@@ -3,11 +3,13 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { gzipSync } from 'node:zlib'
 import yaml from 'js-yaml'
+import sharp from 'sharp'
 import release from '../release.json' with { type: 'json' }
 import { startWindowsInstall } from '../apps/desktop/windows-install.mjs'
 import {
@@ -222,6 +224,22 @@ test('brand.mjs exports product identity and substitutes upstream branding', () 
   assert.match(productAttribution('zh-CN', '0.2.2-rc.5'), /基于 DeepSeek Harness 0\.2\.2-rc\.5/)
 })
 
+test('Windows icons fill the tile while macOS keeps its outer margin', async () => {
+  for (const [target, platform] of [['win-x64', 'win'], ['mac-arm64', 'mac']]) {
+    const config = createBuilderConfig({ target, version: release.version, appDir: 'app', runtimeDir: 'runtime', outputDir: 'out' })
+    const icon = config[platform].icon
+    assert.equal(config.extraResources.find(entry => entry.to === 'icon.png').from, icon)
+    for (const size of [32, 48]) {
+      const alpha = await sharp(icon).resize(size, size).extractChannel('alpha').raw().toBuffer()
+      const middle = size / 2
+      const edges = [middle, size * (size - 1) + middle, size * middle, size * middle + size - 1]
+      for (const index of edges) assert.equal(alpha[index] >= 128, platform === 'win', `${target} at ${size}px`)
+      assert.ok(alpha[0] < 128, 'rounded corner')
+      assert.equal(alpha[size * middle + middle], 255)
+    }
+  }
+})
+
 test('builder-config.mjs builds macOS & Windows configs and checksum manifests', t => {
   const dir = mkdtempSync(join(tmpdir(), 'vora-builder-cfg-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
@@ -289,6 +307,57 @@ test('verifyInstaller accepts valid unpacked macOS .app and packed ASAR .app', t
   const res2 = verifyInstaller(macAsar.appRoot)
   assert.equal(res2.ok, true)
   assert.equal(res2.appMode, 'asar')
+})
+
+test('NSIS updates the default Start menu icon and preserves shortcut metadata and user choices', {
+  skip: process.platform !== 'win32',
+}, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'Vora 图标 & update '))
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }))
+  const config = createBuilderConfig({ target: 'win-x64', version: release.version, appDir: root, runtimeDir: root, outputDir: root })
+  const require = createRequire(join(import.meta.dirname, '../../apps/desktop/package.json'))
+  const { getMakeNsisPath, getNsisPluginsPath } = require('app-builder-lib/out/toolsets/windows.js')
+  const { nsisTemplatesDir } = require('app-builder-lib/out/targets/nsis/nsisUtil.js')
+  const compiler = await getMakeNsisPath()
+  const plugins = join(await getNsisPluginsPath(), 'x86-unicode')
+  copyFileSync(config.nsis.include, join(root, 'shortcut.nsh'))
+  copyFileSync(join(import.meta.dirname, 'tests/windows-shortcut.nsi'), join(root, 'probe.nsi'))
+  const options = { cwd: root, windowsHide: true, timeout: 30_000 }
+  execFileSync(compiler.path, ['/WX', '/V2', `/DPLUGINS=${plugins}`, `/DTEMPLATES=${nsisTemplatesDir}`,
+    `/DAPP_ID=${config.appId}`, 'probe.nsi'], { ...options, env: { ...process.env, ...compiler.env } })
+  const powershell = join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe')
+  execFileSync(powershell, ['-NoProfile', '-NonInteractive', '-Command', `
+    $ErrorActionPreference = 'Stop'
+    $app = Join-Path $PWD 'probe.exe'
+    $file = Join-Path $PWD 'Vora.lnk'
+    $shell = New-Object -ComObject WScript.Shell
+    $folder = (New-Object -ComObject Shell.Application).NameSpace($PWD.Path)
+    function Test-VoraShortcut($expected, $arguments = '') {
+      $process = Start-Process -FilePath $app -WindowStyle Hidden -Wait -PassThru
+      if ($process.ExitCode -ne 0) { throw "NSIS failed: $($process.ExitCode)" }
+      if (!$expected) {
+        if (Test-Path -LiteralPath $file) { throw 'Deleted shortcut recreated' }
+        return
+      }
+      $link = $shell.CreateShortcut($file)
+      if ($link.IconLocation -ne $expected -or $link.TargetPath -ne $app -or $link.Arguments -ne $arguments) { throw $link.IconLocation }
+      if ($folder.ParseName('Vora.lnk').ExtendedProperty('System.AppUserModel.ID') -ne '${PRODUCT_APP_ID}') { throw 'App ID changed' }
+    }
+    New-Item -ItemType File -Path fresh | Out-Null
+    Test-VoraShortcut "$app,-1"
+    Remove-Item -LiteralPath fresh
+    $link = $shell.CreateShortcut($file)
+    $link.Arguments = '--example'
+    $link.IconLocation = "$app,0"
+    $link.Save()
+    Test-VoraShortcut "$app,-1" '--example'
+    Test-VoraShortcut "$app,-1" '--example'
+    $link.IconLocation = "$app,2"
+    $link.Save()
+    Test-VoraShortcut "$app,2" '--example'
+    Remove-Item -LiteralPath $file
+    Test-VoraShortcut $null
+  `], options)
 })
 
 test('the packaged Windows helper waits for exit, checks the file again and relaunches after NSIS', {
@@ -609,6 +678,7 @@ test('stageAppDirectory and builder-config include migration modules and brand.m
     outputDir: join(fx.root, 'out'),
     signed: false,
   })
+  assert.deepEqual(readFileSync(join(stagedApp, 'icon.png')), readFileSync(cfg.mac.icon))
   assert.ok(cfg.files.includes('packages/migration/**/*'), 'builder-config files must include packages/migration/**/*')
   assert.ok(cfg.files.includes('independent/brand.mjs'), 'builder-config files must include independent/brand.mjs')
 

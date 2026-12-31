@@ -9,14 +9,66 @@ import sys
 import time
 from typing import Any
 
+import pytest
 from PIL import Image
 
+from win_aigc import h3
+from win_aigc.store import CoreStore
 from win_aigc.workflows import get_workflow
 from win_aigc.engines.base import GenerateRequest
 from win_aigc.engines.mock import build_minimal_mp4_bytes
 from win_aigc.engines.tela import TelaEngine
 from win_aigc.errors import CoreError
 from win_aigc.gpu import GpuInfo
+
+
+def test_duration_range_and_frame_alignment(tmp_path):
+    template = get_workflow(h3.WORKFLOW)
+    first = _make_first_frame(tmp_path)
+
+    def resolve(params):
+        return GenerateRequest(template, "rain", tmp_path, params, {"frame": first}).resolved()
+
+    assert resolve({})["seconds"] == resolve({"frames": "97"})["seconds"] == 4
+    assert resolve({"frames": "121"})["seconds"] == 5
+    for params in ({"seconds": 0}, {"seconds": 28}, {"seconds": 1.5}, {"seconds": True},
+                   {"seconds": "5"}, {"seconds": 4, "frames": "121"}):
+        with pytest.raises(CoreError):
+            resolve(params)
+    times = h3.timings([])["seconds"]
+    assert len(times) == 27
+    for seconds, entry in times.items():
+        frames = h3.frame_count(resolve({"seconds": seconds}))
+        assert (frames - 5) % 17 == 0 and abs(frames - seconds * 24) <= 8
+        assert entry["duration"] == round(frames / 24, 2)
+    assert h3.frame_count(resolve({"seconds": 27})) == 651
+
+
+def test_history_times_use_successful_tela_jobs_across_pages(tmp_path):
+    store = CoreStore(tmp_path / "db", tmp_path / "works")
+    try:
+        def record(params, elapsed, *, status="succeeded", engine="tela"):
+            job = store.create_job(kind="video", engine=engine, workflow_id=h3.WORKFLOW, params=params)
+            store.update_job(job["id"], status=status, started_at=100, finished_at=100 + elapsed)
+
+        record({"frames": "97", "audio": True}, 127)
+        record({"seconds": 4, "audio": True}, 100)
+        record({"seconds": 4, "audio": True}, 110)
+        record({"seconds": 4, "audio": True}, 9999)
+        record({"seconds": 4, "audio": False}, 90)
+        record({"seconds": 8, "audio": True}, 195)
+        record({"seconds": 4}, 0)
+        record({"seconds": 4}, 1, engine="mock")
+        for _ in range(21):
+            record({"seconds": 4}, 1, status="failed")
+        table = store.video_timings()
+        assert table["local"]
+        times = table["seconds"]
+        assert times[4]["sound"] == 110 and times[4]["silent"] == 90
+        assert times[5]["sound"] == 141
+        assert times[27]["sound"] == round(195 * 651 / 192)
+    finally:
+        store.close()
 
 
 def _healthy_tela_doctor(
@@ -117,7 +169,7 @@ def test_tela_submit_poll_parses_stages_and_produces_mp4(tmp_path: pathlib.Path)
 
     def fake_popen(cmd: list[str], **kwargs: Any) -> subprocess.Popen[str]:
         assert cmd[cmd.index("--audio") + 1] == "none"
-        assert cmd[cmd.index("--frames") + 1] == "97"
+        assert cmd[cmd.index("--frames") + 1] == "192"
         assert cmd[cmd.index("--metadata") + 1] == "none"
         assert cmd[cmd.index("--size") + 1] == "1344x768"
         out_idx = cmd.index("-o") + 1
@@ -136,6 +188,7 @@ def test_tela_submit_poll_parses_stages_and_produces_mp4(tmp_path: pathlib.Path)
 
     eng = TelaEngine(
         tela_bin="tela.exe",
+        video_timings=lambda: h3.timings([({"seconds": 8, "audio": False}, 292)]),
         doctor_runner=lambda _c, _e: subprocess.CompletedProcess(
             args=[], returncode=0, stdout=json.dumps(_healthy_tela_doctor()), stderr=""
         ),
@@ -148,9 +201,10 @@ def test_tela_submit_poll_parses_stages_and_produces_mp4(tmp_path: pathlib.Path)
             prompt="camera slowly pans",
             output_dir=tmp_path,
             inputs={"frame": first},
-            params={"frames": "97", "shift": "7/3", "audio": False, "ratio": "16:9", "seed": 7},
+            params={"seconds": 8, "shift": "7/3", "audio": False, "ratio": "16:9", "seed": 7},
         )
     )
+    assert eng._active_jobs[ref.ref_id].estimated_s == 292
     for _ in range(50):
         res = eng.poll(ref)
         if res.status != "running":

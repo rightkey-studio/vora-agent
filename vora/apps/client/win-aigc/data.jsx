@@ -56,15 +56,16 @@ export function useComputer({ visible, notify }) {
         const current = latest.current.batches
         const through = current.findLast(running) ?? current[0]
         const rows = []
-        let cursor
+        let cursor, timings
         do {
           const page = await call('batches/list', { limit: 20, ...(cursor && { cursor }) }, signal)
+          if (!cursor) timings = page.video_timings
           rows.push(...page.batches)
           cursor = page.next_cursor
         } while (cursor && through && !rows.some(row => row.batch_id === through.batch_id))
         busy = rows.some(running)
         setHistory(old => ({
-          batches: stitch(rows, old.batches),
+          batches: stitch(rows, old.batches), timings,
           cursor: old.loaded && old.batches.some(row => !rows.some(next => next.batch_id === row.batch_id)) ? old.cursor : cursor, loaded: true,
         }))
         const status = await call('status/get', {}, signal)
