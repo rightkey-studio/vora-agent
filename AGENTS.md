@@ -17,16 +17,15 @@ Vora Agent 是 Vora 的本地 Agent 桌面客户端，代码、文档和工具�
 | `vora/docs/` | 文档 |
 | `.github/` | 仓库首页、模板和工作流，见 [.github/AGENTS.md](.github/AGENTS.md) |
 | `LICENSE`、`THIRD_PARTY_NOTICES.md` | 许可声明。安装包和已发布的客户端都用到它们，不能删 |
-| 其他目录和文件 | DeepSeek Harness（DSH）的上游源码 |
 
-**上游源码只读。** 它只是暂时留在仓库里，不要改，也不要在里面加功能；它自带的 `AGENTS.md`、技能和文档只约束 DSH 的开发。打包用的 DSH 按 `vora/independent/runtime-lock.json` 锁定的提交从外部下载，改仓库里的副本不会影响产品。引擎升级见[跟进上游](vora/docs/upstream-sync.md)。
+内置的 DeepSeek Harness（DSH）引擎不在仓库里，打包时按 `vora/independent/runtime-lock.json` 锁定的提交从外部下载。不要把它的源码放回仓库，引擎升级见[跟进上游](vora/docs/upstream-sync.md)。
 
 ## 命令
 
 需要 Node.js 26.9.0（`vora/.node-version`）、npm 11.19.1 以上、pnpm 11.28.5 和 Go。都在仓库根目录运行：
 
 ```sh
-npm ci --prefix vora                          # 安装依赖
+npm ci --prefix vora                          # 安装依赖和 Git 钩子
 npm run dev:mac --prefix vora                 # 启动 Mac 开发版
 node --test <测试文件>                         # 跑相关的单元测试
 node vora/scripts/package.mjs mac-arm64       # 打安装包，不签名

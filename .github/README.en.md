@@ -135,7 +135,6 @@ All Vora Agent code lives in `vora/`.
 | [`vora/packages/partners`](../vora/packages/partners) | Partner profiles, memory, message timeline and engine adapters |
 | [`vora/packages/app-*`](../vora/packages) | Tasks, content, local generation and skill map |
 | [`vora/docs`](../vora/docs/README.md) | Architecture, development and release documents |
-| Everything else | Source of the built-in engine, which rarely needs changes |
 
 ## Contributing
 
@@ -146,7 +145,7 @@ All Vora Agent code lives in `vora/`.
 
 Vora Agent draws on many excellent open-source projects:
 
-- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (MIT): the built-in default engine. Its source is included in this repository.
+- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (MIT): the built-in default engine. Packaging downloads the pinned version from its repository.
 - [Cindy](https://github.com/makecindy/cindy) (Apache-2.0): some product rules of the partner system and the Codex integration are ported from Cindy. See [NOTICE](../vora/NOTICE).
 - [Orca](https://github.com/stablyai/orca) (MIT): a reference for product design, including partner templates.
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense): the idea behind link parsing in Content.

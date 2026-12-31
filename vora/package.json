@@ -10,7 +10,7 @@
     "node": "26.9.0"
   },
   "scripts": {
-    "postinstall": "patch-package --error-on-fail",
+    "postinstall": "patch-package --error-on-fail && node scripts/git-hooks.mjs install",
     "build:clients": "node scripts/build-clients.mjs",
     "dev:mac": "node scripts/dev-mac.mjs",
     "check": "node scripts/run-checks.mjs check",
@@ -47,5 +47,13 @@
     "react-markdown": "10.1.0",
     "remark-gfm": "4.0.1",
     "sharp": "^0.34.5"
+  },
+  "optionalDependencies": {
+    "lefthook-darwin-arm64": "2.1.12",
+    "lefthook-darwin-x64": "2.1.12",
+    "lefthook-linux-arm64": "2.1.12",
+    "lefthook-linux-x64": "2.1.12",
+    "lefthook-windows-arm64": "2.1.12",
+    "lefthook-windows-x64": "2.1.12"
   }
 }

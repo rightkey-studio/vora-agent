@@ -2,7 +2,7 @@
 
 本文描述 Vora Agent 的 DeepSeek Harness（DSH）**选择性升级与候选评估流程**（M7）。独立客户端生产构建只读取 [runtime-lock.json](../independent/runtime-lock.json) 中批准的精确上游版本，不再自动合并上游提交；所有采纳、延期和跳过决策统一登记在 [upstream-decisions.json](../independent/upstream-decisions.json)。
 
-构建用的 DSH 源码由 [engine-source.mjs](../independent/engine-source.mjs) 按提交号从 DSH 仓库下载，不读本仓库里的上游文件（[构建步骤](../independent/README.md#构建与验证)）。本仓库里还留着一份上游文件，已有的改动登记在 [UPSTREAM_CHANGES.md](../UPSTREAM_CHANGES.md)。
+构建用的 DSH 源码由 [engine-source.mjs](../independent/engine-source.mjs) 按提交号从 DSH 仓库下载（[构建步骤](../independent/README.md#构建与验证)）。
 
 ## 跟哪些版本
 
@@ -29,12 +29,6 @@
    ```
    候选用 tag 或完整提交号指定，需要的源码和提交记录会自动下载到 `vora/.build`。晋升同时更新 `independent/profile/upstream` 里的预设副本，和锁定文件一起提交。任一门禁或回归未通过时，`promote.mjs` 拒绝晋升，生产锁定文件、预设副本与用户数据保持原状态。
 4. [vora-upstream-gate](../../.github/workflows/vora-upstream-gate.yml)、[vora-independent-host](../../.github/workflows/vora-independent-host.yml) 与 [vora-release](../../.github/workflows/vora-release.yml) 均执行 `lock.mjs --check`，确保 CI 与发布使用完全一致的批准运行时组合。
-
-## 仓库里的上游文件
-
-不再把上游合并进本仓库。升级引擎只改 `runtime-lock.json` 和随它更新的文件，步骤见上一节。
-
-仓库里剩下的上游文件只读，提交钩子和 CI 用 `node vora/scripts/check-upstream-changes.mjs` 核对。
 
 ## 采纳前的真机验收
 

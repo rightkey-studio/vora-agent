@@ -1,6 +1,5 @@
-# Checks every PR (upstream syncs included) can still be the next Vora Agent:
-# the upstream change registry holds, the plugins pass their checks, and the
-# independent client unit tests and macOS installer bundle assemble and verify.
+# Checks every PR can still be the next Vora Agent: the engine lock holds, the product passes its
+# checks, and the unit tests and macOS installer bundle assemble and verify.
 name: Vora · Gate
 
 on:
@@ -11,16 +10,13 @@ permissions:
   contents: read
 
 jobs:
-  registry:
+  engine-lock:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: vora/.node-version
-      - run: node vora/scripts/check-upstream-changes.mjs
       - name: Verify runtime lock
         run: node vora/independent/upgrade/lock.mjs --check
 

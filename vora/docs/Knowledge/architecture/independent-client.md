@@ -40,7 +40,7 @@ Vora Host 是由 DSH Profile 组装的本地进程。业务插件与引擎适配
 
 | 现有实现 | 目标处理 |
 | --- | --- |
-| [Desktop 主进程](../../../../apps/desktop/src/main.ts) 与 [Host 子进程](../../../../apps/desktop-host/src/index.ts) | 在 Vora 目录实现窗口、认证转发、退出检查、更新锁和异常恢复。保留应用 ID、目录、URL 协议、更新地址及必要的系统授权 |
+| [Desktop 主进程](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/desktop/src/main.ts) 与 [Host 子进程](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/desktop-host/src/index.ts) | 在 Vora 目录实现窗口、认证转发、退出检查、更新锁和异常恢复。保留应用 ID、目录、URL 协议、更新地址及必要的系统授权 |
 | [客户端构建](../../../scripts/build-clients.mjs) | 官方页面按 Vora 构建入口产出。移除对 `window.__ModuleLoader__`、宿主 React 和官方 UI primitives 的依赖。保留新闻 CSS 处理、原生组件及上下文生成 |
 | [Assistant 客户端](../../../packages/dsh-assistant/dsh/client.source.js) | 把 `assistantApps` 的页面注册、导航排序、面板切换、快捷键和伴随面板交给应用外壳。保留伙伴选择、任务、草稿和聊天状态 |
 | [Assistant 业务接口](../../../packages/dsh-assistant/dsh/partner-rpc.js) 与 [事件转换](../../../packages/dsh-assistant/dsh/session-events.js) | 保留伙伴、任务和设置操作。集中处理 Session 事件版本差异、工具结果、附件及上下文重写。保留 Codex 切换与历史关联 |
@@ -99,7 +99,7 @@ Desktop --> verify runtime + profile --> start dsh Profile
 
 ## 4. 独立运行时与安装包
 
-1. 锁定上游标签、提交和构建摘要。按 [DSH Profile 组合规则](../../../../docs/architecture.md#profiles-and-bundles) 加载 `dsh-base`、Vora Host 配置、同版本预设、预装包和用户扩展。区分运行环境选择和最终交付文件。
+1. 锁定上游标签、提交和构建摘要。按 [DSH Profile 组合规则](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/docs/architecture.md#profiles-and-bundles) 加载 `dsh-base`、Vora Host 配置、同版本预设、预装包和用户扩展。区分运行环境选择和最终交付文件。
 2. 保留对话、预设、Session、模型、权限、工作区、文件、终端、调度、插件清单、设置、MCP 与通信所需的服务。保留 `standard`、`minimal`、`ptc`、`cordis` 预设。按预设接管范围关闭全局工具，检查工具重复和遗漏。
 3. 桌面端直接使用原生目录服务。连接和文件上传可以使用 DSH 的 Host 实现。禁止加载官方应用布局、页面模块加载器、客户端 HMR 和官方静态页面服务。Vora 客户端自行提供界面资源。
 4. 按 Profile 解析路径安装预装包。检查插件包的动态导入、同级依赖、平台原生文件、语言资源、许可证和安装后的可执行权限。避免依赖现有上游 `preinstall` 补丁。解析经验见[开发知识库](../development/knowledge-base.md)的 KB-277。
@@ -118,4 +118,4 @@ Desktop --> verify runtime + profile --> start dsh Profile
 
 Vora 按需求选择 DSH 发行标签。核心包按已验证的同版组合更新。官方客户端独有变更可跳过。安全修复优先评估。引擎新增能力、性能和模型更新按需求进入候选测试。保持上游源码原样。仓库拆分与运行时升级分别决策。
 
-运行时升级须审查 [引擎服务检查](../../../packages/dsh-assistant/dsh/partner-engine.js)、Agent 生命周期、工具与审批事件、会话读取、模型配置、预设、原生模块和插件解析行为。升级可以跳过发行标签。数据格式转换须具备完整的[相邻版本迁移路径](../../../../docs/session-format-status.md)。缺失转换器时停止升级并保留旧版本。具体发布与恢复条件见[迁移计划](../development/independent-client-migration.md)。
+运行时升级须审查 [引擎服务检查](../../../packages/dsh-assistant/dsh/partner-engine.js)、Agent 生命周期、工具与审批事件、会话读取、模型配置、预设、原生模块和插件解析行为。升级可以跳过发行标签。数据格式转换须具备完整的[相邻版本迁移路径](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/docs/session-format-status.md)。缺失转换器时停止升级并保留旧版本。具体发布与恢复条件见[迁移计划](../development/independent-client-migration.md)。

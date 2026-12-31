@@ -135,7 +135,6 @@ Vora Agent 的代码都在 `vora/`。
 | [`vora/packages/partners`](../vora/packages/partners) | 伙伴的资料、记忆、消息时间线和各引擎的适配 |
 | [`vora/packages/app-*`](../vora/packages) | 任务、内容运营、本地生成、技能地图 |
 | [`vora/docs`](../vora/docs/README.md) | 架构、开发和发布文档 |
-| 其他目录 | 内置引擎的源码，一般不用改 |
 
 ## 参与
 
@@ -146,7 +145,7 @@ Vora Agent 的代码都在 `vora/`。
 
 Vora Agent 参考了很多优秀的开源项目：
 
-- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（MIT）：内置的默认引擎，仓库里带有它的源码。
+- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（MIT）：内置的默认引擎，打包时按锁定的版本从它的仓库下载。
 - [Cindy](https://github.com/makecindy/cindy)（Apache-2.0）：伙伴系统的部分产品规则和 Codex 接入代码移植自 Cindy，明细见 [NOTICE](../vora/NOTICE)。
 - [Orca](https://github.com/stablyai/orca)（MIT）：伙伴模板等产品设计的参考。
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp)（Unlicense）：内容运营里链接解析的思路来源。
