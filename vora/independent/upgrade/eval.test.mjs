@@ -3,17 +3,19 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import {
   DEFAULT_DECISIONS_PATH,
   DEFAULT_LOCK_PATH,
   DEFAULT_RELEASE_PATH,
-  REPO_ROOT,
+  UPSTREAM_PROFILE_FILES,
   checkRuntimeLock,
   computeLockDigest,
+  computeProfileSha256,
   readReleaseManifest,
   readRuntimeLock,
+  sha256,
   validateRuntimeLock,
   verifyReleaseLockConsistency,
   verifyVoraOnlyReleaseInvariance,
@@ -26,6 +28,8 @@ import {
 import { promoteDecision } from './promote.mjs'
 import { generate, modules, preinstalled } from '../profile/generate.mjs'
 import { verify } from '../verify.mjs'
+
+const EXPORT = resolve(import.meta.dirname, '../export.mjs')
 
 function writeFile(path, content) {
   mkdirSync(dirname(path), { recursive: true })
@@ -42,6 +46,19 @@ function setupIsolatedGovernanceCopies(t) {
   copyFileSync(DEFAULT_DECISIONS_PATH, decisionsPath)
   copyFileSync(DEFAULT_RELEASE_PATH, releasePath)
   return { tempDir: temp.path, lockPath, decisionsPath, releasePath }
+}
+
+/** A DSH source repository with `files` as its only commit. */
+function createSource(path, files) {
+  mkdirSync(path, { recursive: true })
+  const git = args => execFileSync('git', args, { cwd: path, encoding: 'utf8' }).trim()
+  git(['init'])
+  git(['config', 'user.email', 'test@vora.local'])
+  git(['config', 'user.name', 'Vora Test'])
+  for (const [file, content] of Object.entries(files)) writeFile(join(path, file), content)
+  git(['add', '.'])
+  git(['commit', '-m', 'base release'])
+  return { git, commit: git(['rev-parse', 'HEAD']) }
 }
 
 test('runtime-lock.json schema, lockDigest determinism, and live repo consistency', () => {
@@ -150,17 +167,10 @@ test('discover.mjs tag filtering excludes alpha/beta and classifies Host vs offi
 test('Official-UI-only git commit drill recommends skip and leaves runtime-lock.json & release.json byte-identical', t => {
   const { tempDir, lockPath, decisionsPath, releasePath } = setupIsolatedGovernanceCopies(t)
   const repoDir = join(tempDir, 'mock-upstream-repo')
-  mkdirSync(repoDir, { recursive: true })
-  const git = args => execFileSync('git', args, { cwd: repoDir, encoding: 'utf8' }).trim()
-
-  git(['init'])
-  git(['config', 'user.email', 'test@vora.local'])
-  git(['config', 'user.name', 'Vora Test'])
-  writeFile(join(repoDir, 'packages/core/session/src/index.ts'), 'export const VERSION = 4\n')
-  writeFile(join(repoDir, 'packages/client/ui-chat/src/view.ts'), 'export const title = "v1"\n')
-  git(['add', '.'])
-  git(['commit', '-m', 'base release'])
-  const baseCommit = git(['rev-parse', 'HEAD'])
+  const { git, commit: baseCommit } = createSource(repoDir, {
+    'packages/core/session/src/index.ts': 'export const VERSION = 4\n',
+    'packages/client/ui-chat/src/view.ts': 'export const title = "v1"\n',
+  })
   git(['tag', 'dsh-v0.2.2-rc.5'])
 
   // Add an alpha tag that touches Host runtime — must be ignored by discovery.
@@ -174,7 +184,7 @@ test('Official-UI-only git commit drill recommends skip and leaves runtime-lock.
   git(['tag', 'dsh-v0.2.3-alpha.1'])
 
   const report = discoverCandidates({
-    repoRoot: repoDir,
+    repository: repoDir,
     baseTag: 'dsh-v0.2.2-rc.5',
     baseCommit,
     local: true,
@@ -197,7 +207,6 @@ test('Official-UI-only git commit drill recommends skip and leaves runtime-lock.
     lockPath,
     decisionsPath,
     releasePath,
-    repoRoot: repoDir,
   })
   assert.equal(res.mutatedRuntimeLock, false)
   assert.deepEqual(readFileSync(lockPath), lockBefore)
@@ -214,9 +223,14 @@ test('Official-UI-only git commit drill recommends skip and leaves runtime-lock.
 test('promote.mjs guardrails reject failed/missing gates, commit mismatch, and missing rollbackLimits without mutating files', t => {
   const { tempDir, lockPath, decisionsPath, releasePath } = setupIsolatedGovernanceCopies(t)
   const candidateTag = 'dsh-v0.3.0-rc.3'
-  const candidateCommit = '181d6850adc0aee018af2e4d66def7f42f23e3be'
+  const candidateFiles = Object.fromEntries(UPSTREAM_PROFILE_FILES.map(file => [file, `# candidate ${file}\n`]))
+  const repository = join(tempDir, 'dsh'), profileSourceDir = join(tempDir, 'profile-upstream')
+  const { commit: candidateCommit } = createSource(repository, {
+    'pnpm-lock.yaml': 'candidate dependencies\n',
+    ...Object.fromEntries(Object.entries(candidateFiles).map(([file, content]) => ['packages/bundle/web-app/' + file, content])),
+  })
+  for (const file of UPSTREAM_PROFILE_FILES) writeFile(join(profileSourceDir, file), 'approved\n')
   const wrongCommit = 'bb6cdc38265d7e445b9ae6e18ff025cc918a9b87'
-  const sampleSha = 'a'.repeat(64)
 
   const passingGatePath = join(tempDir, 'gate-pass.json')
   const failingGatePath = join(tempDir, 'gate-fail.json')
@@ -229,7 +243,6 @@ test('promote.mjs guardrails reject failed/missing gates, commit mismatch, and m
     passed: true,
     violations: [],
     candidate: { tag: candidateTag, commit: candidateCommit },
-    digests: { candidatePnpmLockSha256: sampleSha, profileSha256: sampleSha },
   })
   writeFile(failingGatePath, {
     passed: false,
@@ -274,9 +287,11 @@ test('promote.mjs guardrails reject failed/missing gates, commit mismatch, and m
     lockPath,
     decisionsPath,
     releasePath,
+    repository,
+    profileSourceDir,
   }
 
-  // Negative cases: every single one must throw and leave all 3 governance files untouched.
+  // Negative cases: every single one must throw and leave the governance files and the copied DSH files untouched.
   assert.throws(() => promoteDecision({ ...baseArgs, gateReportPath: join(tempDir, 'missing.json') }), /Missing required compatibility gate report/)
   assert.throws(() => promoteDecision({ ...baseArgs, gateReportPath: failingGatePath }), /did not pass/)
   assert.throws(() => promoteDecision({ ...baseArgs, gateReportPath: mismatchGatePath }), /commit mismatch/)
@@ -290,8 +305,9 @@ test('promote.mjs guardrails reject failed/missing gates, commit mismatch, and m
   assert.deepEqual(readFileSync(lockPath), lockBefore)
   assert.deepEqual(readFileSync(releasePath), releaseBefore)
   assert.deepEqual(readFileSync(decisionsPath), decisionsBefore)
+  for (const file of UPSTREAM_PROFILE_FILES) assert.equal(readFileSync(join(profileSourceDir, file), 'utf8'), 'approved\n')
 
-  // Positive case in isolated temp copies: updates lock, release.upstream, and decisions ledger.
+  // Positive case in isolated temp copies: updates lock, release.upstream, the copied DSH files, and decisions ledger.
   const promoted = promoteDecision(baseArgs)
   assert.equal(promoted.mutatedRuntimeLock, true)
   const nextLock = readRuntimeLock(lockPath)
@@ -302,6 +318,9 @@ test('promote.mjs guardrails reject failed/missing gates, commit mismatch, and m
   assert.equal(nextLock.upstream.tag, candidateTag)
   assert.equal(nextLock.upstream.commit, candidateCommit)
   assert.equal(nextLock.lockDigest, promoted.lockDigest)
+  for (const [file, content] of Object.entries(candidateFiles)) assert.equal(readFileSync(join(profileSourceDir, file), 'utf8'), content)
+  assert.equal(nextLock.pnpmLockSha256, sha256('candidate dependencies\n'))
+  assert.equal(nextLock.profileSha256, computeProfileSha256({ readPreset: file => candidateFiles[file] }))
   assert.equal(nextRelease.upstream.tag, candidateTag)
   assert.equal(nextRelease.upstream.commit, candidateCommit)
   assert.equal(nextRelease.version, JSON.parse(releaseBefore.toString('utf8')).version)
@@ -309,15 +328,6 @@ test('promote.mjs guardrails reject failed/missing gates, commit mismatch, and m
   assert.equal(nextLedger.decisions.at(-1).decision, 'adopt')
   assert.equal(nextLedger.decisions.at(-1).commit, candidateCommit)
 })
-
-function hasGitRef(ref) {
-  try {
-    execFileSync('git', ['rev-parse', '--verify', `${ref}^{commit}`], { cwd: REPO_ROOT, stdio: 'ignore' })
-    return true
-  } catch {
-    return false
-  }
-}
 
 test('export.mjs --candidate exports pinned upstream commit into isolated dir without touching lock/release', t => {
   const temp = mkdtempDisposableSync(join(tmpdir(), 'vora-export-cand-'))
@@ -328,11 +338,11 @@ test('export.mjs --candidate exports pinned upstream commit into isolated dir wi
   const releaseBefore = readFileSync(DEFAULT_RELEASE_PATH)
 
   const out = execFileSync(process.execPath, [
-    join(REPO_ROOT, 'vora/independent/export.mjs'),
+    EXPORT,
     dest,
     '--candidate',
     lock.upstream.commit,
-  ], { cwd: REPO_ROOT, encoding: 'utf8' })
+  ], { encoding: 'utf8' })
 
   assert.match(out, new RegExp(`DSH candidate \\S+ ${lock.upstream.commit}`))
   const basePkg = JSON.parse(readFileSync(join(dest, 'packages/bundle/base/package.json'), 'utf8'))
@@ -341,11 +351,7 @@ test('export.mjs --candidate exports pinned upstream commit into isolated dir wi
   assert.deepEqual(readFileSync(DEFAULT_RELEASE_PATH), releaseBefore)
 })
 
-test('export.mjs --candidate exports non-ancestor tag into isolated dir without touching lock/release', t => {
-  if (!hasGitRef('dsh-v0.3.0-rc.3')) {
-    t.skip('upstream tag dsh-v0.3.0-rc.3 is not fetched in this clone')
-    return
-  }
+test('export.mjs --candidate exports an unapproved tag into isolated dir without touching lock/release', t => {
   const temp = mkdtempDisposableSync(join(tmpdir(), 'vora-export-cand-'))
   t.after(() => temp.remove())
   const dest = join(temp.path, 'dsh-candidate')
@@ -353,11 +359,11 @@ test('export.mjs --candidate exports non-ancestor tag into isolated dir without 
   const releaseBefore = readFileSync(DEFAULT_RELEASE_PATH)
 
   const out = execFileSync(process.execPath, [
-    join(REPO_ROOT, 'vora/independent/export.mjs'),
+    EXPORT,
     dest,
     '--candidate',
     'dsh-v0.3.0-rc.3',
-  ], { cwd: REPO_ROOT, encoding: 'utf8' })
+  ], { encoding: 'utf8' })
 
   assert.match(out, /DSH candidate dsh-v0\.3\.0-rc\.3 181d6850adc0aee018af2e4d66def7f42f23e3be/)
   const basePkg = JSON.parse(readFileSync(join(dest, 'packages/bundle/base/package.json'), 'utf8'))

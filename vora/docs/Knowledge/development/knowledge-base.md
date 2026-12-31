@@ -3802,7 +3802,7 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 
 - 登录由引擎进程执行系统的 `open` 打开浏览器。测试时在 `PATH` 最前面放一个只记录地址的 `open`，再用测试浏览器打开那个地址授权，就不会动用户的浏览器。
 - 同一份登录只认原来的来源地址，经本机代理换端口会在授权最后一步失败。要模拟断网，启动时加 `--inspect`，把主进程的 `globalThis[Symbol.for('undici.globalDispatcher.1')]` 换成总是报错的分发器，并销毁原来的；恢复时换回新的 `Agent`。这个属性只能赋值，不能重新定义。
-- 在 git worktree 里打包：从主目录克隆 `.build/independent/mac-arm64` 下的 `runtime` 和 `engine`，并设 `NODE_PATH=<主目录>/apps/desktop/node_modules`，否则找不到 electron-builder。打包输出接管道时要单独看退出码。
+- 在 git worktree 里打包：先在它的 `vora/` 下运行 `npm ci`，再从主目录克隆 `.build/independent/mac-arm64` 下的 `runtime` 和 `engine`，可以省去重新编译引擎。打包输出接管道时要单独看退出码。
 - 配合 `--use-mock-keychain` 和单独的 `VORA_INDEPENDENT_HOME`，不弹钥匙串，也不碰日常数据。
 
 ## KB-399：Windows 上的桌面伙伴要检查原生置顶状态
@@ -3982,3 +3982,10 @@ Codex app-server 的 `webSearch` 条目在 `item/started` 时还不知道做了�
 ## KB-429：SVG 分组上的 `clip-path` 百分比按图形外框算
 
 [用量曲线](../../../apps/client/developer/ActivityRibbon.jsx)只画到当前钟点后，黑色部分停在光标左边很远的地方。`inset()` 的百分比默认按 `<g>` 里图形的外框计算，曲线变短，外框也跟着变窄。写成 `inset(…) view-box` 后按整个画布计算，和用容器宽度定位的光标对齐。
+
+## KB-430：按提交号浅拉源码，拿不到两个版本之间的提交，也怕同时拉
+
+- `git fetch --depth=1` 只取一个提交，适合拿源码（DSH 约 50 MB、5 秒）。它把提交的父级都截断了，`git log 旧..新` 因此不准。用 `--shallow-exclude=<旧版本>` 也会漏：从 `dsh-v0.2.2-rc.5` 到 `dsh-v0.3.0-rc.3` 实有 5,166 条提交，只拿到 4,867 条，早于旧版本分出去的支线丢了。升级检查靠提交标题认安全修复，漏了就会误判。
+- 做法：提交记录另放一个仓库，用 `--filter=tree:0` 只拉提交不拉文件，10 MB、2 秒，条数完整。两者不能合用一个仓库，截断标记对整个仓库生效。
+- 两个进程同时往一个浅仓库拉，后完成的会报 `shallow file has changed since we read it`，拉到一半时还可能撞上 `.lock`。两种都要等一下重试；判断报错文字前设 `LC_ALL=C`，否则中文系统上是翻译过的。
+- 实现在 [engine-source.mjs](../../../independent/engine-source.mjs)。回归验证：删掉 `vora/.build/engine-source` 后运行 `node --test vora/independent/upgrade/*.test.mjs`，几个测试文件会同时下载。

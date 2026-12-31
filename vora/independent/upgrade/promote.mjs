@@ -1,19 +1,22 @@
 /** Record upstream evaluation decisions (skip/defer) and gate-checked runtime promotions (adopt). */
-import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
+import { engineRepository } from '../engine-source.mjs'
 import {
   COMMIT_PATTERN,
   DEFAULT_DECISIONS_PATH,
   DEFAULT_LOCK_PATH,
   DEFAULT_RELEASE_PATH,
-  REPO_ROOT,
   SHA256_PATTERN,
+  UPSTREAM_PROFILE_DIR,
+  UPSTREAM_PROFILE_FILES,
+  UPSTREAM_PROFILE_PATH,
   UPSTREAM_TAG_PATTERN,
   computeLockDigest,
   computeProfileSha256,
   readReleaseManifest,
   readRuntimeLock,
+  readUpstreamFile,
   sha256,
   validateRuntimeLock,
 } from './lock.mjs'
@@ -54,24 +57,20 @@ function extractReportTag(report) {
   return report?.candidate?.tag ?? report?.upstream?.tag ?? report?.runtime?.upstream?.tag ?? report?.tag ?? null
 }
 
-function resolvePnpmLockSha256({ commit, pnpmLockSha256, gateReport, repoRoot }) {
+function resolvePnpmLockSha256({ commit, pnpmLockSha256, gateReport, repository }) {
   const provided = pnpmLockSha256 ??
     gateReport?.digests?.candidatePnpmLockSha256 ??
     gateReport?.candidate?.pnpmLockSha256
   if (provided) return provided
-  const content = execFileSync('git', ['show', `${commit}:pnpm-lock.yaml`], {
-    cwd: repoRoot,
-    maxBuffer: 64 * 1024 ** 2,
-  })
-  return sha256(content)
+  return sha256(readUpstreamFile(repository, commit, 'pnpm-lock.yaml'))
 }
 
-function resolveProfileSha256({ commit, profileSha256, gateReport, repoRoot }) {
+function resolveProfileSha256({ profileSha256, gateReport, profileFiles }) {
   const provided = profileSha256 ??
     gateReport?.digests?.profileSha256 ??
     gateReport?.candidate?.profileSha256
   if (provided) return provided
-  return computeProfileSha256({ repoRoot, gitRef: commit })
+  return computeProfileSha256({ readPreset: path => profileFiles.get(path) })
 }
 
 /**
@@ -98,7 +97,8 @@ function resolveProfileSha256({ commit, profileSha256, gateReport, repoRoot }) {
  * @param {string} [options.lockPath] Path to runtime-lock.json.
  * @param {string} [options.decisionsPath] Path to upstream-decisions.json.
  * @param {string} [options.releasePath] Path to vora/release.json.
- * @param {string} [options.repoRoot] Repository root.
+ * @param {string} [options.profileSourceDir] Where `adopt` puts the candidate's copies of UPSTREAM_PROFILE_FILES.
+ * @param {string} [options.repository] Git repository with the candidate; the DSH source is downloaded by default.
  * @returns {{decisionEntry: object, mutatedRuntimeLock: boolean, lockDigest: string|null}}
  */
 export function promoteDecision({
@@ -122,7 +122,8 @@ export function promoteDecision({
   lockPath = DEFAULT_LOCK_PATH,
   decisionsPath = DEFAULT_DECISIONS_PATH,
   releasePath = DEFAULT_RELEASE_PATH,
-  repoRoot = REPO_ROOT,
+  profileSourceDir = UPSTREAM_PROFILE_DIR,
+  repository,
 }) {
   if (!VALID_DECISIONS.has(decision)) {
     throw new Error(`Invalid decision "${decision}"; expected one of: adopt, defer, skip`)
@@ -204,11 +205,13 @@ export function promoteDecision({
   const currentRelease = readReleaseManifest(releasePath)
   const ledger = readDecisionsLedger(decisionsPath)
 
-  const resolvedPnpmSha = resolvePnpmLockSha256({ commit, pnpmLockSha256, gateReport, repoRoot })
+  const source = repository ?? engineRepository(commit)
+  const profileFiles = new Map(UPSTREAM_PROFILE_FILES.map(file => [file, readUpstreamFile(source, commit, `${UPSTREAM_PROFILE_PATH}/${file}`)]))
+  const resolvedPnpmSha = resolvePnpmLockSha256({ commit, pnpmLockSha256, gateReport, repository: source })
   if (!SHA256_PATTERN.test(resolvedPnpmSha)) {
     throw new Error(`Invalid resolved pnpmLockSha256: ${resolvedPnpmSha}`)
   }
-  const resolvedProfileSha = resolveProfileSha256({ commit, profileSha256, gateReport, repoRoot })
+  const resolvedProfileSha = resolveProfileSha256({ profileSha256, gateReport, profileFiles })
   if (!SHA256_PATTERN.test(resolvedProfileSha)) {
     throw new Error(`Invalid resolved profileSha256: ${resolvedProfileSha}`)
   }
@@ -264,6 +267,7 @@ export function promoteDecision({
   }
   ledger.decisions.push(entry)
 
+  for (const [file, content] of profileFiles) writeFileSync(join(profileSourceDir, file), content)
   writeJsonFile(lockPath, nextLock)
   writeJsonFile(releasePath, nextRelease)
   writeJsonFile(decisionsPath, ledger)
@@ -280,7 +284,6 @@ function parseArgs(argv) {
     lockPath: DEFAULT_LOCK_PATH,
     decisionsPath: DEFAULT_DECISIONS_PATH,
     releasePath: DEFAULT_RELEASE_PATH,
-    repoRoot: REPO_ROOT,
     json: false,
   }
   for (let i = 0; i < argv.length; i++) {
@@ -302,7 +305,7 @@ function parseArgs(argv) {
     else if (arg === '--lock') opts.lockPath = resolve(argv[++i])
     else if (arg === '--decisions') opts.decisionsPath = resolve(argv[++i])
     else if (arg === '--release') opts.releasePath = resolve(argv[++i])
-    else if (arg === '--repo') opts.repoRoot = resolve(argv[++i])
+    else if (arg === '--repo') opts.repository = resolve(argv[++i])
     else if (arg === '--json') opts.json = true
     else throw new Error(`Unknown argument: ${arg}`)
   }

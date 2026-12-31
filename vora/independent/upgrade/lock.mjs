@@ -4,16 +4,22 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { COMMIT_PATTERN, UPSTREAM_TAG_PATTERN, engineRepository } from '../engine-source.mjs'
 
+export { COMMIT_PATTERN, UPSTREAM_TAG_PATTERN }
 export const REPO_ROOT = resolve(import.meta.dirname, '../../..')
 export const DEFAULT_LOCK_PATH = resolve(import.meta.dirname, '../runtime-lock.json')
 export const DEFAULT_DECISIONS_PATH = resolve(import.meta.dirname, '../upstream-decisions.json')
 export const DEFAULT_RELEASE_PATH = resolve(import.meta.dirname, '../../release.json')
 export const DEFAULT_ADAPTER_PACKAGE_PATH = resolve(import.meta.dirname, '../../packages/runtime-adapter/package.json')
 
+const PROFILE_DIR = resolve(import.meta.dirname, '../profile')
 export const PROFILE_PRESETS = ['standard', 'ptc', 'minimal', 'cordis']
-export const UPSTREAM_TAG_PATTERN = /^dsh-v\d+\.\d+\.\d+(?:-rc\.\d+)?$/
-export const COMMIT_PATTERN = /^[a-f0-9]{40}$/
+/** Where the DSH source keeps the files below. */
+export const UPSTREAM_PROFILE_PATH = 'packages/bundle/web-app'
+/** Unmodified copies of the approved DSH version's files; `promote.mjs` replaces them, `lock.mjs --check` compares them. */
+export const UPSTREAM_PROFILE_DIR = join(PROFILE_DIR, 'upstream')
+export const UPSTREAM_PROFILE_FILES = ['cordis.patch.yml', ...PROFILE_PRESETS.map(name => `presets/${name}.patch.yml`)]
 export const SHA256_PATTERN = /^[a-f0-9]{64}$/
 export const REQUIRED_PLATFORMS = ['mac-arm64', 'win-x64']
 
@@ -54,6 +60,21 @@ export function sha256File(filePath) {
   return sha256(readFileSync(filePath))
 }
 
+/**
+ * Read one file of a DSH version.
+ * @param {string} repository Git repository with that version (`engineRepository`).
+ * @param {string} commit Commit id or tag.
+ * @param {string} path Path inside the DSH source.
+ * @returns {Buffer} File content.
+ */
+export function readUpstreamFile(repository, commit, path) {
+  return execFileSync('git', ['show', `${commit}:${path}`], {
+    cwd: repository,
+    maxBuffer: 64 * 1024 ** 2,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+}
+
 function readNormalizedText(filePath) {
   return readFileSync(filePath, 'utf8').replaceAll('\r\n', '\n')
 }
@@ -62,17 +83,13 @@ function readNormalizedText(filePath) {
  * Compute deterministic SHA-256 over the Vora Host profile files and the 4 pinned DSH preset patches.
  * Line endings are normalized to LF so macOS and Windows produce identical digests.
  * @param {object} [options]
- * @param {string} [options.repoRoot] Repository root.
  * @param {string} [options.profileDir] Directory containing cordis.patch.yml and modules.json.
- * @param {string} [options.bundleDir] Directory containing web-app/presets/*.patch.yml.
- * @param {string} [options.gitRef] Optional git ref to read upstream presets from via git show.
+ * @param {(path: string) => string|Buffer} [options.readPreset] Reads `presets/<name>.patch.yml`; the copies kept in this repository by default.
  * @returns {string} 64-char hex SHA-256 digest.
  */
 export function computeProfileSha256({
-  repoRoot = REPO_ROOT,
-  profileDir = join(repoRoot, 'vora/independent/profile'),
-  bundleDir = join(repoRoot, 'packages/bundle'),
-  gitRef,
+  profileDir = PROFILE_DIR,
+  readPreset = path => readFileSync(join(UPSTREAM_PROFILE_DIR, path)),
 } = {}) {
   const hash = createHash('sha256')
   const entries = [
@@ -81,14 +98,7 @@ export function computeProfileSha256({
   ]
   for (const preset of PROFILE_PRESETS) {
     const rel = `presets/${preset}.patch.yml`
-    const content = gitRef
-      ? execFileSync('git', ['show', `${gitRef}:packages/bundle/web-app/${rel}`], {
-        cwd: repoRoot,
-        encoding: 'utf8',
-        maxBuffer: 16 * 1024 ** 2,
-      }).replaceAll('\r\n', '\n')
-      : readNormalizedText(join(bundleDir, 'web-app', rel))
-    entries.push([rel, content])
+    entries.push([rel, String(readPreset(rel)).replaceAll('\r\n', '\n')])
   }
   for (const [name, content] of entries) {
     hash.update(name + '\0' + content + '\0')
@@ -309,21 +319,18 @@ export function loadApprovedUpstream({
 
 /**
  * Full repository consistency check for `runtime-lock.json`:
- * schema + `lockDigest` + `release.json` upstream + live `profileSha256` + `adapterVersion` + git `pnpm-lock.yaml` digest.
+ * schema + `lockDigest` + `release.json` upstream + live `profileSha256` + `adapterVersion`, then the DSH source itself:
+ * the `pnpm-lock.yaml` digest and the copies in `profile/upstream`. The source is downloaded when it is not there yet.
  * @param {object} [options]
  * @param {string} [options.lockPath]
  * @param {string} [options.releasePath]
  * @param {string} [options.adapterPackagePath]
- * @param {string} [options.repoRoot]
- * @param {boolean} [options.checkGitPnpmLock]
  * @returns {{passed: boolean, errors: string[], lockDigest: string, upstream: {tag: string, commit: string}|null}}
  */
 export function checkRuntimeLock({
   lockPath = DEFAULT_LOCK_PATH,
   releasePath = DEFAULT_RELEASE_PATH,
   adapterPackagePath = DEFAULT_ADAPTER_PACKAGE_PATH,
-  repoRoot = REPO_ROOT,
-  checkGitPnpmLock = true,
 } = {}) {
   const lock = readRuntimeLock(lockPath)
   const schema = validateRuntimeLock(lock)
@@ -333,7 +340,7 @@ export function checkRuntimeLock({
   const relCheck = verifyReleaseLockConsistency(lock, release)
   errors.push(...relCheck.errors)
 
-  const actualProfileSha = computeProfileSha256({ repoRoot })
+  const actualProfileSha = computeProfileSha256()
   if (lock.profileSha256 !== actualProfileSha) {
     errors.push(`profileSha256 mismatch: lock=${lock.profileSha256}, actual=${actualProfileSha}`)
   }
@@ -343,18 +350,21 @@ export function checkRuntimeLock({
     errors.push(`adapterVersion mismatch: lock=${lock.adapterVersion}, package.json=${adapterPkg.version}`)
   }
 
-  if (checkGitPnpmLock && COMMIT_PATTERN.test(lock?.upstream?.commit ?? '')) {
+  const commit = lock?.upstream?.commit ?? ''
+  if (COMMIT_PATTERN.test(commit)) {
     try {
-      const content = execFileSync('git', ['show', `${lock.upstream.commit}:pnpm-lock.yaml`], {
-        cwd: repoRoot,
-        maxBuffer: 64 * 1024 ** 2,
-      })
-      const actualPnpmSha = sha256(content)
+      const repository = engineRepository(commit)
+      const actualPnpmSha = sha256(readUpstreamFile(repository, commit, 'pnpm-lock.yaml'))
       if (lock.pnpmLockSha256 !== actualPnpmSha) {
-        errors.push(`pnpmLockSha256 mismatch at ${lock.upstream.commit}: lock=${lock.pnpmLockSha256}, git=${actualPnpmSha}`)
+        errors.push(`pnpmLockSha256 mismatch at ${commit}: lock=${lock.pnpmLockSha256}, git=${actualPnpmSha}`)
+      }
+      for (const file of UPSTREAM_PROFILE_FILES) {
+        if (sha256(readUpstreamFile(repository, commit, `${UPSTREAM_PROFILE_PATH}/${file}`)) !== sha256File(join(UPSTREAM_PROFILE_DIR, file))) {
+          errors.push(`profile/upstream/${file} differs from the DSH source at ${commit}`)
+        }
       }
     } catch (error) {
-      errors.push(`Unable to verify pnpm-lock.yaml at ${lock.upstream.commit}: ${error.message}`)
+      errors.push(`Unable to verify the DSH source at ${commit}: ${error.message}`)
     }
   }
 

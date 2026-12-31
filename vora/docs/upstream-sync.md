@@ -2,7 +2,7 @@
 
 本文描述 Vora Agent 的 DeepSeek Harness（DSH）**选择性升级与候选评估流程**（M7）。独立客户端生产构建只读取 [runtime-lock.json](../independent/runtime-lock.json) 中批准的精确上游版本，不再自动合并上游提交；所有采纳、延期和跳过决策统一登记在 [upstream-decisions.json](../independent/upstream-decisions.json)。
 
-Vora Agent 仓库仍是 DeepSeek Harness（DSH）的分叉：上游文件保持原样，改动只出现在 `vora/` 和登记过的 `VORA-PATCH` 位置（[UPSTREAM_CHANGES.md](../UPSTREAM_CHANGES.md)，M6 后仅保留 3 条仓库级登记）。
+构建用的 DSH 源码由 [engine-source.mjs](../independent/engine-source.mjs) 按提交号从 DSH 仓库下载，不读本仓库里的上游文件（[构建步骤](../independent/README.md#构建与验证)）。本仓库里还留着一份上游文件，它们保持原样，改动只出现在 `vora/` 和登记过的 `VORA-PATCH` 位置（[UPSTREAM_CHANGES.md](../UPSTREAM_CHANGES.md)，M6 后仅保留 3 条仓库级登记）。
 
 ## 跟哪些版本
 
@@ -10,7 +10,7 @@ Vora Agent 仓库仍是 DeepSeek Harness（DSH）的分叉：上游文件保持�
 
 ## 自动候选评估流程（不自动合并）
 
-1. [vora-upstream-sync](../../.github/workflows/vora-upstream-sync.yml) 每天检查一次，也可手动指定 tag 运行。工作流校验 `runtime-lock.json` 后运行 `discover.mjs` 发现新 tag，拉取候选 tag 后执行：
+1. [vora-upstream-sync](../../.github/workflows/vora-upstream-sync.yml) 每天检查一次，也可手动指定 tag 运行。工作流校验 `runtime-lock.json` 后运行 `discover.mjs` 发现新 tag，下载候选版本后执行：
    - 变更分类：区分仅涉及官方 UI/文档/快照的 `official-ui-only`（推荐 `skip`）与影响 Host 运行时的候选；
    - 9 维度契约比对（`diff-contract.mjs`）与阻断门禁（`compat-gate.mjs`）：检查 Host 服务方法、关键事件、默认配置、预设、权限、插件解析、Session 相邻数据迁移链与业务库格式、原生模块及依赖摘要；
    - 创建或更新评估 Issue，给出结论与手工执行命令。工作流不具备写入代码权限，绝不自动合并或修改 `runtime-lock.json` / `release.json`。
@@ -27,12 +27,12 @@ Vora Agent 仓库仍是 DeepSeek Harness（DSH）的分叉：上游文件保持�
    node vora/independent/upgrade/verify-candidate.mjs <runtime-dir> --mode candidate --candidate-version <ver> --full --report candidate-regression.json
    node vora/independent/upgrade/promote.mjs --decision adopt --tag <tag> --commit <sha> --reason "<原因>" --upgrade-path "<路径>" --rollback-limits "<回退限制>" --gate-report compat-gate.json --regression-report candidate-regression.json
    ```
-   任一门禁或回归未通过时，`promote.mjs` 拒绝晋升，生产锁定文件与用户数据保持原状态。
+   候选用 tag 或完整提交号指定，需要的源码和提交记录会自动下载到 `vora/.build`。晋升同时更新 `independent/profile/upstream` 里的预设副本，和锁定文件一起提交。任一门禁或回归未通过时，`promote.mjs` 拒绝晋升，生产锁定文件、预设副本与用户数据保持原状态。
 4. [vora-upstream-gate](../../.github/workflows/vora-upstream-gate.yml)、[vora-independent-host](../../.github/workflows/vora-independent-host.yml) 与 [vora-release](../../.github/workflows/vora-release.yml) 均执行 `lock.mjs --check`，确保 CI 与发布使用完全一致的批准运行时组合。
 
 ## 仓库同步
 
-独立客户端用 `export.mjs` 按 `runtime-lock.json` 的精确 tag 导出上游源码，产品构建不依赖把上游合并进本仓库。M6 已还原旧版 Desktop、官方 Client 与 `preinstall` 补丁，[UPSTREAM_CHANGES.md](../UPSTREAM_CHANGES.md) 只剩 `agents-entry`、`hooks-scope`、`upstream-automation` 三条仓库级登记。仓库迁移另行安排。
+产品构建不依赖把上游合并进本仓库。M6 已还原旧版 Desktop、官方 Client 与 `preinstall` 补丁，[UPSTREAM_CHANGES.md](../UPSTREAM_CHANGES.md) 只剩 `agents-entry`、`hooks-scope`、`upstream-automation` 三条仓库级登记。仓库迁移另行安排。
 
 需要让本仓库跟上某个已采纳的 tag 时，手动合并：
 

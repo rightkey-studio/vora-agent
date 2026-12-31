@@ -3,7 +3,7 @@ import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import yaml from 'js-yaml'
-import { loadApprovedUpstream } from '../upgrade/lock.mjs'
+import { PROFILE_PRESETS, UPSTREAM_PROFILE_DIR, UPSTREAM_PROFILE_PATH, loadApprovedUpstream } from '../upgrade/lock.mjs'
 
 /** Installed in the profile in Host activation order. */
 export const preinstalled = []
@@ -11,19 +11,18 @@ export const preinstalled = []
 const base = '@deepseek-ai/dsh-base'
 const host = '@vora/host'
 const hostVersion = '1.0.0'
-const defaultSource = resolve(import.meta.dirname, '../../../packages/bundle')
 const read = path => readFileSync(path, 'utf8').replaceAll('\r\n', '\n')
 const schema = yaml.DEFAULT_SCHEMA.extend(new yaml.Type('tag:yaml.org,2002:js', { kind: 'scalar' }))
 const parse = text => yaml.load(text, { schema })
 
 /** Patches are applied in this order after the Host services. */
-export const presets = ['standard', 'ptc', 'minimal', 'cordis']
+export const presets = PROFILE_PRESETS
 
-function loadPatchSources(bundleSource = defaultSource, hostPatchPath = join(import.meta.dirname, 'cordis.patch.yml')) {
+function loadPatchSources(presetSource = UPSTREAM_PROFILE_DIR, hostPatchPath = join(import.meta.dirname, 'cordis.patch.yml')) {
   const patches = new Map([['cordis.patch.yml', read(hostPatchPath)]])
   for (const id of presets) {
     const name = `presets/${id}.patch.yml`
-    patches.set(name, read(join(bundleSource, 'web-app', name)))
+    patches.set(name, read(join(presetSource, name)))
   }
   return patches
 }
@@ -55,16 +54,16 @@ function register(rows, ids) {
  * Check patch ownership before writing any runtime files.
  * @param {Map<string,string>} sources Host and preset patch contents.
  * @param {object} [options]
- * @param {string} [options.bundleSource] Directory containing `web-app/cordis.patch.yml`.
+ * @param {string} [options.presetSource] Directory with DSH's own `cordis.patch.yml` and `presets/`.
  * @param {boolean} [options.allowDisabledDrift] Allow upstream disabled-tool diffs in candidate drills.
  * @returns {Set<string>} Required Host plugins.
  */
-export function inspect(sources, { bundleSource = defaultSource, allowDisabledDrift = false } = {}) {
+export function inspect(sources, { presetSource = UPSTREAM_PROFILE_DIR, allowDisabledDrift = false } = {}) {
   const names = new Set()
   const hostRows = parse(sources.get('cordis.patch.yml'))
   collect(hostRows, names)
   const disabled = rows => rows.filter(row => row.disabled === true).map(row => row.id).sort()
-  const reference = parse(read(join(bundleSource, 'web-app/cordis.patch.yml')))
+  const reference = parse(read(join(presetSource, 'cordis.patch.yml')))
   if (!allowDisabledDrift && !isDeepStrictEqual(disabled(hostRows), disabled(reference))) {
     throw new Error('Review global tool ownership against upstream presets')
   }
@@ -83,33 +82,31 @@ export function inspect(sources, { bundleSource = defaultSource, allowDisabledDr
   return names
 }
 
-const defaultPatches = loadPatchSources(defaultSource)
+const defaultPatches = loadPatchSources()
 const defaultDependencies = inspect(defaultPatches)
 
 /** Direct upstream roots for runtime assembly, including the base bundle. */
 export const modules = [base, ...Array.from(defaultDependencies).sort()]
 
 /**
- * Resolve patches and Host modules for either the production repo or an isolated candidate tree.
+ * Resolve patches and Host modules for either the approved DSH version or an isolated candidate tree.
  * @param {object} [options]
  * @param {string} [options.upstreamSource] Isolated upstream repo root containing `packages/bundle`.
  * @param {boolean} [options.allowDisabledDrift] Allow upstream disabled-tool diffs in candidate drills.
- * @returns {{bundleSource: string, patches: Map<string,string>, dependencies: Set<string>, modules: string[]}}
+ * @returns {{patches: Map<string,string>, dependencies: Set<string>, modules: string[]}}
  */
 export function resolveProfile({ upstreamSource, allowDisabledDrift = false, profilePatch } = {}) {
   if (!upstreamSource && !profilePatch) {
     return {
-      bundleSource: defaultSource,
       patches: defaultPatches,
       dependencies: defaultDependencies,
       modules,
     }
   }
-  const bundleSource = upstreamSource ? join(resolve(upstreamSource), 'packages/bundle') : defaultSource
-  const patches = loadPatchSources(bundleSource, profilePatch ? resolve(profilePatch) : undefined)
-  const dependencies = inspect(patches, { bundleSource, allowDisabledDrift })
+  const presetSource = upstreamSource ? join(resolve(upstreamSource), UPSTREAM_PROFILE_PATH) : UPSTREAM_PROFILE_DIR
+  const patches = loadPatchSources(presetSource, profilePatch ? resolve(profilePatch) : undefined)
+  const dependencies = inspect(patches, { presetSource, allowDisabledDrift })
   return {
-    bundleSource,
     patches,
     dependencies,
     modules: [base, ...Array.from(dependencies).sort()],
@@ -140,7 +137,9 @@ export function generate(profileDir, {
       throw new Error('Review Host dependencies in modules.json')
     }
   }
-  const baseVersion = JSON.parse(read(join(resolved.bundleSource, 'base/package.json'))).version
+  const baseVersion = upstreamSource
+    ? JSON.parse(read(join(resolve(upstreamSource), 'packages/bundle/base/package.json'))).version
+    : approved.engineVersion
   const expectedEngine = engineVersion ?? (isCandidate ? baseVersion : approved.engineVersion)
   if (baseVersion !== expectedEngine) {
     throw new Error(`The base bundle version (${baseVersion}) differs from expected engine version (${expectedEngine})`)

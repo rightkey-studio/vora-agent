@@ -5,9 +5,9 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
-import { generate, presets } from './profile/generate.mjs'
+import { generate } from './profile/generate.mjs'
 import { shipsInRuntime } from './runtime-files.mjs'
-import { loadApprovedUpstream } from './upgrade/lock.mjs'
+import { UPSTREAM_PROFILE_DIR, UPSTREAM_PROFILE_FILES, UPSTREAM_PROFILE_PATH, loadApprovedUpstream } from './upgrade/lock.mjs'
 
 function parseArgs(argv) {
   const positional = []
@@ -49,9 +49,8 @@ const lock = digest(join(src, 'pnpm-lock.yaml'))
 const approved = loadApprovedUpstream()
 if (!isCandidate) {
   assert.equal(lock, approved.pnpmLockSha256, 'pnpm-lock.yaml SHA-256 differs from runtime-lock.json')
-  for (const file of ['cordis.patch.yml', ...presets.map(name => 'presets/' + name + '.patch.yml')]) {
-    const path = 'packages/bundle/web-app/' + file
-    assert.equal(digest(join(src, path)), digest(resolve(import.meta.dirname, '../..', path)), path)
+  for (const file of UPSTREAM_PROFILE_FILES) {
+    assert.equal(digest(join(src, UPSTREAM_PROFILE_PATH, file)), digest(join(UPSTREAM_PROFILE_DIR, file)), file)
   }
 }
 

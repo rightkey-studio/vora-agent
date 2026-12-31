@@ -23,7 +23,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -35,27 +34,23 @@ jobs:
         id: discover
         env:
           REQUESTED: ${{ inputs.tag }}
-          UPSTREAM_URL: https://github.com/deepseek-ai/deepseek-harness.git
         run: |
           if [ -n "$REQUESTED" ]; then
-            node vora/independent/upgrade/discover.mjs --remote "$UPSTREAM_URL" --candidate "$REQUESTED" --json --github-output "$GITHUB_OUTPUT" > "$RUNNER_TEMP/discover-raw.json"
+            node vora/independent/upgrade/discover.mjs --candidate "$REQUESTED" --json --github-output "$GITHUB_OUTPUT" > "$RUNNER_TEMP/discover-raw.json"
           else
-            node vora/independent/upgrade/discover.mjs --remote "$UPSTREAM_URL" --json --github-output "$GITHUB_OUTPUT" > "$RUNNER_TEMP/discover-raw.json"
+            node vora/independent/upgrade/discover.mjs --json --github-output "$GITHUB_OUTPUT" > "$RUNNER_TEMP/discover-raw.json"
           fi
-      - name: Fetch candidate tag and run 9-dimension contract diff and compatibility gate
+      - name: Run 9-dimension contract diff and compatibility gate
         id: eval
         if: steps.discover.outputs.latest_tag != ''
         env:
-          UPSTREAM_URL: https://github.com/deepseek-ai/deepseek-harness.git
-          BASE_TAG: ${{ steps.discover.outputs.base_tag }}
+          BASE_COMMIT: ${{ steps.discover.outputs.base_commit }}
           CANDIDATE_TAG: ${{ steps.discover.outputs.latest_tag }}
         run: |
-          # origin carries no dsh-* tags; the diff needs both ends from upstream.
-          git fetch --no-tags "$UPSTREAM_URL" "refs/tags/${BASE_TAG}:refs/tags/${BASE_TAG}" "refs/tags/${CANDIDATE_TAG}:refs/tags/${CANDIDATE_TAG}"
-          node vora/independent/upgrade/discover.mjs --local --candidate "$CANDIDATE_TAG" --json > "$RUNNER_TEMP/discover.json"
-          node vora/independent/upgrade/diff-contract.mjs --base "$BASE_TAG" --candidate "$CANDIDATE_TAG" --json > "$RUNNER_TEMP/diff-contract.json"
+          node vora/independent/upgrade/discover.mjs --candidate "$CANDIDATE_TAG" --json > "$RUNNER_TEMP/discover.json"
+          node vora/independent/upgrade/diff-contract.mjs --base "$BASE_COMMIT" --candidate "$CANDIDATE_TAG" --json > "$RUNNER_TEMP/diff-contract.json"
           set +e
-          node vora/independent/upgrade/compat-gate.mjs --base "$BASE_TAG" --candidate "$CANDIDATE_TAG" --json > "$RUNNER_TEMP/compat-gate.json"
+          node vora/independent/upgrade/compat-gate.mjs --base "$BASE_COMMIT" --candidate "$CANDIDATE_TAG" --json > "$RUNNER_TEMP/compat-gate.json"
           gate_exit=$?
           set -e
           echo "gate_exit=$gate_exit" >> "$GITHUB_OUTPUT"

@@ -20,8 +20,8 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import yaml from 'js-yaml'
 import semver from 'semver'
+import { engineRepository } from '../engine-source.mjs'
 
-const DEFAULT_REPO_ROOT = resolve(import.meta.dirname, '../../..')
 const DEFAULT_VORA_ROOT = resolve(import.meta.dirname, '../..')
 
 const YAML_JS_SCHEMA = yaml.DEFAULT_SCHEMA.extend(
@@ -937,7 +937,7 @@ function readRuntimeDigest(runtimeDir) {
 /**
  * Inspect all contract facts for a single git ref (and optional assembled runtime).
  */
-export function inspectRefContract(ref, { repoRoot = DEFAULT_REPO_ROOT, voraRoot = DEFAULT_VORA_ROOT, runtimeDir = null, voraDeps = null } = {}) {
+export function inspectRefContract(ref, { repoRoot = engineRepository(ref), voraRoot = DEFAULT_VORA_ROOT, runtimeDir = null, voraDeps = null } = {}) {
   const deps = voraDeps ?? extractVoraDependencies({ voraRoot })
   const commit = resolveCommit(repoRoot, ref)
   const basePkgRaw = gitShow(repoRoot, commit, 'packages/bundle/base/package.json')
@@ -979,11 +979,11 @@ export function inspectRefContract(ref, { repoRoot = DEFAULT_REPO_ROOT, voraRoot
 /**
  * Compute the full 9-dimension contract diff between baseline and candidate.
  * @param {object} options
- * @param {string} options.base Baseline git ref (tag/commit/branch)
- * @param {string} options.candidate Candidate git ref (tag/commit/branch)
+ * @param {string} options.base Baseline release tag or full commit id
+ * @param {string} options.candidate Candidate release tag or full commit id
  * @param {string|null} [options.baseRuntime] Optional assembled baseline runtime directory
  * @param {string|null} [options.candidateRuntime] Optional assembled candidate runtime directory
- * @param {string} [options.repoRoot] Repository root
+ * @param {string} [options.repoRoot] Git repository with both versions; the DSH source is downloaded by default
  * @param {string} [options.voraRoot] Vora directory root
  */
 export function diffContract({
@@ -991,7 +991,7 @@ export function diffContract({
   candidate,
   baseRuntime = null,
   candidateRuntime = null,
-  repoRoot = DEFAULT_REPO_ROOT,
+  repoRoot = engineRepository(base, candidate),
   voraRoot = DEFAULT_VORA_ROOT,
 }) {
   if (!base || !candidate) {
