@@ -11,8 +11,6 @@ import { join, resolve } from 'node:path'
 export const UPSTREAM_TAG_PATTERN = /^dsh-v\d+\.\d+\.\d+(?:-rc\.\d+)?$/
 export const COMMIT_PATTERN = /^[a-f0-9]{40}$/
 export const DSH_REMOTE = 'https://github.com/deepseek-ai/deepseek-harness.git'
-/** The second one serves the approved commit when the DSH repository cannot; it has no DSH release tags. */
-const REMOTES = [DSH_REMOTE, 'https://github.com/rightkey-studio/vora-agent.git']
 const BUILD_ROOT = resolve(import.meta.dirname, '../.build')
 /** How git fails when another process downloads into the same repository. */
 const BUSY = /\.lock|shallow file has changed/
@@ -33,21 +31,17 @@ function createRepository(path) {
 }
 
 function download(repository, refspecs, limit) {
-  const failures = []
-  for (const remote of REMOTES) {
-    let result
-    for (let waited = 0; ; waited++) {
-      result = spawnSync('git', ['fetch', '--quiet', '--no-tags', limit, remote, ...refspecs], {
-        cwd: repository, encoding: 'utf8', env: { ...process.env, GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C' }, windowsHide: true,
-      })
-      if (result.error) throw result.error
-      if (result.status === 0) return
-      if (!BUSY.test(result.stderr) || waited === BUSY_WAIT_SECONDS) break
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000)
-    }
-    failures.push(`${remote}: ${result.stderr.trim()}`)
+  let result
+  for (let waited = 0; ; waited++) {
+    result = spawnSync('git', ['fetch', '--quiet', '--no-tags', limit, DSH_REMOTE, ...refspecs], {
+      cwd: repository, encoding: 'utf8', env: { ...process.env, GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C' }, windowsHide: true,
+    })
+    if (result.error) throw result.error
+    if (result.status === 0) return
+    if (!BUSY.test(result.stderr) || waited === BUSY_WAIT_SECONDS) break
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000)
   }
-  throw new Error(`Cannot download the DSH source (${refspecs.join(', ')})\n${failures.join('\n')}`)
+  throw new Error(`Cannot download the DSH source (${refspecs.join(', ')}) from ${DSH_REMOTE}\n${result.stderr.trim()}`)
 }
 
 function repositoryWith(name, refs, limit) {
