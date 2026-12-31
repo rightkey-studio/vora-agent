@@ -46,4 +46,4 @@ Vora Agent 同时发布 macOS 与 Windows，所有模块和共用脚本必须遵
 
 # 仓库规则
 
-本文路径都相对 `vora/`。目录、命令、检查、提交和密钥的规则，以及上游源码的处理，见根目录的 [AGENTS.md](../AGENTS.md)。
+本文路径都相对 `vora/`。目录、命令、检查、提交和密钥的规则，见根目录的 [AGENTS.md](../AGENTS.md)。
