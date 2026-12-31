@@ -124,7 +124,7 @@ try {
   assert.match(state.interactions[0].reason, /「Local」执行 create.*周报/)
   assert(!existsSync(log))
   await host.request('partners/respond', { chatId, interactionId: state.interactions[0].id, answer: { decision: 'reject' } })
-  assert.match(await answered(seen), /没有批准/)
+  assert.match(await answered(seen), /没有允许/)
   assert(!existsSync(log))
   seen = await say('#工具 local__create')
   state = await until(chat, value => value.interactions.length > 0, 'the second approval')

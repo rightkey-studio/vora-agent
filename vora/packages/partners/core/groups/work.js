@@ -65,7 +65,7 @@ export function workText({ group, partnerId, title, brief, assignedBy, messages,
 ${others.length ? `- 消息里属于下面几位分工的事不要替 TA 们做，做完你的部分就停，回到群里再交给 TA：
 ${others.map(member => `  ${memberLine(member)}`).join('\n')}
 - 缺其中一位手里的东西、没有它做不下去时，用 group_wait 停下来，不要猜。
-` : ''}- 要用户批准或回答时照常问，用户在群里也看得到。`,
+` : ''}- 要用户允许或回答时照常问，用户在群里也看得到。`,
   ].filter(Boolean).join('\n\n')
 }
 
@@ -400,7 +400,7 @@ export class GroupWork {
   }
 
   withCall(sessionId, interaction) {
-    const call = interaction.kind === 'approval' && interaction.toolUseId ? this.registry.toolCall(sessionId, interaction.toolUseId) : null
+    const call = interaction.kind === 'approval' && !interaction.call && interaction.toolUseId ? this.registry.toolCall(sessionId, interaction.toolUseId) : null
     return call ? { ...interaction, call } : interaction
   }
 

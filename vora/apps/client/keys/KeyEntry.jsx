@@ -1,7 +1,7 @@
 /** Entering a secret key of the user's: MOSS and DeepSeek. The key itself only passes through here on its way to the Host. */
 import React, { useState } from 'react'
-import { Button, Dialog, Input, useToast } from '../../../packages/ui/index.jsx'
-import './keys.css'
+import { Button, Dialog, useToast } from '../../../packages/ui/index.jsx'
+import { KeyField } from './KeyField.jsx'
 
 const labels = {
   zh: { cancel: '取消', save: '保存', saved: '密钥已保存' },
@@ -31,7 +31,7 @@ export function KeyEntry({ lang, title, help, about, action, onSave, close }) {
     <Button type="submit" form="key-entry-form" variant="primary" busy={busy} disabled={!key.trim()}>{t.save}</Button>
   </>}>
     <form id="key-entry-form" onSubmit={save}>
-      <Input id="key-entry" type="password" autoComplete="new-password" spellCheck={false} autoFocus aria-label={title} aria-invalid={Boolean(error)} aria-describedby={error ? 'key-entry-error' : undefined}
+      <KeyField lang={lang} id="key-entry" autoFocus label={title} aria-invalid={Boolean(error)} aria-describedby={error ? 'key-entry-error' : undefined}
         value={key} onChange={event => { setKey(event.target.value); setError('') }} />
       {error && <small id="key-entry-error" role="alert">{error}</small>}
     </form>

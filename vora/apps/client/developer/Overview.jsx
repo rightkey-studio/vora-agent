@@ -1,23 +1,25 @@
 /** How full every conversation is, and what each partner carries before a word is said. */
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { engineName } from '../../../packages/partners/core/engine/engine-names.js'
 import { Button, ClippedText, ScrollArea, Tooltip } from '../../../packages/ui/index.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { Help, Rows, useShared } from '../context/shared.jsx'
-import { count, share } from '../context/words.mjs'
+import { count, share, short } from '../context/words.mjs'
 import { Face } from '../groups/parts.jsx'
+import { ActivityRibbon } from './ActivityRibbon.jsx'
 import { useCarried } from './world.mjs'
 
 const FIRST = 8
 const KINDS = ['engine', 'tools', 'partner', 'you']
 const fullness = ({ usage }) => usage.window ? usage.used / usage.window : 0
 
-/** @param {object} props `d` is the words; `look` opens a conversation's context, `visit` a partner. */
-export function Overview({ d, talks, partners, ago, look, visit, visible }) {
-  const { t } = useShared(), [all, setAll] = useState(false), carried = useCarried(talks, visible, t)
+/** @param {object} props `d` is the words; `today` the tokens of each hour, `look` opens a conversation's context, `visit` a partner. */
+export function Overview({ d, talks, partners, today, ago, look, visit, visible }) {
+  const { t, lang } = useShared(), hours = useMemo(() => today.map((value, hour) => ({ label: `${String(hour).padStart(2, '0')}:00`, value })), [today]), [all, setAll] = useState(false), carried = useCarried(talks, visible, t)
   const rows = talks.filter(talk => talk.usage).sort((a, b) => fullness(b) - fullness(a) || b.usage.used - a.usage.used), older = talks.length - rows.length
   const fixed = partners.filter(partner => carried[partner.id]), most = Math.max(1, ...fixed.map(partner => carried[partner.id].total))
   return <ScrollArea className="ci-scroll"><div className="ci-over">
+    {today.some(Boolean) && <ActivityRibbon data={hours} now={new Date().getHours()} label={d.today} help={<Help name={d.today} text={d.todayHelp} />} unit="tokens" format={count} short={value => short(value, lang)} against={d.sinceHour} />}
     <section><h2>{d.usage}<Help name={d.usage} text={d.usageHelp} /></h2>
       {rows.length ? <Rows><table><thead><tr><th>{d.talk}</th><th>{d.engine}</th><th>{d.used}</th><th /><th>{d.last}</th></tr></thead><tbody>{rows.slice(0, all ? undefined : FIRST).map(talk => <tr key={talk.id} data-menu-row="" onClick={() => look(talk)}>
         <td><span>{talk.who ? <Face id={talk.who} /> : <Icon name="message" size={16} />}<span><button type="button" onClick={event => { event.stopPropagation(); look(talk) }}><ClippedText text={talk.name} /></button><small>{talk.where}</small></span></span></td><td>{engineName(talk.usage.engine)}</td>

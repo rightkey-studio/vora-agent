@@ -18,6 +18,7 @@ import { presented, sameFile, shownIn } from './files.mjs'
 import { Gallery, ReplyContext, ReplyFile } from './ReplyFile.jsx'
 import { MarkdownText, SentText } from './Text.jsx'
 import { Reference } from './references.jsx'
+import { Sources } from './Sources.jsx'
 import { TaskResult } from './Work.jsx'
 import { turnFailure } from './turn-failure.mjs'
 import { PlanCard } from './Plan.jsx'
@@ -143,6 +144,18 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
   // Files handed over, but for those the answer shows itself.
   const handedOver = (steps, key) => presented(everyStep(steps)).filter(file => !pictures.get(key).some(address => sameFile(address, file.href)))
     .map(file => <ReplyFile key={file.href} {...file} label={file.href.split(/[\\/]/).at(-1)} alone />)
+  // The steps each answer goes back to: those of its turn so far, or of the task it ends.
+  const behind = useMemo(() => {
+    const found = new Map()
+    let steps = []
+    for (const item of items) {
+      if (opensTurn(item)) steps = []
+      if (item.kind === 'work') steps = [...steps, ...item.steps]
+      if (item.kind === 'assistant') found.set(item.key, item.message.content.task ? item.message.content.task.item?.steps ?? [] : steps)
+    }
+    return found
+  }, [items])
+  const brought = useMemo(() => chat.messages.flatMap(row => row.role === 'user' ? row.content.files ?? [] : []), [chat.messages])
   const liveWork = live && items.at(-1)?.kind === 'work' && !chat.streaming?.text ? items.at(-1) : null
   // Work the agent spoke after goes on while a sub-agent it sent off does.
   const lastTurn = live ? items.findLastIndex(opensTurn) : items.length
@@ -180,6 +193,7 @@ export function Timeline({ canvas, chat: given, chatId, partners = [], store, on
             {content.text && <Message role="assistant"><MarkdownText messageId={message.id} text={content.text} /></Message>}
             {handedOver(content.task?.item?.steps ?? [], key)}
             {content.interrupted && <div className="pc-meta">{t.interrupted}</div>}
+            {turns.last.has(key) && <Sources work={behind.get(key)} sent={brought} folder={chat.task?.project?.folders?.[0]?.path} lang={lang} />}
             {turns.last.has(key) && <MessageActions lang={lang} by={message.model} at={message.createdAt} onQuote={() => onQuote(message)} onCopy={() => copyText(content.text)}>
               <Feedback lang={lang} chatId={chatId} seq={content.task?.seq ?? message.seq} />
             </MessageActions>}

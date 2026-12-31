@@ -1,4 +1,4 @@
-/** Files the answers of a conversation name: where each one is, and a copy of the pictures and videos that may not stay there. */
+/** Files the answers of a conversation name, and those read for them: where each one is, and a copy of the pictures and videos that may not stay there. */
 import { createHash, randomUUID } from 'node:crypto'
 import { constants, statSync } from 'node:fs'
 import { copyFile, mkdir, realpath, rename, rm, stat } from 'node:fs/promises'
@@ -7,6 +7,7 @@ import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path
 import { fileURLToPath } from 'node:url'
 import { replyMedia } from '../../packages/runtime-adapter/media-types.mjs'
 import { inside, leadsAway } from '../../packages/partners/core/network-path.js'
+import { readsOf } from '../../packages/partners/core/engine/wants.js'
 import { movedPath } from '../../packages/data-home/index.mjs'
 import { slashed } from '../../packages/client-api/reply-files.mjs'
 import { failure } from './state.mjs'
@@ -42,9 +43,9 @@ function addressesIn(row) {
   return [...text.matchAll(MARKDOWN_LINK), ...text.matchAll(MARKDOWN_DEFINITION)].map(([, bracketed, plain]) => unescaped(bracketed ?? plain))
 }
 
-/** @returns {boolean} Whether this row of the conversation is an answer that names the address. */
+/** @returns {boolean} Whether this row of the conversation is an answer that names the address, or a call that handed the file over or read it. */
 export function names(row, href) {
-  if (row?.role === 'tool_use') return presentedBy(row).includes(href)
+  if (row?.role === 'tool_use') return [...presentedBy(row), ...readsOf(row.content)].includes(href)
   if (row?.role !== 'assistant' || typeof row.content.text !== 'string') return false
   const target = decoded(href)
   const text = slashed(row.content.text)

@@ -3,9 +3,10 @@
  * the shortest way to a first model, and the default model is settled (docs/onboarding).
  */
 import React, { useEffect, useState, useSyncExternalStore } from 'react'
-import { Button, Input } from '../../../packages/ui/index.jsx'
+import { Button } from '../../../packages/ui/index.jsx'
 import { SettingItem } from '../../../packages/ui/settings.jsx'
 import { still } from '../../../packages/ui/motion.mjs'
+import { KeyField } from '../keys/KeyField.jsx'
 import { modelSession } from '../account/index.jsx'
 import { EngineAbout } from '../models/About.jsx'
 import { DefaultModel } from '../models/index.jsx'
@@ -36,7 +37,7 @@ function useReveal(active) {
   return at
 }
 
-function KeyForm({ t, save }) {
+function KeyForm({ t, lang, save }) {
   const [key, setKey] = useState(''), [busy, setBusy] = useState(false)
   async function submit(event) {
     event.preventDefault()
@@ -45,7 +46,7 @@ function KeyForm({ t, save }) {
     if (!await save(key.trim())) setBusy(false)
   }
   return <form className="setup-key" onSubmit={submit}>
-    <Input autoFocus type="password" value={key} aria-label={t.key} placeholder={t.keyHint} autoComplete="off" maxLength={4096} onChange={event => setKey(event.target.value)} />
+    <KeyField lang={lang} autoFocus value={key} label={t.key} placeholder={t.keyHint} maxLength={4096} onChange={event => setKey(event.target.value)} />
     <Button type="submit" busy={busy} disabled={!key.trim()}>{t.save}</Button>
   </form>
 }
@@ -64,7 +65,7 @@ function Engine({ id, at, reveal, view, best, lang }) {
     sub={<span key={sub} className="setup-now">{sub}</span>} status={[<span key={status[0]} className="setup-now">{status[0]}</span>, status[1]]}
     action={action && <Button variant={best ? 'primary' : 'secondary'} busy={view.stopping === id} onClick={() => { setOpen(false); void setup.run(id, action.task, action.url) }}>{action.label}</Button>}
     open={open} onOpenChange={setOpen}>
-    {id === 'dsh' && known && engine.state === 'signed-out' ? <KeyForm t={t} save={key => setup.saveKey(key)} /> : null}
+    {id === 'dsh' && known && engine.state === 'signed-out' ? <KeyForm lang={lang} t={t} save={key => setup.saveKey(key)} /> : null}
   </SettingItem>
 }
 

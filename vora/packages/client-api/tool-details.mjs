@@ -52,7 +52,7 @@ export function displayRow(row) {
   return row
 }
 
-const interaction = item => item.kind === 'approval' ? { ...item, reason: maskText(item.reason), ...(item.call && { call: maskValue(item.call) }) } : item
+const interaction = item => item.kind === 'approval' ? { ...item, reason: maskText(item.reason), ...(item.aim && { aim: maskText(item.aim) }), ...(item.call && { call: maskValue(item.call) }) } : item
 
 const attended = row => ({ ...row, attention: row.attention && { ...row.attention, interactions: row.attention.interactions.map(interaction) }, answered: row.answered.map(interaction) })
 

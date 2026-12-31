@@ -1,4 +1,5 @@
 import { useGeneral } from './general/index.jsx'
+import { ContextRing } from './context/Ring.jsx'
 import { useGateClear } from './gate.mjs'
 import { nativeMenuShortcut, shortcutLabel } from './general/preferences.mjs'
 import { Examples, modelSession } from './account/index.jsx'
@@ -20,7 +21,8 @@ import { readCanvas, withCanvas } from './canvas/handover.mjs'
 import { Attachments } from './conversation/Attachments.jsx'
 import { Approval } from './conversation/Approval.jsx'
 import { PartnerSide, QueuePanel, StoredImage } from './conversation/Cards.mjs'
-import { Question } from './conversation/Question.jsx'
+import { AskQuestion, Asks } from './conversation/Ask.jsx'
+import { useAsks } from './conversation/asks.mjs'
 import { Branch } from './conversation/Branch.jsx'
 import { Actions } from './conversation/Actions.jsx'
 import { CallButton } from './call/CallButton.jsx'
@@ -58,6 +60,8 @@ import { tour } from './tour/state.mjs'
 import './task.css'
 import './talk/talk.css'
 
+const NOTHING = []
+
 const labels = {
   zh: {
     workspace: '打开工作区', finishDraft: '请先处理当前草稿', manage: '伙伴设置',
@@ -74,7 +78,7 @@ const labels = {
     fullWarning: '完全访问可修改任意文件并联网执行命令，后续操作将无需审批。', switchEngine: '切换引擎会新开一段底层会话，仅带入最近的对话及摘要。',
     connecting: '正在连接', ready: '已连接', offline: '连接中断，正在恢复', untitled: '新对话', create: '新建对话',
     placeholder: name => !name ? '发消息' : /^[\x21-\x7e]/u.test(name) ? '给 ' + name + ' 发消息' : '给' + name + '发消息', toPlan: '说说要做什么，先出计划', toRevise: '说说计划哪里要改', noPlan: name => name + ' 没有计划模式', planGone: name => name + ' 没有计划模式，已关闭', empty: name => '和 ' + name + ' 说点什么吧',
-    send: '发送', stop: '停止', reject: '拒绝', allow: '批准', confirm: '需要批准',
+    send: '发送', stop: '停止',
     messages: '对话消息',
     unknown: '正在确认消息是否送达', undelivered: '消息未送达，请重新发送', queued: '消息已排队',
     failed: '操作未完成，请检查连接后重试', conflict: '草稿已更改，请核对后重试',
@@ -96,7 +100,7 @@ const labels = {
     fullWarning: 'Full access allows file changes and network commands without approval.', switchEngine: 'Switching engines creates a new session with recent messages and a summary.',
     connecting: 'Connecting', ready: 'Connected', offline: 'Reconnecting', untitled: 'New chat', create: 'New chat',
     placeholder: name => name ? 'Message ' + name : 'Message', toPlan: 'Describe the task to plan it first', toRevise: 'Say what to change in the plan', noPlan: name => name + ' has no plan mode', planGone: name => name + ' has no plan mode, so it is off', empty: name => 'Say something to ' + name,
-    send: 'Send', stop: 'Stop', reject: 'Reject', allow: 'Allow', confirm: 'Allow this action?',
+    send: 'Send', stop: 'Stop',
     messages: 'Task messages',
     unknown: 'Checking whether the message arrived', undelivered: 'Message not delivered. Send it again.', queued: 'Message queued',
     failed: 'Check the connection and try again.', conflict: 'Draft changed. Review and try again.',
@@ -242,7 +246,9 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
   const said = useMemo(() => [...(chat?.messages ?? []).filter(row => row.role === 'user').map(row => row.content), ...(chat?.queue.inputs ?? []).map(row => row.content ?? row), ...(view.outbox ?? []).map(row => row.content ?? row)], [chat?.messages, chat?.queue.inputs, view.outbox])
   const [about, forgoAbout] = useAbout(ready ? onCanvas : null, id, said)
   aboutNow.current = about
-  const interaction = chat?.interactions.find(row => row.kind === 'approval')
+  const { asks: pending, settling, settle } = useAsks(chat?.interactions ?? NOTHING, id)
+  // One approval at a time: the next one comes once the card before it is gone, so nobody presses what just took its place.
+  const approval = pending.find(ask => ask.row.kind === 'approval'), questions = pending.filter(ask => ask.row.kind !== 'approval' && !ask.outcome)
   const subject = chat?.partner ?? chat?.task
   const asks = useMemo(() => requestsOf(chat?.requests), [chat?.requests])
   // A partner with quick replies answers while its tasks go on, so neither they nor what they ask hold up the composer.
@@ -297,7 +303,10 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
     if (plan?.content.path && plan.id !== known.plan && visible && roomy && !compact) openPage(planPage(id, plan))
     if (known.mode?.on && !chat.plan?.supported) notify(t.planGone(engineName(chat.plan.engine)))
   }, [ready, view.opened, plan?.id, planning, chat?.plan?.engine])
-  const answer = decision => run('respond', interaction, { decision })
+  // What a confirmation is for shows by itself, so its card has nothing left to say.
+  const answer = (row, decision) => row.confirm ? run('respond', row, { decision })
+    : void settle(row, decision === 'reject' ? 'rejected' : 'allowed', () => commands.current.respond(row, { decision })).catch(error => commands.current.report(error))
+  const standing = useMemo(() => ({ allowed: chat?.allowed ?? NOTHING, forget: keys => run('act', 'partners/allowed/remove', { keys }), settling }), [chat?.allowed, settling])
   const reply = (row, answer) => commands.current.respond(row, answer).catch(error => { commands.current.report(error); throw error })
   const modify = patch => commands.current.modify(patch)
   const call = commands.current?.partnerRequest ?? window.vora.request
@@ -446,7 +455,7 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
     onSwitchRegistered={({ engine, model }) => notify(t.registered + ' ' + engine + ' · ' + model)} />
   return <AvatarCache.Provider value={avatars}>
     {nav && createPortal(newChat, nav)}
-    <PortalContainer.Provider value={container}><TooltipProvider>
+    <PortalContainer.Provider value={container}><TooltipProvider><Asks.Provider value={standing}>
     {/* Menus and dialogs of a view this small open over the whole app. */}
     {preview && createPortal(<div ref={setContainer} className="task-page preview-layer" />, document.body)}
     <section ref={preview ? undefined : setContainer} className="task-page" hidden={!visible} data-compact={!!compact} data-start={starting}
@@ -479,7 +488,7 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
             const node = event.currentTarget
             pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80
           }}>
-          {talk ? <Talk key={id} {...{ canvas, store, live, visible, ready, own, t, lang }} chat={seenChat} writing={first.writing || (greets ? 'typing' : null)} greeting={first.greeting} chatId={id} partners={roster.partners} sending={view.outbox} loadingOlder={view.loadingOlder}
+          {talk ? <Talk key={id} {...{ canvas, store, live, visible, ready, own, t, lang, approval, questions }} chat={seenChat} writing={first.writing || (greets ? 'typing' : null)} greeting={first.greeting} chatId={id} partners={roster.partners} sending={view.outbox} loadingOlder={view.loadingOlder}
             refs={{ view: scroll, dock, sent }} on={talkDoes} requests={requests} /> : <div className="task-column">
             {chat?.hasMore && <Button variant="ghost" className="pc-older" disabled={view.loadingOlder} onClick={() => {
               before.current = scroll.current.scrollHeight - scroll.current.scrollTop
@@ -488,11 +497,12 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
             {chat && !chat.messages.length && !starting && !live && <p className="task-empty">{t.empty(name)}</p>}
             {chat && <Timeline canvas={canvas} key={id} {...{ chat, t, lang, store, notify, live }} partners={roster.partners} chatId={id} onGrow={follow}
               onJump={key => run('jump', key)} onQuote={onQuote} onRetry={message => run('retry', message)} onOpenChat={chatId => run('change', chatId)} onOpenGroup={onOpenGroup} onStartPlan={planId => commands.current.startPlan(planId)} onFailureAction={onFailure} />}
-            {interaction ? <PartnerSide>
-              <Approval interaction={interaction} own={own} disabled={!ready} onAnswer={answer} t={t} />
-            </PartnerSide> : !preview && <aside id="approval" hidden />}
-            {chat?.interactions.filter(row => row.kind !== 'approval').map(row =>
-              <PartnerSide key={row.id}><Question interaction={row} onAnswer={answer => reply(row, answer)} /></PartnerSide>)}
+            {approval && <PartnerSide key={approval.row.id}>
+              <Approval interaction={approval.row} outcome={approval.outcome} own={own} disabled={!ready || approval.busy} onAnswer={decision => answer(approval.row, decision)} />
+            </PartnerSide>}
+            {!preview && (!approval || approval.outcome) && <aside id="approval" hidden />}
+            {questions.map(({ row }) =>
+              <PartnerSide key={row.id}><AskQuestion interaction={row} onAnswer={answer => reply(row, answer)} /></PartnerSide>)}
             {requests && <PartnerSide>{requests}</PartnerSide>}
           </div>}
         </ScrollArea>
@@ -563,12 +573,13 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
               onAttach={() => fileInput.current.click()} plan={chat?.plan} onPlan={on => { run('plan', on); input.current?.focus() }}
               onLinkProject={chat?.partner && (() => setDialog({ action: 'manage', partnerId: id, page: 'environment' }))} />}>
             {!talk && modelControls}
+            {!talk && !preview && !onCanvas && chat && <ContextRing chatId={id} visible={visible} lang={lang} onOpen={() => openPage({ type: 'context' })} />}
             <VoiceButton key={id} {...{ lang, notify, input }} />
           </Composer>
           </div>
         </div>
       </div>
     </section>
-    </TooltipProvider></PortalContainer.Provider>
+    </Asks.Provider></TooltipProvider></PortalContainer.Provider>
   </AvatarCache.Provider>
 }

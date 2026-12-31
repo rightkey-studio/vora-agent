@@ -1,0 +1,28 @@
+.pc-sources { box-sizing:border-box; width:max-content; max-width:100%; margin-top:8px; overflow:hidden; background:var(--vora-elevate); box-shadow:inset 0 0 0 1px var(--vora-edge-card) }
+.pc-sources[data-open] { width:min(440px,100%) }
+.pc-sources button { border:0; background:none; color:var(--vora-ink); font:inherit; cursor:pointer }
+.pc-sources button:focus-visible { outline:2px solid var(--vora-line-strong); outline-offset:-2px }
+.pc-sources-head { display:flex; align-items:center; gap:8px; width:100%; height:36px; padding:0 12px 0 8px; border-radius:inherit }
+.pc-sources[data-open] .pc-sources-head { padding-left:14px }
+.pc-sources-head > b { font-size:var(--vora-text); font-weight:500; white-space:nowrap }
+.pc-sources-head > svg { margin-left:auto; color:var(--vora-muted) }
+.pc-sources[data-open] .pc-sources-head > svg { rotate:180deg }
+.pc-sources-pile { display:flex; padding-right:4px }
+.pc-sources-pile > span { position:relative }
+.pc-sources-pile > span:nth-child(1) { z-index:3 } .pc-sources-pile > span:nth-child(2) { z-index:2 } .pc-sources-pile > span:nth-child(3) { z-index:1 }
+.pc-sources-pile > span + span { margin-left:-5px }
+.pc-sources-pile .pc-source-mark { box-shadow:0 0 0 2px var(--vora-elevate) }
+.pc-source-mark { display:grid; place-items:center; width:22px; height:22px; overflow:hidden; border-radius:7px; background:var(--vora-overlay); color:var(--vora-ink); font-size:11px; font-weight:600 }
+.pc-source-mark[data-kind=talk] { border-radius:50% }
+.pc-source-mark .dshp-assistant-avatar { display:grid; width:100%; height:100% }
+.pc-source-mark img { width:100%; height:100%; object-fit:cover }
+.pc-sources-body { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; padding:0 4px 6px; animation:vora-fade 240ms }
+.pc-sources h4 { margin:0; padding:4px 10px 2px; color:var(--vora-muted); font-size:var(--vora-caption); font-weight:400; line-height:18px }
+.pc-sources section > button { display:flex; align-items:center; gap:10px; width:100%; min-height:44px; padding:4px 10px; border-radius:10px; text-align:left }
+.pc-sources section > button:hover { background:var(--vora-hover) }
+.pc-sources section > button > svg { flex:none; color:var(--vora-muted) }
+.pc-sources section > button > span:not(:first-child) { display:grid; flex:1; min-width:0 }
+.pc-sources section :is(b,small) { overflow:hidden; line-height:18px; text-overflow:ellipsis; white-space:nowrap }
+.pc-sources section b { font-size:var(--vora-text); font-weight:500 }
+.pc-sources section small { color:var(--vora-muted); font-size:var(--vora-caption) }
+.pc-sources section > .pc-sources-rest { gap:4px; min-height:30px; padding-left:42px; color:var(--vora-muted); font-size:var(--vora-caption) }

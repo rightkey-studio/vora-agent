@@ -80,6 +80,8 @@ function reduce(chat, event) {
       return chat.interactions.some(item => item.id === event.interaction.id) ? chat : { ...chat, interactions: [...chat.interactions, event.interaction] }
     case 'interaction-settled':
       return { ...chat, interactions: chat.interactions.filter(item => item.id !== event.id) }
+    case 'allowed':
+      return { ...chat, allowed: event.allowed }
     case 'turn-end':
       return { ...chat, running: false, streaming: IDLE_STREAM }
     case 'rebuild-failed':

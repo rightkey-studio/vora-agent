@@ -212,8 +212,9 @@ export interface Calls extends WorkspaceCalls, AutomationOperations, ContentCall
   'partners/prompts/set': [{ id: string; text: string | null }, { prompts: ShippedPrompt[] }]
   'partners/context': [Chat & { messageId: string }, MessageContext]
   'partners/context/lanes': [Chat, { lanes: ContextLane[] }]
+  'partners/context/usage': [Chat, { usage: MessageUsage | null }]
   /** What the last message of every chat, and of every partner in a group, was counted at. A chat with none may only not have been counted yet. */
-  'partners/context/latest': [Empty, { chats: Record<string, MessageUsage | null>; groups: { groupId: string; partnerId: string; usage: MessageUsage }[] }]
+  'partners/context/latest': [Empty, { chats: Record<string, MessageUsage | null>; groups: { groupId: string; partnerId: string; usage: MessageUsage }[]; today: number[] }]
   'partners/suggestion': [Chat, { revision: number | null; text: string | null }],
   /** With an engine instead of a chat: the skills a new partner on it would have. */
   'partners/skills': [Chat | { engine: Engine }, Detail],

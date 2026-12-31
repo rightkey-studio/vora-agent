@@ -117,7 +117,7 @@ test('a matter is told how it goes: under way, waiting for the user, done, faile
   await hand('a')
   assert.deepEqual([handed.length, handed[0].partnerId], [1, 'p'])
   handed[0].onWaiting('approval')
-  assert.deepEqual(last(), ['in_progress', '这件事需要用户批准，请用户到聊天里确认', true])
+  assert.deepEqual(last(), ['in_progress', '这件事需要用户允许，请用户到聊天里确认', true])
   await delay(40)
   assert.deepEqual(last(), ['in_progress', '这件事还在处理，需要多一点时间', true])
   handed[0].resolve({ result: '三件事。' })

@@ -99,24 +99,9 @@
 .gc-asker > * + * { margin-left:-6px; box-shadow:0 0 0 2px var(--vora-surface) }
 .gc-pager { flex:none; display:flex; align-items:center; gap:2px; color:var(--vora-muted); font-size:var(--vora-caption); font-variant-numeric:tabular-nums }
 /* What work asks for, under the message that began it. A card takes the room there is; the words above it do not. */
-.gc-line:has(> .gc-body > :is(.pc-card,.pc-replied)) > .gc-body { flex:1; max-width:560px }
-.gc-line:has(> .gc-body > [data-sketched]) > .gc-body { max-width:none }
-.gc-body > .pc-decision { padding:0 8px }
-.gc-want.pc-card { box-sizing:border-box; width:100%; gap:8px; padding:10px 10px 10px 14px; transition:border-color var(--vora-duration-feedback) }
-.gc-want > header { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px }
-.gc-want .pc-card-title { flex:1 1 180px; min-width:0; font-size:var(--vora-text) }
-.gc-want .pc-card-actions { flex:none; flex-wrap:wrap; gap:6px }
-.gc-fold { display:flex; align-items:flex-start; gap:8px; min-width:0; min-height:28px; margin:0 0 0 -8px; padding:4px 8px; border:0; border-radius:var(--vora-radius-sm); background:none; color:var(--vora-muted); font:inherit; font-size:var(--vora-caption); line-height:20px; text-align:left; cursor:pointer }
-.gc-fold:hover { background:var(--vora-hover); color:var(--vora-ink) }
-.gc-fold code { flex:1; min-width:0; overflow:hidden; font-family:var(--vora-font-mono); font-size:var(--vora-caption); text-overflow:ellipsis; white-space:nowrap }
-.gc-fold[aria-expanded=true] code { color:var(--vora-ink); white-space:pre-wrap; overflow-wrap:anywhere }
-.gc-fold svg { flex:none; margin-top:3px; transition:rotate var(--vora-duration-feedback) }
-.gc-fold[aria-expanded=true] svg { rotate:180deg }
-.gc-more { display:grid; gap:4px; margin:0 0 4px; color:var(--vora-muted); font-size:var(--vora-caption); line-height:1.6; overflow-wrap:anywhere }
-.gc-more p { margin:0 }
-.gc-more b { margin-right:8px; color:var(--vora-ink); font-weight:500 }
-.gc-more code { font-family:var(--vora-font-mono) }
-[data-ask][data-found] { border-color:var(--vora-ink) }
+.gc-line:has(> .gc-body > :is(.ak,.pc-replied)) > .gc-body { flex:1; max-width:560px }
+.gc-line:has(> .gc-body > .ak > [data-sketched]) > .gc-body { max-width:none }
+.gc-body > :is(.pc-decision,.ak[data-state=line]:not([data-open])) { padding:0 8px }
 .gc-unseen.vora-button { justify-self:center; gap:6px; margin-bottom:8px; border-radius:var(--vora-radius-full); background:var(--vora-elevate); box-shadow:0 0 0 1px var(--vora-edge-float),var(--vora-glass-shadow); animation:gc-unseen 220ms cubic-bezier(.25,1,.5,1) }
 @keyframes gc-unseen { from { opacity:0; translate:0 6px } }
 @media (prefers-reduced-motion:reduce) { .gc-unseen.vora-button { animation:none } }

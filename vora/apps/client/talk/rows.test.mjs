@@ -12,7 +12,7 @@ const user = (text, clientId) => row('user', { text }, { clientId })
 const said = text => row('assistant', { text })
 const call = (name, args = {}) => row('tool_use', { name, arguments: JSON.stringify(args) }, { toolUseId: 't' + seq })
 const result = use => row('tool_result', { text: 'ok' }, { toolUseId: use.toolUseId })
-const talk = (messages, more) => talkRows({ items: foldLists(buildTimeline(messages)), inputs: [], paused: false, sending: [], live: false, interactions: [], lang: 'zh', ...more })
+const talk = (messages, more) => talkRows({ items: foldLists(buildTimeline(messages)), inputs: [], paused: false, sending: [], live: false, asks: [], lang: 'zh', ...more })
 const kinds = ({ rows }) => rows.map(item => item.kind)
 
 test('a reply is a few bubbles; what belongs together and documents stay whole', () => {

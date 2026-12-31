@@ -34,7 +34,7 @@ try {
   assert.deepEqual([own.OPENCODE_CONFIG, own.OPENCODE_CONFIG_DIR, own.OPENCODE_PASSWORD, own.OPENCODE_DISABLE_CLAUDE_CODE], ['a', 'b', undefined, undefined])
 
   // ── calls and errors ──
-  assert.deepEqual(describeCall({ name: 'patch', rawInput: { patchText: '*** Begin Patch\n*** Add File: a.txt\n+x\n*** Update File: b.txt\n*** Delete File: c.txt\n*** End Patch' } }), { name: 'file_change', arguments: { changes: [{ path: 'a.txt', kind: 'write' }, { path: 'b.txt', kind: 'update' }, { path: 'c.txt', kind: 'delete' }] } })
+  assert.deepEqual(describeCall({ name: 'patch', rawInput: { patchText: '*** Begin Patch\n*** Add File: a.txt\n+x\n*** Update File: b.txt\n*** Delete File: c.txt\n*** End Patch' } }), { name: 'file_change', arguments: { changes: [{ path: 'a.txt', kind: 'write', added: 1, removed: 0, diff: '+x' }, { path: 'b.txt', kind: 'update' }, { path: 'c.txt', kind: 'delete' }] } })
   assert.deepEqual(describeCall({ name: 'vora_partner_memory_write', rawInput: { a: 1 } }), { name: 'memory_write', arguments: { a: 1 } })
   assert.deepEqual(describeCall({ name: 'todowrite', rawInput: { todos: [{ content: 'a', status: 'cancelled' }] } }), { name: 'update_plan', arguments: { plan: [{ step: 'a', status: 'cancelled' }] } })
   assert.deepEqual(describeCall({ name: 'mine_lookup', rawInput: { q: 'x' } }), { name: 'mine_lookup', arguments: { q: 'x' } })

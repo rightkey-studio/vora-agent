@@ -251,7 +251,7 @@ async function until(predicate, label, ms = 5000) {
   assert.equal(approvalTurn.length, 1, 'an approval for a call in flight stays with that call')
   assert.equal(approvalTurn[0].steps[0].result.seq, 3)
   assert.deepEqual(approvalTurn[0].seqs, [1, 2, 3])
-  assert.equal(approvalTurn[0].decisions.length, 0, 'a granted approval leaves no line: the call shows what ran')
+  assert.deepEqual(approvalTurn[0].decisions.map(row => [row.message.id, row.call]), [['2', { name: 'x' }]], 'the latest granted approval of the work has a line, with the call it was about')
   const refusedTurn = buildTimeline([
     { id: '1', seq: 1, role: 'tool_use', toolUseId: 't', content: { name: 'x' } },
     { id: '2', seq: 2, role: 'approval', toolUseId: 't', content: { outcome: 'rejected' } },
@@ -259,7 +259,7 @@ async function until(predicate, label, ms = 5000) {
     { id: '4', seq: 4, role: 'approval', toolUseId: 't', content: { outcome: 'allowed' } },
   ])
   assert.equal(refusedTurn.length, 1)
-  assert.deepEqual(refusedTurn[0].decisions.map(row => row.message.seq), [2], 'a refusal stays visible; an approval settled after its call is still counted there')
+  assert.deepEqual(refusedTurn[0].decisions.map(row => row.message.seq), [2, 4], 'a refusal stays visible, and so does the latest grant, settled after its call or not')
   const [remote] = buildTimeline([
     { id: '1', seq: 1, role: 'tool_use', toolUseId: 't', content: { name: 'write' } },
     { id: '2', seq: 2, role: 'approval', toolUseId: 't', content: { outcome: 'allowed', by: 'iPhone' } },

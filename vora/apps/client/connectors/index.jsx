@@ -5,6 +5,7 @@ import { ApiError } from '../../../packages/client-api/index.mjs'
 import { Icon } from '../../../packages/icons/index.jsx'
 import { PartnerAvatar } from '../../../packages/partners/ui/avatars.js'
 import { Button, Dialog, Input, Segmented, Textarea } from '../../../packages/ui/index.jsx'
+import { KeyField } from '../keys/KeyField.jsx'
 import { SettingAlert, SettingGroup, SettingItem } from '../../../packages/ui/settings.jsx'
 import { session } from '../account/index.jsx'
 import { connectorMark, connectorStatus, voraSub } from './mark.jsx'
@@ -130,7 +131,7 @@ export function Connectors({ lang, notify, close }) {
       {own.map(row)}
       {!own.length && <p className="setting-empty">{t.empty}</p>}
     </SettingGroup>
-    {editing && <Editor {...{ t, run, notify }} item={editing.id ? editing : null} taken={rows.filter(item => item.id !== editing.id).map(item => item.name.toLowerCase())} close={() => setEditing(null)} />}
+    {editing && <Editor {...{ t, lang, run, notify }} item={editing.id ? editing : null} taken={rows.filter(item => item.id !== editing.id).map(item => item.name.toLowerCase())} close={() => setEditing(null)} />}
     {removing && <Dialog open title={t.removeTitle(removing.name)} description={t.removeHint} closeLabel={t.cancel} onOpenChange={open => { if (!open) setRemoving(null) }} footer={<>
       <Button autoFocus onClick={() => setRemoving(null)}>{t.cancel}</Button>
       <Button variant="danger" onClick={async () => { setRemoving(null); if (await act('connectors/remove', { id: removing.id })) notify(t.removed(removing.name)) }}>{t.remove}</Button>
@@ -175,7 +176,7 @@ function Field({ label, note, error, children }) {
     {React.cloneElement(children, { 'aria-label': label, 'aria-invalid': Boolean(error), autoComplete: children.props.autoComplete ?? 'off', spellCheck: false })}</label>
 }
 
-function Editor({ item, taken, t, run, notify, close }) {
+function Editor({ item, taken, t, lang, run, notify, close }) {
   const [kind, setKind] = useState(item?.kind ?? 'remote')
   const [form, setForm] = useState(() => ({ name: item?.name ?? '', remote: item?.kind === 'remote' ? item.address : '', local: item?.kind === 'local' ? item.address : '',
     key: '', env: (item?.env ?? []).map(name => name + '=').join('\n'), config: '' }))
@@ -217,7 +218,7 @@ function Editor({ item, taken, t, run, notify, close }) {
       {kind !== 'config' && <Field label={t.name} error={errors.name}><Input autoFocus={!wantsKey(item ?? {})} maxLength={CONNECTOR_NAME_MAX} {...field('name')} /></Field>}
       {kind === 'remote' && <>
         <Field label={t.address} error={errors.remote}><Input placeholder="https://" {...field('remote')} /></Field>
-        <Field label={t.key} note={wantsKey(item ?? {}) ? '' : t.optional} error={errors.key}><Input type="password" autoComplete="new-password" maxLength={4096} autoFocus={wantsKey(item ?? {})} placeholder={moved ? t.again : item?.hasKey ? t.replace : ''} {...field('key')} /></Field></>}
+        <Field label={t.key} note={wantsKey(item ?? {}) ? '' : t.optional} error={errors.key}><KeyField lang={lang} maxLength={4096} autoFocus={wantsKey(item ?? {})} placeholder={moved ? t.again : item?.hasKey ? t.replace : ''} {...field('key')} /></Field></>}
       {kind === 'local' && <>
         <Field label={t.command} error={errors.local}><Input className="vora-mono" placeholder="npx -y @playwright/mcp@latest" {...field('local')} /></Field>
         <Field label={t.env} note={item?.env.length ? t.keep : t.optional} error={errors.env}><Textarea className="vora-mono" rows={2} placeholder="API_KEY=" {...field('env')} /></Field></>}

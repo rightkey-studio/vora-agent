@@ -1,0 +1,87 @@
+/* One frame for what waits for the user (DESIGN.md §7.7). It shrinks to a line once answered. */
+.ak { --ak-move:260ms cubic-bezier(.2,.8,.2,1); container-type:inline-size; box-sizing:border-box; position:relative; width:100%; padding:12px; border-radius:var(--vora-radius-card); background:var(--vora-elevate); box-shadow:inset 0 0 0 1px var(--vora-edge-card); transition:padding var(--ak-move),background-color var(--ak-move),box-shadow var(--ak-move) }
+.ak[data-state=line]:not([data-open]) { padding:0; background:transparent; box-shadow:none }
+.ak-head { display:flex; align-items:flex-start; gap:12px; min-width:0 }
+.ak-sign { position:relative; flex:none; display:grid; place-items:center; width:36px; height:36px; border-radius:10px; background:var(--vora-overlay); color:var(--vora-ink) }
+.ak-sign[data-kind=files] { background:none }
+.ak-sign[data-kind=plan] { background:color-mix(in srgb,var(--vora-brand) 12%,transparent); color:var(--vora-brand) }
+.ak-sign[data-kind=clear] { color:var(--vora-error) }
+.ak-sign > em { position:absolute; right:-4px; bottom:-4px; display:grid; place-items:center; width:18px; height:18px; border-radius:50%; background:var(--vora-error); box-shadow:0 0 0 2px var(--vora-elevate); color:#fff; animation:ak-seal 320ms cubic-bezier(.3,1.5,.5,1) }
+.ak-sign > em[data-good] { background:var(--vora-success) }
+@keyframes ak-seal { from { scale:0 } }
+.ak-title { display:grid; flex:1; align-content:center; min-width:0; min-height:36px; text-align:left }
+.ak-title > small { color:var(--vora-muted); font-size:var(--vora-caption); line-height:16px }
+.ak-title > b { font-size:var(--vora-body); font-weight:500; line-height:20px; overflow-wrap:anywhere; text-wrap:pretty }
+.ak[data-state=done] .ak-title > small { animation:vora-fade 200ms }
+
+.ak-folder { width:36px; height:36px; overflow:visible; color:#ffbf4a; rotate:-5deg; transition:rotate var(--ak-move) }
+.ak-folder > path { fill:currentColor } .ak-folder-back { filter:brightness(.84) }
+/* The folder is a picture and keeps its colours in either theme. */
+.ak-papers > rect { fill:#ffefc9 } .ak-papers > rect + rect { fill:#fff } .ak-papers > path { fill:none; stroke:#cbcbd0 }
+.ak-papers { translate:0 -4px; rotate:4deg; transform-origin:26px 28px; transition:translate var(--ak-move),rotate var(--ak-move) }
+.ak-folder-front { transform-origin:26px 44px; scale:1 .92; transition:scale var(--ak-move) }
+.ak-sign:has(em) .ak-folder { rotate:0deg } .ak-sign:has(em[data-good]) /* The folder is a picture and keeps its colours in either theme. */
+.ak-papers > rect { fill:#ffefc9 } .ak-papers > rect + rect { fill:#fff } .ak-papers > path { fill:none; stroke:#cbcbd0 }
+.ak-papers { translate:0 3px; rotate:0deg } .ak-sign:has(em[data-good]) .ak-folder-front { scale:1 1.24 }
+.ak-prompt { display:flex; align-items:center; gap:2px; font:600 15px/1 var(--vora-font-mono) } .ak-prompt > i { font-style:normal }
+.ak-prompt > b { width:8px; height:2px; margin-top:9px; background:currentColor; animation:ak-caret 1.1s steps(1) infinite } .ak:not([data-state=asking]) .ak-prompt > b { animation:none }
+@keyframes ak-caret { 50% { opacity:0 } }
+
+.ak-fold { display:grid; grid-template-rows:0fr; grid-template-columns:minmax(0,1fr); opacity:0; transition:grid-template-rows var(--ak-move),opacity 160ms }
+.ak-fold[data-shown] { grid-template-rows:1fr; opacity:1 } .ak-fold > div { min-width:0; min-height:0; margin:0 -8px; padding:0 8px; overflow:hidden } .ak-foot > div:first-child:not(:last-child) { margin-left:-7px }
+.ak-body { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; padding-top:12px }
+.ak-text { margin:0; padding:0 2px; color:var(--vora-muted); font-size:var(--vora-text); line-height:1.6 }
+.ak-gist { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden }
+.ak-body > dl { display:grid; gap:2px; margin:0; padding:0 2px; font-size:var(--vora-caption); line-height:20px }
+.ak-body > dl > div { display:flex; gap:8px } .ak-body dt { flex:none; color:var(--vora-muted) } .ak-body dd { min-width:0; margin:0; overflow-wrap:anywhere }
+.ak-foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-top:12px } .ak-foot > div { display:flex; gap:8px } .ak-foot > div:last-child { margin-left:auto }
+.ak-lines [data-deletes], .ak-more em { color:var(--vora-error) } .ak-more em { margin-left:4px; font-style:normal }
+
+.ak-well { position:relative; min-width:0; overflow:hidden; border-radius:10px; background:var(--pc-surface) }
+.ak-lines { position:relative; box-sizing:content-box; overflow:hidden; padding:8px 36px 8px 12px; transition:height var(--ak-move) } .ak-clip[data-open] .ak-lines { overflow:auto }
+.ak-lines > pre { margin:0; font:var(--vora-caption)/20px var(--vora-font-mono); white-space:pre-wrap; overflow-wrap:anywhere }
+.ak-clip[data-long]:not([data-open]) .ak-lines { padding-bottom:0; mask-image:linear-gradient(#000 calc(100% - 28px),#0004) }
+.ak-copy.vora-button { position:absolute; top:4px; right:4px; width:28px; height:28px; min-height:28px; color:var(--vora-muted) } .ak-copy.vora-button:hover { color:var(--vora-ink) }
+.ak-more { display:flex; align-items:center; justify-content:center; gap:4px; width:100%; height:32px; padding:0; border:0; background:none; color:var(--vora-muted); font:inherit; font-size:var(--vora-caption); cursor:pointer } .ak-more:hover { background:var(--vora-hover); color:var(--vora-ink) }
+:is(.ak-more,.ak-files button,.ak-line > button) > svg { transition:rotate var(--vora-duration-feedback) } :is(.ak-more,.ak-files button,.ak-line > button)[aria-expanded=true] > svg { rotate:180deg }
+:is(.ak-more,.ak-files button,.ak-line > button,.ak-lines):focus-visible { outline:2px solid var(--vora-line-strong); outline-offset:-2px }
+
+.ak-files > p { display:flex; flex-wrap:wrap; gap:0 10px; margin:0; padding:8px 12px 2px; font-size:var(--vora-caption); line-height:20px } .ak-files > p > b { font-weight:500 } .ak-files > p > span { color:var(--vora-muted) }
+.ak-files ul { margin:0; padding:4px; list-style:none }
+.ak-files li > button { display:flex; align-items:center; gap:8px; width:100%; height:30px; padding:0 8px; border:0; border-radius:var(--vora-radius-sm); background:none; color:var(--vora-ink); font:inherit; font-size:var(--vora-caption); text-align:left; cursor:pointer }
+.ak-files li > button:hover { background:var(--vora-hover) } .ak-files li > button:disabled { background:none; cursor:default } .ak-files li > button:disabled > svg { visibility:hidden }
+.ak-files li b { flex:0 1 auto; min-width:64px; overflow:hidden; font-weight:500; text-overflow:ellipsis; white-space:nowrap }
+.ak-files li small { flex:1 1 0; min-width:0; overflow:hidden; color:var(--vora-muted); font-size:inherit; direction:rtl; text-align:left; text-overflow:ellipsis; white-space:nowrap }
+.ak-files li button > :is(em,i,span,svg) { flex:none } .ak-files li :is(em,i) { font-style:normal }
+.ak-files li em { padding:0 6px; border-radius:4px; background:var(--vora-warning-soft); color:var(--vora-warning); line-height:18px } .ak-files li i { color:var(--vora-muted) } .ak-files li i[data-kind=delete] { color:var(--vora-error) }
+.ak-files li span { min-width:52px; font-variant-numeric:tabular-nums; text-align:right } :is(.ak-files,.ak-change) :is(u,s) { text-decoration:none } :is(.ak-files,.ak-change) u { color:var(--vora-success) } :is(.ak-files,.ak-change) s { color:var(--vora-error) }
+.ak-files-scroll { height:288px }
+.ak-files li p { margin:0 0 6px; padding:0 10px; color:var(--vora-muted); font-size:var(--vora-caption) }
+.ak-diff { max-height:200px; margin:2px 0 6px; padding:8px 10px; overflow:auto; border-radius:var(--vora-radius-sm); background:var(--vora-stage); color:var(--vora-muted); font:var(--vora-caption)/20px var(--vora-font-mono); white-space:pre-wrap; overflow-wrap:anywhere }
+.ak-diff [data-line=new] { color:var(--vora-success) } .ak-diff [data-line=old] { color:var(--vora-error) }
+
+/* The line it becomes. */
+.ak-line { display:flex; flex-wrap:wrap; align-items:center; gap:0 8px; animation:vora-fade 200ms }
+.ak-line > div { display:flex; align-items:center; gap:8px; min-height:28px; color:var(--vora-muted) }
+.ak-line > button { flex:0 1 auto; align-items:center; gap:8px; min-height:28px; margin-left:-6px; padding:2px 6px; border:0; border-radius:var(--vora-radius-sm); background:none; color:var(--vora-muted); font:inherit; cursor:pointer } .ak-line > button:hover { background:var(--vora-hover) } .ak-line > button > svg { flex:none }
+.ak-line .ak-sign { width:16px; height:16px; background:none } .ak-line .ak-sign > :not(em) { display:none } .ak-line .ak-sign > em { position:static; width:16px; height:16px; box-shadow:none; animation:none }
+.ak-line .ak-title { display:flex; gap:8px; min-height:0 } .ak-line .ak-title > small { flex:none; line-height:20px } .ak-line .ak-title > b { min-width:0; overflow:hidden; font-size:var(--vora-caption); font-weight:400; text-overflow:ellipsis; white-space:nowrap } .ak-line > button:hover b { color:var(--vora-ink) }
+.ak-kept { display:inline-flex; align-items:center; gap:4px; color:var(--vora-muted); font-size:var(--vora-caption) }
+
+/* All that a call changes, on a page beside the conversation. */
+.ak-scroll { flex:1; min-height:0 } .ak-page { padding:16px } .ak-page > p { margin:0 0 16px; color:var(--vora-muted); font-size:var(--vora-caption) }
+.ak-change h4 { display:flex; justify-content:space-between; gap:12px; margin:0; font-size:var(--vora-caption); font-weight:500; line-height:20px; overflow-wrap:anywhere } .ak-change h4 > span { flex:none; font-variant-numeric:tabular-nums }
+.ak-change .ak-diff { max-height:none; margin:4px 0 16px; background:var(--pc-surface) } .ak-change > p { margin:0 0 16px; color:var(--vora-muted); font-size:var(--vora-caption) }
+
+/* The question keeps its own layout; the frame gives it the sign and the edge. */
+.ak[data-kind=question] { padding:0 } .ak[data-kind=question] > .ak-sign { position:absolute; top:12px; left:12px }
+.ak[data-kind=question] > .pc-ask.pc-card { padding:12px; border:0; background:none; animation:none }
+.ak[data-kind=question] .pc-ask > .pc-card-title { display:grid; align-content:center; min-height:36px; margin-bottom:4px; padding:0 0 0 48px; line-height:20px }
+
+@container (width < 380px) {
+  .ak-foot > div:last-child { flex:1 1 100%; flex-wrap:wrap } .ak-foot > div:last-child > * { flex:1 0 auto }
+  .ak-foot > div:last-child > :nth-child(3) { flex-basis:100% }
+  .ak-files li small { display:none } .ak-files li b { flex:1 1 0 } .ak-files li > button { gap:6px } .ak-files li span { min-width:36px }
+}
+@media (prefers-reduced-motion:reduce) { .ak, .ak * { transition:none !important; animation:none !important } }
+[data-ask][data-found]:is(.ak), .ak:has(> [data-ask][data-found]) { box-shadow:inset 0 0 0 1px var(--vora-ink) }

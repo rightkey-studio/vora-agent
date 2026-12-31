@@ -188,7 +188,7 @@
  *   { type: 'usage', used: number, window?: number | null, input?: number, cached?: number, output?: number } |
  *   { type: 'message', clientId: string, role: 'user' | 'assistant' | 'plan' | 'thinking' | 'tool_use' | 'tool_result' | 'error' | 'notice', content: object, toolUseId?: string, model?: string, source?: string } |
  *   { type: 'delta', block: 'text' | 'reasoning', text: string } |
- *   { type: 'interaction', interaction: { id: string, kind: 'approval', toolName: string, reason?: string, toolUseId?: string, confirm?: 'clear' } | { id: string, kind: 'question', questions: InteractionQuestion[] } } |
+ *   { type: 'interaction', interaction: { id: string, kind: 'approval', toolName: string, reason?: string, aim?: string, toolUseId?: string, confirm?: 'clear' } | { id: string, kind: 'question', questions: InteractionQuestion[] } } |
  *   { type: 'interaction-settled', id: string, kind: 'approval' | 'question', outcome: string, answer?: object } |
  *   { type: 'steered', clientId: string } |
  *   { type: 'turn-end', outcome: 'completed' | 'interrupted' | 'error' | 'rejected', error?: { code: string, message: string }, fault?: 'context-overflow' | 'compaction-failed' | 'native-session-recovery' } |

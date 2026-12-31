@@ -17,7 +17,7 @@ export const ABILITIES = Object.freeze({
 export const LEAVES = Object.freeze(['off', 'ask', 'always'])
 export const DEFAULT_LEAVE = 'ask'
 /** As the settings call them. */
-export const LEAVE_NAMES = Object.freeze({ off: '关闭', ask: '先问我', always: '总是允许' })
+export const LEAVE_NAMES = Object.freeze({ off: '关闭', ask: '先问我', always: '始终允许' })
 
 /**
  * The leave for every ability, with the default where the user chose nothing.
@@ -35,7 +35,7 @@ export function assertLeaves(changes) {
   if (!changes || typeof changes !== 'object' || Array.isArray(changes)) throw new PartnerError('bad-request', '系统能力的设置无效')
   for (const [id, leave] of Object.entries(changes)) {
     if (!Object.hasOwn(ABILITIES, id)) throw new PartnerError('bad-request', `没有这项系统能力：${id}`)
-    if (!LEAVES.includes(leave)) throw new PartnerError('bad-request', `「${ABILITIES[id].name}」只能选关闭、先问我或总是允许`)
+    if (!LEAVES.includes(leave)) throw new PartnerError('bad-request', `「${ABILITIES[id].name}」只能选关闭、先问我或始终允许`)
   }
   return changes
 }

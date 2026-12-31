@@ -117,6 +117,6 @@ function openedText({ name, goal, said, from }) {
     goal && `完成标准：${quoteReference(goal)}`,
     said.length && `用户交代这件事时的原话：\n${said.map(row => `> ${quoteReference(row.text).replace(/\n/g, '\n> ')}`).join('\n')}`,
     `它来自对话「${quoteReference(from.title)}」：${conversationLink(from.id)}。缺背景、缺材料时用 conversation_read 看，那里别的事和这件无关。`,
-    '最后说的话就是给用户的结果。要用户批准或回答时照常问。',
+    '最后说的话就是给用户的结果。要用户允许或回答时照常问。',
   ].filter(Boolean).join('\n\n')
 }

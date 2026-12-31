@@ -42,7 +42,7 @@ const messages = {
   'invalid-schedule': '请检查定时任务的时间',
   scheduled: '这是定时任务到点要做的事，在定时任务里重新执行',
   'invalid-task': '任务要有标题，也要交给能做它的伙伴',
-  'plan-changed': '计划已经更新或已经批准，请看最新一版',
+  'plan-changed': '计划已经更新或已经开始执行，请看最新一版',
   'host-closed': '运行服务已关闭',
   'invalid-argument': '请求参数无效',
   'unsupported-operation': '当前版本不支持该操作',
@@ -117,7 +117,7 @@ const message = (required, extra) => {
   const check = shape(required, { ...content, ...extra })
   return value => check(value) && Boolean(value.text?.trim() || value.images?.length || value.files?.length)
 }
-const approval = shape({ decision: value => value === 'allow' || value === 'reject' })
+const approval = shape({ decision: value => ['allow', 'reject', 'always'].includes(value) })
 const questions = shape({ answers: list(shape({ id }, { selected: list(text), custom: text })) })
 const empty = shape()
 const partner = { partnerId: id }
@@ -197,6 +197,7 @@ const validators = {
   'partners/chat': shape(chat, { beforeSeq: positive, limit: value => positive(value) && value <= 200 }),
   'partners/status': shape({ ...chat, clientId: id }),
   'partners/send': message({ ...chat, clientId: id }, { timeZone: id }),
+  'partners/allowed/remove': shape({ ...chat, keys: list(text) }),
   'partners/respond': shape({ ...chat, interactionId: id, answer: value => approval(value) || questions(value) }, { by: value => id(value) && value.length <= 80 }),
   'partners/request/answer': shape({ requestId: id, decision: value => ['once', 'always', 'refuse'].includes(value) }, { folders: FOLDERS }),
   'partners/greet': shape({ ...chat, lang: value => ['zh', 'en'].includes(value) }),
@@ -228,6 +229,7 @@ const validators = {
   'partners/suggestion': shape(chat),
   'partners/context': shape({ ...chat, messageId: id }),
   'partners/context/lanes': shape(chat),
+  'partners/context/usage': shape(chat),
   'partners/context/latest': shape(),
   'partners/skills': chosenOrNew({}),
   'skills/list': shape(), 'skills/read': shape({ dir: skillDir }), 'skills/save': shape({ dir: skillDir, text, revision: id }),

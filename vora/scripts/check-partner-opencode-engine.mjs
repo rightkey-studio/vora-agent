@@ -131,7 +131,7 @@ try {
   assert.deepEqual(full.map(row => [row.role, row.content.name ?? null]), [
     ['user', null], ['thinking', null], ['assistant', null], ['tool_use', 'exec'], ['approval', null], ['tool_result', null], ['tool_use', 'file_change'], ['tool_result', null], ['ask_user', null], ['assistant', null],
   ])
-  assert.deepEqual(full.filter(row => row.role === 'tool_use').map(row => row.content.arguments), [{ command: 'ls -la' }, { changes: [{ path: 'a.txt', kind: 'write' }] }])
+  assert.deepEqual(full.filter(row => row.role === 'tool_use').map(row => row.content.arguments), [{ command: 'ls -la' }, { changes: [{ path: 'a.txt', kind: 'write', added: 1, removed: 0, diff: '+x' }] }])
   assert.match(full.at(-1).content.text, /"q0_custom":"紫"/)
   assert.match(full.at(-1).content.text, /"q1":\["apple","pear"\]/)
   assert.deepEqual(log.replies()[0], { outcome: { outcome: 'selected', optionId: 'once' } }, 'never for good')

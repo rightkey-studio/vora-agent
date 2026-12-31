@@ -2,3 +2,16 @@
 #key-entry-error { display:block; margin-top:8px; color:var(--vora-error) }
 /* The question mark follows the title. */
 .key-entry > header { justify-content:flex-start; gap:4px }
+.key-field { display:grid; gap:6px; min-width:0; font-weight:400 }
+.key-field > div { position:relative }
+.key-field .vora-input { padding-right:44px }
+.key-field > div[data-seen] .vora-input { position:absolute; inset:0; height:100%; color:transparent }
+.key-field > div > code { position:relative; display:block; box-sizing:border-box; min-height:40px; padding:9px 44px 9px 12px; color:var(--vora-ink); font:var(--vora-text)/22px var(--vora-font-mono); overflow-wrap:anywhere; pointer-events:none }
+.key-field code i { font-style:normal; animation:key-char 200ms both }
+.key-field code i[data-gap] { background:var(--vora-error); border-radius:2px }
+@keyframes key-char { from { opacity:0; filter:blur(3px); translate:0 6px } }
+.key-field .vora-button { position:absolute; top:4px; right:4px; width:32px; height:32px; min-height:32px }
+.key-field > small { color:var(--vora-muted); font-size:var(--vora-caption); line-height:1.5 }
+.key-field > small > code { font-family:var(--vora-font-mono) }
+.key-field > small[data-tone=error], .model-field .key-field > small[data-tone=error] { color:var(--vora-error) }
+@media (prefers-reduced-motion:reduce) { .key-field code i { animation:none } }

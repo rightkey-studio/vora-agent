@@ -119,8 +119,10 @@
 .setup-extra .setup-options { grid-auto-rows:56px }
 .setup-page .setup-extra .setup-option { animation:none }
 .setup-extra small[data-tone=error] { color:var(--vora-error) }
-.setup-key { display:grid; grid-template-columns:minmax(0,1fr) 112px; gap:16px; align-items:center }
+.setup-key { display:grid; grid-template-columns:minmax(0,1fr) 112px; gap:16px; align-items:start }
 .setup-key :is(.vora-input,.vora-button) { height:32px; min-height:32px }
+.setup-key .key-field .vora-button { top:0; right:0 }
+.setup-key .key-field > div > code { min-height:32px; padding-block:5px }
 /* The two buttons are equally wide and end on the bubble's edges, so the steps between them stand in the middle. */
 .setup-foot { display:grid; grid-template-columns:112px 1fr 112px; align-items:center; animation:setup-appear 280ms ease-out 160ms backwards }
 .setup-foot > .vora-button { min-height:36px; gap:4px; padding-inline:8px }

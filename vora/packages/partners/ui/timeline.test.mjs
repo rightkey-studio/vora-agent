@@ -34,3 +34,11 @@ test('a sub-agent an earlier turn left without a result takes nothing from later
   const items = buildTimeline([row(1, 'user'), sent(2, 'a'), row(3, 'notice', { kind: 'interrupted' }), row(4, 'user'), row(5, 'approval', { outcome: 'allowed' })])
   assert.deepEqual(items.map(item => item.kind), ['user', 'work', 'notice', 'user', 'approval'])
 })
+
+test('of what the user granted the latest has a line, and so has what was granted on a phone or for good', () => {
+  const use = (seq, id) => row(seq, 'tool_use', { name: 'exec', arguments: { command: id } }, id)
+  const granted = (seq, id, more) => row(seq, 'approval', { outcome: 'allowed', ...more }, id)
+  const [work, ...rest] = buildTimeline([use(1, 'a'), granted(2, 'a'), use(3, 'b'), granted(4, 'b', { always: { keys: ['k'] } }), use(5, 'c'), granted(6, 'c'), use(7, 'd'), granted(8, 'd', { standing: true }), use(9, 'e'), granted(10, 'e', { by: '手机' })])
+  assert.deepEqual(work.decisions.map(item => [item.message.seq, item.call.arguments.command]), [[4, 'b'], [6, 'c'], [10, 'e']])
+  assert.deepEqual([work.seqs, rest], [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], []])
+})

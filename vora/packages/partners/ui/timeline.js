@@ -3,9 +3,9 @@
 // consecutive steps of work (thinking, tool calls and their results) fold
 // into one 工作过程 item. A plan the user is to approve stands on its own, and letting it go ahead starts a turn (`start`). A decision the user made for a call still in
 // flight (a refusal, an answer) belongs to that work item but stays visible
-// under its header. An approval the user granted says nothing the call it let
-// through does not show, so the work item counts its row and shows no line,
-// unless it was granted on a phone: the user here has not seen it happen.
+// under its header, with the call it was about. Of the approvals the user granted only the latest of a work item has a line: the calls they let
+// through show the rest, and what goes through on the user's earlier word shows none. One granted on a phone, which the user here has not seen
+// happen, and one granted for good, which can be taken back, keep theirs.
 // What a sub-agent does (`content.agent`) goes under the call that sent it
 // off, and its result to that call, also when the partner spoke in between;
 // such a row's seq goes to the last item.
@@ -29,8 +29,9 @@ export function buildTimeline(messages) {
   for (const message of messages) {
     const start = message.role === 'notice' && message.content.kind === 'plan-approved'
     if (start || message.role === 'user' && !message.content.steer || PASSED_ON.has(message.content.kind)) atWork.clear()
-    if ((work || atWork.size) && message.role === 'approval' && message.content.outcome === 'allowed' && !message.content.by && !message.content.receipt) {
+    if (isPlainGrant(message) && (work || atWork.size || message.content.standing && items.length)) {
       items.at(-1).seqs.push(message.seq)
+      if (work && !message.content.standing) work.decisions = [...work.decisions.filter(row => !isPlainGrant(row.message)), decided(message)]
       continue
     }
     const sender = agents.get(message.content.agent)
@@ -44,7 +45,7 @@ export function buildTimeline(messages) {
     }
     if (DECISION_ROLES.has(message.role) && work?.steps.some(step => step.kind === 'tool' && step.use && !step.result)) {
       work.seqs.push(message.seq)
-      work.decisions.push({ kind: ITEM_KINDS[message.role], key: message.id, seqs: [message.seq], message })
+      work.decisions.push(decided(message))
       continue
     }
     if (message.content.kind === 'made') {
@@ -75,6 +76,10 @@ export function buildTimeline(messages) {
   }
   return items
 
+  function decided(message) {
+    const call = message.toolUseId && everyStep(work.steps).find(step => step.use?.toolUseId === message.toolUseId)?.use.content
+    return { kind: ITEM_KINDS[message.role], key: message.id, seqs: [message.seq], message, ...(call && { call }) }
+  }
   function enlist(step) {
     step.children = []
     expect(step)
@@ -84,6 +89,9 @@ export function buildTimeline(messages) {
     atWork.add(step.use.toolUseId)
   }
 }
+
+/** A grant the user gave here for this one call, or gave earlier for all of its kind. */
+export const isPlainGrant = ({ role, content }) => role === 'approval' && content.outcome === 'allowed' && !content.by && !content.receipt && !content.always
 
 const isDelegation = message => message.role === 'tool_use' && message.content.name === 'subagent' && Boolean(message.toolUseId)
 

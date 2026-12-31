@@ -19,14 +19,7 @@
 .pc-steps [data-state-glyph="dropped"] .state-fill{fill:var(--pc-t3)}
 .pc-steps>[data-state="failed"] .state-fill{fill:var(--pc-error)}
 
-/* A plan: what it is about, its file in the workspace, and letting it go ahead. */
-.pc-plan{gap:8px}
-.pc-plan-head{display:flex;align-items:flex-start;gap:8px;color:var(--pc-t2)}
-.pc-plan-head>svg{flex:none;margin-top:calc((var(--vora-body) * 1.5 - 16px) / 2)}
-.pc-plan-head>h3{flex:1;min-width:0;margin:0;color:var(--pc-t1);font-size:var(--vora-body);font-weight:500;line-height:1.5;overflow-wrap:anywhere}
-.pc-plan-gist{display:-webkit-box;margin:0;overflow:hidden;color:var(--pc-t2);font-size:var(--vora-text);line-height:1.6;overflow-wrap:anywhere;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-.pc-plan-line .pc-doing{text-decoration:underline;text-decoration-color:var(--vora-line-strong);text-underline-offset:3px}
-/* 20px high in the first line, it lies 16px from the composer's edges, so its corner is the composer's 20px less 16.
+/* The mark of plan mode. 20px high in the first line, it lies 16px from the composer's edges, so its corner is the composer's 20px less 16.
    Blue is the mark's alone: amber and green already say warning and done. */
 .pc-plan-token{display:inline-flex;align-items:center;gap:4px;height:20px;min-height:0;padding:0 5px 0 4px;border:0;border-radius:var(--vora-radius-xs);background:color-mix(in srgb,var(--vora-brand) 12%,transparent);color:var(--vora-ink);font-size:inherit;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer}
 .pc-plan-token:hover{background:color-mix(in srgb,var(--vora-brand) 18%,transparent)}

@@ -1,17 +1,8 @@
 /** Words, grouping and timing of the work an agent does between its messages. */
 import { toolArguments } from '../../../packages/partners/core/engine/step-list.js'
+import { bareCommand, kindOfTool, seen } from '../../../packages/partners/core/engine/wants.js'
 import { opensTurn, toolName, toolState, workSummary } from '../../../packages/partners/ui/timeline.js'
 
-/** Keys sent to a program have no picture of their own: Ctrl+C would read as nothing. */
-export const seen = text => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/gu, key => 'Ctrl+' + String.fromCharCode(key.charCodeAt(0) + 64))
-
-const KINDS = {
-  bash: 'run', pwsh: 'run', exec: 'run', exec_command: 'run', shell_command: 'run',
-  read: 'read', read_image: 'read', view_image: 'read',
-  glob: 'search', grep: 'search', web_search: 'web', web_fetch: 'open',
-  write: 'write', edit: 'edit', str_replace_editor: 'edit', apply_patch: 'edit', file_change: 'edit',
-  skill: 'skill', subagent: 'delegate', image_generation: 'image', send_voice: 'voice',
-}
 const VERBS = {
   zh: {
     run: ['正在运行', '已运行'], read: ['正在读取', '已读取'], search: ['正在搜索', '已搜索'], web: ['正在搜索网页', '已搜索网页'],
@@ -38,19 +29,12 @@ export const workCopy = {
   },
 }
 
-export { toolArguments }
+export { bareCommand, seen, toolArguments }
 
-export const toolKind = step => (Object.hasOwn(KINDS, toolName(step)) ? KINDS[toolName(step)] : 'use')
+export const toolKind = step => kindOfTool(toolName(step))
 
 const text = value => (typeof value === 'string' ? value.trim() : '')
 const oneLine = value => text(value).replace(/\s+/gu, ' ')
-/** Codex runs every command through a login shell and reports it so; only the command inside says anything. */
-export const bareCommand = value => {
-  const [, quote, inner] = /^\S*\/(?:zsh|bash|sh) -l?c (['"])([\s\S]*)\1$/u.exec(text(value)) ?? []
-  // A command of one plain word comes without quotes.
-  if (!quote) return text(value).replace(/^\S*\/(?:zsh|bash|sh) -l?c (?=\S+$)/u, '')
-  return quote === '"' ? inner.replace(/\\(["\\$`])/gu, '$1') : inner.replaceAll(`'"'"'`, "'").replaceAll(`'\\''`, "'")
-}
 export const fileName = path => text(path).split(/[\\/]/u).filter(Boolean).at(-1) ?? ''
 
 /** @returns {{verb: string, target: string}} What a call does and to what, in the interface language. */

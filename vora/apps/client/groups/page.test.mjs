@@ -27,7 +27,7 @@ const { UIProvider } = await import('../../../packages/ui/index.jsx')
 const { strings } = await import('../locale.mjs')
 const { CrewProvider, GroupFace } = await import('./parts.jsx')
 const { Waiting } = await import('./Waiting.jsx')
-const { Asked, wantOf } = await import('./Asked.jsx')
+const { Asked } = await import('./Asked.jsx')
 const { Made } = await import('./Made.jsx')
 const { Answered, Handed, Opened, Reported } = await import('./Handed.jsx')
 const { fileFinder } = await import('./Attached.jsx')
@@ -52,46 +52,40 @@ async function mount(context, node) {
   return draw
 }
 
-test('an approval says in the partner\'s words what it is for, and shows the act itself', () => {
-  const bash = { name: 'bash', arguments: { command: 'npm test', description: '跑登录用例' } }
-  assert.deepEqual(wantOf({ toolName: 'bash', reason: 'escalate sandbox to danger-full-access: 跑登录用例', call: bash }), { want: 'command', what: 'npm test', aim: '跑登录用例', why: '', outside: true })
-  assert.deepEqual(wantOf({ toolName: 'bash', reason: '要连测试环境', call: bash }), { want: 'command', what: 'npm test', aim: '跑登录用例', why: '要连测试环境', outside: false })
-  // Engines that name what they are about in the reason bring no call.
-  assert.deepEqual(wantOf({ toolName: 'shell', reason: '命令：rm -rf dist' }), { want: 'command', what: 'rm -rf dist', aim: '', why: '', outside: false })
-  assert.deepEqual(wantOf({ toolName: 'publish', reason: '发到预发' }), { want: 'other', what: 'publish', aim: '', why: '发到预发', outside: false })
-  // Nothing says what this is about, so everything it was called with is shown.
-  const { want, what } = wantOf({ toolName: 'mcp__site__publish', reason: '', call: { name: 'mcp__site__publish', arguments: { site: '预发' } } })
-  assert.deepEqual([want, what], ['other', 'mcp__site__publish\n{\n  "site": "预发"\n}'])
-})
-
-test('what work asks for is a small card under it, answered once in the chat it names, and again when that failed', async context => {
-  const interaction = { id: 'i', kind: 'approval', toolName: 'bash', reason: '要连测试环境', call: { name: 'bash', arguments: { command: 'npm test\n--all', description: '跑登录用例' } } }
+test('what work asks for is a card under it, answered once in the chat it names, and again when that failed', async context => {
+  const interaction = { id: 'i', kind: 'approval', toolName: 'bash', reason: '要连测试环境', always: { keys: ['k'], kind: 'program', name: 'npm' }, call: { name: 'bash', arguments: { command: 'npm test\n--all', description: '跑登录用例' } } }
   const attention = { chatId: 'chat', interactions: [interaction], plan: null, folder: '/work/site', held: null }
   const work = more => ({ id: 'w', partnerId: 'lin', title: '登录用例', attention, answered: [], ...more })
-  const calls = [], reports = []
+  const calls = [], reports = [], opened = []
   let answer
   const request = (...call) => { calls.push(call); return new Promise((resolve, reject) => { answer = { resolve, reject } }) }
-  const deeds = { report: error => reports.push(error.message) }, asked = work => h(Asked, { work, t, act: deeds, request })
+  const deeds = { report: error => reports.push(error.message), openWork: row => opened.push(row.id) }, asked = work => h(Asked, { work, t, act: deeds, request })
+  const lines = () => [...document.querySelectorAll('.ak[data-state=line] .ak-title')].map(node => [...node.children].map(part => part.textContent).join('：'))
   const draw = await mount(context, asked(work()))
-  assert.deepEqual([text('h3'), text('.gc-fold code'), document.querySelector('.gc-more'), document.querySelector('[data-ask]').dataset.ask], ['要跑登录用例', 'npm test\n--all', null, 'i'])
-  await act(async () => { document.querySelector('.gc-fold').click() })
-  assert.equal(text('.gc-more'), t.folder + '/work/site' + t.why + '要连测试环境')
-  await act(async () => { button(t.allow).click() })
-  await act(async () => { button(t.allow).click(); button(t.reject).click() })
+  assert.deepEqual([text('.ak-title'), text('.ak-lines pre'), text('.ak dl'), document.querySelector('[data-ask]').dataset.ask], ['执行命令跑登录用例', 'npm test\n--all', '位置/work/site原因要连测试环境', 'i'])
+  await act(async () => { button('允许').click(); button('允许').click(); button('拒绝').click() })
   assert.deepEqual(calls, [['partners/respond', { chatId: 'chat', interactionId: 'i', answer: { decision: 'allow' } }]])
   await act(async () => answer.reject(Error('没送到')))
   assert.deepEqual(reports, ['没送到'])
-  await act(async () => { button(t.allow).click() })
-  assert.equal(calls.length, 2)
-  // Answered, one line stands in its place; the next one comes under it.
-  await draw(asked(work({ attention: null, answered: [{ ...interaction, id: 'a', outcome: 'allowed' }] })))
-  assert.deepEqual([text('.pc-decision'), document.querySelector('[data-ask]')], ['已批准：跑登录用例', null])
+  await act(async () => { button('始终允许').click() })
+  assert.deepEqual(calls.at(-1)[1].answer, { decision: 'always' })
+  // Answered, the card says so for a moment, and then one line stands in its place.
+  await draw(asked(work({ attention: null, answered: [{ ...interaction, id: 'i', outcome: 'allowed' }] })))
+  assert.deepEqual([text('.ak[data-state=done] small'), document.querySelector('[data-ask]'), lines()], ['已允许', null, []])
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 1200)) })
+  assert.deepEqual([lines(), document.querySelector('.ak[data-state=done]')], [['已允许：跑登录用例'], null])
+  await act(async () => { document.querySelector('.ak-line button').click() })
+  assert.equal(text('.ak[data-open] .ak-lines pre'), 'npm test\n--all')
   await draw(asked(work({ attention: { ...attention, interactions: [], plan: { id: 'p', title: '先看再测', text: '1. 看\n2. 测' } }, answered: [{ id: 'a', kind: 'approval', toolName: 'publish', reason: '发到预发', outcome: 'rejected', by: '手机' }] })))
-  assert.deepEqual([text('.pc-decision'), text('h3'), text('.gc-fold')], ['已拒绝（手机）：发到预发', '先看再测', t.showPlan])
-  await act(async () => { button(t.start).click() })
+  assert.deepEqual([lines(), text('[data-ask] b')], [['已拒绝（手机）：发到预发'], '先看再测'])
+  await act(async () => { button('查看计划').click() })
+  assert.match(text('.gc-plan'), /看\s*测/u)
+  await act(async () => { button('开始执行').click() })
   assert.deepEqual(calls.at(-1), ['partners/plan/start', { chatId: 'chat', planId: 'p' }])
   await draw(asked(work({ attention: null, answered: [{ id: 'n', kind: 'plan', title: '先看再测' }] })))
-  assert.equal(text('.pc-decision'), '已开始执行：先看再测')
+  assert.ok(lines().includes('已开始执行：先看再测'))
+  await act(async () => { document.querySelector('.ak[data-kind=plan] .ak-line button').click() })
+  assert.deepEqual(opened, ['w'])
 })
 
 test('of what belongs to no message one thing waits at a time, and the one on show stays while others come and go', async context => {
@@ -183,7 +177,7 @@ test('a line of work says where it went and offers the ways to look at it that h
   assert.match(text('.gc-job'), /^接着做登录用例进行中/)
   assert.ok(!document.querySelector('.gc-ways'))
   const asked = (interactions, plan) => h(Job, { work: { ...work, state: 'running', attention: { interactions, plan } }, t, act: act_(true) })
-  for (const [node, words] of [[asked([{ kind: 'approval' }]), '等你批准'], [asked([{ kind: 'question' }]), '等你回答'], [asked([], {}), '等你确认'], [asked([]), '停住了']]) {
+  for (const [node, words] of [[asked([{ kind: 'approval' }]), '等你允许'], [asked([{ kind: 'question' }]), '等你回答'], [asked([], {}), '等你确认'], [asked([]), '停住了']]) {
     await draw(node)
     assert.equal(text('.gc-job small'), words)
   }
@@ -199,7 +193,7 @@ test('what a partner does for groups is listed in two parts, each folded as a wh
   const draw = await mount(context, list([...busy, ...over]))
   assert.deepEqual(heads().map(node => [node.textContent, node.getAttribute('aria-expanded')]), [['正在进行2', 'true'], ['已经结束8', 'false']])
   assert.deepEqual(rows(), ['第a件', '第b件'])
-  assert.equal(text('li em'), '等你批准')
+  assert.equal(text('li em'), '等你允许')
   await act(async () => heads()[0].click())
   assert.deepEqual([rows(), heads()[0].textContent], [[], '正在进行2等你'], 'folded, it still says that something waits')
   await act(async () => heads()[1].click())
@@ -436,8 +430,4 @@ test('what was made is a press away, wherever it is, and nowhere once it is gone
   assert.deepEqual(buttons.map(node => [...node.querySelectorAll('small span')].map(part => part.textContent)), [['新伙伴', '测试工程师'], ['新群聊', '林一、老乔'], ['新对话', '官网'], ['定时任务', '每天 09:00'], ['已删除']])
   await act(async () => { for (const node of buttons) node.click() })
   assert.deepEqual(went, [['open-conversation', 'partner-id'], ['group', 'group-id'], ['open-conversation', 'conversation-id'], ['open-schedule', 'schedule-id']])
-})
-
-test('a key sent to a program has a name', () => {
-  assert.equal(wantOf({ toolName: 'shell', reason: 'Send "\u0003" to the session?' }).why, 'Send "Ctrl+C" to the session?')
 })

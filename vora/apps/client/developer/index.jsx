@@ -96,7 +96,7 @@ function Tools({ lang, visible, part }) {
       : <><h1>{d.title}</h1><Segmented label={d.what} value={tab} onValueChange={setTab} options={VIEWS.map(id => ({ value: id, label: d.views[id] }))} /><Help name={d.views[tab]} text={d.viewsHelp[tab]} /></>}</header>
     <div className="ci-console">{!world ? <div className="workspace-empty" role={error ? 'alert' : 'status'}>{error ? <>{t.failed}<Button onClick={reload}>{t.retry}</Button></> : t.loading}</div>
       : looked ? <Context key={looked.id} chatId={looked.chatId} groupId={looked.groupId} speaker={looked.groupId ? looked.who : undefined} partnerId={looked.who} folder={folder ? { id: folder.workspaceId, path: folder.path } : null} visible={visible} />
-        : tab === 'all' ? <Overview {...{ d, talks, visible }} partners={world.partners} ago={show.ago} look={setLooked} visit={id => { setAt(old => ({ ...old, partners: id })); setTab('partners') }} />
+        : tab === 'all' ? <Overview {...{ d, talks, visible }} partners={world.partners} today={world.latest.today} ago={show.ago} look={setLooked} visit={id => { setAt(old => ({ ...old, partners: id })); setTab('partners') }} />
           : <Places key={tab} tab={tab} at={at[tab]} onAt={id => setAt(old => ({ ...old, [tab]: id }))} />}</div>
   </Developer.Provider></CrewProvider>
 }

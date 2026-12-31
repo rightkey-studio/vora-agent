@@ -3508,12 +3508,12 @@ Windows 预加载脚本在根元素标记 `data-windows-titlebar`，菜单是独
 - 规则：用假模型测审批时，目标路径放在工作区和临时目录之外，并让假模型在被拒绝后带这两个参数重试。
 - 回归验证：`vora/apps/desktop/remote/e2e.mjs` 第 4 项。
 
-## KB-362：已批准的审批默认不在对话里显示
+## KB-362：普通的「已允许」不会每次都在对话里留一行
 
 - 适用范围为 `packages/partners/ui/timeline.js`。
 - 症状：审批记录里有手机名，界面上却找不到；只有“已拒绝”会显示。
-- 根因：批准后工具照常执行，时间线因此有意省略这一行，只计入它的序号。
-- 规则：记录带 `by`（在手机上批准）时要显示。给审批记录加新信息后，在真实对话里分别看批准和拒绝，只测组件发现不了。
+- 根因：允许后工具照常执行，时间线因此有意省略，只计入它的序号。同一段工作里只留最近一次，伙伴私聊里一次也不留。
+- 规则：记录带 `by`（在手机上允许）或 `always`（始终允许，还能恢复询问）时要显示，判断在 `isPlainGrant`。给审批记录加新信息后，在真实对话里分别看允许和拒绝，只测组件发现不了。
 - 回归验证：`node vora/scripts/check-partner-chat.mjs`。
 
 ## KB-363：Windows 上命令不存在，要等外壳退出后才从 `onerror` 报出来
@@ -3965,3 +3965,11 @@ Windows 上用 Chromium 和 NVIDIA D3D11 测试[开屏引导](../../../apps/clie
 在 M5 Pro 上启动新复制的未签名应用，窗口要 4.2～4.5 秒才出现，日常启动约 0.34 秒。用 `ELECTRON_RUN_AS_NODE=1` 运行同一份新复制的程序、不加载任何应用代码，第一次也要 4.2 秒，第二次 0.03 秒，日志里对应的是 `syspolicyd` 和 `XprotectService` 的扫描。应用代码无法缩短全新安装的这段时间。扫描结果在应用包改名移动后仍有效，所以[应用内更新](../../../apps/desktop/mac-install.mjs)在替换前先运行一次新版本的空进程。签名并公证的安装包没有测过。
 
 清空本应用的 Metal 缓存后走完新手引导，把[预绘](../../../apps/client/setup/Warm.jsx)分散在各页时，画面超过 50 毫秒没有更新的时间合计约 2.7 秒，第一题出现后会停约 0.6 秒。全部移到启动外壳后面以后合计约 0.33 秒，欢迎页为 0，代价是首次安装多等约 3.7 秒。剩下的停顿在选模式、接引擎和离开引导时，各约 0.1 秒。测量时给测试包单独的 bundle id，每次清空 `$(getconf DARWIN_USER_CACHE_DIR)/<bundle id>`，新旧版本交替运行。Windows 未重测。
+
+## KB-427：Codex 打开了哪个网页、命令读了哪些文件，要从协议的动作字段取
+
+Codex app-server 的 `webSearch` 条目在 `item/started` 时还不知道做了什么，`action` 要到 `item/completed` 才有：`search` 只是搜索，`openPage` 和 `findInPage` 才带打开的网址。命令读过的文件在 `commandExecution` 的 `commandActions` 里，`type` 为 `read` 的带 `path`，可能是相对 `cwd` 的路径。[翻译层](../../../packages/partners/core/codex/translator.js)把它们写进步骤，[来源](../../../apps/client/conversation/sources.mjs)才分得清「搜到」和「读过」。回归验证：`node --test vora/apps/client/conversation/sources.test.mjs`。
+
+## KB-428：SVG 分组上的 `clip-path` 百分比按图形外框算
+
+[用量曲线](../../../apps/client/developer/ActivityRibbon.jsx)只画到当前钟点后，黑色部分停在光标左边很远的地方。`inset()` 的百分比默认按 `<g>` 里图形的外框计算，曲线变短，外框也跟着变窄。写成 `inset(…) view-box` 后按整个画布计算，和用容器宽度定位的光标对齐。

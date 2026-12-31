@@ -7,6 +7,7 @@ import { Icon } from '../../../packages/icons/index.jsx'
 import { AvatarCache, createAvatarCache } from '../../../packages/partners/ui/avatars.js'
 import { PreviewSlot } from '../conversation/Preview.jsx'
 import { CrewFace } from '../partners/crew.jsx'
+import { ChangesPage } from '../conversation/Ask.jsx'
 import { GroupFaceOf } from '../groups/parts.jsx'
 import { Browser, webAddress } from './Browser.jsx'
 import { ConversationContext } from './Context.jsx'
@@ -30,6 +31,8 @@ const tools = {
   browser: { Panel: Browser, icon: Globe02Icon },
   schedules: { Panel: Schedules },
   context: { Panel: ConversationContext, icon: Layers01Icon },
+  // What an approval is about, opened from its card.
+  changes: { Panel: ChangesPage, icon: File01Icon, available: () => false },
   jobs: { Panel: Jobs, icon: Wrench01Icon, available: data => Boolean(data?.jobs?.length || data?.history?.length) },
 }
 

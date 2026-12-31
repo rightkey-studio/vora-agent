@@ -1,5 +1,5 @@
 /** A partner's own chat as the bubbles of a talk: what was said, and behind each reply the work it took. */
-import { everyStep, opensTurn, toolName, toolState } from '../../../packages/partners/ui/timeline.js'
+import { everyStep, isPlainGrant, opensTurn, toolName, toolState } from '../../../packages/partners/ui/timeline.js'
 import { isCode, partsOf, presented, producedImages, sameFile, shownIn } from '../conversation/pictures.mjs'
 import { describeTool, toolKind } from '../conversation/work-text.mjs'
 import { failedAt } from '../schedules/words.mjs'
@@ -93,12 +93,12 @@ const mine = (input, state) => ({ kind: 'mine', side: 'me', key: input.clientId 
  * @param {boolean} talk.paused Whether the queue stands still.
  * @param {object[]} talk.sending The outbox (outbox.mjs); one that `queues` is shown only when it failed.
  * @param {boolean} talk.live Whether the partner is answering.
- * @param {object[]} talk.interactions What waits for the user.
+ * @param {{ row: object, outcome?: string }[]} talk.asks What waits for the user, or was just answered (conversation/asks.mjs).
  * @param {object[]} [talk.scheduled] The scheduled tasks of the chat.
  * @returns {{ rows: object[], work: object[], use: object | null, coming: object | null }} `work` and `use` are what the partner is at now. `coming`
  *   is the voice message it is saying: neither that nor what follows it in the turn is among the rows until its sound is there.
  */
-export function talkRows({ items, inputs, paused, sending, live, interactions, scheduled = [], lang }) {
+export function talkRows({ items, inputs, paused, sending, live, asks, scheduled = [], lang }) {
   const rows = []
   const failed = failedAt(items, scheduled, opensTurn)
   const pictures = new Map()
@@ -148,7 +148,8 @@ export function talkRows({ items, inputs, paused, sending, live, interactions, s
       case 'work':
         work.push(item)
         brought(item.steps, item)
-        for (const decision of item.decisions) rows.push({ kind: 'decision', key: decision.key, item: decision })
+        // That something was allowed is in the work itself, one press away.
+        for (const decision of item.decisions) if (!isPlainGrant(decision.message)) rows.push({ kind: 'decision', key: decision.key, item: decision })
         break
       case 'steps':
         work.push(item)
@@ -170,7 +171,7 @@ export function talkRows({ items, inputs, paused, sending, live, interactions, s
       }
       case 'approval':
       case 'question':
-        rows.push({ kind: 'decision', key, item })
+        if (!isPlainGrant(message)) rows.push({ kind: 'decision', key, item })
         break
       case 'made':
         rows.push({ kind: 'made', key, made: item.rows })
@@ -195,7 +196,7 @@ export function talkRows({ items, inputs, paused, sending, live, interactions, s
   for (const { clientId, at, text, quote, images, files, state, reason, queues } of sending) {
     if (!queues || state === 'failed') rows.push({ kind: 'mine', side: 'me', key: clientId, at, content: { text, quote, images, files }, state: state === 'sent' ? 'sending' : state, reason, own: true })
   }
-  for (const interaction of interactions) rows.push({ kind: 'ask', key: 'ask:' + interaction.id, interaction })
+  for (const ask of asks) rows.push({ kind: 'ask', key: 'ask:' + ask.row.id, ask })
   let coming = null, held = false
   const told = rows.filter(row => {
     if (row.side === 'me') held = false

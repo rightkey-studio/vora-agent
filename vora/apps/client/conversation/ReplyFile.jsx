@@ -142,6 +142,30 @@ export function useLook(file, tries = 0) {
   return [info, setInfo]
 }
 
+/** @returns {object | null} The page of the workspace that shows the file; null for one it has none for. */
+function pageFor(info, file, name) {
+  // Two messages may each keep a file of the same name.
+  const page = { name, key: info.stored ? file.messageId + ':' + name : (info.workspaceId ?? '') + ':' + (info.path ?? info.shown), file, shown: info.shown }
+  return info.kind === 'page' ? { ...page, type: 'browser' } : info.kind === 'text' ? { ...page, type: 'file', line: info.line, workspaceId: info.workspaceId, path: info.path } : null
+}
+
+/** @returns {(file: { messageId: string, href: string, title: string }) => Promise<void>} Shows a file read for an answer: here where the workspace can, else in its own app or its folder. */
+export function useOpenFile() {
+  const { chatId, t, notify } = useContext(ReplyContext)
+  const { openPage } = useGeneral()
+  const { act } = useActions()
+  return async ({ messageId, href, title }) => {
+    const file = { chatId, messageId, href }
+    let info
+    try { info = await request('reply-files/look', file) }
+    catch (error) { return notify(error.code === 'not-found' ? t.fileGone : ['access-denied', 'forbidden'].includes(error.code) ? t.fileBlocked : t.fileFailed) }
+    if (info.fileId) void request('reply-files/release', { fileId: info.fileId }).catch(() => { /* The window gives back its grants when it closes. */ })
+    const page = pageFor(info, file, info.name ?? title)
+    if (page) openPage(page)
+    else await act(info.external ? 'open' : 'reveal', file)
+  }
+}
+
 /**
  * @param {object} props
  * @param {string} [props.messageId] The answer that names it; none while the answer is still being written.
@@ -187,12 +211,10 @@ export function ReplyFile({ messageId, href, file: given, label, alone = false, 
   if (alone && kind === 'audio') return <ContextMenu items={items}><span className="pc-media" data-kind="audio"><span className="pc-media-name">{name}</span><Player sound src={src} name={name} t={t} onError={onError} /></span></ContextMenu>
 
   function open(event) {
-    // Two messages may each keep a file of the same name.
-    const page = { name, key: info.stored ? file.messageId + ':' + name : (info.workspaceId ?? '') + ':' + (info.path ?? info.shown), file, shown: info.shown }
+    const page = pageFor(info, file, name)
     if (kind === 'failed') again()
     else if (src) gallery.open(id, event.currentTarget)
-    else if (kind === 'page') openPage({ ...page, type: 'browser' })
-    else if (kind === 'text') openPage({ ...page, type: 'file', line: info.line, workspaceId: info.workspaceId, path: info.path })
+    else if (page) openPage(page)
     else void act(kind === 'document' ? 'open' : info.stored ? 'save' : 'reveal', file)
   }
   const place = info.shown && info.shown !== String(label) ? info.shown : null
