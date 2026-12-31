@@ -28,6 +28,12 @@
    node independent/upgrade/promote.mjs --decision adopt --tag <tag> --commit <sha> --reason "<原因>" --upgrade-path "<路径>" --rollback-limits "<回退限制>" --gate-report compat-gate.json --regression-report candidate-regression.json
    ```
    候选用 tag 或完整提交号指定，需要的源码和提交记录会自动下载到 `.build`。晋升同时更新 `independent/profile/upstream` 里的预设副本，和锁定文件一起提交。任一门禁或回归未通过时，`promote.mjs` 拒绝晋升，生产锁定文件、预设副本与用户数据保持原状态。
+   晋升后引擎带的第三方包会变，要重新生成第三方声明，不然检查不通过。先打包一次，再运行：
+
+   ```sh
+   node scripts/package.mjs mac-arm64 --dir
+   node scripts/third-party-notices.mjs --runtime .build/independent/mac-arm64/runtime
+   ```
 4. [vora-upstream-gate](../.github/workflows/vora-upstream-gate.yml)、[vora-independent-host](../.github/workflows/vora-independent-host.yml) 与 [vora-release](../.github/workflows/vora-release.yml) 均执行 `lock.mjs --check`，确保 CI 与发布使用完全一致的批准运行时组合。
 
 ## 采纳前的真机验收

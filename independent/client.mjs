@@ -39,7 +39,10 @@ function canvasLicenses(inputs) {
   return names.map(name => name + '\n\n' + read(name)).join('\n\n' + '-'.repeat(72) + '\n\n') + '\n'
 }
 
-/** @param {string} directory Installation directory or in-memory check when omitted. */
+/**
+ * @param {string} [directory] Installation directory or in-memory check when omitted.
+ * @returns {Promise<string[]>} Paths in this repository of the files whose code or styles the pages contain.
+ */
 export async function buildClient(directory) {
   const result = await build({
     plugins: [appearanceClientPlugin, contentClientPlugin, accountClientPlugin].map(plugin => plugin(checkSource)),
@@ -56,7 +59,8 @@ export async function buildClient(directory) {
     if (/^vora-(appearance|account|content):/.test(path)) continue
     checkSource(path, /\.(?:[cm]?jsx?|css)$/.test(path) && !path.includes('node_modules/') ? readFileSync(join(root, path), 'utf8') : '')
   }
-  if (!directory) return
+  const contained = [...new Set(Object.values(result.metafile.outputs).flatMap(({ inputs }) => Object.keys(inputs).filter(path => inputs[path].bytesInOutput)))].sort()
+  if (!directory) return contained
   mkdirSync(join(directory, 'assets'), { recursive: true })
   for (const page of pages) copyFileSync(page, join(directory, basename(page)))
   for (const file of result.outputFiles) writeFileSync(file.path, file.contents)
@@ -80,4 +84,5 @@ export async function buildClient(directory) {
   for (const name of ['GoogleSansFlex-OFL.txt', 'IBMPlexMono-OFL.txt']) {
     copyFileSync(join(root, 'packages/design-tokens/fonts', name), join(directory, 'assets', name))
   }
+  return contained
 }
