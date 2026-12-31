@@ -221,7 +221,7 @@ def run_cli(argv: Sequence[str] | None = None) -> int:
 
         store = CoreStore(config.db_path, config.assets_dir)
         try:
-            engines = build_engines(config)
+            engines = build_engines(config, video_timings=store.video_timings)
             runner = CoreRunner(store, engines)
 
             if args.command == "release":

@@ -132,6 +132,10 @@ def test_http_api_full_contract_range_import_trash_and_no_path_leak(tmp_path: pa
             vid_job_id = r_vid.json()["jobs"][0]["id"]
             vid_done = _wait_jobs_done(client, [vid_job_id])[0]
             assert vid_done["status"] == "succeeded"
+            assert vid_done["params"]["seconds"] == 4
+            timings = client.get("/v1/batches").json()["video_timings"]
+            assert not timings["local"]
+            assert timings["seconds"]["4"] == {"duration": 3.75, "sound": 165, "silent": 165}
             vid_asset_id = vid_done["asset_id"]
             assert vid_asset_id is not None
 

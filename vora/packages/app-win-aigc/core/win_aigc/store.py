@@ -19,6 +19,7 @@ from typing import Any
 
 from PIL import Image
 
+from win_aigc import h3
 from win_aigc.errors import CoreError
 from win_aigc.gpu import retry_win_fs
 from win_aigc.workflows import WorkflowTemplate, canonical_json_hash, load_workflows, parse_template
@@ -81,6 +82,8 @@ CREATE TABLE IF NOT EXISTS jobs (
 CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status, created_at);
 CREATE INDEX IF NOT EXISTS idx_jobs_batch ON jobs(batch_id);
 CREATE INDEX IF NOT EXISTS idx_jobs_updated ON jobs(updated_at);
+CREATE INDEX IF NOT EXISTS idx_jobs_tela_times ON jobs(workflow_id, created_at DESC)
+    WHERE status='succeeded' AND engine='tela';
 
 CREATE TABLE IF NOT EXISTS assets (
     id TEXT PRIMARY KEY,
@@ -330,7 +333,7 @@ class CoreStore:
         cur.execute("ALTER TABLE jobs ADD COLUMN workflow_hash TEXT")
         cur.execute("ALTER TABLE jobs ADD COLUMN engine_version TEXT")
         templates = {t.id: t for t in load_workflows() if not t.reason}
-        aliases = {"mock_image": "krea2_turbo", "mock_video": "minimax_h3_i2v"}
+        aliases = {"mock_image": "krea2_turbo", "mock_video": h3.WORKFLOW}
         for row in self._conn.execute("SELECT *, COUNT(*) OVER (PARTITION BY batch_id) AS qty FROM jobs"):
             raw = json.loads(row["params"])
             workflow_id = aliases.get(row["workflow_id"], row["workflow_id"])
@@ -344,6 +347,14 @@ class CoreStore:
                 params = {}
                 for item in spec["params"]:
                     key = item["key"]
+                    if workflow_id == h3.WORKFLOW and key == "seconds" and "frames" in raw:
+                        frames = str(raw["frames"])
+                        seconds = h3.LEGACY_SECONDS.get(frames)
+                        label = f"约 {seconds} 秒" if seconds else f"{frames} 帧"
+                        item.clear()
+                        item.update(key="frames", type="choice", label="时长", default=frames, options=[[frames, label]])
+                        params["frames"] = frames
+                        continue
                     if item["type"] == "ratio":
                         size = [raw.get("width"), raw.get("height")]
                         params[key] = next((r[0] for r in item["options"] if r[1:] == size),
@@ -746,6 +757,16 @@ class CoreStore:
                 args,
             ).fetchall()
             return [self._row_to_job(r) for r in rows]
+
+    def video_timings(self) -> dict[str, Any]:
+        """Recent real renders across all history pages. No prompts or asset IDs leave the store."""
+        with self._lock:
+            rows = self._conn.execute(
+                """SELECT params, finished_at - started_at AS elapsed FROM jobs
+                   WHERE status='succeeded' AND engine='tela' AND workflow_id=?
+                     AND finished_at > started_at AND id NOT GLOB 'trial_*'
+                   ORDER BY created_at DESC LIMIT 32""", (h3.WORKFLOW,)).fetchall()
+        return h3.timings([(json.loads(row["params"]), row["elapsed"]) for row in rows])
 
     def list_batches(self, *, cursor: str | None = None, limit: int = 20) -> dict[str, Any]:
         """Page entire batches newest first, retaining submission order within each batch."""

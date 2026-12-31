@@ -104,6 +104,8 @@
 .board-params { display:grid; gap:14px; width:440px; padding:14px }
 /* The slider of the settings page, as wide as this card. */
 .board-params-length { width:300px }
+.board-duration-estimate { display:grid; gap:4px; margin-top:10px; font-size:var(--vora-caption); font-variant-numeric:tabular-nums }
+.board-duration-estimate > span { color:var(--vora-muted) }
 .board-param > .setting-slider { width:100% }
 .board-modes { width:300px; padding:4px }
 .board-params-more { gap:8px; width:320px }

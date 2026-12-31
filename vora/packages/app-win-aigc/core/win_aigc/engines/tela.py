@@ -13,6 +13,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from win_aigc import h3
 from win_aigc.engines.base import (
     Engine,
     EngineJobRef,
@@ -105,6 +106,7 @@ class TelaEngine(Engine):
         tela_bin: str | None = None,
         models_dir: pathlib.Path | None = None,
         *,
+        video_timings: Callable[[], dict[str, Any]] | None = None,
         doctor_runner: Callable[[list[str], dict[str, str]], subprocess.CompletedProcess[str]] | None = None,
         popen_fn: Callable[..., subprocess.Popen[str]] | None = None,
         gpu_query_fn: Callable[[], GpuInfo] = query_gpu,
@@ -112,6 +114,7 @@ class TelaEngine(Engine):
     ) -> None:
         self.tela_bin = tela_bin
         self.models_dir = models_dir
+        self._video_timings = video_timings
         self._doctor_runner = doctor_runner
         self._popen_fn = popen_fn or subprocess.Popen
         self._gpu_query_fn = gpu_query_fn
@@ -396,6 +399,13 @@ class TelaEngine(Engine):
         width, height = template.dimensions(validation.resolved_params)
         resolved = {**template.spec["tela"], **template.engine_values(validation.resolved_params),
                     "width": width, "height": height, "prompt": request.prompt}
+        frames = h3.frame_count(resolved)
+        resolved.setdefault("frames", frames)
+        if "seconds" in resolved and self._video_timings:
+            times = self._video_timings()["seconds"][resolved["seconds"]]
+            estimated_s = times["sound" if validation.resolved_params["audio"] else "silent"]
+        else:
+            estimated_s = h3.estimate(frames, h3.REFERENCE)
         doctor_data = self.run_tela_doctor()
         version = str(doctor_data.get("version") or "unknown")
 
@@ -429,11 +439,6 @@ class TelaEngine(Engine):
                 "启动 Tela 渲染进程失败",
                 {"command": cmd, "error": str(exc)},
             ) from exc
-
-        measured = (template.spec.get("vram") or {}).get("measured") or {}
-        estimated_s = float(measured.get("elapsed_s", 195.0))
-        if int(resolved["frames"]) > 97:
-            estimated_s = max(estimated_s, 220.0)
 
         job = _ActiveTelaJob(
             ref_id=ref_id,

@@ -503,7 +503,9 @@ function makeFakeBackend() {
             if (!batches.has(id)) batches.set(id, { batch_id: id, jobs: [] })
             batches.get(id).jobs.push({ ...job, workflow: flow(job.workflow_id), asset: state.assets.find(item => item.id === job.asset_id) })
           }
-          return { ok: true, value: { batches: [...batches.values()], next_cursor: null } }
+          return { ok: true, value: { batches: [...batches.values()], next_cursor: null, video_timings: {
+            local: true, seconds: { 4: { duration: 3.75, sound: 200, silent: 190 }, 8: { duration: 8, sound: 368, silent: 330 } },
+          } } }
         }
         case 'jobs/submit': {
           const batchId = 'batch_' + state.nextJobSeq
@@ -1159,6 +1161,24 @@ const openWork = async id => {
   await tap('接着做', viewer)
   assert.deepEqual(all('[role=menuitem]').map(textOf), ['图生图', '图生视频', '高清放大'])
   await click(find('[role=menuitem]', '图生视频'))
+  const videoFlow = flow('minimax_h3_i2v')
+  const legacy = restore(emptyDraft, { workflow_id: videoFlow.id, prompt: '', inputs: {}, params: { frames: '121' },
+    workflow: { ...videoFlow, params: [{ key: 'frames', type: 'choice', label: '时长' }] } }, workflows, [])
+  assert.equal(savedOf(legacy.draft, videoFlow).params.seconds, 5)
+  assert.equal(legacy.note, '')
+  await pointerClick(chip('时长: 4 秒'))
+  const length = find('input[type=range][aria-label="时长"]')
+  assert.deepEqual([length.min, length.max, length.step], ['1', '27', '1'])
+  assert.match(textOf(find('.board-duration-estimate')), /3 分 20 秒.*本机记录.*3.75 秒/)
+  await typeInto(length, '8')
+  assert.match(textOf(find('.board-duration-estimate')), /6 分 8 秒.*8 秒/)
+  await pointerClick(chip('时长: 8 秒'))
+  await pointerClick(chip('参数: 有声'))
+  await tap('声音')
+  await pointerClick(chip('参数: 无声'))
+  await pointerClick(chip('时长: 8 秒'))
+  assert.match(textOf(find('.board-duration-estimate')), /5 分 30 秒/)
+  await pointerClick(chip('时长: 8 秒'))
   find('.board-reference')
   await click(find('.board-reference-off'))
   const upload = find('input[type=file]')
@@ -1170,6 +1190,9 @@ const openWork = async id => {
   await click(find('.wn-go'))
   const job = last(state, 'jobs/submit')
   assert.equal(job.workflow_id, 'minimax_h3_i2v')
+  assert.equal(job.params.seconds, 8)
+  assert.equal(job.params.audio, false)
+  assert.equal(job.params.frames, undefined)
   assert.match(job.inputs.frame, /^ast_imp_/)
 }
 {

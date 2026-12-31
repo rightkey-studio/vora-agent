@@ -141,7 +141,7 @@ packages/dsh-win-aigc/
 
 **Tela**
 
-- 第一版只支持 MiniMax-H3 INT4 图生视频。已跑通的参数作为默认值：`768×1344`、97 或 121 帧、`--shift 7/3`。
+- 第一版只支持 MiniMax-H3 INT4 图生视频，默认 `768×1344`、4 秒、`--shift 7/3`。时长与画布共用选择器，拖动时更新[生成耗时预估](../../packages/app-win-aigc/README.md)。
 - 以命令行子进程（`tela render --preview off`）逐任务调用，并绑定 Windows Job Object（`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`）：任务结束、取消或核心异常退出时均由系统回收进程树，显存随进程退出立即归零。非 TTY 管道下按阶段日志（模型加载、提示词编码、DiT 采样、VAE 解码、封装）上报进度；不使用 `tela serve`（启动即加载单一模型且无显存释放接口）。
 
 ### 5.3 任务
