@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const STAGED = process.argv.includes('--staged')
-const OWNED = [/^vora\//u, /^AGENTS\.md$/u, /^lefthook\.yml$/u, /^\.github\/(README|README\.en|AGENTS|pull_request_template)\.md$/u,
+const OWNED = [/^vora\//u, /^AGENTS\.md$/u, /^lefthook\.yml$/u, /^\.github\/(README|README\.en|CONTRIBUTING|CONTRIBUTING\.en|AGENTS|pull_request_template)\.md$/u,
   /^\.github\/ISSUE_TEMPLATE\//u, /^\.github\/workflows\/vora-[^/]+\.yml$/u, /^\.github\/release\.yml$/u]
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
 

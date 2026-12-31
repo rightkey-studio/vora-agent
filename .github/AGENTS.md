@@ -11,5 +11,5 @@
 | `vora-pr-title.yml` | PR 创建和修改 | 检查标题格式，按类型加标签 |
 | `vora-disable-upstream-workflows.yml` | `main` 推送 | 停用上游工作流 |
 
-- `README.md` 和 `README.en.md` 是仓库首页，两份一起改。
+- `README.md` 和 `README.en.md` 是仓库首页，`CONTRIBUTING.md` 和 `CONTRIBUTING.en.md` 是贡献说明，中英文一起改。
 - 改 `vora-release.yml` 前先读[发布手册](../vora/docs/release.md)。
