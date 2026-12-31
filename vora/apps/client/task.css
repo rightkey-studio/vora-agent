@@ -29,7 +29,7 @@
 .preview-acts .vora-button { width: 28px; height: 28px; min-height: 28px; color: var(--vora-muted); }
 .preview-acts .vora-button:hover { color: var(--vora-ink); }
 .preview-window {
-  position: absolute; z-index: 6; display: flex; flex-direction: column; overflow: hidden; outline: 0; border-radius: var(--vora-radius-card);
+  position: absolute; z-index: 6; display: flex; flex-direction: column; outline: 0; border-radius: var(--vora-radius-card);
   background: var(--vora-stage); box-shadow: 0 0 0 1px var(--vora-edge-rail), var(--vora-shadow); animation: preview-in var(--vora-panel-in);
 }
 @keyframes preview-in { from { opacity: 0; transform: translateY(8px); } }
@@ -37,7 +37,20 @@
 .preview-window .preview-heading:active { cursor: grabbing; }
 .task-page.preview-layer { position: fixed; z-index: var(--vora-z-float); inset: 0; display: block; background: none; pointer-events: none; }
 .preview-layer > * { pointer-events: auto; }
-.preview-corner { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; touch-action: none; }
+.preview-window > :is(.preview-slot, .task-page) { overflow: hidden; border-radius: inherit; }
+/* Every side can be pulled, from a little outside it too. The corner that faces the page shows it while the pointer is over the window. */
+.preview-side { position: absolute; z-index: 3; touch-action: none; }
+.preview-side:is([data-side=n], [data-side=s]) { left: 14px; right: 14px; height: 9px; cursor: ns-resize; }
+.preview-side:is([data-side=e], [data-side=w]) { top: 14px; bottom: 14px; width: 9px; cursor: ew-resize; }
+.preview-side:is([data-side=ne], [data-side=nw], [data-side=se], [data-side=sw]) { width: 20px; height: 20px; }
+.preview-side:is([data-side=n], [data-side=ne], [data-side=nw]) { top: -4px; }
+.preview-side:is([data-side=s], [data-side=se], [data-side=sw]) { bottom: -4px; }
+.preview-side:is([data-side=e], [data-side=ne], [data-side=se]) { right: -4px; }
+.preview-side:is([data-side=w], [data-side=nw], [data-side=sw]) { left: -4px; }
+.preview-side:is([data-side=nw], [data-side=se]) { cursor: nwse-resize; }
+.preview-side:is([data-side=ne], [data-side=sw]) { cursor: nesw-resize; }
+.preview-side[data-side=nw]::before { content: ""; position: absolute; top: 8px; left: 8px; width: 14px; height: 14px; border: 2px solid var(--vora-faint); border-width: 2px 0 0 2px; border-radius: 12px 0 0; opacity: 0; transition: opacity var(--vora-duration-feedback); }
+.preview-window:is(:hover, [data-held]) > .preview-side[data-side=nw]::before { opacity: 1; }
 .task-new.vora-button { width: 100%; justify-content: flex-start; gap: 10px; color: var(--vora-ink); }
 .task-stage {
   flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; border-radius: var(--vora-radius-card);

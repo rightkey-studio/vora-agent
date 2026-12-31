@@ -173,7 +173,7 @@ async function verify(width, height, theme, lang) {
       await shot('error')
       await $('#parse-input').fill('')
     }
-    await click('#panel-toggle')
+    await click('#orb')
     await shot('chat')
     assert(await $('.pc-composer-tools').evaluate(el => {
       const r = el.getBoundingClientRect()
@@ -196,9 +196,8 @@ async function verify(width, height, theme, lang) {
     await page.setViewportSize({ width: 760, height: 600 })
     await click('#content-back')
     assert.equal(await $('#parse-input').inputValue(), 'invalid')
-    await click('#panel-toggle')
+    await click('#orb')
     assert.equal(await $('#draft').inputValue(), '草稿 draft')
-    assert.equal(await $('#panel-expand').count(), 0)
     if (motion) {
       await page.evaluate(() => { document.body.style.zoom = '1.2' })
       await $('#draft').fill('line\n'.repeat(60))

@@ -24,8 +24,8 @@ const sections = [
   [null, { changes: 'history', archived: 'archive' }],
 ]
 
-/** @param {object} props Controlled dialog, application preferences and callbacks. */
-export function Settings({ t, open, setOpen, tab, setTab, preferences, update, notify, refreshPlugins }) {
+/** @param {object} props Controlled dialog, application preferences and callbacks; `partners` and `partner` are for the ball (orb/OrbSettings.jsx). */
+export function Settings({ t, open, setOpen, tab, setTab, preferences, update, notify, refreshPlugins, partners, partner }) {
   const { lang } = preferences
   return <Dialog className="preferences" closeLabel={t.dismiss} title={t.settings} open={open} onOpenChange={setOpen}>
     <div className="preferences-body">
@@ -44,7 +44,7 @@ export function Settings({ t, open, setOpen, tab, setTab, preferences, update, n
             onValueChange={lang => update({ lang })} /></SettingRow>
           <General {...{ lang, preferences, update }} />
         </>}
-        {tab === 'appearance' && <Appearance {...{ lang, preferences, update, notify }} />}
+        {tab === 'appearance' && <Appearance {...{ lang, preferences, update, notify, partners, partner }} />}
         {tab === 'conversation' && <Conversation {...{ lang, preferences, update }} />}
         {tab === 'companion' && <Companion {...{ lang, notify }} />}
         {tab === 'personal' && <Personalization {...{ lang, notify }} />}

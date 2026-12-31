@@ -20,7 +20,7 @@ function setUp({ answers = {}, connect, timings, hasKey = async () => true } = {
     },
     subscribe: hear => { listeners.add(hear); return () => listeners.delete(hear) },
     hasKey, openMicrophone: async () => stream, ring: () => { line.rings++; return () => { line.rings = 0 } }, trace: told => { kept.push(told.id); return { add: (from, event) => kept.push([from, event.action]), close: () => kept.push('closed') } },
-    createAudio: () => ({ createGain: () => output, resume: async () => {}, close: async () => { line.closed++ } }),
+    createAudio: () => ({ createGain: () => output, createMediaStreamSource: () => ({ connect() {} }), createAnalyser: () => ({ fftSize: 2, getFloatTimeDomainData: samples => samples.fill(.1) }), resume: async () => {}, close: async () => { line.closed++ } }),
     connect: connect ?? (async (grant, options) => { line.options = options; return call }),
     timings: { silence: 5000, farewell: 10, voice: 20, ...timings },
   })

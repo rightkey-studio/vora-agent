@@ -181,7 +181,7 @@ function dismiss(version) {
 const offered = update => Boolean(update?.version) && !update.required && ['ready', 'manual', 'installing'].includes(update.phase)
 
 /** Controls at the bottom of the stage that the floating card must not cover. */
-const KEEP_CLEAR = '.app-stage :is(.task-entry, .pc-composer, .chat-pill, .content-dock-slot > *)'
+const KEEP_CLEAR = '.canvas-area :is(.task-entry, .pc-composer, .orb-ball[data-shown], .content-dock-slot > *)'
 const CARD_MARGIN = 20
 const CLEAR_GAP = 12
 
@@ -203,20 +203,23 @@ function useClearCorner(card) {
       node.style.bottom = Math.min(bottom, Math.max(CARD_MARGIN, window.innerHeight - CARD_MARGIN - height)) + 'px'
     }
     const schedule = () => { frame ||= requestAnimationFrame(place) }
-    const stage = document.querySelector('.app-stage')
+    const stage = document.querySelector('.canvas-area')
     const resized = new ResizeObserver(schedule)
     const changed = new MutationObserver(schedule)
     resized.observe(node)
     if (stage) {
       resized.observe(stage)
-      changed.observe(stage, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'style', 'data-large'] })
+      changed.observe(stage, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'style', 'data-large', 'data-shown'] })
     }
+    // The ball glides to its place.
+    stage?.addEventListener('transitionend', schedule)
     window.addEventListener('resize', schedule)
     place()
     return () => {
       cancelAnimationFrame(frame)
       resized.disconnect()
       changed.disconnect()
+      stage?.removeEventListener('transitionend', schedule)
       window.removeEventListener('resize', schedule)
     }
   }, [])

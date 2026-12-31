@@ -289,7 +289,7 @@ function Page({ lang, place, labels, visible, ...shell }) {
   const header = <header className="content-band"><h1>{title}</h1></header>
   const page = place.kind === 'home' ? <AvatarCache.Provider value={avatars}><Home {...{ lang, state, actions, visible, kept }} {...shell} /></AvatarCache.Provider>
     : stop ? <>{header}<div className="share-stage canvas-blank"><p>{stop.page ?? stop.say}</p><Button onClick={stop.act}>{stop.does}</Button></div></>
-    : place.kind === 'canvas' ? <Board key={place.canvasId} canvasId={place.canvasId} {...{ lang, visible, balance }} name={canvasAt(state, place)?.name} talk={shell.talk} rename={name => projects.renameCanvas(place.projectId, place.canvasId, name)} back={() => shell.go({ kind: 'all' })} lost={() => void projects.retry()} />
+    : place.kind === 'canvas' ? <Board key={place.canvasId} canvasId={place.canvasId} {...{ lang, visible, balance }} name={canvasAt(state, place)?.name} rename={name => projects.renameCanvas(place.projectId, place.canvasId, name)} back={() => shell.go({ kind: 'all' })} lost={() => void projects.retry()} />
     : place.kind === 'all' ? <AllProjects {...{ state, actions, labels }} />
     : !account && <>{header}<div className="share-stage" /></>
   return <>
@@ -357,7 +357,7 @@ const NARROW = 820
 const onCanvas = { drags: true, has: () => false, toggle: carry.put }
 
 /** The page and, in the 画布 mode, 资产 beside it. */
-function Area({ lang, desk, active, workspaceOpen, children }) {
+function Area({ lang, desk, active, workspaceOpen, ball, children }) {
   const { mode, place, assets, showAssets } = desk
   const [actions] = useActions(lang, desk.go, place)
   const account = accountOf(useSyncExternalStore(session.subscribe, session.getSnapshot))
@@ -390,7 +390,7 @@ function Area({ lang, desk, active, workspaceOpen, children }) {
     has: tile => references.some(item => item.key === tile.key),
     toggle: tile => draft.set({ ...draft.value, references: use.has(tile) ? references.filter(item => item.key !== tile.key) : [...references, tile] }),
   } : open && active === 'canvas' && place.kind === 'canvas' ? onCanvas : null
-  return <div ref={area} className="canvas-area" data-assets={open ?? undefined}>
+  return <div ref={area} className="canvas-area" data-assets={open ?? undefined} data-ball={ball ? '' : undefined} style={ball ? { '--ball': ball + 'px' } : undefined}>
     <Assets {...{ open, account, use }} t={actions.t} setOpen={showAssets} stop={actions.stop('assets')} />
     {children}
   </div>

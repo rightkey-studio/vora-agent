@@ -1,5 +1,5 @@
 .content-page > .dshp-content { position:relative; grid-row:1/-1 }
-.content-dock-slot { position:absolute; inset:auto 108px 10px auto; z-index:3 }
+.content-dock-slot { position:absolute; inset:auto 16px 20px auto; z-index:3; transition:right var(--vora-panel-in) }
 :root[data-wallpaper=true] .content-dock-slot .org-dock {
   --org-dock-surface:var(--vora-glass-panel);
   --org-dock-filter:var(--vora-glass-panel-filter)

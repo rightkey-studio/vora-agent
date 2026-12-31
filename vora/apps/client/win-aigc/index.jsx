@@ -27,8 +27,8 @@ import './lora.css'
 const views = [{ value: 'make', label: '生成' }, { value: 'works', label: '作品' }, { value: 'loras', label: 'LoRA' }]
 const requestId = () => 'ui_' + crypto.randomUUID()
 
-/** @param {object} props The shell offers `talk` only while the partner panel is closed. */
-export function WinAigc({ visible = true, talk, guide, canvas }) {
+/** @param {object} props `guide` has Vora lead through the setup; the shell offers it only while no chat is open. */
+export function WinAigc({ visible = true, guide, canvas }) {
   const notify = useToast()
   const { pc, history, refresh, recheck, revision, changeAsset, changeLoras, rescan } = useComputer({ visible, notify })
   const [view, setView] = useState('make'), [draft, setDraft] = useState(emptyDraft), [focus, setFocus] = useState(0)
@@ -120,7 +120,7 @@ export function WinAigc({ visible = true, talk, guide, canvas }) {
   })
   const place = id => { expand(id); setView('env') }
   const act = {
-    shelves, send, again, notify, release, loraInfo, revision, setup, canvas, guide: talk && guide, place,
+    shelves, send, again, notify, release, loraInfo, revision, setup, canvas, guide, place,
     recheck() { void setup.change('refresh'); recheck() },
     confirm: (options = {}) => ask(options),
     make() {
@@ -204,7 +204,7 @@ export function WinAigc({ visible = true, talk, guide, canvas }) {
     <header className="content-band wn-band" data-window-drag="" data-vora-band="">
       <h1>本地 AI 创作</h1>
       {!pc.unsupported && <><Segmented className="wn-views" label="看什么" value={view} onValueChange={setView} options={views} />
-        <span className="wn-end">{visible && <Notice />}<Pill {...{ pc, act }} />{talk && <Small icon="message" label="对话" onClick={talk} />}</span></>}
+        <span className="wn-end">{visible && <Notice />}<Pill {...{ pc, act }} /></span></>}
     </header>
     <div className="share-stage wn-stage">
       {pc.unsupported ? <Intro canvas={canvas} />

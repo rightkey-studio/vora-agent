@@ -5,13 +5,12 @@
 import { DICTATION_SECONDS } from '../../../packages/client-api/voice.mjs'
 import { calls, onLine } from '../call/store.mjs'
 import { readKey } from '../voice/key.mjs'
+import { createMeter } from '../voice/meter.mjs'
 import { openMicrophone } from '../voice/microphone.mjs'
 import { chosenRecognizer, recognizer } from '../voice/model.mjs'
 
 const FORMAT = { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 32_000 }
 const RATE = 16_000
-// Ordinary speech fills the bars.
-const GAIN = 5
 // Most often the words are there before anyone would read that they are awaited.
 const PATIENCE = 300
 
@@ -97,7 +96,7 @@ const recognizers = {
  */
 export function listen(hear) {
   const recognizer = recognizers[chosenRecognizer()]
-  let stream = null, audio = null, meter = null, samples = null, work = null, limit = null, stopping = false, over = false
+  let stream = null, audio = null, meter = null, work = null, limit = null, stopping = false, over = false
 
   function release() {
     clearTimeout(limit)
@@ -113,11 +112,7 @@ export function listen(hear) {
     if (news?.state !== 'done') work?.drop()
     if (news) hear(news)
   }
-  function level() {
-    if (!meter) return 0
-    meter.getFloatTimeDomainData(samples)
-    return Math.min(1, GAIN * Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length))
-  }
+  const level = () => meter?.() ?? 0
   const fail = error => {
     if (!error.code) console.error('dictation failed:', error)
     close({ state: 'failed', reason: error.code ?? 'microphone-failed' })
@@ -144,10 +139,8 @@ export function listen(hear) {
     // Unplugged: what was said until then is kept.
     stream.getTracks().forEach(track => { track.onended = finish })
     audio = new AudioContext(recognizer.rate && { sampleRate: recognizer.rate })
-    meter = audio.createAnalyser()
-    samples = new Float32Array(meter.fftSize)
     const source = audio.createMediaStreamSource(stream)
-    source.connect(meter)
+    meter = createMeter(audio, source)
     const started = await recognizer.start({ stream, audio, source, fail, heard: text => { if (!over) hear({ state: 'heard', text }) } })
     if (over) { started.end(); return started.drop() }
     work = started

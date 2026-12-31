@@ -153,9 +153,9 @@ export function Select({ options, value, onValueChange, placeholder, disabled, c
 }
 
 /** Right-click menu on `children`, drawn like `Menu`; give a row and its "more" button the same items. */
-export function ContextMenu({ items, children }) {
+export function ContextMenu({ items, onOpenChange, children }) {
   if (!items?.length) return children
-  return <Context.Root>
+  return <Context.Root onOpenChange={onOpenChange}>
     <Context.Trigger asChild>{children}</Context.Trigger>
     <Context.Portal>
       <Context.Content className="vora-pop vora-menu vora-context" collisionPadding={12}>

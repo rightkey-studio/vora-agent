@@ -1,0 +1,12 @@
+.signal-orb { position:relative; container-type:inline-size; display:block; max-width:100%; padding:0; border:0; border-radius:50%; background:none; aspect-ratio:1; -webkit-tap-highlight-color:transparent }
+button.signal-orb { cursor:pointer }
+.signal-orb:focus-visible { outline:1px solid color-mix(in srgb,currentColor 40%,transparent); outline-offset:2px }
+.signal-orb-glow { position:absolute; inset:14%; border-radius:50%; box-shadow:0 -4cqw 18cqw 2cqw var(--orb-light),0 4cqw 22cqw 3cqw var(--orb-tint); opacity:0; pointer-events:none }
+.signal-orb[data-doing=listening] > .signal-orb-glow { opacity:1 }
+/* Without WebGL, and until the first frame, a still ball in the same colors stands in. */
+.signal-orb-surface { position:relative; display:block; width:100%; height:100%; background:radial-gradient(closest-side,var(--orb-light) 13%,var(--orb-tint) 84%,transparent 85%); transition:transform 300ms cubic-bezier(.2,.8,.2,1) }
+.signal-orb-surface[data-ready] { background:none }
+@media (prefers-reduced-motion:no-preference) {
+  .signal-orb-glow { transition:opacity 500ms }
+  button.signal-orb:active > .signal-orb-surface { transform:scale(.94) }
+}

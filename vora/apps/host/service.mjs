@@ -181,7 +181,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
   function watch(chatId) {
     if (subscriptions.has(chatId)) return
     const stop = conductor.subscribe(chatId, event => {
-      if (!lifetime.signal.aborted) emit({ type: 'chat-changed', chatId, kind: event.type })
+      if (!lifetime.signal.aborted) emit({ type: 'chat-changed', chatId, kind: event.type, ...(event.type === 'delta' && { block: event.block }) })
     })
     subscriptions.set(chatId, stop)
   }

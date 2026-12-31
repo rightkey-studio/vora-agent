@@ -719,9 +719,9 @@ async function esc(node) {
   state.doctorOk = false
   Object.assign(state.env, { comfy: 'missing', tasks: [], status: 'idle' })
   const guide = () => assert.fail('opening the page cannot send a message')
-  await render(h(WinAigc, { guide, talk() {} }))
+  await render(h(WinAigc, { guide }))
   assert.ok(find('button', '让 Vora 带我装'))
-  await render(h(WinAigc, { guide, talk: null }))
+  await render(h(WinAigc, { guide: null }))
   assert.doesNotMatch(textOf(find('.we-ways')), /让 Vora/)
   assert.match(textOf(find('.we-ways')), /^安装，/)
 }

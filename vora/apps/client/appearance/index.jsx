@@ -1,15 +1,16 @@
 /** Theme, text size, colors and the Vora wallpaper gallery on the shared settings rows. */
-import { ToggleGroup } from 'radix-ui'
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { art, PANEL_CSS, WallpaperGallery } from 'vora-appearance:gallery'
-import { Button, Segmented, Select, Tooltip } from '../../../packages/ui/index.jsx'
+import { Button, Segmented, Select } from '../../../packages/ui/index.jsx'
 import { SettingAlert, SettingGroup, SettingRow, Slider, Switch } from '../../../packages/ui/settings.jsx'
 import { Followed } from '../../../packages/ui/saving.jsx'
 import { COLORS, CUSTOM_COLOR, DEFAULT_APPEARANCE, HUE_TRACK, PRESETS, colorFill, customColor, defaultVisibility, findColor, saturationTrack } from '../../../packages/theme/appearance.js'
 import { seasonAt, seasonEnd } from '../../../packages/theme/season/calendar.mjs'
 import { change, choose, loadAppearance, remove, snapshot, subscribe, upload } from './store.mjs'
-import { Icon } from '../../../packages/icons/index.jsx'
-import { applyBubble, applyPalette, BUBBLES, contrast, defaults, hex, readBubble, readPalettes } from './palette.mjs'
+import { OrbSettings } from '../orb/OrbSettings.jsx'
+import { readOrb } from '../orb/look.mjs'
+import { ColorRow, Swatches } from './colors.jsx'
+import { applyBubble, applyPalette, BUBBLES, contrast, defaults, readBubble, readPalettes } from './palette.mjs'
 import './appearance.css'
 
 const labels = {
@@ -64,6 +65,7 @@ export function readAppearance(data) {
     fontSize: Number.isInteger(data?.fontSize) && data.fontSize >= 10 && data.fontSize <= 22 ? data.fontSize : undefined,
     palettes: readPalettes(data?.palettes),
     bubble: readBubble(data?.bubble),
+    orb: readOrb(data?.orb),
     wallpaperRevision: Number.isSafeInteger(data?.wallpaperRevision) ? data.wallpaperRevision : 0,
   }
 }
@@ -130,25 +132,6 @@ export function useAppearance(preferences) {
   }, [config, uploads, enabled])
 }
 
-function ColorRow({ t, role, label = t[role], name = label, value, custom, changeColor }) {
-  const [draft, setDraft] = useState(null)
-  const invalid = draft !== null && !hex(draft)
-  return <SettingRow label={label} error={invalid && t.invalid} reset={custom && (() => changeColor())} resetLabel={t.restore + name}>
-    <Followed>{follow => <span className="appearance-swatch" data-invalid={invalid || undefined}>
-      <Tooltip label={t.picker + name}><input type="color" aria-label={t.picker + name} value={value} onChange={event => { const color = hex(event.target.value); follow(() => changeColor(color)) }} /></Tooltip>
-      <input type="text" id={'hex-' + role} aria-label={name} value={draft ?? value} spellCheck={false} autoComplete="off" aria-invalid={invalid}
-        onChange={event => {
-          const input = event.target.value
-          setDraft(input)
-          const color = hex(input)
-          if (color) follow(() => changeColor(color))
-        }}
-        onBlur={() => setDraft(null)}
-        onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} />
-    </span>}</Followed>
-  </SettingRow>
-}
-
 function Palette({ t, mode, palettes, update }) {
   const custom = palettes[mode]
   const values = { ...defaults[mode], ...custom }
@@ -169,16 +152,14 @@ function Bubbles({ t, color, save }) {
     action={color && <Followed>{follow => <Button id="bubble-reset" variant="ghost" onClick={() => follow(() => save())}>{t.reset}</Button>}</Followed>}>
     <div className="appearance-talk" aria-hidden="true"><p>{t.said}</p><p>{t.answered}</p></div>
     <SettingRow label={t.color}>
-      <Followed>{follow => <ToggleGroup.Root type="single" className="appearance-bubbles" aria-label={t.bubble} loop value={value} onValueChange={option => { if (option) follow(() => save(option)) }}>
-        {BUBBLES.map((option, index) => <Tooltip key={option} label={t.bubbleNames[index]}><ToggleGroup.Item value={option} aria-label={t.bubbleNames[index]} style={{ background: option }}><Icon name="check" size={14} emphasis /></ToggleGroup.Item></Tooltip>)}
-      </ToggleGroup.Root>}</Followed>
+      <Swatches t={t} label={t.bubble} value={value} changeColor={save} />
     </SettingRow>
     <ColorRow {...{ t, value }} role="bubble" label={t.custom} name={t.bubble} changeColor={save} />
   </SettingGroup>
 }
 
-/** @returns {React.ReactElement} Theme, colors, text size, wallpaper and motion controls. */
-export function Appearance({ lang, preferences, update, notify }) {
+/** @param {object} props `partners` are those the ball can stand for, `partner` whose it is now. @returns {React.ReactElement} Theme, colors, text size, the ball, wallpaper and motion controls. */
+export function Appearance({ lang, preferences, update, notify, partners = [], partner }) {
   const t = labels[lang]
   const file = useRef(null)
   const { config, uploads, ready, error, busy, enabled } = useSyncExternalStore(subscribe, snapshot)
@@ -228,6 +209,7 @@ export function Appearance({ lang, preferences, update, notify }) {
       <Switch id="season-toggle" label={t.seasonal} checked={seasonal && !reduced} disabled={reduced} reason={t.calm} onChange={next => update({ seasonal: next })} />
     </SettingRow>}
     <Bubbles t={t} color={bubble} save={color => update({ bubble: readBubble(color) })} />
+    <OrbSettings {...{ t, lang, preferences, update, partners, partner }} />
     <Palette key={mode} {...{ t, mode, palettes, update }} />
     <SettingGroup title={t.wallpaper} hint={t.tip} action={ready && enabled && <>
       {custom && <Button disabled={busy} variant={confirm === custom ? 'danger' : 'ghost'} onClick={() => {

@@ -8,6 +8,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Hint } from '../../../packages/partners/ui/controls.js'
 import { MicIcon } from '../../../packages/partners/ui/icons.js'
 import { useHearing } from '../../../packages/ui/index.jsx'
+import { hearing } from '../voice/hearing.mjs'
 import { askForKey } from '../voice/key.mjs'
 import { recognizer } from '../voice/model.mjs'
 import { explain, wantsKey } from '../voice/reasons.mjs'
@@ -87,6 +88,7 @@ export function VoiceButton({ lang, notify, input, source = listen, id = 'voice-
     ear.current = source(hear)
   }
 
+  useEffect(() => listening ? hearing.begin(() => ear.current?.level() ?? 0) : undefined, [listening])
   useEffect(() => {
     if (!listening) return
     const bars = []

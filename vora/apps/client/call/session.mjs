@@ -1,4 +1,6 @@
 /** One call over MOSS, from opening the microphone to writing down what was said. */
+import { createMeter } from '../voice/meter.mjs'
+
 const CONTENT_LIMIT = 2000
 /** Milliseconds: how long nobody may speak, how long a goodbye still sounds after its last word was sent, and how long a change of voice may hold the greeting back. */
 export const CALL_TIMINGS = Object.freeze({ silence: 180_000, farewell: 2500, voice: 3000 })
@@ -44,7 +46,7 @@ function transcript() {
 export function createDial({ request, subscribe, hasKey, openMicrophone, createAudio, connect, ring, trace, timings = CALL_TIMINGS }) {
   return function dial(partnerId, hear) {
     const opening = new AbortController(), said = transcript(), matters = new Set(), used = new Set(), unsent = []
-    let stream = null, audio = null, output = null, call = null, callId = null, unsubscribe = null, record = null, quieten = null, instant = false, speaking = null, replied = false
+    let stream = null, audio = null, output = null, call = null, callId = null, unsubscribe = null, record = null, quieten = null, heard = null, spoken = null, instant = false, speaking = null, replied = false
     let over = false, answered = false, muted = false, ending = false, stretch = 0, quiet = null, leaving = null, voiced = null
 
     const setMuted = () => stream?.getAudioTracks().forEach(track => { track.enabled = answered && !muted })
@@ -236,9 +238,11 @@ export function createDial({ request, subscribe, hasKey, openMicrophone, createA
       audio = createAudio()
       output = audio.createGain()
       output.connect(audio.destination)
+      spoken = createMeter(audio, output)
       const microphone = await openMicrophone()
       if (over) return microphone.getTracks().forEach(track => track.stop())
       stream = microphone
+      heard = createMeter(audio, audio.createMediaStreamSource(microphone))
       // Until it is answered the microphone only hears the ringing.
       setMuted()
       quieten = ring()
@@ -275,6 +279,8 @@ export function createDial({ request, subscribe, hasKey, openMicrophone, createA
     return {
       mute(value) { muted = value; setMuted() },
       interrupt,
+      /** How loud the one is who speaks now, 0 to 1. */
+      level: () => over ? 0 : (speaking ? spoken : heard)?.() ?? 0,
       tune(settings, events) {
         instant = settings.interrupt === 'instant'
         events.forEach(send)

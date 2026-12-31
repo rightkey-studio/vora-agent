@@ -35,6 +35,8 @@ export function createCalls(connect) {
       line.mute(muted)
       set({ ...call, muted })
     },
+    /** @returns {number} How loud the one is who speaks now, 0 to 1. */
+    level: () => line?.level() ?? 0,
     /** Stops the partner talking. */
     interrupt() { line?.interrupt() },
     /** Brings the call under way, if there is one, to changed settings. */

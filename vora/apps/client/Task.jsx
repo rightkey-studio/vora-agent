@@ -161,9 +161,9 @@ function PreviewHeading({ preview, partner, title, name, errand, waits, live, la
  * @param {object} props `preview` shows one conversation beside or over the page, with that place's own heading:
  *   `{ chatId, place, enter, dock, float, close }`, where `dock` is missing without room for it. The page itself has none.
  *   `onWatch` shows what a partner does for a group, beside or over the page.
- *   `onCanvas` is the canvas it stands beside, `lead` what its heading starts with there, and `calm` leaves the focus where it is.
+ *   `onCanvas` is the canvas it stands beside and `lead` what its heading starts with there.
  */
-export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onContext, edits, lang, openProviders, settingsOpen, visible, compact, workspaceOpen, onOpen, onOpenGroup, group, target, notify, onVisit, onWatch, roomy }) {
+export function Task({ preview, canvas, onCanvas = null, lead, onContext, edits, lang, openProviders, settingsOpen, visible, compact, workspaceOpen, onOpen, onOpenGroup, group, target, notify, onVisit, onWatch, roomy }) {
   const t = labels[lang]
   const { preferences, openPage } = useGeneral()
   const [view, render] = useState(initial)
@@ -312,7 +312,7 @@ export function Task({ preview, canvas, onCanvas = null, calm = false, lead, onC
   useLayoutEffect(() => {
     if (ready && !preview) document.body.dataset.ready = 'yes'
     // Opened beside the page it leaves the focus where the user has it, until something is sent from here.
-    if ((preview || calm) && !wrote.current && !edit) return
+    if (preview && !wrote.current && !edit) return
     if (visible && ready && uncovered && !sending && !document.querySelector('[role="dialog"]')) {
       input.current?.focus({ preventScroll: true })
       wrote.current = false

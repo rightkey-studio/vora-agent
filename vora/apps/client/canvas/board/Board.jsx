@@ -152,8 +152,8 @@ function createBoard({ canvasId, lang, notify, balance }) {
   }
 }
 
-/** @param {{ canvasId: string, lang: 'zh' | 'en', visible: boolean, balance: () => Promise<number | null>, name?: string, rename: (name: string) => Promise<void>, talk: (() => void) | null, back: () => void, lost: () => void }} props `lost` is told when this computer may no longer read canvases, so the page around says what to do; `balance` reads the account's credits now; `name` is the canvas's in the project list, once read. */
-export default function Board({ canvasId, lang, visible, balance, name, rename, talk, back, lost }) {
+/** @param {{ canvasId: string, lang: 'zh' | 'en', visible: boolean, balance: () => Promise<number | null>, name?: string, rename: (name: string) => Promise<void>, back: () => void, lost: () => void }} props `lost` is told when this computer may no longer read canvases, so the page around says what to do; `balance` reads the account's credits now; `name` is the canvas's in the project list, once read. */
+export default function Board({ canvasId, lang, visible, balance, name, rename, back, lost }) {
   const notify = useToast()
   const board = useMemo(() => {
     const kept = left.get(canvasId)
@@ -182,7 +182,7 @@ export default function Board({ canvasId, lang, visible, balance, name, rename, 
   const answer = act => () => { forgo(); act() }
   return <BoardContext.Provider value={board}>
     <header className="content-band board-band">
-      <Title {...{ rename }} listed={name} /><Beta of="canvas" note={say('beta')} /><Saving /><Transfers /><BandEnd talk={talk} />
+      <Title {...{ rename }} listed={name} /><Beta of="canvas" note={say('beta')} /><Saving /><Transfers /><BandEnd />
     </header>
     <div className="board-page">
       {phase === 'loading' ? <div className="board-wait canvas-field" role="status" aria-label={say('loading')} />

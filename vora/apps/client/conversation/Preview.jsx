@@ -4,6 +4,7 @@
  */
 import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
+import { EDGE, SIDES, fit, pull, readBox } from './window.mjs'
 
 /** @type {Map<string, { chatId: string, host: HTMLElement, holder: { lost: () => void }, place: 'tab' | 'window', visible: boolean }>} */
 const seats = new Map()
@@ -60,49 +61,54 @@ export function Previews({ draw }) {
 }
 
 // It opens under the title of the page and ends above its composer, so both stay in reach.
-const SIZE = { width: 420, height: 560 }, LEAST = { width: 340, height: 320 }
-const EDGE = 12, BAND = 62, DOCK = 132, RIGHT = 28
-const between = (least, value, most) => Math.max(least, Math.min(value, most))
-function fit(box, room) {
-  const width = between(LEAST.width, box.width, room.clientWidth - 2 * EDGE), height = between(LEAST.height, box.height, room.clientHeight - 2 * EDGE)
-  return { width, height, left: between(EDGE, box.left, room.clientWidth - width - EDGE), top: between(EDGE, box.top, room.clientHeight - height - EDGE) }
-}
+const SIZE = { width: 420, height: 560 }
+const BAND = 62, DOCK = 132, RIGHT = 28
+
+/** What a small window is sized by, along its edge. */
+export const WindowSides = () => SIDES.map(side => <i key={side} className="preview-side" data-side={side} aria-hidden="true" />)
 
 /**
- * Makes `node` the small window while `on`. It has a size from the start: content that fits has no scroll position to keep. It is moved by its top and sized by its corner, and never leaves what it is placed in.
- * @param {{ current: HTMLElement | null }} node Holds a `.preview-corner`.
- * @param {{ on?: boolean, close: () => void }} options
- * @returns {object | undefined} Its place, as a style.
+ * Makes `node` the small window while `on`. It has a size from the start: content that fits has no scroll position to keep. It is moved by its top, sized by every side, and never leaves what it is placed in.
+ * @param {{ current: HTMLElement | null }} node Holds `WindowSides`.
+ * @param {{ on?: boolean, close: () => void, above?: number, kept?: string }} options `above` lets it open that far over the lower edge instead of under
+ *   the title; `kept` names the stored place it was last left in, which goes first.
+ * @returns {{ width: number, height: number, right: number, bottom: number } | undefined} Its place; undefined while it is off or not placed yet.
  */
-export function useWindow(node, { on = true, close }) {
+export function useWindow(node, { on = true, close, above, kept }) {
   const [box, setBox] = useState(null)
   const now = useRef({})
   now.current = { box, close }
   useLayoutEffect(() => {
     if (!on) return
     const room = node.current.offsetParent
-    setBox(fit({ ...SIZE, height: Math.min(SIZE.height, room.clientHeight - BAND - DOCK), left: room.clientWidth - SIZE.width - RIGHT, top: BAND }, room))
+    const height = Math.min(SIZE.height, room.clientHeight - (above === undefined ? BAND + DOCK : above + EDGE))
+    setBox(fit(kept && readBox(localStorage.getItem(kept)) || { ...SIZE, height, right: above === undefined ? RIGHT : 24, bottom: above ?? room.clientHeight - BAND - height }, room))
     const watch = new ResizeObserver(() => setBox(old => old && fit(old, room)))
     watch.observe(room)
-    return () => { watch.disconnect(); setBox(null) }
-  }, [on])
+    return () => watch.disconnect()
+  }, [on, above])
+  useEffect(() => on ? () => setBox(null) : undefined, [on])
   // What is drawn in the seat belongs to the shell in React's tree, so its events are heard on the element.
   useEffect(() => {
     if (!on) return
     const frame = node.current, room = frame.offsetParent
     function press(event) {
-      const corner = event.target.closest('.preview-corner')
-      if (event.button || !corner && (!event.target.closest('.task-heading') || event.target.closest('button'))) return
+      const side = event.target.closest('.preview-side')?.dataset.side
+      if (event.button || !side && (!event.target.closest('.task-heading') || event.target.closest('button'))) return
       event.preventDefault()
       const from = now.current.box, { clientX, clientY } = event
       frame.setPointerCapture(event.pointerId)
+      frame.dataset.held = side ?? 'move'
       function move(at) {
         const x = at.clientX - clientX, y = at.clientY - clientY
-        setBox(fit(corner ? { ...from, width: Math.min(from.width + x, room.clientWidth - from.left - EDGE), height: Math.min(from.height + y, room.clientHeight - from.top - EDGE) }
-          : { ...from, left: from.left + x, top: from.top + y }, room))
+        setBox(side ? pull(from, side, x, y, room) : fit({ ...from, right: from.right - x, bottom: from.bottom - y }, room))
       }
       frame.addEventListener('pointermove', move)
-      frame.addEventListener('lostpointercapture', () => frame.removeEventListener('pointermove', move), { once: true })
+      frame.addEventListener('lostpointercapture', () => {
+        frame.removeEventListener('pointermove', move)
+        delete frame.dataset.held
+        if (kept && now.current.box !== from) localStorage.setItem(kept, JSON.stringify(now.current.box))
+      }, { once: true })
     }
     function key(event) {
       if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
@@ -113,16 +119,19 @@ export function useWindow(node, { on = true, close }) {
     frame.addEventListener('keydown', key)
     return () => { frame.removeEventListener('pointerdown', press); frame.removeEventListener('keydown', key) }
   }, [on])
-  return on ? box ?? { ...SIZE, visibility: 'hidden' } : undefined
+  return on && box || undefined
 }
+
+/** Until it is placed a window is there to be measured, and not to be seen. What opens in it can take the keyboard already. */
+export const UNPLACED = Object.freeze({ ...SIZE, opacity: 0 })
 
 /** One conversation in the small window over the app. */
 export function PreviewWindow({ chatId, label, close }) {
   const node = useRef(null)
-  const style = useWindow(node, { close }), placed = style.visibility !== 'hidden'
+  const place = useWindow(node, { close }), placed = Boolean(place)
   useEffect(() => { if (placed) node.current.focus({ preventScroll: true }) }, [chatId, placed])
-  return <section ref={node} className="preview-window" role="dialog" tabIndex={-1} aria-label={label} style={style}>
+  return <section ref={node} className="preview-window" role="dialog" tabIndex={-1} aria-label={label} style={place ?? UNPLACED}>
     <PreviewSlot chatId={chatId} place="window" visible onLost={close} />
-    <i className="preview-corner" aria-hidden="true" />
+    <WindowSides />
   </section>
 }

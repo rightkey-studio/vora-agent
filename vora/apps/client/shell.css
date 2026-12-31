@@ -40,7 +40,6 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 :root[data-windows-titlebar] .side-rail { padding-top:var(--vora-band); gap:0 }
 :root[data-windows-titlebar] .app-shell { --nav-button-end:40px }
 :root[data-windows-titlebar] .rail-top, :root[data-windows-titlebar] .is-collapsed .rail-top { left:12px; top:8px }
-:root[data-windows-titlebar] .app-stage[data-panel=true] .content-page,
 :root[data-windows-titlebar] .app-stage[data-split=true] .task-holder { --vora-win-caption:0px }
 :root[data-windows-titlebar] .task-heading { padding-right:calc(12px + var(--vora-win-caption)) }
 :root[data-windows-titlebar] .task-page[data-compact=true] .task-heading { padding-right:calc(116px + var(--vora-win-caption)) }
@@ -137,10 +136,8 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .nav-editor-row[data-lifted] > * { visibility:hidden }
 .nav-editor-row[data-overlay] { background:var(--vora-elevate); box-shadow:var(--vora-shadow); scale:1.02; cursor:grabbing }
 .nav-editor-empty { display:grid; place-items:center; height:34px; border-radius:var(--vora-radius-input); background:var(--vora-hover); color:var(--vora-muted); font-size:var(--vora-caption); animation:vora-fade var(--vora-panel-in) }
-.app-stage { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:8px; min-height:0; position:relative; padding:0 8px 8px 0 }
-.app-stage[data-panel=true] { grid-template-columns:minmax(0,1fr) clamp(336px,35%,480px) }
-/* Outside the compact chat panel the stage always has the split view's three tracks, in lengths, so opening, closing, maximizing and restoring the workspace ease between widths (DESIGN.md §8.1). */
-.app-stage:not([data-panel=true]) { gap:0; grid-template-columns:100% 0 minmax(0,1fr); transition:grid-template-columns var(--vora-panel-out) }
+/* The stage always has the split view's three tracks, in lengths, so opening, closing, maximizing and restoring the workspace ease between widths (DESIGN.md §8.1). */
+.app-stage { display:grid; grid-template-columns:100% 0 minmax(0,1fr); grid-template-rows:minmax(0,1fr); min-height:0; position:relative; padding:0 8px 8px 0; transition:grid-template-columns var(--vora-panel-out) }
 .app-stage[data-full] { grid-template-columns:0px 0 minmax(0,1fr) }
 .app-stage:is([data-split=true],[data-full]) { transition-duration:240ms; transition-timing-function:cubic-bezier(.25,1,.5,1) }
 .app-stage[data-resizing] { transition:none }
@@ -162,7 +159,6 @@ body { -webkit-font-smoothing:antialiased; --vora-band:50px }
 .share-stage { min-height:0; overflow:hidden }
 #open-workspace[aria-pressed=true] { background:var(--vora-selected); color:var(--vora-ink) }
 .found-links { overflow-wrap:anywhere }
-.chat-pill.vora-button { position:absolute; bottom:10px; right:10px; height:36px; border-radius:var(--vora-radius-full); background:var(--vora-glass-panel); backdrop-filter:var(--vora-blur-panel); box-shadow:var(--vora-shadow) }
 .panel-tools { position:absolute; right:46px; top:0; gap:4px }
 .back-link { position:absolute; right:90px; top:8px }
 /* A group has one more button at the end of its heading. */

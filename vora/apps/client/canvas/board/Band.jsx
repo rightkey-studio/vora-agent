@@ -1,4 +1,4 @@
-/** What stands at the end of an open canvas's band: the account's credits, sharing, and the way to the conversation. */
+/** What stands at the end of an open canvas's band: the account's credits and sharing. */
 import React, { useEffect, useRef, useState } from 'react'
 import { Popover } from 'radix-ui'
 import { CreditIris } from 'vora-account:entry'
@@ -47,12 +47,10 @@ function Share() {
   </Popover.Root>
 }
 
-/** @param {{ talk: (() => void) | null }} props `talk` opens the conversation; null while it is open. */
-export function BandEnd({ talk }) {
-  const { document, say } = useBoard()
+export function BandEnd() {
+  const { document } = useBoard()
   const ready = usePart(document, state => state.phase === 'ready')
   return <div className="canvas-band-end board-band-end">
     {ready && <><Credits /><Share /></>}
-    {talk && <Button id="panel-toggle" onClick={talk}><Icon name="message" size={16} />{say('talk')}</Button>}
   </div>
 }
