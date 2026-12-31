@@ -8,24 +8,41 @@
  *
  * - lines or pages (deltaMode ≠ 0): a mouse wheel (Firefox);
  * - a sideways part: a trackpad;
- * - Chrome and Safari also send the legacy wheelDeltaY, which a trackpad sets to -3 × deltaY;
- * - otherwise whole, large steps are a wheel and small or fractional ones a trackpad.
+ * - otherwise the legacy wheelDeltaY is compared with deltaY. On a Mac both devices send three times deltaY,
+ *   and a trackpad moves by whole pixels where a wheel sends fractions (4.0002) or whole lines of 40.
+ *   On Windows a trackpad sends the same amount and a wheel 120 a notch, which Linux has in both;
+ * - without it, whole, large steps are a wheel and small or fractional ones a trackpad.
+ *
+ * Page zoom (⌘+ in the View menu) divides deltaY and cuts wheelDeltaY to a whole number, so 7 pixels at 120%
+ * arrive as 5.83 and -17: the two are compared within one, and pixels counted with the zoom taken out.
  *
  * Events close together belong to one gesture and keep the first event's answer, so a trackpad's slow
- * tail is never taken for a wheel halfway through. A wrong guess is covered by setting both devices alike.
+ * tail is never taken for a wheel halfway through. One that began with exactly a line's worth is taken back
+ * from the wheel by the first event only a trackpad sends.
  */
 export const MIN_ZOOM = 0.1, MAX_ZOOM = 4
-const GESTURE_MS = 140, LINE = 16
+const GESTURE_MS = 140, LINE = 16, MAC_LINE = 40, NOTCH = 120
 
 // Speed 1–10 as a factor: 5 is 1×, each 3 steps doubles or halves it.
 export const speedScale = level => 2 ** ((Number(level) - 5) / 3)
 
-export function wheelDevice(event, last = null) {
+const whole = value => Math.abs(value - Math.round(value)) < 1e-4
+
+/** What only a trackpad sends: Windows' equal amounts, or a Mac's whole pixels that are no whole lines. Firefox tells lines only when deltaMode is read before deltaY. */
+function onlyTrackpad(event, pageZoom) {
+  if (event.deltaMode || !event.wheelDeltaY) return false
+  const { deltaY, wheelDeltaY } = event, moved = deltaY * pageZoom
+  const near = value => Math.abs(wheelDeltaY + value) < 1.001
+  return (near(deltaY) && !whole(moved / NOTCH)) || (near(3 * deltaY) && whole(moved) && !whole(moved / MAC_LINE))
+}
+
+/** @param {number} pageZoom How far the page itself is zoomed, 1 for 100%. */
+export function wheelDevice(event, last = null, pageZoom = 1) {
   if (event.ctrlKey) return 'pinch'
-  if (last && last.device !== 'pinch' && event.timeStamp - last.at < GESTURE_MS) return last.device
+  if (last && last.device !== 'pinch' && event.timeStamp - last.at < GESTURE_MS) return last.device === 'mouse' && onlyTrackpad(event, pageZoom) ? 'trackpad' : last.device
   if (event.deltaMode && event.deltaMode !== 0) return 'mouse'
   if (event.deltaX) return 'trackpad'
-  if (typeof event.wheelDeltaY === 'number' && event.wheelDeltaY) return event.wheelDeltaY === -3 * event.deltaY ? 'trackpad' : 'mouse'
+  if (typeof event.wheelDeltaY === 'number' && event.wheelDeltaY) return onlyTrackpad(event, pageZoom) ? 'trackpad' : 'mouse'
   return Number.isInteger(event.deltaY) && Math.abs(event.deltaY) >= 50 ? 'mouse' : 'trackpad'
 }
 

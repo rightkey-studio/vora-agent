@@ -1,5 +1,5 @@
-/** The sandboxed renderer receives only operation calls and event subscriptions. */
-const { contextBridge, ipcRenderer, webUtils } = require('electron')
+/** The sandboxed renderer receives only operation calls, event subscriptions and its own page zoom. */
+const { contextBridge, ipcRenderer, webFrame, webUtils } = require('electron')
 
 if (process.isMainFrame) {
   if (location.href === 'vora-ui://app/startup.html') {
@@ -47,6 +47,8 @@ if (process.isMainFrame && location.href.split('#')[0] === 'vora-ui://app/index.
       listeners.add(listener)
       return () => { listeners.delete(listener) }
     },
+    /** How far the page is zoomed from the View menu, 1 for 100%. A page cannot tell it apart from the screen's own scale. */
+    pageZoom: () => webFrame.getZoomFactor(),
   })
   window.addEventListener('dragover', event => {
     if (event.dataTransfer?.types.includes('Files')) event.preventDefault()

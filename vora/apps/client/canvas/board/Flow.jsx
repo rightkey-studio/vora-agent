@@ -266,7 +266,7 @@ export function Flow({ visible, canvasId }) {
       if (event.target.closest('.react-flow') !== pane || event.target.closest('.nowheel')) return
       event.preventDefault()
       event.stopPropagation()
-      const device = wheelDevice(event, last)
+      const device = wheelDevice(event, last, window.vora.pageZoom())
       last = { device, at: event.timeStamp }
       frames.push(event, device, pointerHabits)
     }
