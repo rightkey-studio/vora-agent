@@ -12,6 +12,7 @@ import { ModelLogo } from '../../../packages/partners/ui/icons.js'
 import { ENGINES, isReading, isStuck } from '../setup/engines.mjs'
 import { labels as setupLabels } from '../setup/labels.mjs'
 import { engineSetup as setup } from '../setup/session.mjs'
+import { KeyField } from '../keys/KeyField.jsx'
 import { KeyEntry } from '../keys/KeyEntry.jsx'
 import { EngineRows } from './EngineRows.jsx'
 import { ModelList, ModelSources } from './ModelList.jsx'
@@ -133,9 +134,9 @@ function KeyRow({ t, entry, catalog, sources, pi, busy, save, askKey, askRemove 
   </SettingItem>
 }
 
-function AddProvider({ t, catalog, busy, error, save, notify, close }) {
+function AddProvider({ t, lang, catalog, busy, error, save, notify, close }) {
   const form = useRef(null)
-  const [api, setApi] = useState(protocols[0].value)
+  const [api, setApi] = useState(protocols[0].value), [key, setKey] = useState('')
   const [errors, setErrors] = useState({}), [touched, setTouched] = useState(false)
   async function submit(event) {
     event.preventDefault()
@@ -153,8 +154,8 @@ function AddProvider({ t, catalog, busy, error, save, notify, close }) {
     if (wrong) { form.current.elements.namedItem(wrong).focus(); return }
     if (await save('provider/add', { name: read('name'), url: read('url'), key: read('key'), api, models, revision: catalog.revision })) { close(); notify(t.added) }
   }
-  const field = (name, hint, props) => <label className="model-field"><span>{t[name]}</span>
-    <Input name={name} autoComplete="off" spellCheck={false} aria-invalid={Boolean(errors[name])} onChange={() => { if (errors[name]) setErrors({ ...errors, [name]: '' }) }} {...props} />
+  const field = (name, hint, { as: Kind = Input, ...props }) => <label className="model-field"><span>{t[name]}</span>
+    <Kind name={name} autoComplete="off" spellCheck={false} aria-invalid={Boolean(errors[name])} onChange={() => { if (errors[name]) setErrors({ ...errors, [name]: '' }) }} {...props} />
     {(errors[name] || hint) && <small role={errors[name] ? 'alert' : undefined} data-tone={errors[name] ? 'error' : undefined}>{errors[name] || hint}</small>}
   </label>
   return <Dialog open dirty={touched && !busy} onOpenChange={open => { if (!open) close() }} title={t.addTitle} footer={<>
@@ -167,7 +168,7 @@ function AddProvider({ t, catalog, busy, error, save, notify, close }) {
       {field('url', null, { placeholder: 'https://api.example.com/v1' })}
       <div className="model-field"><span>{t.api}</span><Select aria-label={t.api} value={api} options={protocols} onValueChange={setApi} align="start" /></div>
       {field('models', t.modelsHint, { placeholder: 'model-a, model-b' })}
-      {field('key', null, { type: 'password', autoComplete: 'new-password', maxLength: 4096 })}
+      {field('key', null, { as: KeyField, lang, autoComplete: 'new-password', maxLength: 4096, value: key, onChange: event => { setKey(event.target.value); if (errors.key) setErrors({ ...errors, key: '' }) } })}
     </form>
   </Dialog>
 }
@@ -218,7 +219,7 @@ export function Models({ lang, notify, onPluginsChange }) {
       {keys.map(entry => <KeyRow key={entry.name} {...{ t, entry, catalog, pi, busy, save }} sources={listed.sources} askKey={() => { account.clearError(); setKeying(true) }} askRemove={setRemoving} />)}
       <VoraRow session={session} SourceRow={SettingItem} />
     </SettingGroup>
-    {adding && <AddProvider {...{ t, catalog, busy, error, save, notify }} close={() => { account.clearError(); setAdding(false) }} />}
+    {adding && <AddProvider {...{ t, lang, catalog, busy, error, save, notify }} close={() => { account.clearError(); setAdding(false) }} />}
     {keying && <KeyEntry {...{ lang }} title={t.keyTitle} about={t.keyAbout} close={() => { account.clearError(); setKeying(false) }}
       onSave={async key => { if (!await save('key', { key })) throw Error(message(t, account.getSnapshot().requestError)) }} />}
     {removing && <Dialog open onOpenChange={open => { if (!open) setRemoving(null) }} title={t.removeTitle(removing.label)}

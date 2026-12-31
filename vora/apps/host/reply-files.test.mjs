@@ -20,7 +20,10 @@ test('only an address an answer gives as a whole is a file of the conversation',
   assert(names(answer('![a](C:\\me\\.codex\\a.png)'), 'C:/me/.codex/a.png'))
   assert(names(answer('[a][1]\n\n[1]: <C:\\me\\_out\\b c.png>'), 'C:/me/_out/b%20c.png'))
   const present = { role: 'tool_use', content: { name: 'present', arguments: JSON.stringify({ files: [{ path: 'a.md' }] }) } }
-  assert(names(present, 'a.md') && !names(present, 'b.md') && !names({ ...present, content: { ...present.content, name: 'read' } }, 'a.md'))
+  assert(names(present, 'a.md') && !names(present, 'b.md'))
+  const called = (name, args) => ({ role: 'tool_use', content: { name, arguments: args } })
+  assert(names(called('read', { path: '/work/a.md' }), '/work/a.md') && names(called('exec', { command: 'cat a.md', reads: ['/work/a.md'] }), '/work/a.md'))
+  assert(!names(called('exec', { command: 'cat /work/a.md' }), '/work/a.md') && !names(called('write', { path: '/work/a.md' }), '/work/a.md'))
 })
 
 test('line numbers, headings, home and file URLs are read from an address', () => {

@@ -14,6 +14,7 @@ import { ReplyContext } from '../conversation/ReplyFile.jsx'
 import { strings } from '../locale.mjs'
 import { sampleOf } from './plays.mjs'
 import { wordsOf } from './steps.mjs'
+import { Settled } from '../conversation/Approval.jsx'
 
 const NOW = Date.now(), Sample = createContext(null)
 const useSample = () => useContext(Sample)
@@ -90,7 +91,7 @@ function Work({ state }) {
     <Scene kind="pt-talk news-log" chat="job" rows={rows} dock={<Composer value={draft} onChange={nothing} placeholder={g.demand(nameOf('kai'))} sendDisabled={!draft} onSend={nothing} leading={<Plus />} />}>{rows.map((row, index) => <div key={index} data-key={'log' + index} className="news-step">
       {row.handed ? <Handed partners={partners} lang={lang} onOpenGroup={nothing} message={{ seq: 0, content: { group, by: { id: 'clara', name: nameOf('clara') }, said: [{ id: 'handed', author: { kind: 'partner', id: 'clara', name: nameOf('clara') }, text: row.handed, images: [], files: [] }] } }} />
         : row.steps ? <ul className="news-steps">{row.steps.map(([icon, text]) => <li key={text}><Icon name={icon} size={14} />{text}</li>)}</ul>
-        : row.answer ? <div className="pc-decision" data-kind="approval" data-outcome={row.answer}><Icon name="check" size={14} /><span>{g.decided(row.answer)}{ASK.aim}</span></div>
+        : row.answer ? <Settled row={{ ...callOf(ASK), id: 'was', outcome: row.answer }} />
         : row.sent ? <Reported message={{ seq: 1, content: { group } }} lang={lang} onOpenGroup={nothing} />
         : row.typing ? <Typing by="kai" />
         : row.by === 'me' ? <div className="pc-row" data-role="user"><article className="pc-user"><div className="pc-user-text">{row.text}</div></article></div>

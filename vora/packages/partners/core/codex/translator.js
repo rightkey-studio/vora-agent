@@ -13,9 +13,11 @@
 // apart from the saved path; a turn's usage goes on its last reply as the DSH
 // engine puts it on a step's reply.
 
+import { resolve } from 'node:path'
 import { codexErrorInfoTag, Notification } from './app-server/protocol.js'
 import { PARTNER_MCP_SERVER } from '../engine/partner-mcp.js'
 import { asksAlong } from './request-user-input.js'
+import { diffOf, keptChanges, openedText } from '../engine/wants.js'
 
 // ── file citations ───────────────────────────────────────────────────────────
 // Codex marks a file reference as `:codex-file-citation{path="…" …}`; the
@@ -162,10 +164,19 @@ function imageGenerationFailure(failure) {
   return failure.resetsAt ? `生图额度已用完，${new Date(failure.resetsAt * 1000).toLocaleString('zh-CN', { hour12: false })} 后恢复。` : '生图额度已用完。'
 }
 
+// Codex gives the whole text of a file it adds or deletes, and a diff of one it changes.
+const changedBy = (kind, diff) => typeof diff !== 'string' ? undefined : kind === 'add' ? diffOf('', diff) : kind === 'delete' ? diffOf(diff, '') : diff
+
+// The files a command only reads, as Codex makes them out.
+function readBy({ commandActions, cwd }) {
+  const reads = [...new Set((commandActions ?? []).filter(action => action.type === 'read' && action.path).map(action => cwd ? resolve(cwd, action.path) : action.path))]
+  return reads.length ? { reads } : {}
+}
+
 // What each tool item is called and was given, and what it returned.
 const TOOL_ITEMS = {
   commandExecution: {
-    use: item => ({ name: 'exec', arguments: { command: item.command, ...(item.cwd ? { cwd: item.cwd } : {}) } }),
+    use: item => ({ name: 'exec', arguments: { command: item.command, ...(item.cwd ? { cwd: item.cwd } : {}), ...readBy(item) } }),
     result: item => {
       const output = (item.aggregatedOutput ?? '').replace(/\x1B\[[0-?]*[ -/]*[@-~]/g, '')
       const isError = failed(item.status)
@@ -175,7 +186,7 @@ const TOOL_ITEMS = {
     },
   },
   fileChange: {
-    use: item => ({ name: 'file_change', arguments: { changes: (item.changes ?? []).map(change => ({ path: change.path, kind: change.kind?.type })) } }),
+    use: item => ({ name: 'file_change', arguments: { changes: keptChanges((item.changes ?? []).map(({ path, kind, diff }) => ({ path, kind: kind?.type, diff: changedBy(kind?.type, diff) }))) } }),
     result: item => {
       const isError = failed(item.status)
       const summary = (item.changes ?? []).map(change => `${change.kind?.type ?? 'update'} ${change.path}`).join('\n')
@@ -197,7 +208,7 @@ const TOOL_ITEMS = {
   },
   webSearch: {
     use: item => ({ name: 'web_search', arguments: { query: item.query ?? '' } }),
-    result: item => ({ text: item.query ? `搜索：${item.query}` : '', isError: false }),
+    result: ({ query, action }) => ({ text: ['openPage', 'findInPage'].includes(action?.type) && action.url ? openedText(action.url) : query ? `搜索：${query}` : '', isError: false }),
   },
   imageGeneration: {
     use: item => ({ name: 'image_generation', arguments: item.revisedPrompt ? { prompt: item.revisedPrompt } : {} }),

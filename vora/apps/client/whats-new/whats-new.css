@@ -19,7 +19,7 @@
 .news-steps { display:grid; gap:6px; margin:0; padding:0; color:var(--vora-muted); font-size:var(--vora-text); list-style:none } .news-steps li { display:flex; align-items:center; gap:8px } .news-steps svg { flex:none }
 
 /* Where the user is to press. */
-.news-row[data-call] .pc-card-actions .vora-button:last-child { position:relative } .news-row[data-call] .pc-card-actions .vora-button:last-child::after { content:""; position:absolute; inset:-3px; border-radius:inherit; box-shadow:0 0 0 2px var(--vora-brand); animation:news-call 1600ms ease-out infinite }
+.news-row[data-call] .ak-foot > div:last-child > .vora-button:last-child { position:relative } .news-row[data-call] .ak-foot > div:last-child > .vora-button:last-child::after { content:""; position:absolute; inset:-3px; border-radius:inherit; box-shadow:0 0 0 2px var(--vora-brand); animation:news-call 1600ms ease-out infinite }
 @keyframes news-call { from { opacity:.9; transform:scale(1) } 70%,to { opacity:0; transform:scale(1.18,1.4) } }
 
 .news-pointer { position:absolute; left:0; top:0; z-index:5; opacity:0; transform:translate(430px,480px); pointer-events:none; transition:transform 620ms cubic-bezier(.4,0,.2,1),opacity 200ms ease-out }

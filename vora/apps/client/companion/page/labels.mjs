@@ -2,7 +2,7 @@
 export const labels = {
   zh: {
     greeting: '双击我聊天，右键换装', thinking: '正在想', recalling: '正在回顾之前的聊天', speaking: '正在讲话', failed: '刚才没回复成功',
-    approval: '有件事要你批准', question: '有事问你', request: '想拉群，等你同意',
+    approval: '有件事要你允许', question: '有事问你', request: '想拉群，等你允许',
     pictures: count => `发来 ${count} 张图片`, files: names => `发来 ${names}`,
     voice: '发来一条语音', count: count => `共 ${count} 条`,
   },

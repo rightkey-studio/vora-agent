@@ -198,8 +198,8 @@ test('a task that waits for approval says so, and the chat goes on', async t => 
   const view = await chat()
   assert.deepEqual([view.quick, view.work[0].waiting, view.interactions.length], [true, 'approval', 1])
   await say('怎么停了')
-  assert.match(quick().sent.at(-1).text, /等用户在对话里的卡片上批准/)
-  await reply('等你批准')
+  assert.match(quick().sent.at(-1).text, /等用户在对话里的卡片上允许/)
+  await reply('等你允许')
 })
 
 test('messages sent during a reply are answered together', async t => {

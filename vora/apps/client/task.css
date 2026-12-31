@@ -172,7 +172,6 @@
 :is(.task-page, .workspace-markdown) .pc-assistant :is(td,th) { border-bottom: 1px solid var(--vora-line); padding: 4px 8px; }
 :is(.task-page, .workspace-markdown) .pc-assistant code { font-family: var(--vora-font-mono); font-size: var(--vora-text); }
 :is(.task-page, .workspace-markdown) .pc-assistant :not(pre) > code { padding: 2px 4px; border-radius: var(--vora-radius-xs); background: var(--vora-control); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-.task-approval code { display: block; font-family: var(--vora-font-mono); }
 .task-page .pc-thumbs .pc-thumb-remove.vora-button { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; min-height: 20px; border-radius: 50%; border: 1px solid var(--vora-edge-float); background: var(--vora-elevate); color: var(--vora-ink); }
 .task-page .pc-composer-chip { display: flex; gap: 8px; justify-content: space-between; }
 .task-page .pc-composer-chip > .vora-spinner { position: relative; inset: auto; margin: 0; }

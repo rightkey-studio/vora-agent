@@ -17,7 +17,7 @@ import { fields, flag, page, text, texts } from './rpc-fields.js'
 // rename and delete tasks; `conversations/*` find and hand on conversations of any
 // kind; `groups/*` are in group-rpc.js.
 const PAGE_SIZE = 200
-const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/clear', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/request/answer', 'partners/greet', 'partners/first-talk/begin', 'partners/first-talk/set', 'partners/attachment', 'partners/suggestion', 'partners/context', 'partners/context/lanes', 'partners/context/latest', 'partners/compact', 'partners/continue', 'partners/plan/set', 'partners/plan/start']
+const CHAT_ENDPOINTS = ['partners/list', 'partners/chat', 'partners/events', 'partners/send', 'partners/warm', 'partners/interrupt', 'partners/clear', 'partners/work/stop', 'partners/queue/hold', 'partners/queue/release', 'partners/queue/edit', 'partners/queue/remove', 'partners/queue/resume', 'partners/queue/steer', 'partners/respond', 'partners/allowed/remove', 'partners/request/answer', 'partners/greet', 'partners/first-talk/begin', 'partners/first-talk/set', 'partners/attachment', 'partners/suggestion', 'partners/context', 'partners/context/lanes', 'partners/context/usage', 'partners/context/latest', 'partners/compact', 'partners/continue', 'partners/plan/set', 'partners/plan/start']
 const TASK_ENDPOINTS = ['tasks/list', 'tasks/draft', 'tasks/assign', 'tasks/rename', 'tasks/archive', 'tasks/delete']
 const CONVERSATION_ENDPOINTS = ['conversations/search', 'conversations/get', 'conversations/markdown']
 const PROJECT_ENDPOINTS = ['projects/list', 'projects/create', 'projects/update', 'projects/delete']
@@ -187,7 +187,7 @@ export function createPartnerRpc({ registry, conductor, feed, settings, prompts 
       return {
         ...subject, ...shown(registry.messagePage(sessionId, { limit, exceptWork: conductor.runningWork(chatId)?.id })), cleared, queue: conductor.queue(chatId),
         quick: conductor.quickActive(chatId), replying: conductor.replying(chatId), compacting: conductor.compacting(chatId), work: conductor.work(chatId),
-        interactions: conductor.pendingInteractions(chatId), requests: groups?.requests.requestsOf(chatId) ?? [], ...(subject.task ? { plan: settings.plan(chatId) } : { errands: groups?.work.errandsOf(chatId) ?? [], greeting: conductor.greetings?.view(chatId) ?? null, first: conductor.firstTalk?.view(chatId) ?? null, noted: conductor.firstTalk?.noted(chatId) ?? null }), ...live,
+        interactions: conductor.pendingInteractions(chatId), allowed: conductor.allowed(chatId).list(), requests: groups?.requests.requestsOf(chatId) ?? [], ...(subject.task ? { plan: settings.plan(chatId) } : { errands: groups?.work.errandsOf(chatId) ?? [], greeting: conductor.greetings?.view(chatId) ?? null, first: conductor.firstTalk?.view(chatId) ?? null, noted: conductor.firstTalk?.noted(chatId) ?? null }), ...live,
       }
     },
     'partners/events': (payload, signal) => {
@@ -238,6 +238,12 @@ export function createPartnerRpc({ registry, conductor, feed, settings, prompts 
     'partners/respond': payload => {
       const { chatId, interactionId, answer, by } = chatOf('partners/respond', payload, ['interactionId', 'answer'], ['by'])
       conductor.respond(chatId, text(interactionId, 'interactionId '), answer, optionalText(by, 'by '))
+      return {}
+    },
+    // The user wants to be asked again about what they had allowed for good in this chat.
+    'partners/allowed/remove': payload => {
+      const { chatId, keys } = chatOf('partners/allowed/remove', payload, ['keys'])
+      conductor.forgetAllowed(chatId, texts(keys, 'keys'))
       return {}
     },
     // The user's say on what a partner asked for with a system ability: only here, never through a tool. Answered again, it tells what came of the first.
@@ -291,14 +297,18 @@ export function createPartnerRpc({ registry, conductor, feed, settings, prompts 
     },
     // The models of the chat, each with the messages it read and what they took.
     'partners/context/lanes': async payload => ({ lanes: await conductor.contexts.lanes(chatOf('partners/context/lanes', payload).chatId) }),
-    // How full every chat is, and every partner that spoke in a group.
+    // How full it is now; null before anything was counted.
+    'partners/context/usage': payload => ({ usage: conductor.contexts.latest(chatOf('partners/context/usage', payload).chatId) }),
+    // How full every chat is, and every partner that spoke in a group, and what all of them took today.
     'partners/context/latest': payload => {
       fields('partners/context/latest', payload, [])
       const { contexts } = conductor
       const chats = [...registry.list({ includeHidden: true }).filter(partner => partner.canonicalSessionId).map(partner => partner.id), ...registry.tasks({ errands: true }).map(task => task.id)]
+      const speakers = (groups?.store.list() ?? []).flatMap(group => group.members.map(({ id }) => ({ groupId: group.id, partnerId: id })))
       return {
         chats: Object.fromEntries(chats.map(chatId => [chatId, contexts.latest(chatId)])),
-        groups: (groups?.store.list() ?? []).flatMap(group => group.members.map(({ id }) => ({ groupId: group.id, partnerId: id, usage: contexts.latest(speakerKey(group.id, id)) }))).filter(row => row.usage),
+        groups: speakers.map(row => ({ ...row, usage: contexts.latest(speakerKey(row.groupId, row.partnerId)) })).filter(row => row.usage),
+        today: contexts.today([...chats, ...speakers.map(row => speakerKey(row.groupId, row.partnerId))]),
       }
     },
     'projects/list': payload => {

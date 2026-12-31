@@ -6,21 +6,23 @@ import { AcpError } from '../acp/client.js'
 import { AcpTranslator, contentText } from '../acp/translator.js'
 import { PARTNER_MCP_SERVER } from '../engine/partner-mcp.js'
 import { classifyFailure } from '../engine/program-translator.js'
+import { editDiff, keptChanges } from '../engine/wants.js'
 
 const PARTNER_TOOL_PREFIX = `${PARTNER_MCP_SERVER}_`
 /** The tool a plan is handed over with (engine.js). */
 export const PRESENT_PLAN = 'present_plan'
 const QUOTA_EXCEEDED = -32003
-const PATCH_FILE_RE = /^\*\*\* (Add|Update|Delete) File: (.+)$/gm
+// One file of a patch: what happens to it, its path, and the lines up to the next one.
+const PATCH_FILE_RE = /^\*\*\* (Add|Update|Delete) File: (.+)\n?((?:(?!\*\*\* ).*\n?)*)/gm
 const PATCH_KINDS = Object.freeze({ Add: 'write', Update: 'update', Delete: 'delete' })
 
 const named = values => Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined && value !== null && value !== ''))
 const pathOf = args => args.path ?? args.filePath
-const changedFile = kind => args => ({ name: 'file_change', arguments: { changes: [named({ path: pathOf(args), kind })] } })
+const changedFile = kind => args => ({ name: 'file_change', arguments: { changes: keptChanges([{ path: pathOf(args), kind, diff: editDiff(kind === 'write' ? { after: args.content } : { before: args.oldString, after: args.newString }) }]) } })
 const search = name => args => ({ name, arguments: named({ pattern: args.pattern, path: args.path }) })
 const command = args => ({ name: 'exec', arguments: named({ command: args.command ?? args.cmd, cwd: args.workdir ?? args.cwd }) })
 const delegate = args => ({ name: 'subagent', arguments: named({ description: args.description, prompt: args.prompt }) })
-const patch = args => ({ name: 'file_change', arguments: { changes: [...String(args.patchText ?? '').matchAll(PATCH_FILE_RE)].map(([, kind, path]) => ({ path: path.trim(), kind: PATCH_KINDS[kind] })) } })
+const patch = args => ({ name: 'file_change', arguments: { changes: keptChanges([...String(args.patchText ?? '').matchAll(PATCH_FILE_RE)].map(([, kind, path, diff]) => ({ path: path.trim(), kind: PATCH_KINDS[kind], diff }))) } })
 
 const stepList = args => ({ name: 'update_plan', arguments: { plan: (args.todos ?? []).map(({ content, status }) => ({ step: content, status })) } })
 

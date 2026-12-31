@@ -313,6 +313,17 @@ export class MessageContexts {
   /** @returns {import('./usage-log.js').MessageUsage | null} what its last message was counted at. */
   latest(key) { return this.usage(key).latest }
 
+  /**
+   * What the models read and wrote today, by the hour of a message's last request. Engines that only say how full they are count for nothing.
+   * @param {string[]} keys - chats and `speakerKey`s.
+   * @returns {number[]} tokens for each of the 24 hours.
+   */
+  today(keys, now = new Date()) {
+    const hours = Array(24).fill(0), start = new Date(now).setHours(0, 0, 0, 0)
+    for (const key of keys) for (const { at, total, output } of this.usage(key).rows.values()) if (at >= start && at <= now) hours[new Date(at).getHours()] += total.input + output
+    return hours
+  }
+
   // What the models of a chat were asked, oldest first: the user's messages and the turns the host opened.
   asked(chatId) {
     const sessionId = this.conductor.sessionIdOf(chatId)

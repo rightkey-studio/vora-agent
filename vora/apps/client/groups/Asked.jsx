@@ -1,74 +1,39 @@
-/** What a partner's work asks the user: a small card under the message by which the partner took it on, and a line in its place once answered. */
-import React, { useEffect, useState } from 'react'
+/** What a partner's work asks the user: a card under the message by which the partner took it on, and a line in its place once answered. */
+import React, { useEffect, useMemo, useState } from 'react'
 import { Button } from '../../../packages/ui/index.jsx'
 import { still } from '../../../packages/ui/motion.mjs'
-import { Icon } from '../../../packages/icons/index.jsx'
-import { Question, Replied } from '../conversation/Question.jsx'
+import { Replied } from '../conversation/Question.jsx'
 import { MarkdownText } from '../conversation/Text.jsx'
-import { bareCommand, seen, toolArguments, toolKind } from '../conversation/work-text.mjs'
-import { useSettle } from './parts.jsx'
+import { Approval, Settled } from '../conversation/Approval.jsx'
+import { AskQuestion, Asks, Frame, useAskWords } from '../conversation/Ask.jsx'
+import { useAsks } from '../conversation/asks.mjs'
 import { asksOf } from './state.mjs'
-
-// What an engine asks to do begins its reason (conductor), and names what it is about.
-const WANTS = { 命令: 'command', 网址: 'url', 路径: 'path', 文件: 'files' }
-
-// How DSH says in the reason that a call leaves the sandbox, before why.
-const ESCALATES = /^escalate sandbox to [\w-]+: /u
-const text = value => typeof value === 'string' ? value.trim() : ''
-
-/** What an approval is for: `want` names the kind of act, `what` is the act itself, `aim` the partner's words for it, `why` its reason and `outside` that it leaves the sandbox. */
-export function wantOf({ reason, toolName, call }) {
-  const given = seen(text(reason)), why = given.replace(ESCALATES, ''), outside = why !== given
-  const [, about, named] = /^(命令|网址|路径|文件)：([\s\S]+)$/u.exec(why) ?? []
-  if (about) return { want: WANTS[about], what: named, aim: '', why: '', outside }
-  const step = { use: { content: call } }
-  const kind = call ? toolKind(step) : 'use'
-  const args = call ? toolArguments(step) : {}
-  const [want, what] = kind === 'run' ? ['command', bareCommand(args.command)] : kind === 'open' ? ['url', text(args.url)]
-    : ['write', 'edit'].includes(kind) ? ['files', text(args.file_path ?? args.path)] : ['read', 'search'].includes(kind) ? ['path', text(args.file_path ?? args.path)] : ['other', '']
-  // Nothing says in a word what it is about, so all it was called with is shown.
-  if (!what) return { want: 'other', what: [toolName, Object.keys(args).length > 0 && JSON.stringify(args, null, 2)].filter(Boolean).join('\n'), aim: '', why, outside }
-  const aim = kind === 'run' ? text(args.description) : ''
-  return { want, what, aim, why: why === aim ? '' : why, outside }
-}
-
-/** The partner's own words for it, where it has any. */
-const gistOf = ({ want, aim, why }) => aim || (want === 'other' ? why : '')
-
-/** What was allowed or refused, on one line: a reason says more of it than a path does. */
-const nameOf = row => { const { aim, why, what } = wantOf(row); return aim || why || what.split('\n', 1)[0] }
 
 /** What the work under a message waits for, and what became of what it asked before. */
 export function Asked({ work, t, act, request }) {
-  const reply = async ({ id, chatId }, answer) => {
-    try { await request('partners/respond', { chatId, interactionId: id, answer }) } catch (error) {
+  const { asks, settling, settle } = useAsks(asksOf(work), work.id), given = useMemo(() => ({ allowed: [], settling }), [settling])
+  const respond = ({ id, chatId }, answer) => request('partners/respond', { chatId, interactionId: id, answer })
+  const reply = async (ask, answer) => {
+    try { await respond(ask, answer) } catch (error) {
       act.report(error)
       throw error
     }
   }
-  return <>{work.answered.map(row => row.kind === 'question' ? <Replied key={row.id} {...row} />
-    : <div key={row.id} className="pc-decision" data-kind="approval" data-outcome={row.outcome ?? 'allowed'}><Icon name={row.outcome === 'rejected' ? 'close' : 'check'} size={14} />
-      <span>{t.decided(row.kind === 'plan' ? 'started' : row.outcome, row.by)}{row.kind === 'plan' ? row.title : nameOf(row)}</span></div>)}
-    {asksOf(work).map(ask => ask.kind === 'question' ? <Question key={ask.id} interaction={ask.interaction} onAnswer={answer => reply(ask, answer)} /> : <Permission key={ask.id} {...{ ask, t, act, request }} />)}</>
+  const decide = (ask, outcome, send) => void settle(ask, outcome, send).catch(act.report)
+  return <Asks.Provider value={given}>{work.answered.map(row => row.kind === 'question' ? <Replied key={row.id} {...row} />
+    : row.kind === 'plan' ? !settling.has(row.id) && <Frame key={row.id} kind="plan" state="started" title={row.title} onLine={() => act.openWork(work)} /> : <Settled key={row.id} row={row} />)}
+    {asks.map(({ row: ask, busy, outcome }) => ask.kind === 'question' ? !outcome && <AskQuestion key={ask.id} interaction={ask.interaction} onAnswer={answer => reply(ask, answer)} />
+      : ask.kind === 'plan' ? <Plan key={ask.id} {...{ ask, busy, outcome }} onStart={() => decide(ask, 'started', () => request('partners/plan/start', { chatId: ask.chatId, planId: ask.id }))} />
+      : <Approval key={ask.id} interaction={{ folder: ask.folder, ...ask.interaction }} outcome={outcome} disabled={busy} onAnswer={decision => decide(ask, decision === 'reject' ? 'rejected' : 'allowed', () => respond(ask, { decision }))} />)}</Asks.Provider>
 }
 
-/** A permission or a plan: what it is for and the answers. The rest is one press away. */
-function Permission({ ask, t, act, request }) {
-  const [open, setOpen] = useState(false)
-  const [busy, settle] = useSettle(act.report)
-  const { id, kind, chatId, interaction, plan, folder } = ask
-  const wanted = kind === 'plan' ? null : wantOf(interaction), gist = wanted && gistOf(wanted)
-  const respond = decision => settle(() => request('partners/respond', { chatId, interactionId: id, answer: { decision } }))
-  const button = (label, run, variant) => <Button size="sm" variant={variant} aria-disabled={busy || undefined} onClick={busy ? undefined : run}>{label}</Button>
-  const fold = kind === 'plan' ? open ? t.foldPlan : t.showPlan : null
-  return <section className="pc-card gc-want" data-ask={id} aria-label={t.asksFor[kind]}>
-    <header><h3 className="pc-card-title">{kind === 'plan' ? plan.title : gist ? gist === wanted.aim ? t.aimsTo(gist) : gist : t.wantsTo[wanted.want]}</h3>
-      <div className="pc-card-actions">{kind === 'plan' ? button(t.start, () => settle(() => request('partners/plan/start', { chatId, planId: id })), 'primary')
-        : <>{button(t.reject, () => respond('reject'))}{button(t.allow, () => respond('allow'), 'primary')}</>}</div></header>
-    <button type="button" className="gc-fold" aria-expanded={open} onClick={() => setOpen(!open)}>{fold ? <span>{fold}</span> : <code>{wanted.what}</code>}<Icon name="chevronDown" size={14} /></button>
-    {open && (kind === 'plan' ? <div className="gc-plan pc-assistant"><MarkdownText text={plan.text} /></div>
-      : <div className="gc-more">{folder && <p><b>{t.folder}</b><code>{folder}</code></p>}{wanted.why && wanted.why !== gist && <p><b>{t.why}</b>{wanted.why}</p>}{wanted.outside && <p>{t.outside}</p>}</div>)}
-  </section>
+/** A plan of the work. The group has no page for it, so all of it opens in the card. */
+function Plan({ ask: { id, plan }, busy, outcome, onStart }) {
+  const t = useAskWords(), [open, setOpen] = useState(false)
+  return <Frame ask={id} kind="plan" name={t.kinds.plan} title={plan.title} state={outcome ?? 'asking'} stays={false}
+    look={<Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t.foldPlan : t.viewPlan}</Button>}
+    choices={<Button size="sm" variant="primary" aria-disabled={busy || undefined} onClick={busy ? undefined : onStart}>{t.start}</Button>}>
+    {open && <div className="gc-plan pc-assistant"><MarkdownText text={plan.text} /></div>}</Frame>
 }
 
 // Of a card, this much is enough to have seen it.

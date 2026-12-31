@@ -59,7 +59,7 @@ export function readChat(chat, lang) {
   const t = labels[lang]
   const messages = foldWork(withoutModelNotes(chat.messages), chat.work)
   const items = foldLists(buildTimeline(messages.map(displayRow)))
-  const { rows, use, coming } = talkRows({ items, inputs: [], paused: false, sending: [], live: chat.replying, interactions: [], lang })
+  const { rows, use, coming } = talkRows({ items, inputs: [], paused: false, sending: [], live: chat.replying, asks: [], lang })
   const said = rows.filter(row => ['said', 'pictures', 'files'].includes(row.kind)).map(row => lineOf(row, t, chat.messages.at(-1).createdAt)).filter(row => row.text)
   const last = rows.findLastIndex(row => row.kind === 'mine')
   const failed = rows.slice(last + 1).findLast(row => row.kind === 'other' && row.item.kind === 'error')

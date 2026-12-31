@@ -134,7 +134,7 @@ try {
   const byRole = role => full.filter(row => row.role === role)
   assert.deepEqual(byRole('thinking')[0].content, { text: '先看看\n\n再动手' }, 'the reasoning summary, not the raw content')
   assert.deepEqual(byRole('assistant')[0].content, { text: '我先列一下目录。' }, 'commentary before the approval reads before it')
-  assert.deepEqual(byRole('approval')[0].content, { toolName: 'exec', reason: approval.reason, outcome: 'allowed' })
+  assert.deepEqual(byRole('approval')[0].content, { toolName: 'exec', reason: approval.reason, outcome: 'allowed', aim: approval.aim })
   assert.equal(byRole('approval')[0].toolUseId, 'cmd-1')
   assert.deepEqual(byRole('ask_user')[0].content, { questions: question.questions, outcome: 'answered', answer: { answers: [{ id: 'q-color', selected: ['蓝'], custom: '深一点' }] } })
   assert.deepEqual(byRole('tool_use').map(row => [row.toolUseId, row.content.name]), [['cmd-1', 'exec'], ['mcp-1', 'mcp:docs:search'], ['fc-1', 'file_change'], [byRole('tool_use')[3].toolUseId, 'update_plan']])
@@ -172,7 +172,7 @@ try {
   const granted = full.find(row => row.role === 'approval')
   assert.equal(granted.content.outcome, 'allowed')
   assert.ok(items[3].seqs.includes(granted.seq), 'the approval joins the command it was asked for')
-  assert.deepEqual(items[3].decisions, [], 'granted, it leaves no line of its own')
+  assert.deepEqual(items[3].decisions.map(row => [row.message.seq, row.call?.name]), [[granted.seq, 'exec']], 'the last one let through can still be looked at')
   assert.deepEqual(items[5].steps.map(step => [step.use.content.name, Boolean(step.result)]), [['mcp:docs:search', true], ['file_change', true], ['update_plan', true]])
 
   // A question the model does not wait for is asked like any other, never told as words. The answer reaches it as the

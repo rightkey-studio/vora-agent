@@ -9,6 +9,7 @@ import { AcpTranslator, contentText } from '../acp/translator.js'
 import { AcpError } from '../acp/client.js'
 import { PARTNER_MCP_SERVER } from '../engine/partner-mcp.js'
 import { classifyFailure } from '../engine/program-translator.js'
+import { editDiff, keptChanges } from '../engine/wants.js'
 
 const PARTNER_TOOL_PREFIX = `mcp_${PARTNER_MCP_SERVER}_`
 const ANSI_RE = /\x1B\[[0-?]*[ -/]*[@-~]/g
@@ -18,7 +19,8 @@ const pick = (args, ...keys) => keys.map(key => args[key]).find(value => value !
 const named = values => Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined))
 // `agy` asks the model for a caption with each call; it is no argument of the tool's.
 const withoutSummary = ({ toolSummary: _summary, ...args }) => args
-const changedFile = (args, kind) => ({ name: 'file_change', arguments: { changes: [named({ path: pick(args, 'Path', 'TargetFile', 'FilePath'), kind })] } })
+const replaced = args => ({ before: pick(args ?? {}, 'TargetContent', 'OldString'), after: pick(args ?? {}, 'ReplacementContent', 'NewString') })
+const changedFile = (args, kind) => ({ name: 'file_change', arguments: { changes: keptChanges([{ path: pick(args, 'Path', 'TargetFile', 'FilePath'), kind, diff: editDiff(kind === 'write' ? { after: pick(args, 'Content', 'CodeContent') } : { ...replaced(args), edits: Array.isArray(args.ReplacementChunks) ? args.ReplacementChunks.map(replaced) : [] }) }]) } })
 const readFile = args => ({ name: 'read', arguments: named({ path: pick(args, 'Path', 'AbsolutePath', 'DirectoryPath') }) })
 const search = name => args => ({ name, arguments: named({ pattern: pick(args, 'Pattern', 'Query', 'SearchPattern'), path: pick(args, 'Path', 'SearchPath', 'SearchDirectory') }) })
 const openPage = args => ({ name: 'web_fetch', arguments: named({ url: pick(args, 'Url', 'URL', 'url') }) })

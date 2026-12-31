@@ -926,11 +926,11 @@ class CodexEngineHandle {
         // The command reads before the decision on it, as a DSH tool call does.
         if (params.command) (run ?? this).translator.announce({ type: 'commandExecution', id: params.itemId, command: params.command, cwd: params.cwd })
         const reason = [asker, params.reason, params.command ? `命令：${params.command}` : ''].filter(Boolean).join('\n')
-        return { decision: approvalDecision(await this.ask({ kind: 'approval', toolName: 'exec', ...(reason ? { reason } : {}), toolUseId: params.itemId }, run)) }
+        return { decision: approvalDecision(await this.ask({ kind: 'approval', toolName: 'exec', ...(reason ? { reason } : {}), ...(params.reason ? { aim: params.reason } : {}), toolUseId: params.itemId }, run)) }
       }
       case ServerRequest.FileChangeApproval: {
         const reason = [asker, params.reason].filter(Boolean).join('\n')
-        return { decision: approvalDecision(await this.ask({ kind: 'approval', toolName: 'file_change', ...(reason ? { reason } : {}), toolUseId: params.itemId }, run)) }
+        return { decision: approvalDecision(await this.ask({ kind: 'approval', toolName: 'file_change', ...(reason ? { reason } : {}), ...(params.reason ? { aim: params.reason } : {}), toolUseId: params.itemId }, run)) }
       }
       case ServerRequest.PermissionsApproval: {
         const answer = await this.ask({ kind: 'approval', toolName: 'permissions', reason: [asker, params.reason, `权限：${JSON.stringify(params.permissions)}`].filter(Boolean).join('\n'), toolUseId: params.itemId }, run)

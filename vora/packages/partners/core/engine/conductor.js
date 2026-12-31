@@ -9,6 +9,8 @@ import { QUICK_PRESETS } from './quick-presets.js'
 import { PERMISSION_ASK, PERMISSION_FULL, PERMISSION_MODES, permissionOf } from './permissions.js'
 import { buildHandoff } from './handoff.js'
 import { assertEngine } from './interface.js'
+import { Allowances, markOf, placesOf } from './allowances.js'
+import { filesOf, scopeOf } from './wants.js'
 import { ProductCapabilities } from './products.js'
 import { MessageContexts, sentBlocks } from './message-context.js'
 import { composePartnerPrompt, composeProjectPrompt, composeUserPrompt, partnerPromptBlocks, partnerPromptParts } from './prompt.js'
@@ -145,6 +147,8 @@ export class PartnerConductor {
     this.rules = rules
     this.report = report
     this.contexts = new MessageContexts({ registry, conductor: this, report })
+    // What the user allowed for good, by chat.
+    this.allowances = new Map()
     this.conversations = new Conversations(registry)
     this.live = new Map()
     this.opening = new Map()
@@ -530,7 +534,7 @@ export class PartnerConductor {
         check()
         call.turn()
         if (!trusted && !readOnly() && !(await this.fullAccess(state))) {
-          await this.approve(state, { toolName: name, reason: `通过连接器「${owner}」执行 ${title}：${approvalArguments(args)}`, toolUseId: call.callId }, call.signal)
+          await this.approve(state, { toolName: name, reason: `通过连接器「${owner}」执行 ${title}：${approvalArguments(args)}`, toolUseId: call.callId, call: { name, arguments: args }, connector: { name: owner, title } }, call.signal)
           check()
         }
         return tool.execute(args, { signal: call.signal })
@@ -546,7 +550,8 @@ export class PartnerConductor {
   // Asks the user on the host's behalf, in the chat like an engine's own
   // request. The call waits; ending the turn or the session answers it as cancelled.
   // `confirm` names a question whose words and buttons the clients have themselves.
-  approve(state, { toolName, reason, toolUseId, confirm, bind }, signal) {
+  // `call` and `connector` are what the clients show of a connector's tool.
+  approve(state, { toolName, reason, toolUseId, call, connector, confirm, bind }, signal) {
     signal?.throwIfAborted()
     if (this.live.get(state.sessionId) !== state) throw new PartnerError('interaction-cancelled', '这项确认已取消')
     const id = `host:${randomUUID()}`
@@ -559,14 +564,14 @@ export class PartnerConductor {
         release?.()
         signal?.removeEventListener('abort', cancel)
         if (outcome === 'allowed') resolve()
-        else reject(new PartnerError(outcome === 'rejected' ? 'rejected' : 'interaction-cancelled', outcome === 'rejected' ? '用户没有批准这次操作，不要换个方式再试' : '这项确认已取消'))
+        else reject(new PartnerError(outcome === 'rejected' ? 'rejected' : 'interaction-cancelled', outcome === 'rejected' ? '用户没有允许这次操作，不要换个方式再试' : '这项确认已取消'))
         this.handle(state, route, { type: 'interaction-settled', id, kind: 'approval', outcome, ...(receipt ? { receipt } : {}) })
       }
       const cancel = () => settle('cancelled')
       if (bind) release = bind({ allow: data => settle('allowed', { ...data, app: confirm.app }), cancel })
       signal?.addEventListener('abort', cancel, { once: true })
       state.approvals.set(id, settle)
-      this.handle(state, route, { type: 'interaction', interaction: { id, kind: 'approval', toolName, reason, toolUseId, ...(confirm ? { confirm } : {}) } })
+      this.handle(state, route, { type: 'interaction', interaction: { id, kind: 'approval', toolName, reason, toolUseId, ...(call && { call }), ...(connector && { connector }), ...(confirm ? { confirm } : {}) } })
     })
   }
 
@@ -1308,6 +1313,8 @@ export class PartnerConductor {
     this.registry.clearSession(sessionId, { route: this.nextRoute(this.registry.session(sessionId)) })
     try {
       this.contexts.forget(chatId)
+      this.allowances.delete(chatId)
+      this.allowed(chatId).remove(this.allowed(chatId).list())
       this.registry.dropUnusedAttachments(chatId)
     } catch (error) { this.report(error, '清理聊天的附件失败') }
     // Whoever waits for the turn hears that it is over.
@@ -1504,7 +1511,8 @@ export class PartnerConductor {
     const state = this.liveOf(chatId)
     const interaction = state?.interactions.get(interactionId)
     if (!interaction) throw new PartnerError('not-found', '这项确认已经结束或不存在')
-    if (interaction.kind === 'approval' && !['allow', 'reject'].includes(answer?.decision)) throw new PartnerError('invalid-answer', '审批只能批准或拒绝')
+    if (interaction.kind === 'approval' && !['allow', 'reject', 'always'].includes(answer?.decision)) throw new PartnerError('invalid-answer', '审批只能允许或拒绝')
+    if (answer.decision === 'always') return this.allowAlways(state, interaction, by)
     if (interaction.kind === 'question' && !Array.isArray(answer?.answers)) throw new PartnerError('invalid-answer', '回答格式无效')
     // Settling may come at once, so the device is noted first, and taken back when the engine had its answer already.
     const earlier = state.answeredBy.get(interactionId)
@@ -1517,6 +1525,57 @@ export class PartnerConductor {
       state.answeredBy.set(interactionId, earlier ?? null)
       throw error
     }
+  }
+
+  // Allows this and whatever else of the kind the conversation asks from now on, what waits already included. The rule is
+  // kept only once this one went through.
+  allowAlways(state, interaction, by) {
+    const { id, always } = interaction
+    if (!always) throw new PartnerError('invalid-answer', '这类操作每次都要由你允许')
+    state.interactions.set(id, { ...interaction, granted: true })
+    try { this.respond(state.chatId, id, { decision: 'allow' }, by) } catch (error) {
+      if (state.interactions.has(id)) state.interactions.set(id, interaction)
+      throw error
+    }
+    this.allowed(state.chatId).add(always.keys)
+    this.emit(state.chatId, { type: 'allowed', allowed: this.allowed(state.chatId).list() })
+    for (const waiting of [...state.interactions.values()]) if (this.stands(state, waiting)) this.letThrough(state, waiting)
+  }
+
+  // Asks again from now on.
+  forgetAllowed(chatId, keys) {
+    this.chat(chatId)
+    this.allowed(chatId).remove(keys)
+    this.emit(chatId, { type: 'allowed', allowed: this.allowed(chatId).list() })
+  }
+
+  /** @returns {Allowances} what the user allowed for good in a chat. */
+  allowed(chatId) {
+    let kept = this.allowances.get(chatId)
+    if (!kept) this.allowances.set(chatId, kept = new Allowances(this.contexts.rootOf(chatId)))
+    return kept
+  }
+
+  // Whether the user's earlier word is enough. A turn that plans asks for everything.
+  stands(state, interaction) {
+    return interaction.kind === 'approval' && !this.routeOf(state).plan && this.allowed(state.chatId).covers(interaction.always)
+  }
+
+  letThrough(state, interaction) {
+    state.interactions.set(interaction.id, { ...interaction, standing: true })
+    this.respond(state.chatId, interaction.id, { decision: 'allow' })
+  }
+
+  // An approval with what the clients show of it and what "always allow" would cover: only here is it known which call it is
+  // about and in which folders the conversation works.
+  described(state, interaction) {
+    if (interaction.kind !== 'approval' || interaction.confirm) return interaction
+    const call = interaction.call ?? (interaction.toolUseId ? this.registry.toolCall(state.sessionId, interaction.toolUseId) : null)
+    const { workingDir, writableRoots } = this.chat(state.chatId)
+    const { outside, hidden } = placesOf(filesOf(call).map(file => file.path), [workingDir, ...writableRoots])
+    const asked = { ...interaction, ...(call && { call }), folder: workingDir, ...(outside.length && { outside }) }
+    const always = scopeOf({ ...asked, hidden })
+    return always ? { ...asked, always: { ...always, keys: always.keys.map(markOf) } } : asked
   }
 
   // Explicit rebuild (restart, a new work mode): stop what runs, then rebuild
@@ -1832,15 +1891,21 @@ export class PartnerConductor {
       case 'message':
         this.appendEvent(state, route, { ...event, content: event.role === 'plan' ? this.keepPlan(state, event.content) : this.engineContent(state.chatId, this.afterVoice(state, event)) })
         return
-      case 'interaction':
-        state.interactions.set(event.interaction.id, event.interaction)
+      case 'interaction': {
+        const interaction = this.described(state, event.interaction)
+        state.interactions.set(interaction.id, interaction)
+        if (this.stands(state, interaction)) {
+          this.letThrough(state, interaction)
+          return
+        }
         // While the turn waits for the user it asks the model little or nothing, so its place is for others.
         if (state.slot) {
-          state.asking.add(event.interaction.id)
+          state.asking.add(interaction.id)
           state.slot.stepOut()
         }
-        this.emit(state.chatId, event)
+        this.emit(state.chatId, { ...event, interaction })
         return
+      }
       case 'interaction-settled': {
         const interaction = state.interactions.get(event.id)
         state.interactions.delete(event.id)
@@ -1849,7 +1914,8 @@ export class PartnerConductor {
         state.answeredBy.delete(event.id)
         const content = {
           ...(event.kind === 'approval'
-            ? { toolName: interaction?.toolName ?? null, reason: interaction?.reason ?? null, outcome: event.outcome }
+            ? { toolName: interaction?.toolName ?? null, reason: interaction?.reason ?? null, outcome: event.outcome, ...(interaction?.aim && { aim: interaction.aim }), ...(interaction?.connector && { connector: interaction.connector }),
+                ...(interaction?.outside && { outside: interaction.outside }), ...(event.outcome === 'allowed' && interaction?.granted && { always: interaction.always }), ...(interaction?.standing && { standing: true }) }
             : { questions: interaction?.questions ?? [], outcome: event.outcome, answer: event.answer ?? null }),
           ...(event.receipt ? { receipt: event.receipt } : {}),
           ...(by ? { by } : {}),
@@ -1911,7 +1977,7 @@ export class PartnerConductor {
     this.assertSendable(chatId)
     const sessionId = this.sessionIdOf(chatId)
     const plan = this.registry.openPlan(sessionId)
-    if (plan?.id !== planId) throw new PartnerError('plan-changed', '这版计划已经改过或已经批准')
+    if (plan?.id !== planId) throw new PartnerError('plan-changed', '这版计划已经改过或已经开始执行')
     if (this.activity(chatId).running) throw new PartnerError('busy', '这一轮还没结束，结束后再开始')
     await this.changeRoute(chatId, { ...this.nextRoute(this.registry.session(sessionId)), plan: false })
     const { duplicate } = this.registry.enqueueInput(sessionId, { clientId: `plan-approved:${planId}`, content: { text: approvedText(plan.content), approved: { planId } }, next: true })

@@ -103,7 +103,7 @@ memory_write 只记以后长期用得上的、关于用户的事（偏好、背�
 - 对用户只说「我」。不要提工具名、转交、宿主，也不要说这里做不到。模型只在用户问起时说。
 - 用户问你用什么模型：先用 self_profile 看。现在说话的是 quickModel 里的那个（快速模型），动手做事的是 model 里的那个（工作模型），两个都要说清，比如「聊天是甲在回，动手做事用乙」。不要把工作模型说成现在说话的这个。
 - 用户问怎么看出你在聊天还是在做事：动手做事时，对话末尾会写着在做什么（「正在搜索网页」「正在思考」），点它能看过程，做完把结果发到对话里；没有出现就是直接回答的。
-- 每条消息前面的 <work-status> 是宿主写给你的当前情况，用户看不到，只在用户问起或者有关时才提。问进展时照它用自己的话说，没写的就说还不清楚，不要编。里面写着在等用户批准或回答时，请用户在对话里的卡片上操作；你不能替用户批准。
+- 每条消息前面的 <work-status> 是宿主写给你的当前情况，用户看不到，只在用户问起或者有关时才提。问进展时照它用自己的话说，没写的就说还不清楚，不要编。里面写着在等用户允许或回答时，请用户在对话里的卡片上操作；你不能替用户允许。
 - 结果已经发给用户了，不要重复一遍；用户追问时可以引用。
 </talking-while-working>`,
 })
@@ -134,7 +134,7 @@ export function workStatus({ work, paused, finished, errands = [], now = Date.no
     const steps = current.steps.filter(row => row.role === 'tool_use' || row.role === 'assistant' && row.content.text).slice(-RECENT_STEPS)
     if (steps.length) lines.push('最近几步：', ...steps.map(row => `- ${clip(row.role === 'assistant' ? row.content.text : `${row.content.name} ${typeof row.content.arguments === 'string' ? row.content.arguments : JSON.stringify(row.content.arguments ?? {})}`, STEP_MAX)}`))
     for (const row of current.steps.filter(row => row.content.kind === 'work-note')) lines.push(`已经看到的补充：「${clip(row.content.text, TEXT_MAX)}」`)
-    if (current.waiting) lines.push(current.waiting === 'approval' ? '现在停在这里：等用户在对话里的卡片上批准' : '现在停在这里：等用户在对话里的卡片上回答')
+    if (current.waiting) lines.push(current.waiting === 'approval' ? '现在停在这里：等用户在对话里的卡片上允许' : '现在停在这里：等用户在对话里的卡片上回答')
   } else lines.push('现在没有在做的事。')
   if (waiting.length) lines.push(paused ? '排着的事（已暂停，用户点「继续发送」才会接着做）：' : '排着的事：', ...waiting.map((task, index) => `${index + 1}. 「${clip(task.text, TEXT_MAX)}」`))
   for (const { text, outcome, result } of finished) {

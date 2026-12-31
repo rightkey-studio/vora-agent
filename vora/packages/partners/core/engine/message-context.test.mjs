@@ -147,6 +147,10 @@ test('a chat lists the messages of each of its models with what they took', asyn
   const [later] = await contexts.lanes(id)
   assert.deepEqual(later.messages.slice(-2).map(row => [row.title, row.usage?.used]), [['写周报', 300], ['看天气', 330]])
   assert.equal((await contexts.read(id, later.messages.at(-1).id)).usage.used, 330)
+  // What each request sent and what was written, in the hour it was counted; nothing of another day.
+  const now = new Date(), hours = contexts.today([id, speakerKey('0'.repeat(8), id)], now)
+  assert.deepEqual([hours.length, hours.reduce((sum, value) => sum + value)], [24, 110 + 220 + 30 + 50 + 300 + 330])
+  assert.equal(contexts.today([id], new Date(now.getTime() + 24 * 3_600_000)).some(Boolean), false)
   assert.deepEqual(await contexts.lanes(speakerKey('0'.repeat(8), id)), [])
   await conductor.clear(id)
   assert.deepEqual([await contexts.lanes(id), reports], [[], []])

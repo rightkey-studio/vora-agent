@@ -15,7 +15,7 @@ const LEFT_IN_CHAT = '这件事比较久，还没做完；做完的结果会留�
 const UNNAMED = '未命名音色'
 // What MOSS calls the languages of its voices (platform.moss.cn/docs/reference/voices-public).
 const VOICE_LANGUAGES = { zh: 'zh-CN', en: 'en-US', ja: 'ja-JP', ko: 'ko-KR' }
-const WAITING = { approval: '这件事需要用户批准，请用户到聊天里确认', question: '这件事需要用户做个选择，请用户到聊天里回答' }
+const WAITING = { approval: '这件事需要用户允许，请用户到聊天里确认', question: '这件事需要用户做个选择，请用户到聊天里回答' }
 
 /**
  * @param {object} options

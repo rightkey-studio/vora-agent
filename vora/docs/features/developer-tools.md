@@ -13,7 +13,7 @@
 
 - **每条消息的用量和内容**：`packages/partners/core/engine/message-context.js` 和 `usage-log.js`，存在各对话自己的目录里（`contexts.jsonl`、`usage.jsonl`），清空对话时一起删。引擎有自己的记录时，以前的对话按它补回（Codex）。
 - **模型读了什么**不只来自用户消息：快速模型交办的事、群里派的活、伙伴新开的对话、定时任务和批准的计划也各开一轮，在时间线里是 `notice`。新增一种由宿主开启的轮次时，把它的 `kind` 加进 `message-context.js` 的 `OPENING`。
-- **总览**：`partners/context/latest` 一次给出所有对话最近一次的用量。没有记录的旧对话逐个补读，最多 30 段。「系统上下文」取每位伙伴最近一段对话的前四类，不算群聊。
+- **总览**：`partners/context/latest` 一次给出所有对话最近一次的用量。没有记录的旧对话逐个补读，最多 30 段。同一个结果的 `today` 是今天每个小时的 tokens，画成「今天的用量」：平时写今天的合计，指到哪一小时写哪一小时的，还没到的钟点不画。只有带 `input` 的用量记录算得进去，OpenCode 和 Antigravity 的 ACP 只报已用多少，没有算。「系统上下文」取每位伙伴最近一段对话的前四类，不算群聊。
 - **应用自带的提示词**：各模块在自己的位置登记（`packages/partners/core/prompts`），改写存在 `prompt-edits.json`，和应用版本绑定，更新后失效。
 
 ## 技能

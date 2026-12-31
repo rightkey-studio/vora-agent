@@ -11,10 +11,11 @@ import { Approval } from '../conversation/Approval.jsx'
 import { Doing, Elapsed, HostNote, Images, QuoteBlock, WorkItem, WorkspaceChangesCard } from '../conversation/Cards.mjs'
 import { Decision } from '../conversation/Decision.jsx'
 import { Made } from '../groups/Made.jsx'
-import { Question } from '../conversation/Question.jsx'
+import { AskQuestion } from '../conversation/Ask.jsx'
 import { Gallery, ReplyContext, ReplyFile } from '../conversation/ReplyFile.jsx'
 import { SentContent } from '../conversation/Timeline.jsx'
 import { StepList } from '../conversation/Steps.mjs'
+import { Sources } from '../conversation/Sources.jsx'
 import { mediaAlone } from '../conversation/pictures.mjs'
 import { MarkdownText } from '../conversation/Text.jsx'
 import { foldLists } from '../conversation/step-list.mjs'
@@ -88,7 +89,7 @@ function Follow({ on }) {
  * What stands behind a reply: the steps in full and the files they changed. While the partner is still at it, `work` grows, `thinking` is the
  * thought it is in the middle of, and `since` is when it began. A task it does while it talks is `row.task`, and `row.next` are those that wait for it.
  */
-function Behind({ row, close, onDrop, chatId, store, startOf, lang, live, thinking, since }) {
+function Behind({ row, close, onDrop, chatId, sent, store, startOf, lang, live, thinking, since }) {
   const { preferences } = useGeneral()
   const [shut, setShut] = useState(() => new Set())
   const [turns, setTurns] = useState([])
@@ -112,6 +113,7 @@ function Behind({ row, close, onDrop, chatId, store, startOf, lang, live, thinki
     {row.next?.length > 0 && <section className="pt-next"><h3 className="pc-meta">{copy[lang].next}</h3>
       <ol className="pc-queue-list">{row.next.map(task => <li key={task.id} className="pc-queue-item"><span className="pc-queue-text">{task.text}</span><Small icon={<DeleteIcon />} label={copy[lang].drop} onClick={() => onDrop(task.id)} /></li>)}</ol></section>}
     {live && <Follow on={[thinking, row.work]} />}
+    {!live && <Sources work={row.work.flatMap(item => item.steps ?? [])} sent={sent} lang={lang} />}
     {turns.filter(turn => turn.anchorSeq !== null && seqs.includes(turn.anchorSeq)).map(turn => <WorkspaceChangesCard key={turn.seq} summary={turn} chatId={chatId} lang={lang} />)}
   </Dialog>
 }
@@ -182,7 +184,7 @@ function Said({ row, latest, last, name, parts, act, lang }) {
  * @param {'typing' | 'speaking' | null} props.writing What the partner is at of its own accord (first.jsx).
  * @param {string[] | null} props.greeting What it says in an empty chat while nothing can be answered.
  */
-export function Talk({ canvas, chat: given, chatId, partners, store, sending, live: busy, visible, ready, loadingOlder, refs, on, requests, writing, greeting, own, t, lang }) {
+export function Talk({ canvas, chat: given, chatId, partners, store, sending, live: busy, visible, ready, loadingOlder, refs, on, requests, writing, greeting, own, approval, questions, t, lang }) {
   const notify = useToast()
   const { partner, queue } = given
   const name = partner.name
@@ -191,13 +193,12 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
   const live = busy && !departing && !queue.starting
   const chat = useMemo(() => ({ ...given, messages: foldWork(withoutModelNotes(given.messages), given.work) }), [given])
   const items = useMemo(() => foldLists(buildTimeline(chat.messages.map(displayRow))), [chat.messages])
-  const approval = chat.interactions.find(row => row.kind === 'approval')
-  const interactions = useMemo(() => chat.interactions.filter(row => row.kind !== 'approval' || row === approval), [chat.interactions])
+  const asked = useMemo(() => [...(approval ? [approval] : []), ...questions], [approval?.row, approval?.busy, approval?.outcome, questions.map(({ row, busy }) => row.id + busy).join()]), waits = asked.some(ask => !ask.outcome)
   const scheduled = useTasksOf(chatId), again = useRetry()
-  const { rows: said, work, use, coming } = useMemo(() => talkRows({ items, inputs: queue.inputs, paused: queue.paused, sending, live, interactions, scheduled, lang }), [items, queue, sending, live, interactions, scheduled, lang])
+  const { rows: said, work, use, coming } = useMemo(() => talkRows({ items, inputs: queue.inputs, paused: queue.paused, sending, live, asks: asked, scheduled, lang }), [items, queue, sending, live, asked, scheduled, lang])
 
   // Read, then typing: a message that just arrived is not answered in the same instant.
-  const replies = live && !interactions.length
+  const replies = live && !waits
   const newest = said.at(-1)
   const unread = replies && newest?.kind === 'mine' ? newest.key : null
   const read = useStood(unread, READING_MS)
@@ -210,7 +211,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
   const typing = Boolean(writing) || replies && read && over
   // What it does while it talks goes on in the same bubble whenever it says nothing itself, from the moment it waits for its turn.
   const tasks = given.work ?? [], task = tasks.find(row => row.startedAt) ?? tasks[0]
-  const works = Boolean(task) && !task.waiting && !interactions.length
+  const works = Boolean(task) && !task.waiting && !waits
   const doing = useMemo(() => {
     const item = task && workItem(task.id, (task.steps ?? []).map(displayRow))
     return item ? [...(item.list ? [{ kind: 'steps', key: 'steps:' + item.key, list: item.list }] : []), ...(item.steps.length ? [item] : [])] : []
@@ -271,8 +272,9 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
       case 'time': return <time dateTime={new Date(row.at).toISOString()}>{momentText(row.at, lang)}</time>
       case 'work': return <><Button size="sm" variant="ghost" className="pt-look" onClick={() => look(row.name)}>{copy[lang].look}</Button>{row.stopped && <span className="pc-meta">{t.interrupted}</span>}</>
       case 'decision': return <Decision item={row.item} partnerName={name} />
-      case 'ask': return row.interaction === approval ? <Approval interaction={approval} name={name} own={own} disabled={!ready} onAnswer={does.answer} t={t} />
-        : <Question interaction={row.interaction} onAnswer={answer => does.respond(row.interaction, answer)} />
+      case 'ask': return row.ask.row.kind === 'approval' ? <Approval interaction={row.ask.row} outcome={row.ask.outcome} own={own} disabled={!ready || row.ask.busy} onAnswer={decision => does.answer(row.ask.row, decision)}
+        clear={{ title: t.clearChat, text: t.clearWarning(name), no: t.cancel, yes: t.clear }} />
+        : <AskQuestion interaction={row.ask.row} onAnswer={answer => does.respond(row.ask.row, answer)} />
       case 'other': return other(row)
       case 'made': return <Made rows={row.made} lang={lang} onOpenGroup={does.openGroup} />
       case 'noted': return given.noted && <Noted {...{ chatId, notify, lang }} noted={given.noted} />
@@ -297,7 +299,7 @@ export function Talk({ canvas, chat: given, chatId, partners, store, sending, li
       {drawn}
       {requests && <div className="pt-row pc-row" data-key="requests" data-kind="ask">{requests}</div>}
     </div>
-    {shown && <Behind row={shown} close={() => look(null)} onDrop={does.stopTask} live={shown.kind === 'typing'} thinking={shown.task ? '' : chat.streaming?.reasoning} since={shown.task?.startedAt ?? chat.messages.at(-1)?.createdAt ?? NaN} startOf={message => shown.task?.startedAt ?? times.get(message.id) ?? message.createdAt ?? NaN} {...{ chatId, store, lang }} />}
+    {shown && <Behind row={shown} close={() => look(null)} onDrop={does.stopTask} live={shown.kind === 'typing'} thinking={shown.task ? '' : chat.streaming?.reasoning} since={shown.task?.startedAt ?? chat.messages.at(-1)?.createdAt ?? NaN} startOf={message => shown.task?.startedAt ?? times.get(message.id) ?? message.createdAt ?? NaN} sent={chat.messages.flatMap(row => row.role === 'user' ? row.content.files ?? [] : [])} {...{ chatId, store, lang }} />}
     {noted && <Note lang={lang} close={() => note(null)} save={words => act.rate(noted, 'negative', words)} />}
   </Gallery></ReplyContext.Provider>
 }

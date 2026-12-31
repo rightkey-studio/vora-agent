@@ -1,0 +1,7 @@
+.pc-composer-tools .context-ring.vora-button { gap:6px; min-width:32px; height:32px; min-height:32px; padding:0 8px; background:none; border-radius:var(--vora-radius-full); color:var(--vora-muted); font-size:var(--vora-caption); font-variant-numeric:tabular-nums }
+.pc-composer-tools .context-ring.vora-button:hover { background:var(--vora-hover); color:var(--vora-ink) }
+.pc-composer-tools .context-ring.vora-button[data-near] { color:var(--vora-warning) }
+.context-ring svg { rotate:-90deg }
+.context-ring circle { fill:none; stroke:currentColor; stroke-width:2 }
+.context-ring circle:first-child { opacity:.24 }
+.context-ring circle:last-child { stroke-linecap:round; transition:stroke-dasharray 600ms cubic-bezier(.2,.8,.2,1) }
