@@ -91,19 +91,20 @@ jobs:
       SIGNED: ${{ startsWith(matrix.target, 'mac-') && (inputs.signing == 'signed' || (github.event_name == 'push' && vars.VORA_SIGNED_RELEASES == 'true')) }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      # pnpm installs the DSH source that export.mjs downloads; runtime-lock.json pins that source and its lockfile.
       - uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.5
       - uses: actions/setup-node@v4
         with:
           node-version-file: vora/.node-version
           cache: pnpm
+          cache-dependency-path: vora/independent/runtime-lock.json
       # The content resolver (dsh-content's parse binary) is built from source for every target.
       - uses: actions/setup-go@v5
         with:
           go-version-file: vora/packages/app-content/resolver/go.mod
           cache-dependency-path: vora/packages/app-content/resolver/go.sum
-      - run: pnpm install --frozen-lockfile
       - run: npm ci --prefix vora
       - name: Prepare macOS signing
         if: env.SIGNED == 'true'

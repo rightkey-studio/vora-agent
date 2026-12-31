@@ -44,18 +44,19 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      # pnpm installs the DSH source that export.mjs downloads; runtime-lock.json pins that source and its lockfile.
       - uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.5
       - uses: actions/setup-node@v4
         with:
           node-version-file: vora/.node-version
           cache: pnpm
+          cache-dependency-path: vora/independent/runtime-lock.json
       - uses: actions/setup-go@v5
         with:
           go-version-file: vora/packages/app-content/resolver/go.mod
           cache-dependency-path: vora/packages/app-content/resolver/go.sum
-      - run: pnpm install --frozen-lockfile
       - run: npm ci --prefix vora
       - name: Independent client & migration unit tests
         run: node --test vora/packages/migration/migration.test.mjs vora/independent/sign-runtime.test.mjs vora/independent/verify-installer.test.mjs vora/independent/notarize.test.mjs vora/apps/desktop/updater.test.mjs vora/apps/desktop/mac-install.test.mjs vora/apps/desktop/update-service.test.mjs vora/apps/desktop/desktop.test.mjs

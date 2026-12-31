@@ -6,11 +6,7 @@
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 
-const DESKTOP_MANIFEST = join(import.meta.dirname, '..', '..', 'apps', 'desktop', 'package.json')
 const CREDENTIALS = ['APPLE_API_KEY', 'APPLE_API_KEY_ID', 'APPLE_API_ISSUER']
 
 /**
@@ -34,7 +30,7 @@ export function notaryCredentials(env = process.env) {
  */
 export async function notarizeDiskImage(file, env = process.env, submit) {
   const credentials = notaryCredentials(env)
-  if (!submit) submit = (await import(pathToFileURL(createRequire(DESKTOP_MANIFEST).resolve('@electron/notarize')).href)).notarize
+  submit ??= (await import('@electron/notarize')).notarize
   await submit({ appPath: file, ...credentials })
 }
 

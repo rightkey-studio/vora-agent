@@ -1,6 +1,5 @@
 /** Exercise the bundled renderer against a private Host with no live model account. */
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -8,9 +7,9 @@ import { createUserTerminals } from '../apps/desktop/user-terminal.mjs'
 import { createSupervisor } from '../apps/host/supervisor.mjs'
 import { createWorkspace } from '../packages/runtime-adapter/index.mjs'
 import { createProjectFiles } from '../packages/runtime-adapter/project-files.mjs'
+import { chromium } from 'playwright'
 import { buildClient } from './client.mjs'
 
-const { chromium } = createRequire(new URL('../../apps/web/package.json', import.meta.url))('playwright')
 const out = resolve(process.argv[3])
 const dist = join(out, 'dist')
 await buildClient(dist)

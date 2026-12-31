@@ -9,7 +9,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import yaml from 'js-yaml'
 import {
@@ -26,7 +26,6 @@ import {
 import { notarizeDiskImage } from './notarize.mjs'
 
 const VORA_ROOT = resolve(import.meta.dirname, '..')
-const REPO_ROOT = resolve(VORA_ROOT, '..')
 /** The executable and its Electron windows share the target platform's artwork. */
 export const APP_ICON_PNG = Object.freeze({
   darwin: join(VORA_ROOT, 'brand', 'icon-1024.png'),
@@ -168,16 +167,14 @@ export function createBuilderConfig(options) {
   const feedUrl = resolveUpdateFeedUrl(env)
   const noticeFile = join(VORA_ROOT, 'NOTICE')
   const apacheLicense = join(import.meta.dirname, 'Apache-2.0.txt')
-  const voraTrayIco = join(VORA_ROOT, 'brand', 'tray-windows.ico')
-  const fallbackTrayIco = join(REPO_ROOT, 'apps', 'desktop', 'resources', 'tray-windows.ico')
-  const trayIco = existsSync(voraTrayIco) ? voraTrayIco : (existsSync(fallbackTrayIco) ? fallbackTrayIco : null)
+  const trayIco = join(VORA_ROOT, 'brand', 'tray-windows.ico')
 
   const extraResources = [
     { from: APP_ICON_PNG[parsed.os], to: 'icon.png' },
     { from: noticeFile, to: 'NOTICE' },
     { from: apacheLicense, to: 'Apache-2.0.txt' },
   ]
-  if (parsed.os === 'win32' && trayIco) {
+  if (parsed.os === 'win32') {
     extraResources.push({ from: trayIco, to: 'tray.ico' })
   }
 

@@ -1,13 +1,13 @@
 # Vora 独立 Host
 
-[迁移计划 M1](../docs/Knowledge/development/independent-client-migration.md#m1-独立-host-与可发行的运行时)对应的构建和运行检查。使用 [release.json](../release.json)指定的上游提交、仓库约定的 Node.js 与 pnpm 版本、[内容解析器](../packages/app-content/resolver/go.mod)指定的 Go 版本和 Vora 工作区依赖。构建需要 Git 完整历史及 tar。安装和编译依赖需要本机缓存或网络。Host 测试使用固定响应模型和模拟账号。
+[迁移计划 M1](../docs/Knowledge/development/independent-client-migration.md#m1-独立-host-与可发行的运行时)对应的构建和运行检查。使用 [runtime-lock.json](runtime-lock.json) 批准的 DSH 提交、Node.js 26.9.0、pnpm 11.28.5、[内容解析器](../packages/app-content/resolver/go.mod)指定的 Go 版本和 Vora 工作区依赖。构建需要 Git 和 tar，不需要本仓库的历史。下载 DSH 源码、安装和编译依赖需要本机缓存或网络。Host 测试使用固定响应模型和模拟账号。
 
 ## 构建与验证
 
 [双平台工作流](../../.github/workflows/vora-independent-host.yml)在 macOS arm64 和 Windows x64 上分别运行。手动执行时，用两个全新的绝对路径替换下文的 ENGINE 和 RUNTIME。运行时目录放在仓库外。Windows 目标参数使用 `win-x64`。
 
 ```text
-release.json -> export.mjs -> ENGINE
+runtime-lock.json -> engine-source.mjs（下载）-> export.mjs -> ENGINE
                                 |
                    Host libraries + host-entries.mjs
                                 |
@@ -21,7 +21,9 @@ npm ci --prefix vora
 node vora/independent/export.mjs ENGINE
 ```
 
-在 ENGINE 中编译上游。导出程序校验提交属于当前历史，跳过上游文档别名和测试链接。原生模块需要平台编译工具。
+本仓库不保存 DSH 源码。[engine-source.mjs](engine-source.mjs) 按提交号从 DSH 的 GitHub 仓库下载，只取那一个提交（约 50 MB），连不上时改用本公司的仓库。提交号由全部文件的内容算出，下载的内容不符时 Git 会拒绝。下载结果留在 `vora/.build/engine-source`，以后直接使用，也能离线构建；删掉这个目录会重新下载。
+
+在 ENGINE 中编译上游。导出程序跳过上游文档别名和测试链接。原生模块需要平台编译工具。
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
@@ -62,7 +64,7 @@ node vora/independent/desktop-test.mjs WINDOW
 
 ## 独立页面验收
 
-`node vora/independent/visual.mjs vora/output/m3` 使用仓库 Web 测试依赖中的 Playwright 和无头 Chromium。可用 `VORA_CHROMIUM` 指定 Playwright 的浏览器文件。页面运行真实构建产物，浏览器内的固定响应只覆盖测试用的 Host 操作。脚本拦截外部请求，使用临时浏览器数据。
+`node vora/independent/visual.mjs vora/output/m3` 使用 `vora/package.json` 里的 Playwright 和无头 Chromium，缺浏览器时在 `vora/` 下运行 `npx playwright install chromium-headless-shell`。可用 `VORA_CHROMIUM` 指定 Playwright 的浏览器文件。页面运行真实构建产物，浏览器内的固定响应只覆盖测试用的 Host 操作。脚本拦截外部请求，使用临时浏览器数据。
 
 每组窗口保存截图。运行结束后查看 `measurements.json` 和旧版 Vora 的相同页面。真实进程通信、授权、草稿落盘和重连由安装目录测试覆盖。
 
@@ -78,7 +80,11 @@ node vora/independent/mcp-test.mjs RUNTIME
 node vora/independent/task-visual.mjs RUNTIME vora/output/m4
 ```
 
-最后一条命令需要仓库根目录的 Playwright 依赖和无头 Chromium。可以通过 VORA_CHROMIUM 指定可执行文件。它使用真实 Host、固定模型和浏览器内的桌面接口替身。窗口权限与原生浏览器隔离使用 desktop-test.mjs 验证。
+最后一条命令同样需要无头 Chromium。可以通过 VORA_CHROMIUM 指定可执行文件。它使用真实 Host、固定模型和浏览器内的桌面接口替身。窗口权限与原生浏览器隔离使用 desktop-test.mjs 验证。
+
+### 打包工具的补丁
+
+`npm ci --prefix vora` 装完依赖后由 patch-package 打上 [patches/](../patches) 里的两个补丁，打不上就报错停下。两个补丁都来自 DSH：`app-builder-lib` 允许 DMG 使用体积更小的 `ULMO` 格式，`@electron/osx-sign` 不再跟着符号链接把同一个文件重复签名，macOS 签名更快。升级 electron-builder 时要重新核对。
 
 ### Windows 打包与校验
 
@@ -88,9 +94,9 @@ Windows 新装和升级时，[NSIS 安装脚本](windows-shortcut.nsh)将开始�
 
 Windows 打包机需要 .NET Framework 4.x 的 `Framework64\v4.0.30319\csc.exe`。`afterPack` 将 [windows-update.cs](windows-update.cs) 编译到 `resources/windows-update.exe`。产物检查要求该文件存在且非空。`node --test vora/independent/verify-installer.test.mjs` 在 Windows 上实际运行助手，检查退出顺序、安装参数、校验失败和重新启动。
 
-Windows x64 本地验收使用 Visual Studio 2022 的「使用 C++ 的桌面开发」工作负载、Windows SDK 和 PATH 中的 CMake（实测 3.31.10）。先准备本页的构建依赖和仓库 Electron。首次打包会从 GitHub 拉取固定提交的 sherpa-onnx、CMake 依赖、speech.cpp 和 NSIS 工具。缺少生成器时确认已安装 VS 2022 的 x64 编译器，下载失败时检查代理和网络后重试。
+Windows x64 本地验收使用 Visual Studio 2022 的「使用 C++ 的桌面开发」工作负载、Windows SDK 和 PATH 中的 CMake（实测 3.31.10）。先准备本页的构建依赖，并运行 `npm ci --prefix vora`，打包工具 electron-builder 及其补丁都在里面。首次打包会从 GitHub 拉取固定提交的 sherpa-onnx、CMake 依赖、speech.cpp 和 NSIS 工具。缺少生成器时确认已安装 VS 2022 的 x64 编译器，下载失败时检查代理和网络后重试。
 
-在仓库根目录运行 `node vora/scripts/package.mjs win-x64 --electron-dist apps/desktop/node_modules/electron/dist`。已有与当前上游提交一致的运行时可追加 `--runtime vora/.build/independent/win-x64/runtime`。关闭正在使用构建目录的程序，使用 `--output` 指定全新的专用产物目录，打包会清空该目录。程序会重新复制 npm 包，替换旧识别库，加载原生插件并校验 `win-unpacked`。命中 `cached recognizer contains espeak-ng` 时移走 `vora/.build/speech/` 内对应版本的 `*-no-tts-win32-x64-sherpa-onnx-c-api.dll` 后重建。
+在仓库根目录运行 `node vora/scripts/package.mjs win-x64`，electron-builder 会下载与引擎同版本的 Electron。要用现成的 Electron 时加 `--electron-dist <目录>`。已有与当前上游提交一致的运行时可追加 `--runtime vora/.build/independent/win-x64/runtime`。关闭正在使用构建目录的程序，使用 `--output` 指定全新的专用产物目录，打包会清空该目录。程序会重新复制 npm 包，替换旧识别库，加载原生插件并校验 `win-unpacked`。命中 `cached recognizer contains espeak-ng` 时移走 `vora/.build/speech/` 内对应版本的 `*-no-tts-win32-x64-sherpa-onnx-c-api.dll` 后重建。
 
 用 `node vora/independent/verify-installer.mjs 产物目录` 复核更新清单和校验和。另用 7-Zip 将 NSIS 安装程序中的应用解压到空目录，在含 `Vora Agent.exe` 的目录上运行同一校验命令。解包校验不覆盖安装向导、签名信任或卸载。
 
