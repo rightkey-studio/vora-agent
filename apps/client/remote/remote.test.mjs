@@ -14,6 +14,7 @@ const bundle = await build({
   stdin: { contents: `
     import React from 'react'
     import { createRoot } from 'react-dom/client'
+    import { flushSync } from 'react-dom'
     import { UIProvider } from '../../../packages/ui/index.jsx'
     import { session } from '../account/index.jsx'
     import { Keychain } from '../keychain/index.jsx'
@@ -24,7 +25,8 @@ const bundle = await build({
     const root = createRoot(document.getElementById('root'))
     window.unmount = () => root.unmount()
     const notify = value => window.log.push(value), leave = to => () => window.log.push(to)
-    window.draw = props => root.render(<UIProvider><Keychain lang="zh" />{window.intro ? <RemotePage lang="zh" visible {...{ notify }} openSettings={leave('settings')} {...props} /> : <Remote lang="zh" {...{ notify }} close={leave('close')} />}</UIProvider>)
+    // Drawn before it returns: what a test tells the page next must meet the page as it was asked to be.
+    window.draw = props => flushSync(() => root.render(<UIProvider><Keychain lang="zh" />{window.intro ? <RemotePage lang="zh" visible {...{ notify }} openSettings={leave('settings')} {...props} /> : <Remote lang="zh" {...{ notify }} close={leave('close')} />}</UIProvider>))
     window.draw()
   `, resolveDir: import.meta.dirname, loader: 'jsx' },
   plugins: [accountClientPlugin(checkSource)], write: false, bundle: true, outdir: 'out', platform: 'browser', format: 'iife', minify: true, loader: { '.ttf': 'file', '.woff2': 'file', '.webp': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl', '.mp4': 'dataurl' },
