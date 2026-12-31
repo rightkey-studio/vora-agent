@@ -65,6 +65,8 @@ npm ci --prefix runtime
 DSH_RUNTIME_ROOT=$(realpath runtime/node_modules/@deepseek-ai/dsh) npm run check
 ```
 
+检查报「THIRD_PARTY_NOTICES.md is out of date」时，说明依赖变了：运行 `node scripts/third-party-notices.mjs` 重新生成第三方声明并提交，不手改。引擎换了版本时要先打包，命令见[跟进上游](upstream-sync.md)。
+
 插件检查跑在 `runtime` 固定的全新官方运行时上，不用本机长期使用、可能打过补丁的运行时（[KB-276](Knowledge/development/knowledge-base.md#kb-276插件检查在-runtime-固定的官方-web-dsh-上跑)）。任何一项不通过就停下修复，不发版。
 
 CI 的机器没有装 `uv`，本地 AI 创作的检查在那里改用脚本自带的模拟核心；本机装了 `uv` 时跑的是真实核心，发现不了模拟核心的问题（0.1.15 因此第一次没过）。本机再用一个只有 `node` 的目录跑一次：

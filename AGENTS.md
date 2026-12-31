@@ -58,7 +58,7 @@ Vora Agent 同时发布 macOS 与 Windows，所有模块和共用脚本必须遵
 | `scripts/` | 开发、检查和发布脚本 |
 | `docs/` | 文档 |
 | `.github/` | 仓库首页、模板和工作流，见 [.github/AGENTS.md](.github/AGENTS.md) |
-| `LICENSE`、`THIRD_PARTY_NOTICES.md` | 许可声明。安装包和已发布的客户端都用到它们，不能删 |
+| `LICENSE`、`THIRD_PARTY_NOTICES.md` | 许可声明。安装包和已发布的客户端都用到它们，不能删。后者由 `scripts/third-party-notices.mjs` 生成，不手改 |
 
 内置的 DeepSeek Harness（DSH）引擎不在仓库里，打包时按 `independent/runtime-lock.json` 锁定的提交从外部下载。不要把它的源码放回仓库，引擎升级见[跟进上游](docs/upstream-sync.md)。
 
