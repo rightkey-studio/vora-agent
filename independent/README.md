@@ -1,6 +1,6 @@
 # Vora 独立 Host
 
-[迁移计划 M1](../docs/Knowledge/development/independent-client-migration.md#m1-独立-host-与可发行的运行时)对应的构建和运行检查。使用 [runtime-lock.json](runtime-lock.json) 批准的 DSH 提交、Node.js 26.9.0、pnpm 11.28.5、[内容解析器](../packages/app-content/resolver/go.mod)指定的 Go 版本和 Vora 工作区依赖。构建需要 Git 和 tar，不需要本仓库的历史。下载 DSH 源码、安装和编译依赖需要本机缓存或网络。Host 测试使用固定响应模型和模拟账号。
+独立运行时和安装包的构建与运行检查。使用 [runtime-lock.json](runtime-lock.json) 批准的 DSH 提交、Node.js 26.9.0、pnpm 11.28.5、[内容解析器](../packages/app-content/resolver/go.mod)指定的 Go 版本和 Vora 工作区依赖。构建需要 Git 和 tar，不需要本仓库的历史。下载 DSH 源码、安装和编译依赖需要本机缓存或网络。Host 测试使用固定响应模型和模拟账号。
 
 ## 构建与验证
 

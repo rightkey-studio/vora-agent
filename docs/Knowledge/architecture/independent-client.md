@@ -1,6 +1,6 @@
 # Vora Agent 独立客户端架构
 
-**设计状态**　2026-12-17 已确定产品边界。当前发行版仍运行 DSH 官方客户端。下文规定目标实现，完成情况由[迁移计划与验收记录](../development/independent-client-migration.md)维护。职责和数据归属以[系统架构 §7](system-architecture.md#7-重构顺序与迁移状态)为准。
+2026-12-17 确定产品边界，0.1.9 起的版本已经是独立客户端。下文是当时定下的结构，具体文件位置以代码为准。职责和数据归属以[系统架构 §7](system-architecture.md#7-重构顺序与迁移状态)为准。
 
 ## 1. 进程和依赖方向
 
@@ -42,14 +42,14 @@ Vora Host 是由 DSH Profile 组装的本地进程。业务插件与引擎适配
 | --- | --- |
 | [Desktop 主进程](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/desktop/src/main.ts) 与 [Host 子进程](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/apps/desktop-host/src/index.ts) | 在 Vora 目录实现窗口、认证转发、退出检查、更新锁和异常恢复。保留应用 ID、目录、URL 协议、更新地址及必要的系统授权 |
 | [客户端构建](../../../scripts/build-clients.mjs) | 官方页面按 Vora 构建入口产出。移除对 `window.__ModuleLoader__`、宿主 React 和官方 UI primitives 的依赖。保留新闻 CSS 处理、原生组件及上下文生成 |
-| [Assistant 客户端](../../../packages/dsh-assistant/dsh/client.source.js) | 把 `assistantApps` 的页面注册、导航排序、面板切换、快捷键和伴随面板交给应用外壳。保留伙伴选择、任务、草稿和聊天状态 |
-| [Assistant 业务接口](../../../packages/dsh-assistant/dsh/partner-rpc.js) 与 [事件转换](../../../packages/dsh-assistant/dsh/session-events.js) | 保留伙伴、任务和设置操作。集中处理 Session 事件版本差异、工具结果、附件及上下文重写。保留 Codex 切换与历史关联 |
-| [账户](../../../packages/dsh-vora/dsh/client.source.js) 与 [Hub](../../../packages/dsh-hub/dsh/client.source.js) | 从页面注入和设置插槽迁移到 Vora 登录、账户、模型来源、配置与插件管理服务 |
-| [主题](../../../packages/dsh-theme/dsh/client.source.js) | 复用字体文件、色阶、壁纸和材质。将默认外观移入应用。清除依赖官方 DOM 的布局选择器和字体覆盖 |
-| [任务](../../../packages/dsh-workbench/dsh/client.source.js) | 保留 SQLite、空间、任务、周期和 `workbenchCapture`。迁移页面注册、变更订阅与伴随对话 |
-| [内容运营](../../../packages/dsh-content/dsh/index.js) | 保留本地库、解析服务和平台连接。接入媒体范围请求、下载、授权窗口、取消及退出清理 |
-| [资讯](../../../packages/dsh-news/client/entry.tsx) | 保留路由、管理页、领域数据与后台调度。替换 bridge、Portal、主题来源和路由存储 |
-| [通话](../../../packages/dsh-call/dsh/index.js) | 保留暂停开放状态及既有设置。独立记录通话、语音资源和伴随窗口的恢复条件 |
+| Assistant 客户端 | 把 `assistantApps` 的页面注册、导航排序、面板切换、快捷键和伴随面板交给应用外壳。保留伙伴选择、任务、草稿和聊天状态 |
+| Assistant 业务接口 与 事件转换 | 保留伙伴、任务和设置操作。集中处理 Session 事件版本差异、工具结果、附件及上下文重写。保留 Codex 切换与历史关联 |
+| 账户 与 Hub | 从页面注入和设置插槽迁移到 Vora 登录、账户、模型来源、配置与插件管理服务 |
+| 主题 | 复用字体文件、色阶、壁纸和材质。将默认外观移入应用。清除依赖官方 DOM 的布局选择器和字体覆盖 |
+| 任务 | 保留 SQLite、空间、任务、周期和 `workbenchCapture`。迁移页面注册、变更订阅与伴随对话 |
+| 内容运营 | 保留本地库、解析服务和平台连接。接入媒体范围请求、下载、授权窗口、取消及退出清理 |
+| 资讯 | 保留路由、管理页、领域数据与后台调度。替换 bridge、Portal、主题来源和路由存储 |
+| 通话 | 保留暂停开放状态及既有设置。独立记录通话、语音资源和伴随窗口的恢复条件 |
 | Home、Health、Skill Map、Remote、Agent Desktop | 分别核对纯 Host 工具、页面注册、移动连接、权限与原生控制。扩展安装清单标注支持的平台和版本 |
 
 ### 客户端设计系统
@@ -118,4 +118,4 @@ Desktop --> verify runtime + profile --> start dsh Profile
 
 Vora 按需求选择 DSH 发行标签。核心包按已验证的同版组合更新。官方客户端独有变更可跳过。安全修复优先评估。引擎新增能力、性能和模型更新按需求进入候选测试。保持上游源码原样。仓库拆分与运行时升级分别决策。
 
-运行时升级须审查 [引擎服务检查](../../../packages/dsh-assistant/dsh/partner-engine.js)、Agent 生命周期、工具与审批事件、会话读取、模型配置、预设、原生模块和插件解析行为。升级可以跳过发行标签。数据格式转换须具备完整的[相邻版本迁移路径](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/docs/session-format-status.md)。缺失转换器时停止升级并保留旧版本。具体发布与恢复条件见[迁移计划](../development/independent-client-migration.md)。
+运行时升级须审查 引擎服务检查、Agent 生命周期、工具与审批事件、会话读取、模型配置、预设、原生模块和插件解析行为。升级可以跳过发行标签。数据格式转换须具备完整的[相邻版本迁移路径](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/docs/session-format-status.md)。缺失转换器时停止升级并保留旧版本。升级步骤见[跟进上游](../../upstream-sync.md)。

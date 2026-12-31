@@ -40,7 +40,7 @@ DeepSeek 授权由[窗口内的账号服务](models/account.mjs)跟踪。关闭�
 
 ## 视觉基准与差异
 
-视觉复核使用旧版首页、伙伴、对话、更多、设置、内容解析和无效链接截图。对应参考文件名为 `home`、`partner`、`chat`、`more`、`settings`、`parse` 和 `invalid`。实际验收由[迁移计划](../../docs/Knowledge/development/independent-client-migration.md)记录。
+视觉复核使用旧版首页、伙伴、对话、更多、设置、内容解析和无效链接截图。对应参考文件名为 `home`、`partner`、`chat`、`more`、`settings`、`parse` 和 `invalid`。
 
 | 界面 | 沿用的自研实现 | M3 的范围差异 |
 | --- | --- | --- |

@@ -1,11 +1,9 @@
 # 项目文档
 
 - [独立客户端架构](Knowledge/architecture/independent-client.md)定义目标进程、界面、通信、插件与数据归属。
-- [迁移计划与验收记录](Knowledge/development/independent-client-migration.md)列出阶段依赖、工作量、验证场景和发行切换条件。
 
 - [Knowledge](Knowledge/README.md)：全局架构、工程规范与已验证的开发知识。
 - [功能说明](features/README.md)：每个功能怎么用、接口和验收边界。
-- [归档](archive/README.md)：已经删除或被替换的功能，只作查历史用。
 - [数据目录](../packages/data-home/README.md)：用户的数据放在哪里，旧位置怎么搬过来。
 - [群聊设计方案](group-chat/README.md)：群聊怎么运作、为什么这样定，不懂技术也能看。
 - [群聊派活重做方案](group-rework/README.md)：2026-12-29 消息风暴的复盘，砍掉任务看板、派出去的活进子会话、审批在派活的那段对话里谈、遇到真问题停住；设计稿 2026-12-30 定稿，同日已写进产品。

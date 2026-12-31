@@ -54,7 +54,7 @@ Vora Agent 以 Vora 账号为主，也可以暂不登录（[系统架构 §2.1](
 
 ## 品牌位
 
-侧栏品牌、窄栏标志和会话首屏的标志归 dsh-theme 管（[主题](theme.md#品牌位)），目前是实色。入口舞台的形象和上下排字标由这个包自己画，字标只画一份，在主题包的 [wordmark.js](../../packages/theme/wordmark.js)。
+侧栏品牌、窄栏标志和会话首屏的标志归主题包管，目前是实色。入口舞台的形象和上下排字标由这个包自己画，字标只画一份，在主题包的 [wordmark.js](../../packages/theme/wordmark.js)。
 
 ## 还没做的
 

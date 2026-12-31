@@ -34,7 +34,7 @@
 
 设计稿源码、截图和打包页只留在本机，不提交：源码放 `docs/<主题>/ui/`，打包结果放 `output/`；`docs/` 里除 Markdown 外的文件默认忽略。定下来的规则写进同目录的 `README.md` 和 `DESIGN.md`。样例里的密钥写成 `示例密钥` 这类一眼能看出是假的内容。
 
-独立客户端的应用和页面统一使用 `packages/ui`、`packages/icons`、`packages/design-tokens` 和 `packages/plugin-sdk`。这些私有包由 Vora 构建工具一起编译。独立客户端禁止依赖官方客户端、宿主样式和模块加载器。按[截图验收规则](docs/Knowledge/development/independent-client-migration.md#页面截图验收)保存证据。
+独立客户端的应用和页面统一使用 `packages/ui`、`packages/icons`、`packages/design-tokens` 和 `packages/plugin-sdk`。这些私有包由 Vora 构建工具一起编译。独立客户端禁止依赖官方客户端、宿主样式和模块加载器。改页面时按[截图验收规则](docs/Knowledge/standards/conventions.md#页面截图验收)核对。
 
 界面禁止渲染系统原生 `<select>`，也禁止自行实现下拉的键盘、焦点和浮层定位逻辑，统一用 `packages/ui` 的组件。
 

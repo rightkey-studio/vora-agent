@@ -2,7 +2,7 @@
 
 Vora Agent 是 Vora 的本地 Agent 桌面客户端。界面、账号、伙伴与内置 App 由 Vora 自己实现，[DSH](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/docs/architecture.md) 只作为执行引擎。Host 服务在一个进程里启动全部内置能力，运行时不预装任何 DSH 插件。用户的数据都在 `~/.vora-agent/data`，见[数据目录](packages/data-home/README.md)。职责和数据所有权见[系统与产品架构](docs/Knowledge/architecture/system-architecture.md)。
 
-独立客户端的结构见[目标架构](docs/Knowledge/architecture/independent-client.md)与[迁移计划](docs/Knowledge/development/independent-client-migration.md)。
+独立客户端的结构见[独立客户端架构](docs/Knowledge/architecture/independent-client.md)。
 
 ## 客户端与内置能力
 
@@ -26,7 +26,7 @@ Vora Agent 是 Vora 的本地 Agent 桌面客户端。界面、账号、伙伴�
 
 用户可以在「模型引擎」页从本地目录安装 DSH 扩展，安装前核对清单与文件摘要。带独立界面的扩展不能安装。格式和规则见[插件管理](apps/client/plugins/README.md)。
 
-健身饮食、家庭控制、资讯、旧语音、旧 Remote 等早期 DSH 插件已于 2026-12-29 删除，说明在[归档](docs/archive/README.md)。
+健身饮食、家庭控制、资讯、旧语音、旧 Remote 等早期 DSH 插件已于 2026-12-29 删除。
 
 ## 运行
 

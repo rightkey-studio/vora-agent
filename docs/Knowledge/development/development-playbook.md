@@ -213,7 +213,7 @@ Call 结果交付还需运行 `check-dsh-call-delivery.mjs`：分别注入模型
 - 无插件装载错误、无未预期模型内容、无持久化丢失。
 - 已执行项目技能要求的学习审计，必要时更新知识库与回归测试。
 
-米家自治接入的运行真源是 [包内技能](../../../packages/dsh-home/skills/mihome-manage/SKILL.md)，开发知识库只记录对应版本、失败根因和验证依据。新增适配先运行 check-home-devices 与新增隔离 HA 检查，再经 [独立维护执行器](../../../packages/dsh-assistant/skills/dsh-plugin-maintain/SKILL.md) 验证完整候选。验收同时保留原 Main 的 skill/read/tool 链、请求/回读/恢复记录及真实语音转写到同一 Main 的证据；文字入口不能替代麦克风验收，加热器接入不自行开启。
+米家自治接入的运行真源是 包内技能，开发知识库只记录对应版本、失败根因和验证依据。新增适配先运行 check-home-devices 与新增隔离 HA 检查，再经 独立维护执行器 验证完整候选。验收同时保留原 Main 的 skill/read/tool 链、请求/回读/恢复记录及真实语音转写到同一 Main 的证据；文字入口不能替代麦克风验收，加热器接入不自行开启。
 
 ## 学习审计
 

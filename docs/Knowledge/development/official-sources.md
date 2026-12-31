@@ -64,7 +64,7 @@ Desktop `0.2.1-rc.3` 与 CLI 共享 `$DSH_HOME` 下支持的产品数据，但�
 
 以下结论来自官方 `dsh-v0.1.5-rc.2` 标签源码、隔离安装包和本项目调用点验证。旧历史转换仍被官方迁移器拒绝；经用户选择，本机升级采用归档历史、正常新建 Main 的路径。主环境于 2026-09-23 切换至固定 RC.2；未完成的人工实机验收仍须单独记录，不能由版本或构建结果代替。
 
-候选固定使用 Node `26.9.0`；Node `26.0.0` 的 fetch 与目标依赖在 HTTP/2 响应头处理上不兼容。显式路径、代理环境、封存和回退要求见 [RC.2 发布与恢复流程](upgrade-rc2.md)。
+候选固定使用 Node `26.9.0`；Node `26.0.0` 的 fetch 与目标依赖在 HTTP/2 响应头处理上不兼容。
 
 - Session 历史读取改用 `snapshotEvents()` 等接口，不能继续访问 `session.events`；`sessionController.inspect()` 返回的快照仍有 `events`，两种对象不能混淆。
 - Surface 替换端点为 `startSeq/endSeq`，V3 系统头节点不能被普通用户消息替换；Assistant `/new` 不能只改字段名后继续替换整个 surface。

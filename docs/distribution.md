@@ -1,6 +1,6 @@
 # Vora Agent 发行：仓库、品牌、版本与更新
 
-本文记录当前发行方式。独立客户端改造的安装包、运行时与旧数据切换条件见[迁移计划 M6](Knowledge/development/independent-client-migration.md#m6-用户数据迁移安装与发行切换)。
+本文记录当前发行方式。
 
 本文是 Vora Agent 仓库结构、换品牌边界、版本号和更新发布的真源。引擎升级见[跟进上游](upstream-sync.md)。
 
@@ -35,7 +35,7 @@
 
 外壳文案在 8 种语言的字典里统一把产品名替换掉，不逐条改译文。关于面板和关于对话框加一行「基于 DeepSeek Harness <dsh 版本> 构建 · 部分设计参考 Cindy」。应用图标与托盘图标由 `scripts/render-brand-assets.mjs` 生成，来源是 `brand/` 里的两张头像。
 
-新建的 profile 在上游 Web 模板之后启用首发预装插件（名单见[系统架构 §1](Knowledge/architecture/system-architecture.md#1-插件分层与交付)）。插件以 tarball 进入运行时包集合，随安装包离线安装；预装插件依赖的安装脚本由 `PRODUCT_RUNTIME_BUILD_DECISIONS` 逐个决定，pnpm 拒绝任何未登记的脚本。插件的 `dependencies` 只能放服务端代码真正 import 的包：客户端由 `build:clients` 打包进 `dsh/client.js`，只给客户端用的库放 `devDependencies`，否则会被装进运行时。
+新建的 profile 在上游 Web 模板之后启用首发预装插件（名单见[系统架构 §1](Knowledge/architecture/system-architecture.md#1-职责分层与交付)）。插件以 tarball 进入运行时包集合，随安装包离线安装；预装插件依赖的安装脚本由 `PRODUCT_RUNTIME_BUILD_DECISIONS` 逐个决定，pnpm 拒绝任何未登记的脚本。插件的 `dependencies` 只能放服务端代码真正 import 的包：客户端由 `build:clients` 打包进 `dsh/client.js`，只给客户端用的库放 `devDependencies`，否则会被装进运行时。
 
 不接 DeepSeek 的强制更新策略服务。上游的终端命令（macOS 的 `/usr/local/bin/dsh`）仍由用户在应用里主动安装，与官方 DSH 争用同一个命令，首版是否保留、改用什么名字尚未决定。
 

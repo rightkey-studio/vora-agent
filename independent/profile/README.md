@@ -24,4 +24,4 @@ runtime/
 
 [Host 配置](cordis.patch.yml)监听本机回环地址，由操作系统分配端口。连接和文件上传使用 DSH 的 Host 实现。目录选择使用原生服务。[upstream/](upstream) 是批准的 DSH 版本里 `packages/bundle/web-app` 的原样副本（MIT，Copyright DeepSeek）：四套预设写进 Profile，保留平台条件表达式；`cordis.patch.yml` 只用于核对全局禁用项。不要手改，采纳新版本时由 [promote.mjs](../upgrade/promote.mjs) 更新，`lock.mjs --check` 和每次构建都会与 DSH 源码比对。默认预设为 standard。
 
-升级时核对依赖变化、预设接管的全局工具和预装顺序。生成器检查重复插件 ID。工具注册、模型、权限、调用及发行目录由[迁移计划 M1](../../docs/Knowledge/development/independent-client-migration.md)的运行时测试验证。
+升级时核对依赖变化、预设接管的全局工具和预装顺序。生成器检查重复插件 ID。工具注册、模型、权限、调用及发行目录由[运行时测试](../README.md)验证。
