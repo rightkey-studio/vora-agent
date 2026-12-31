@@ -2,7 +2,7 @@
 /**
  * Rebuild the unsigned macOS Vora Agent from the current checkout and launch it with an isolated data directory.
  *
- * Usage: npm run dev:mac --prefix vora [-- --full]
+ * Usage: npm run dev:mac [-- --full]
  *
  * Reuses `.build/independent/mac-arm64/runtime` while its upstream commit matches `release.json`, so only the
  * Vora app layer is repackaged. A missing or stale runtime, or `--full`, rebuilds the runtime from upstream first.

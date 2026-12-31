@@ -228,15 +228,15 @@ export function extractVoraDependencies({ voraRoot = DEFAULT_VORA_ROOT } = {}) {
     for (const match of ifaceBlock[1].matchAll(/(\w+)\s*:\s*\[([^\]]*)\]/gu)) {
       const serviceName = match[1]
       const methods = [...match[2].matchAll(/['"]([^'"]+)['"]/gu)].map(m => m[1])
-      addService(serviceName, methods, 'vora/packages/runtime-adapter/dsh-engine.mjs')
+      addService(serviceName, methods, 'packages/runtime-adapter/dsh-engine.mjs')
     }
   }
   // Additional direct service calls in partner-engine.js
   if (partnerEngineSrc.includes("get('permissionPresets')")) {
-    addService('permissionPresets', ['names', 'resolve', 'set'], 'vora/packages/runtime-adapter/dsh-engine.mjs')
+    addService('permissionPresets', ['names', 'resolve', 'set'], 'packages/runtime-adapter/dsh-engine.mjs')
   }
   if (partnerEngineSrc.includes("get('skills')")) {
-    addService('skills', ['registerProvider', 'list'], 'vora/packages/runtime-adapter/dsh-engine.mjs')
+    addService('skills', ['registerProvider', 'list'], 'packages/runtime-adapter/dsh-engine.mjs')
   }
 
   // Extract workspaceChanges from runtime-adapter/index.mjs
@@ -244,10 +244,10 @@ export function extractVoraDependencies({ voraRoot = DEFAULT_VORA_ROOT } = {}) {
     const methods = []
     if (runtimeAdapterSrc.includes('service.summary(')) methods.push('summary')
     if (runtimeAdapterSrc.includes('service.diff(')) methods.push('diff')
-    addService('workspaceChanges', methods, 'vora/packages/runtime-adapter/index.mjs')
+    addService('workspaceChanges', methods, 'packages/runtime-adapter/index.mjs')
   }
 
-  // Extract Host app service & event references from vora/apps/host/**
+  // Extract Host app service & event references from apps/host/**
   const hostEvents = new Set()
   const sessionEvents = new Set()
   const hostFiles = listJsFiles(hostAppDir)
@@ -322,11 +322,11 @@ function extractVoraSqliteSchemas(voraRoot) {
   }
 
   schemas.assistant = {
-    file: 'vora/packages/partners/core/partners/schema.js',
+    file: 'packages/partners/core/partners/schema.js',
     schemaVersion: readVersion('packages/partners/core/partners/schema.js', /export\s+const\s+SCHEMA_VERSION\s*=\s*(\d+)/u),
   }
   schemas.content = {
-    file: 'vora/packages/app-content/social-session-state.mjs',
+    file: 'packages/app-content/social-session-state.mjs',
     sessionStateVersion: readVersion('packages/app-content/social-session-state.mjs', /version\s*:\s*(\d+)/u),
     serviceVersion: readVersion('packages/app-content/index.mjs', /version\s*!==\s*(\d+)/u),
   }
@@ -1056,7 +1056,7 @@ export function diffContract({
   const disabledMissingFromVoraProfile = candInfo.webAppPatch.disabledTools.filter(id => !voraDisabledSet.has(id))
   const disabledExtraInVoraProfile = voraPatchSummary.disabledTools.filter(id => !candDisabledSet.has(id))
 
-  // Check every plugin referenced in vora/independent/profile/cordis.patch.yml exists (with subpath export) in candidate
+  // Check every plugin referenced in independent/profile/cordis.patch.yml exists (with subpath export) in candidate
   const voraProfileMissingExports = []
   for (const row of voraPatchSummary.nonUiGlobalPlugins) {
     if (!row.packageName || !row.packageName.startsWith('@deepseek-ai/')) continue
@@ -1157,7 +1157,7 @@ export function diffContract({
     }
   }
 
-  // Check whether candidate pinned presets require packages missing from vora/independent/profile/modules.json
+  // Check whether candidate pinned presets require packages missing from independent/profile/modules.json
   const voraModulesSet = new Set(voraDeps.voraModules)
   const candPinnedPackages = uniqueSorted(
     PINNED_PRESETS.flatMap(id => candInfo.presets[id]?.packages ?? []),
@@ -1352,7 +1352,7 @@ const isMain = process.argv[1] && import.meta.url === pathToFileURL(resolve(proc
 if (isMain) {
   const args = parseCliArgs(process.argv.slice(2))
   if (!args.base || !args.candidate) {
-    console.error('Usage: node vora/independent/upgrade/diff-contract.mjs --base <ref> --candidate <ref> [--base-runtime <dir>] [--candidate-runtime <dir>] [--json] [--output <file>]')
+    console.error('Usage: node independent/upgrade/diff-contract.mjs --base <ref> --candidate <ref> [--base-runtime <dir>] [--candidate-runtime <dir>] [--json] [--output <file>]')
     process.exit(2)
   }
   const report = diffContract(args)

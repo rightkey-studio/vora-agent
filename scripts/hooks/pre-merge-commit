@@ -1,2 +1,2 @@
 #!/bin/sh
-exec node vora/scripts/git-hooks.mjs run pre-merge-commit "$@"
+exec node scripts/git-hooks.mjs run pre-merge-commit "$@"

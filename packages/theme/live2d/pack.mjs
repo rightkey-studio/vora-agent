@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import sharp from 'sharp'
 
-const night = resolve(import.meta.dirname, '../../../../../live2d-studio/.studio-local/handoff/vora-night')
+const night = resolve(import.meta.dirname, '../../../../live2d-studio/.studio-local/handoff/vora-night')
 const out = join(import.meta.dirname, 'packs/desk')
 // The canvas is 1752 × 2336. Both outlines run along the inside of the drawn line, in canvas pixels from y = 1500.
 const TOP = 1500

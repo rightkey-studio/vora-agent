@@ -1,7 +1,7 @@
 /**
  * The update manifest: one JSON document per platform and architecture on the update feed, written by
- * vora/scripts/publish-release.mjs and read by ./updater.mjs
- * (vora/docs/Knowledge/development/independent-client-updates.md「更新清单」).
+ * scripts/publish-release.mjs and read by ./updater.mjs
+ * (docs/Knowledge/development/independent-client-updates.md「更新清单」).
  *
  * `package` is the file the running copy downloads to replace itself; `installer` is the file a person downloads
  * for a first or manual install. `minimumVersion` is the oldest version that may keep running. `changes` and `media`

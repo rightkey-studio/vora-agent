@@ -6,7 +6,7 @@ set -euo pipefail
 
 : "${RUNNER_TEMP:?}" "${GITHUB_ENV:?}"
 for name in VORA_MACOS_CERTIFICATE VORA_MACOS_CERTIFICATE_PASSWORD VORA_MACOS_NOTARY_KEY VORA_MACOS_NOTARY_KEY_ID VORA_MACOS_NOTARY_ISSUER_ID; do
-  if [ -z "${!name:-}" ]; then echo "::error::repository secret $name is not set (vora/docs/mac-signing.md)"; exit 1; fi
+  if [ -z "${!name:-}" ]; then echo "::error::repository secret $name is not set (docs/mac-signing.md)"; exit 1; fi
 done
 umask 077
 

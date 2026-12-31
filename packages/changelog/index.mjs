@@ -1,5 +1,5 @@
 // Vora Agent changelog: one Markdown file per product version in entries/. The format and the writing rules are in
-// README.md; the release scripts (vora/scripts/changelog.mjs) and the Host read entries through this module, so both
+// README.md; the release scripts (scripts/changelog.mjs) and the Host read entries through this module, so both
 // apply the same rules.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -75,7 +75,7 @@ function parseSections(body, fileName) {
  * Parse one entry; throws with the file name and the broken rule. A front matter with `summary` is the sectioned
  * format (`format: 2`, with `sections`, whose `detail` holds one「- 」line per point); without it, the earlier single-message format (`format: 1`, with `type`,
  * `title` and `body`), which released entries keep. Either format may carry `minimumVersionReason`: why this release
- * raises release.json's `minimumVersion` (vora/scripts/release-rules.mjs).
+ * raises release.json's `minimumVersion` (scripts/release-rules.mjs).
  */
 export function parseEntry(text, fileName) {
   const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text.replaceAll('\r\n', '\n'))

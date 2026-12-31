@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Build boundary gate: Vora built-in Apps (`vora/packages/app-*`) must NEVER
+ * Build boundary gate: Vora built-in Apps (`packages/app-*`) must NEVER
  * import Cordis, DSH services, or legacy Cordis plugins. Only the Vora Host /
  * runtime-adapter layer may touch DSH.
  */

@@ -2,11 +2,11 @@
 /**
  * Vora Agent changelog gate for releases.
  *
- *   node vora/scripts/changelog.mjs check   every entry is valid and the newest one is release.json's version
- *   node vora/scripts/changelog.mjs notes   prints that entry as Markdown for the GitHub release notes
+ *   node scripts/changelog.mjs check   every entry is valid and the newest one is release.json's version
+ *   node scripts/changelog.mjs notes   prints that entry as Markdown for the GitHub release notes
  *
- * Entries live in vora/packages/changelog/entries/; format: the README.md beside it. A version may have one highlight clip,
- * vora/packages/changelog/media/<version>.mp4 or .webp, which the update card plays.
+ * Entries live in packages/changelog/entries/; format: the README.md beside it. A version may have one highlight clip,
+ * packages/changelog/media/<version>.mp4 or .webp, which the update card plays.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -21,7 +21,7 @@ const { version } = JSON.parse(readFileSync(join(VORA, 'release.json'), 'utf8'))
 export function releaseEntry() {
   const entries = readChangelog()
   const entry = entries.find(item => item.version === version)
-  if (!entry) throw Error(`changelog: no entry for ${version}; add vora/packages/changelog/entries/${version}.md`)
+  if (!entry) throw Error(`changelog: no entry for ${version}; add packages/changelog/entries/${version}.md`)
   if (entries[0] !== entry) throw Error(`changelog: ${entries[0].version}.md is newer than the release version ${version}`)
   return entry
 }

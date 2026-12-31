@@ -52,40 +52,40 @@ export const ALL_SUITE_NAMES = Object.freeze([...CORE_SUITE_ORDER, 'provider'])
 
 export const SUITES = Object.freeze({
   m1: Object.freeze([
-    { id: 'm1:verify', script: 'vora/independent/verify.mjs', kind: 'verify' },
-    { id: 'm1:smoke', script: 'vora/independent/tests/smoke.mjs', kind: 'smoke' },
+    { id: 'm1:verify', script: 'independent/verify.mjs', kind: 'verify' },
+    { id: 'm1:smoke', script: 'independent/tests/smoke.mjs', kind: 'smoke' },
   ]),
   m2: Object.freeze([
-    { id: 'm2:service-smoke', script: 'vora/apps/host/service-smoke.mjs', kind: 'smoke' },
-    { id: 'm2:integration', script: 'vora/apps/host/integration.mjs', kind: 'smoke' },
+    { id: 'm2:service-smoke', script: 'apps/host/service-smoke.mjs', kind: 'smoke' },
+    { id: 'm2:integration', script: 'apps/host/integration.mjs', kind: 'smoke' },
   ]),
   m4: Object.freeze([
-    { id: 'm4:conversation-host-smoke', script: 'vora/apps/client/conversation/host-smoke.mjs', kind: 'smoke' },
-    { id: 'm4:project-smoke', script: 'vora/packages/runtime-adapter/project-smoke.mjs', kind: 'smoke' },
-    { id: 'm4:automation-smoke', script: 'vora/apps/host/automation/smoke.mjs', kind: 'smoke' },
-    { id: 'm4:mcp-test', script: 'vora/independent/mcp-test.mjs', kind: 'smoke' },
+    { id: 'm4:conversation-host-smoke', script: 'apps/client/conversation/host-smoke.mjs', kind: 'smoke' },
+    { id: 'm4:project-smoke', script: 'packages/runtime-adapter/project-smoke.mjs', kind: 'smoke' },
+    { id: 'm4:automation-smoke', script: 'apps/host/automation/smoke.mjs', kind: 'smoke' },
+    { id: 'm4:mcp-test', script: 'independent/mcp-test.mjs', kind: 'smoke' },
   ]),
   m5: Object.freeze([
-    { id: 'm5:preferences-test', script: 'vora/independent/preferences-test.mjs', kind: 'smoke' },
-    { id: 'm5:plugins-policy-smoke', script: 'vora/apps/host/plugins/policy-smoke.mjs', kind: 'smoke' },
-    { id: 'm5:plugins-smoke', script: 'vora/apps/host/plugins/smoke.mjs', kind: 'smoke' },
-    { id: 'm5:content-smoke', script: 'vora/apps/host/content/smoke.mjs', kind: 'smoke' },
-    { id: 'm5:appearance-smoke', script: 'vora/apps/host/appearance/smoke.mjs', kind: 'smoke' },
-    { id: 'm5:execution-smoke', script: 'vora/apps/host/execution/smoke.mjs', kind: 'smoke' },
+    { id: 'm5:preferences-test', script: 'independent/preferences-test.mjs', kind: 'smoke' },
+    { id: 'm5:plugins-policy-smoke', script: 'apps/host/plugins/policy-smoke.mjs', kind: 'smoke' },
+    { id: 'm5:plugins-smoke', script: 'apps/host/plugins/smoke.mjs', kind: 'smoke' },
+    { id: 'm5:content-smoke', script: 'apps/host/content/smoke.mjs', kind: 'smoke' },
+    { id: 'm5:appearance-smoke', script: 'apps/host/appearance/smoke.mjs', kind: 'smoke' },
+    { id: 'm5:execution-smoke', script: 'apps/host/execution/smoke.mjs', kind: 'smoke' },
   ]),
   'm6-min-format': Object.freeze([
-    { id: 'm6:migration-smoke', script: 'vora/independent/tests/migration-smoke.mjs', kind: 'migration' },
+    { id: 'm6:migration-smoke', script: 'independent/tests/migration-smoke.mjs', kind: 'migration' },
   ]),
   provider: Object.freeze([
-    { id: 'provider:deepseek-account', script: 'vora/independent/provider-test.mjs', kind: 'provider', provider: 'deepseek-account' },
-    { id: 'provider:codex', script: 'vora/independent/provider-test.mjs', kind: 'provider', provider: 'codex' },
+    { id: 'provider:deepseek-account', script: 'independent/provider-test.mjs', kind: 'provider', provider: 'deepseek-account' },
+    { id: 'provider:codex', script: 'independent/provider-test.mjs', kind: 'provider', provider: 'codex' },
   ]),
 })
 
 const SENSITIVE_ENV_PATTERN = /KEY|TOKEN|PASSWORD|SECRET|^DSH_/iu
 const OUTPUT_SUMMARY_LIMIT = 2400
 const DEFAULT_TIMEOUT_MS = 180_000
-const REPO_ROOT = resolve(import.meta.dirname, '../../..')
+const REPO_ROOT = resolve(import.meta.dirname, '../..')
 
 /**
  * Parse CLI arguments for verify-candidate.mjs.
@@ -508,7 +508,7 @@ export function runCandidateVerification(options, deps = {}) {
   const runtimeDir = realpathSync(resolve(options.runtime))
   assert(statSync(runtimeDir).isDirectory(), `Runtime path is not a directory: ${runtimeDir}`)
 
-  const protectedFiles = ['vora/independent/runtime-lock.json', 'vora/release.json']
+  const protectedFiles = ['independent/runtime-lock.json', 'release.json']
   const beforeHashes = snapshotFileHashes(repoRoot, protectedFiles)
 
   const digest = computeRuntimeDigest(runtimeDir)
@@ -602,7 +602,7 @@ export function runCandidateVerification(options, deps = {}) {
 
 function usage() {
   return [
-    'Usage: node vora/independent/upgrade/verify-candidate.mjs <runtime-dir> [options]',
+    'Usage: node independent/upgrade/verify-candidate.mjs <runtime-dir> [options]',
     '',
     'Options:',
     '  --mode <production|candidate|min-format|historical>  Scope label for report (default: production)',

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Publish a Vora Agent release from vora/.build/artifacts/ and advance the update feed.
+ * Publish a Vora Agent release from .build/artifacts/ and advance the update feed.
  *
- * Usage: node vora/scripts/publish-release.mjs <draft | stage <directory…> | finish> [--repo owner/name] [--dry-run]
+ * Usage: node scripts/publish-release.mjs <draft | stage <directory…> | finish> [--repo owner/name] [--dry-run]
  *
  * The packaged files go straight from the machine that built them to a draft release; CI never carries
  * them between jobs as workflow artifacts, whose storage quota a single installer already fills.
@@ -40,8 +40,8 @@ import { checkedRelease } from './release-rules.mjs'
 const release = checkedRelease()
 const PRODUCT_VERSION = release.version
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const ARTIFACTS = join(ROOT, 'vora', '.build', 'artifacts')
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const ARTIFACTS = join(ROOT, '.build', 'artifacts')
 const FEED_TAG = 'update-feed'
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -104,7 +104,7 @@ function openDraft() {
 function stage(names) {
   if (names.length === 0) throw new Error('publish: stage needs the installer target directories to upload, such as mac-arm64')
   draftRelease()
-  const channels = join(ROOT, 'vora', '.build', 'staged-channels')
+  const channels = join(ROOT, '.build', 'staged-channels')
   rmSync(channels, { recursive: true, force: true })
   mkdirSync(channels, { recursive: true })
   for (const name of names) {
@@ -121,10 +121,10 @@ function stage(names) {
 }
 
 function finish() {
-  const yaml = createRequire(join(ROOT, 'vora', 'package.json'))('js-yaml')
+  const yaml = createRequire(join(ROOT, 'package.json'))('js-yaml')
   const draft = draftRelease()
   const uploaded = new Map(draft.assets.filter(asset => asset.state === 'uploaded').map(asset => [asset.name, asset.size]))
-  const work = join(ROOT, 'vora', '.build', 'release')
+  const work = join(ROOT, '.build', 'release')
   rmSync(work, { recursive: true, force: true })
   const download = (pattern, directory) => gh('release', 'download', tag, '--repo', repo, '--pattern', pattern, '--dir', directory, '--clobber')
   const staged = draft.assets.map(asset => asset.name).filter(name => FEED_FILE.test(name))

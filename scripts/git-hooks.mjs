@@ -1,5 +1,5 @@
 /**
- * Git hooks of this repository. `lefthook.yml` lists what each one checks; Git starts them from `vora/scripts/hooks`.
+ * Git hooks of this repository. `lefthook.yml` lists what each one checks; Git starts them from `scripts/hooks`.
  * Usage: git-hooks.mjs install | git-hooks.mjs run <hook> [arguments Git passes]
  *
  * The npm package `lefthook` is left out on purpose: installing it writes hooks with an absolute path into `.git`,
@@ -10,10 +10,10 @@ import { realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 
-const ROOT = resolve(import.meta.dirname, '../..')
-const HOOKS = 'vora/scripts/hooks'
-/** Written by the DSH tooling this repository used before. */
-const FORMER = /[\\/]dsh-hooks$/
+const ROOT = resolve(import.meta.dirname, '..')
+const HOOKS = 'scripts/hooks'
+/** What this repository used before: hooks written by the DSH tooling, then the folder in `vora/`. */
+const FORMER = /[\\/]dsh-hooks$|^vora\/scripts\/hooks$/
 const git = (...args) => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' })
 
 function install() {
@@ -41,7 +41,7 @@ function run(hook, args) {
     program = createRequire(import.meta.url).resolve(name)
   } catch (error) {
     if (error.code !== 'MODULE_NOT_FOUND') throw error
-    console.error('git-hooks: 缺少依赖，先运行 npm ci --prefix vora')
+    console.error('git-hooks: 缺少依赖，先运行 npm ci')
     process.exit(1)
   }
   // In a linked worktree Git passes GIT_DIR, and a check that runs git in a folder below then takes that folder for the top.

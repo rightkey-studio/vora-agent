@@ -2,10 +2,10 @@
 /**
  * Build one independent Vora Agent installer target.
  *
- * Usage: node vora/scripts/package.mjs <mac-arm64|mac-x64|win-x64> [--signed] [--dir]
+ * Usage: node scripts/package.mjs <mac-arm64|mac-x64|win-x64> [--signed] [--dir]
  *
  * Unsigned is the default. --signed enables platform code signing and macOS notarization.
- * Artifacts, including the update channel files and checksums, land in vora/.build/artifacts/<target>/.
+ * Artifacts, including the update channel files and checksums, land in .build/artifacts/<target>/.
  */
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'

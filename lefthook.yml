@@ -1,4 +1,4 @@
-# Git 钩子，由 vora/scripts/git-hooks.mjs 安装和运行。这里的检查都在几秒内完成，单元测试、打包和跨平台检查由 GitHub 工作流负责。
+# Git 钩子，由 scripts/git-hooks.mjs 安装和运行。这里的检查都在几秒内完成，单元测试、打包和跨平台检查由 GitHub 工作流负责。
 
 pre-commit: &staged
   parallel: true
@@ -7,8 +7,8 @@ pre-commit: &staged
       run: git diff --cached --check
     - name: 未定义的名字
       # 写成 **/*.mjs 会漏掉直接放在这些目录下的文件。
-      glob: 'vora/{apps,packages,independent,scripts}/**.{js,jsx,mjs}'
-      run: node vora/scripts/check-names.mjs {staged_files}
+      glob: '{apps,packages,independent,scripts}/**.{js,jsx,mjs}'
+      run: node scripts/check-names.mjs {staged_files}
 
 pre-merge-commit: *staged
 
@@ -16,14 +16,14 @@ pre-push:
   parallel: true
   jobs:
     - name: 未定义的名字
-      run: node vora/scripts/check-names.mjs
+      run: node scripts/check-names.mjs
     - name: 内置 App 的依赖边界
-      run: node vora/independent/check-app-boundary.mjs
+      run: node independent/check-app-boundary.mjs
     - name: 上下文规则的生成结果
-      run: node vora/scripts/build-clients.mjs --check
+      run: node scripts/build-clients.mjs --check
     - name: 与手机端共用的文件
-      run: node vora/scripts/sync-remote-link.mjs --check
+      run: node scripts/sync-remote-link.mjs --check
     - name: 移植代码的许可声明
-      run: node vora/scripts/check-notice.mjs
+      run: node scripts/check-notice.mjs
     - name: 版本信息
-      run: node vora/scripts/release-rules.mjs check
+      run: node scripts/release-rules.mjs check

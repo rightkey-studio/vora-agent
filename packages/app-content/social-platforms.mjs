@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { PLATFORM_CATALOG } from './social-catalog.mjs'
 
-// Reading favourites and likes asks the addresses, with the request fields, that these projects found (vora/NOTICE):
+// Reading favourites and likes asks the addresses, with the request fields, that these projects found (NOTICE):
 // F2 (https://github.com/Johnserf-Seed/f2, Apache-2.0) for Douyin, redbook (https://github.com/lucasygu/redbook, MIT)
 // for Xiaohongshu. The code is written for this project.
 const HOMES = { douyin: 'https://www.douyin.com/', xiaohongshu: 'https://www.xiaohongshu.com/explore' }

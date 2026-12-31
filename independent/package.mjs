@@ -3,10 +3,10 @@
  * Build an independent Vora Agent installer without upstream desktop scripts.
  *
  * Usage:
- *   node vora/independent/package.mjs <mac-arm64|mac-x64|win-x64> [--signed] [--dir]
+ *   node independent/package.mjs <mac-arm64|mac-x64|win-x64> [--signed] [--dir]
  *     [--runtime <path>] [--electron-dist <path>] [--output <path>] [--skip-verify]
  *
- * Artifacts land in vora/.build/artifacts/<target>/: the installer, the whole-app update package, the update
+ * Artifacts land in .build/artifacts/<target>/: the installer, the whole-app update package, the update
  * manifest (manifest-<platform>-<arch>.json, file names relative until publish-release.mjs finish), the legacy
  * electron-updater channel file for 0.1.8 and earlier, and checksums.
  */
@@ -43,7 +43,6 @@ import { parseRelease } from '../scripts/release-rules.mjs'
 import { updateManifestName } from '../apps/desktop/update-manifest.mjs'
 
 const VORA_ROOT = resolve(import.meta.dirname, '..')
-const REPO_ROOT = resolve(VORA_ROOT, '..')
 const BUILD_ROOT = join(VORA_ROOT, '.build')
 // Only exclude README markdown; runtime code reads non-README markdown such as partner soul seeds.
 const EXCLUDED_APP_BASENAME = /(?:\.test\.mjs|^README(?:\.[A-Za-z-]+)?\.md$|\.d\.mts|^(?:.*-)?smoke\.mjs$|^integration\.mjs$|^node_modules$|^test$|^e2e\.mjs$|\.m$)/u
@@ -59,7 +58,7 @@ const CLIENT_SOURCES = new Set([
 ])
 const CONTENT_NATIVE_TARGETS = { 'mac-arm64': 'darwin-arm64', 'mac-x64': 'darwin-x64', 'win-x64': 'win32-x64' }
 
-function runProcess(command, args, { cwd = REPO_ROOT, shell = false } = {}) {
+function runProcess(command, args, { cwd = VORA_ROOT, shell = false } = {}) {
   execFileSync(command, args, {
     cwd,
     stdio: 'inherit',
@@ -71,13 +70,13 @@ function runProcess(command, args, { cwd = REPO_ROOT, shell = false } = {}) {
 function resolveGitMetadata() {
   try {
     const commit = execFileSync('git', ['rev-parse', 'HEAD'], {
-      cwd: REPO_ROOT,
+      cwd: VORA_ROOT,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
       windowsHide: true,
     }).trim()
     const status = execFileSync('git', ['status', '--porcelain'], {
-      cwd: REPO_ROOT,
+      cwd: VORA_ROOT,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
       windowsHide: true,
@@ -89,7 +88,7 @@ function resolveGitMetadata() {
 }
 
 /**
- * Validate `vora/release.json` fields and changelog presence.
+ * Validate `release.json` fields and changelog presence.
  * @param {object} [doc] Parsed release.json.
  * @returns {{ version: string, minimumVersion: string, upstream: { tag: string, commit: string } }}
  */

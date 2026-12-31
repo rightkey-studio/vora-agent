@@ -6,7 +6,7 @@
  * adjacent session format migration chain, permission contract, or global tool/preset
  * ownership invariant fails.
  *
- * Read-only by construction: never mutates runtime-lock.json, vora/release.json,
+ * Read-only by construction: never mutates runtime-lock.json, release.json,
  * or any user data directory on pass or fail.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -274,7 +274,7 @@ export function checkConfigAndPresetInvariants(defaultConfigDiff, presetsDiff) {
       code: 'GLOBAL_TOOL_OWNERSHIP_MISMATCH',
       dimension: 'defaultConfig',
       severity: 'error',
-      message: 'Global disabled tools in candidate web-app/cordis.patch.yml diverge from vora/independent/profile/cordis.patch.yml',
+      message: 'Global disabled tools in candidate web-app/cordis.patch.yml diverge from independent/profile/cordis.patch.yml',
       details: {
         missingFromVoraProfile: defaultConfigDiff.disabledMissingFromVoraProfile ?? [],
         extraInVoraProfile: defaultConfigDiff.disabledExtraInVoraProfile ?? [],
@@ -388,7 +388,7 @@ function collectWarnings(contractDiff) {
       code: 'PROFILE_MODULES_SYNC_REQUIRED',
       dimension: 'presets',
       severity: 'warning',
-      message: 'vora/independent/profile/modules.json requires update for candidate preset package renames/additions',
+      message: 'independent/profile/modules.json requires update for candidate preset package renames/additions',
       details: {
         newPresetPackagesNotInModules: d.presets.newPresetPackagesNotInModules ?? [],
         modulesMissingInCandidate: d.presets.modulesMissingInCandidate ?? [],
@@ -508,7 +508,7 @@ const isMain = process.argv[1] && import.meta.url === pathToFileURL(resolve(proc
 if (isMain) {
   const args = parseCliArgs(process.argv.slice(2))
   if (!args.diffFile && (!args.base || !args.candidate)) {
-    console.error('Usage: node vora/independent/upgrade/compat-gate.mjs --base <ref> --candidate <ref> [--base-runtime <dir>] [--candidate-runtime <dir>] [--diff <file>] [--json] [--output <file>]')
+    console.error('Usage: node independent/upgrade/compat-gate.mjs --base <ref> --candidate <ref> [--base-runtime <dir>] [--candidate-runtime <dir>] [--diff <file>] [--json] [--output <file>]')
     process.exit(2)
   }
   const contractDiff = args.diffFile ? JSON.parse(readFileSync(args.diffFile, 'utf8')) : undefined

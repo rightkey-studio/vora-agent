@@ -46,7 +46,7 @@ export const PRODUCT_UPDATE_CHANNEL = 'nightly'
 export const PRODUCT_UPDATE_FEED_URL = 'https://github.com/rightkey-studio/vora-agent/releases/download/update-feed/'
 
 /**
- * Ed25519 public key (PEM) the update manifests are signed for. `node vora/scripts/update-signing-key.mjs` creates the
+ * Ed25519 public key (PEM) the update manifests are signed for. `node scripts/update-signing-key.mjs` creates the
  * pair and keeps the private key in the repository secret VORA_UPDATE_SIGNING_KEY and a local backup. Installed copies
  * trust only the key they were built with, so replacing it cuts them off from automatic updates.
  */

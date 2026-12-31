@@ -34,15 +34,15 @@ function makeFixtureRepo(root) {
   writeFileSync(join(runtimeDir, 'profile', 'cordis.yml'), 'plugins: {}\n')
 
   const repoRoot = join(root, 'repo')
-  mkdirSync(join(repoRoot, 'vora', 'independent', 'tests'), { recursive: true })
-  mkdirSync(join(repoRoot, 'vora', 'apps', 'host', 'automation'), { recursive: true })
-  mkdirSync(join(repoRoot, 'vora', 'apps', 'host', 'plugins'), { recursive: true })
-  mkdirSync(join(repoRoot, 'vora', 'apps', 'host', 'content'), { recursive: true })
-  mkdirSync(join(repoRoot, 'vora', 'apps', 'host', 'news'), { recursive: true })
-  mkdirSync(join(repoRoot, 'vora', 'apps', 'host', 'appearance'), { recursive: true })
-  mkdirSync(join(repoRoot, 'vora', 'apps', 'host', 'execution'), { recursive: true })
-  mkdirSync(join(repoRoot, 'vora', 'apps', 'client', 'conversation'), { recursive: true })
-  mkdirSync(join(repoRoot, 'vora', 'packages', 'runtime-adapter'), { recursive: true })
+  mkdirSync(join(repoRoot, 'independent', 'tests'), { recursive: true })
+  mkdirSync(join(repoRoot, 'apps', 'host', 'automation'), { recursive: true })
+  mkdirSync(join(repoRoot, 'apps', 'host', 'plugins'), { recursive: true })
+  mkdirSync(join(repoRoot, 'apps', 'host', 'content'), { recursive: true })
+  mkdirSync(join(repoRoot, 'apps', 'host', 'news'), { recursive: true })
+  mkdirSync(join(repoRoot, 'apps', 'host', 'appearance'), { recursive: true })
+  mkdirSync(join(repoRoot, 'apps', 'host', 'execution'), { recursive: true })
+  mkdirSync(join(repoRoot, 'apps', 'client', 'conversation'), { recursive: true })
+  mkdirSync(join(repoRoot, 'packages', 'runtime-adapter'), { recursive: true })
 
   const lockContent = JSON.stringify({
     schemaVersion: 1,
@@ -53,27 +53,27 @@ function makeFixtureRepo(root) {
     upstream: { tag: 'dsh-v0.2.2-rc.5', commit: '9c2670d3bce5275e0d1610272958121af87787bb' },
   }, null, 2) + '\n'
 
-  writeFileSync(join(repoRoot, 'vora', 'independent', 'runtime-lock.json'), lockContent)
-  writeFileSync(join(repoRoot, 'vora', 'release.json'), releaseContent)
+  writeFileSync(join(repoRoot, 'independent', 'runtime-lock.json'), lockContent)
+  writeFileSync(join(repoRoot, 'release.json'), releaseContent)
 
   const scripts = [
-    'vora/independent/verify.mjs',
-    'vora/independent/tests/smoke.mjs',
-    'vora/apps/host/service-smoke.mjs',
-    'vora/apps/host/integration.mjs',
-    'vora/apps/client/conversation/host-smoke.mjs',
-    'vora/packages/runtime-adapter/project-smoke.mjs',
-    'vora/apps/host/automation/smoke.mjs',
-    'vora/independent/mcp-test.mjs',
-    'vora/independent/preferences-test.mjs',
-    'vora/apps/host/plugins/policy-smoke.mjs',
-    'vora/apps/host/plugins/smoke.mjs',
-    'vora/apps/host/content/smoke.mjs',
-    'vora/apps/host/news/smoke.mjs',
-    'vora/apps/host/appearance/smoke.mjs',
-    'vora/apps/host/execution/smoke.mjs',
-    'vora/independent/tests/migration-smoke.mjs',
-    'vora/independent/provider-test.mjs',
+    'independent/verify.mjs',
+    'independent/tests/smoke.mjs',
+    'apps/host/service-smoke.mjs',
+    'apps/host/integration.mjs',
+    'apps/client/conversation/host-smoke.mjs',
+    'packages/runtime-adapter/project-smoke.mjs',
+    'apps/host/automation/smoke.mjs',
+    'independent/mcp-test.mjs',
+    'independent/preferences-test.mjs',
+    'apps/host/plugins/policy-smoke.mjs',
+    'apps/host/plugins/smoke.mjs',
+    'apps/host/content/smoke.mjs',
+    'apps/host/news/smoke.mjs',
+    'apps/host/appearance/smoke.mjs',
+    'apps/host/execution/smoke.mjs',
+    'independent/tests/migration-smoke.mjs',
+    'independent/provider-test.mjs',
   ]
   for (const rel of scripts) {
     writeFileSync(join(repoRoot, rel), 'console.log("ok")\n')
@@ -313,7 +313,7 @@ test('real subprocess execution isolates HOME/DSH_HOME and detects protected fil
 
     // Replace verify.mjs with a real script asserting isolation.
     writeFileSync(
-      join(repoRoot, 'vora', 'independent', 'verify.mjs'),
+      join(repoRoot, 'independent', 'verify.mjs'),
       `
 import assert from 'node:assert/strict'
 assert.notEqual(process.env.HOME, ${JSON.stringify(realUserHome)})
@@ -329,15 +329,15 @@ console.log('isolated-ok')
     )
     assert.equal(okReport.passed, true)
     assert.equal(okReport.immutabilityCheck.intact, true)
-    assert.equal(readFileSync(join(repoRoot, 'vora', 'independent', 'runtime-lock.json'), 'utf8'), lockContent)
-    assert.equal(readFileSync(join(repoRoot, 'vora', 'release.json'), 'utf8'), releaseContent)
+    assert.equal(readFileSync(join(repoRoot, 'independent', 'runtime-lock.json'), 'utf8'), lockContent)
+    assert.equal(readFileSync(join(repoRoot, 'release.json'), 'utf8'), releaseContent)
 
     // Adversarial check: if a script mutates runtime-lock.json, immutability check fails the report.
     writeFileSync(
-      join(repoRoot, 'vora', 'independent', 'tests', 'smoke.mjs'),
+      join(repoRoot, 'independent', 'tests', 'smoke.mjs'),
       `
 import { writeFileSync } from 'node:fs'
-writeFileSync(${JSON.stringify(join(repoRoot, 'vora', 'independent', 'runtime-lock.json'))}, '{"tampered":true}\\n')
+writeFileSync(${JSON.stringify(join(repoRoot, 'independent', 'runtime-lock.json'))}, '{"tampered":true}\\n')
 `,
     )
     const tamperedReport = runCandidateVerification(
@@ -345,7 +345,7 @@ writeFileSync(${JSON.stringify(join(repoRoot, 'vora', 'independent', 'runtime-lo
       { repoRoot, runner: spawnSync },
     )
     assert.equal(tamperedReport.immutabilityCheck.intact, false)
-    assert.deepEqual(tamperedReport.immutabilityCheck.mutatedFiles, ['vora/independent/runtime-lock.json'])
+    assert.deepEqual(tamperedReport.immutabilityCheck.mutatedFiles, ['independent/runtime-lock.json'])
     assert.equal(tamperedReport.passed, false)
   } finally {
     rmSync(root, { recursive: true, force: true, maxRetries: 4, retryDelay: 80 })

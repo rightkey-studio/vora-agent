@@ -210,7 +210,7 @@ test('M7 adversarial #1: removing a required Host service or method rejects and 
     missingServiceDiff.dimensions.hostServices.status = 'breaking'
     missingServiceDiff.dimensions.hostServices.missingServices.push({
       service: 'workspaceChanges',
-      sources: ['vora/packages/runtime-adapter/index.mjs'],
+      sources: ['packages/runtime-adapter/index.mjs'],
     })
     const resService = runCompatGate({ contractDiff: missingServiceDiff })
     assert.equal(resService.passed, false)
@@ -222,7 +222,7 @@ test('M7 adversarial #1: removing a required Host service or method rejects and 
     missingMethodDiff.dimensions.hostServices.missingMethods.push({
       service: 'llm',
       method: 'prepareCall',
-      sources: ['vora/packages/runtime-adapter/dsh-engine.mjs'],
+      sources: ['packages/runtime-adapter/dsh-engine.mjs'],
     })
     const resMethod = runCompatGate({ contractDiff: missingMethodDiff })
     assert.equal(resMethod.passed, false)

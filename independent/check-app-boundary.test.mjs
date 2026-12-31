@@ -99,7 +99,7 @@ test('rejects intentional failing fixture: package.json Cordis/DSH dependency an
   })
 })
 
-test('current repo vora/packages/app-* satisfies boundary check', () => {
+test('current repo packages/app-* satisfies boundary check', () => {
   const result = checkAppBoundary()
   assert.equal(result.ok, true)
 })

@@ -1,7 +1,7 @@
 /**
  * The packaged app, driven through its own page, and a stand-in phone, over the local micro-service.
  *
- *   node vora/apps/desktop/remote/e2e.mjs <Vora Agent.app> [--shots <directory>]
+ *   node apps/desktop/remote/e2e.mjs <Vora Agent.app> [--shots <directory>]
  *
  * Needs idp, remote, user-api, Kong and the vora-frontend dev server (port 5392) running, Go, and openssl. The app gets
  * a data directory of its own and a made-up key store, so neither the user's data nor their keychain is touched. A proxy
@@ -22,7 +22,7 @@ import { sleep, until } from '../../../packages/remote-link/test/fake-relay.mjs'
 
 const { values, positionals: [app] } = parseArgs({ allowPositionals: true, options: { shots: { type: 'string' } } })
 if (!app) throw new Error('e2e: name the packaged Vora Agent.app')
-const BACKEND = process.env.MICRO_SERVICE_DIR ?? resolve(import.meta.dirname, '../../../../../micro-service')
+const BACKEND = process.env.MICRO_SERVICE_DIR ?? resolve(import.meta.dirname, '../../../../micro-service')
 const WEB = 5392
 const go = (dir, ...args) => execFileSync('go', ['run', dir, ...args], {
   cwd: BACKEND, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'],

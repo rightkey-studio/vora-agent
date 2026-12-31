@@ -124,7 +124,7 @@ function measureDirectoryBytes(rootDir, { skipDirs = new Set(), maxDepth = 32 } 
 }
 
 /**
- * Zero-dependency static fallback matching `vora/independent/extension-policy.mjs` rules.
+ * Zero-dependency static fallback matching `independent/extension-policy.mjs` rules.
  * Used when no packaged `runtimeDir` is supplied during offline inspection/tests.
  * @param {string} extDir Extension package directory.
  * @returns {{ ok: boolean, reason?: string, approval?: object }} Validation result.

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import sharp from 'sharp'
 
-const site = resolve(import.meta.dirname, '../../../vora-frontend/src'), out = resolve(import.meta.dirname, '../apps/client/remote/media')
+const site = resolve(import.meta.dirname, '../../vora-frontend/src'), out = resolve(import.meta.dirname, '../apps/client/remote/media')
 const webp = (file, width, name) => sharp(file).resize({ width }).webp({ quality: 82 }).toFile(join(out, name + '.webp'))
 mkdirSync(out, { recursive: true })
 for (const name of ['museum', 'autumn', 'street', 'rain']) await webp(join(site, `assets/login/portrait-${name}.jpg`), 260, name)

@@ -23,7 +23,7 @@ function parseArgs(argv) {
     else if (!opts.dest) opts.dest = resolve(arg)
     else throw new Error(`Unexpected positional argument: ${arg}`)
   }
-  assert.ok(opts.dest, 'Usage: node vora/independent/export.mjs <dest> [--candidate <tag or commit>]')
+  assert.ok(opts.dest, 'Usage: node independent/export.mjs <dest> [--candidate <tag or commit>]')
   return opts
 }
 

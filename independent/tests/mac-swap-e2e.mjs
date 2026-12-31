@@ -4,7 +4,7 @@
  * Launches go through LaunchServices (`open`), and the staged bundle is quarantined first, so the run
  * also covers quarantine removal and Gatekeeper on the build under test.
  *
- *   node vora/independent/tests/mac-swap-e2e.mjs "<path to Vora Agent.app>"
+ *   node independent/tests/mac-swap-e2e.mjs "<path to Vora Agent.app>"
  *
  * Scenarios: a healthy new version is installed; a new version that cannot start is rolled back and
  * the old one relaunched.

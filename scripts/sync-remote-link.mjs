@@ -2,8 +2,8 @@
 /**
  * Copy the encrypted phone connection from its source, the private repository `vora-mobile` (packages/remote-link).
  *
- * Usage: node vora/scripts/sync-remote-link.mjs <vora-mobile checkout>
- *        node vora/scripts/sync-remote-link.mjs --check
+ * Usage: node scripts/sync-remote-link.mjs <vora-mobile checkout>
+ *        node scripts/sync-remote-link.mjs --check
  *
  * The desktop is packaged where that repository cannot be read, so it carries a copy. Change the source first and copy
  * again; `--check` fails when the copy no longer is what source.json says was copied.
@@ -45,5 +45,5 @@ if (argument === '--check') {
     exports: { '.': './src/index.js', './package.json': './package.json' }, dependencies,
   })
   write('source.json', { commit: git('log', '-1', '--format=%H', '--', '.'), dependencies, files: digests() })
-  console.log('remote-link: copied. Run npm install in vora/ if the dependencies changed')
+  console.log('remote-link: copied. Run npm install if the dependencies changed')
 }

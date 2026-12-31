@@ -13,7 +13,7 @@
  * - Optional macOS signature and notarization verification and offline `desktop-test.mjs` boot smoke
  *
  * Usage:
- *   node vora/independent/verify-installer.mjs <path> [--require-signed] [--require-notarized] [--run-boot-smoke]
+ *   node independent/verify-installer.mjs <path> [--require-signed] [--require-notarized] [--run-boot-smoke]
  */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -734,7 +734,7 @@ if (import.meta.main) {
     },
     allowPositionals: true,
   })
-  assert.ok(positionals[0], 'Usage: node vora/independent/verify-installer.mjs <path> [--require-signed] [--require-notarized] [--run-boot-smoke]')
+  assert.ok(positionals[0], 'Usage: node independent/verify-installer.mjs <path> [--require-signed] [--require-notarized] [--run-boot-smoke]')
   const summary = verifyInstaller(positionals[0], {
     requireSigned: values['require-signed'],
     requireNotarized: values['require-notarized'],

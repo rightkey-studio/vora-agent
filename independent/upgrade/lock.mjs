@@ -7,7 +7,6 @@ import { join, resolve } from 'node:path'
 import { COMMIT_PATTERN, UPSTREAM_TAG_PATTERN, engineRepository } from '../engine-source.mjs'
 
 export { COMMIT_PATTERN, UPSTREAM_TAG_PATTERN }
-export const REPO_ROOT = resolve(import.meta.dirname, '../../..')
 export const DEFAULT_LOCK_PATH = resolve(import.meta.dirname, '../runtime-lock.json')
 export const DEFAULT_DECISIONS_PATH = resolve(import.meta.dirname, '../upstream-decisions.json')
 export const DEFAULT_RELEASE_PATH = resolve(import.meta.dirname, '../../release.json')
@@ -146,7 +145,7 @@ export function readRuntimeLock(lockPath = DEFAULT_LOCK_PATH) {
 }
 
 /**
- * Read and parse `vora/release.json`.
+ * Read and parse `release.json`.
  * @param {string} [releasePath] Path to release.json.
  * @returns {object} Parsed release object.
  */
@@ -249,9 +248,9 @@ export function validateRuntimeLock(lockData) {
 }
 
 /**
- * Verify that `vora/release.json` upstream matches `runtime-lock.json` upstream.
+ * Verify that `release.json` upstream matches `runtime-lock.json` upstream.
  * @param {object} lockData Parsed runtime-lock.json.
- * @param {object} releaseData Parsed vora/release.json.
+ * @param {object} releaseData Parsed release.json.
  * @returns {{consistent: boolean, errors: string[]}} Consistency result.
  */
 export function verifyReleaseLockConsistency(lockData, releaseData) {
@@ -292,7 +291,7 @@ export function verifyVoraOnlyReleaseInvariance(lockData, beforeRelease, afterRe
 
 /**
  * Load and validate the approved production upstream runtime from `runtime-lock.json`
- * and assert `vora/release.json` agrees with it.
+ * and assert `release.json` agrees with it.
  * @param {object} [options]
  * @param {string} [options.lockPath]
  * @param {string} [options.releasePath]

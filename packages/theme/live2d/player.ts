@@ -2,13 +2,13 @@
  * Plays Vora's Live2D packs with the engine of live2d-studio (MIT, Copyright (c) 2026 LobeHub). It only draws one frame when told to;
  * what she does and when is in figure.js. `node packages/theme/live2d/build.mjs` bundles this file into player.js.
  */
-import { Controller } from '../../../../../live2d-studio/src/core/controller.ts';
-import { attachKeyforms, parseKeyforms } from '../../../../../live2d-studio/src/core/keyforms.ts';
-import { PhysicsSimulator } from '../../../../../live2d-studio/src/core/physics.ts';
-import { buildRig } from '../../../../../live2d-studio/src/core/rig.ts';
-import type { RawImage } from '../../../../../live2d-studio/src/core/types.ts';
-import { assembleLayered, type PartManifest } from '../../../../../live2d-studio/src/core/zip.ts';
-import { GLRenderer } from '../../../../../live2d-studio/src/render/gl.ts';
+import { Controller } from '../../../../live2d-studio/src/core/controller.ts';
+import { attachKeyforms, parseKeyforms } from '../../../../live2d-studio/src/core/keyforms.ts';
+import { PhysicsSimulator } from '../../../../live2d-studio/src/core/physics.ts';
+import { buildRig } from '../../../../live2d-studio/src/core/rig.ts';
+import type { RawImage } from '../../../../live2d-studio/src/core/types.ts';
+import { assembleLayered, type PartManifest } from '../../../../live2d-studio/src/core/zip.ts';
+import { GLRenderer } from '../../../../live2d-studio/src/render/gl.ts';
 
 interface Options {
   /** Manifest of the pack; its files are named relative to it. */

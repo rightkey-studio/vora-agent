@@ -1,7 +1,7 @@
 # Daily: discover newer DeepSeek Harness rc/stable tags, classify official-UI-only vs
 # Host-impacting changes, run the 9-dimension contract diff and compatibility gate, and
 # open/update an evaluation issue with exact next commands. Never auto-merges upstream
-# and never mutates vora/release.json or vora/independent/runtime-lock.json.
+# and never mutates release.json or independent/runtime-lock.json.
 name: Vora · Upstream sync
 
 on:
@@ -26,19 +26,19 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version-file: vora/.node-version
-      - run: npm ci --prefix vora
+          node-version-file: .node-version
+      - run: npm ci
       - name: Verify approved runtime lock
-        run: node vora/independent/upgrade/lock.mjs --check
+        run: node independent/upgrade/lock.mjs --check
       - name: Discover newer upstream candidate tags
         id: discover
         env:
           REQUESTED: ${{ inputs.tag }}
         run: |
           if [ -n "$REQUESTED" ]; then
-            node vora/independent/upgrade/discover.mjs --candidate "$REQUESTED" --json --github-output "$GITHUB_OUTPUT" > "$RUNNER_TEMP/discover-raw.json"
+            node independent/upgrade/discover.mjs --candidate "$REQUESTED" --json --github-output "$GITHUB_OUTPUT" > "$RUNNER_TEMP/discover-raw.json"
           else
-            node vora/independent/upgrade/discover.mjs --json --github-output "$GITHUB_OUTPUT" > "$RUNNER_TEMP/discover-raw.json"
+            node independent/upgrade/discover.mjs --json --github-output "$GITHUB_OUTPUT" > "$RUNNER_TEMP/discover-raw.json"
           fi
       - name: Run 9-dimension contract diff and compatibility gate
         id: eval
@@ -47,10 +47,10 @@ jobs:
           BASE_COMMIT: ${{ steps.discover.outputs.base_commit }}
           CANDIDATE_TAG: ${{ steps.discover.outputs.latest_tag }}
         run: |
-          node vora/independent/upgrade/discover.mjs --candidate "$CANDIDATE_TAG" --json > "$RUNNER_TEMP/discover.json"
-          node vora/independent/upgrade/diff-contract.mjs --base "$BASE_COMMIT" --candidate "$CANDIDATE_TAG" --json > "$RUNNER_TEMP/diff-contract.json"
+          node independent/upgrade/discover.mjs --candidate "$CANDIDATE_TAG" --json > "$RUNNER_TEMP/discover.json"
+          node independent/upgrade/diff-contract.mjs --base "$BASE_COMMIT" --candidate "$CANDIDATE_TAG" --json > "$RUNNER_TEMP/diff-contract.json"
           set +e
-          node vora/independent/upgrade/compat-gate.mjs --base "$BASE_COMMIT" --candidate "$CANDIDATE_TAG" --json > "$RUNNER_TEMP/compat-gate.json"
+          node independent/upgrade/compat-gate.mjs --base "$BASE_COMMIT" --candidate "$CANDIDATE_TAG" --json > "$RUNNER_TEMP/compat-gate.json"
           gate_exit=$?
           set -e
           echo "gate_exit=$gate_exit" >> "$GITHUB_OUTPUT"
@@ -117,17 +117,17 @@ jobs:
             '',
             'Record a `skip` decision (leaves `runtime-lock.json` and `release.json` untouched):',
             '```sh',
-            `node vora/independent/upgrade/promote.mjs --decision skip --tag ${candidate.tag} --commit ${candidate.commit} --category ${candidate.primaryCategory} --reason "${isUiOnly ? 'Official UI only; no Host runtime impact' : 'Skipped after evaluation'}"`,
+            `node independent/upgrade/promote.mjs --decision skip --tag ${candidate.tag} --commit ${candidate.commit} --category ${candidate.primaryCategory} --reason "${isUiOnly ? 'Official UI only; no Host runtime impact' : 'Skipped after evaluation'}"`,
             '```',
             '',
             'Record a `defer` decision:',
             '```sh',
-            `node vora/independent/upgrade/promote.mjs --decision defer --tag ${candidate.tag} --commit ${candidate.commit} --category ${candidate.primaryCategory} --reason "Deferred pending adaptation"`,
+            `node independent/upgrade/promote.mjs --decision defer --tag ${candidate.tag} --commit ${candidate.commit} --category ${candidate.primaryCategory} --reason "Deferred pending adaptation"`,
             '```',
             '',
             'Run isolated candidate regression drill against an assembled candidate runtime:',
             '```sh',
-            `node vora/independent/upgrade/verify-candidate.mjs <candidate-runtime-dir> --mode candidate --candidate-version ${version} --full --report candidate-regression.json`,
+            `node independent/upgrade/verify-candidate.mjs <candidate-runtime-dir> --mode candidate --candidate-version ${version} --full --report candidate-regression.json`,
             '```',
           ].join('\n') + '\n'
 

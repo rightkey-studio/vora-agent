@@ -2,7 +2,7 @@
  * The source of DeepSeek Harness (DSH), the engine Vora Agent ships, downloaded from the DSH repository.
  *
  * This repository keeps no copy of it. A commit id names its whole content, so git itself rejects a download that
- * differs from the commit in `runtime-lock.json`. Downloads stay in `vora/.build` and are reused.
+ * differs from the commit in `runtime-lock.json`. Downloads stay in `.build` and are reused.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs'

@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path'
 const root = resolve(import.meta.dirname, '..')
 const linter = join(root, 'node_modules/oxlint/bin/oxlint')
 if (!existsSync(linter)) {
-  console.error('names: 缺少依赖，先运行 npm ci --prefix vora')
+  console.error('names: 缺少依赖，先运行 npm ci')
   process.exit(1)
 }
 const files = process.argv.slice(2).map(file => resolve(file))

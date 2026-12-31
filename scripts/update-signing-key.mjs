@@ -2,7 +2,7 @@
 /**
  * Create the key pair that update manifests are signed with (apps/desktop/update-manifest.mjs), once per product.
  *
- *   node vora/scripts/update-signing-key.mjs [--repo owner/name]
+ *   node scripts/update-signing-key.mjs [--repo owner/name]
  *
  * The public key goes into independent/brand.mjs, to be committed. The private key goes to the repository secret
  * VORA_UPDATE_SIGNING_KEY, which publish-release.mjs signs with, and to a backup file only this user can read: GitHub

@@ -217,7 +217,7 @@ if (import.meta.main) {
     else if (!runtimeDir) runtimeDir = arg
     else throw new Error(`Unexpected argument: ${arg}`)
   }
-  assert(runtimeDir, 'Usage: node vora/independent/verify.mjs <runtime> [--engine-version <ver>] [--candidate <tag>]')
+  assert(runtimeDir, 'Usage: node independent/verify.mjs <runtime> [--engine-version <ver>] [--candidate <tag>]')
   const options = {}
   if (engineVersion) options.engineVersion = engineVersion
   if (candidateTag) options.expectedUpstream = { tag: candidateTag, commit: candidateCommit }

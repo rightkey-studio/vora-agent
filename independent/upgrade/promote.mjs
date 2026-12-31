@@ -96,7 +96,7 @@ function resolveProfileSha256({ profileSha256, gateReport, profileFiles }) {
  * @param {object} [options.platforms] Optional updated platforms block for `adopt`.
  * @param {string} [options.lockPath] Path to runtime-lock.json.
  * @param {string} [options.decisionsPath] Path to upstream-decisions.json.
- * @param {string} [options.releasePath] Path to vora/release.json.
+ * @param {string} [options.releasePath] Path to release.json.
  * @param {string} [options.profileSourceDir] Where `adopt` puts the candidate's copies of UPSTREAM_PROFILE_FILES.
  * @param {string} [options.repository] Git repository with the candidate; the DSH source is downloaded by default.
  * @returns {{decisionEntry: object, mutatedRuntimeLock: boolean, lockDigest: string|null}}
