@@ -45,13 +45,23 @@ function linkedProjects(projects) {
   return `<linked-projects>\n用户给你关联了以下项目，这些文件夹你都可以读写：\n${lines.join('\n')}\n</linked-projects>`
 }
 
+// The Apps the partner has on. An engine may name their tools to the model without saying what they do, or not at all
+// until it looks for them (Codex defers every MCP tool), so what they are for has to stand where it is always read.
+function appsOn(apps) {
+  const lines = apps.filter(app => app.tools.length).map(({ name, description, tools }) => `- ${name}${description ? `：${description}` : ''}（工具：${tools.join('、')}）`)
+  if (!lines.length) return ''
+  return `<apps>\n用户在 Vora 里开着这些应用，它们的工具你都能用。用户要做的事属于哪个应用，就直接用它的工具，不用等用户提到应用的名字，也不要先自己另找办法；工具没有直接列出来时，按名字去找。\n${lines.join('\n')}\n</apps>`
+}
+
 /**
  * A partner's prompt as the pieces it is made of, each under the name the context view shows it by (message-context.js).
  * @param {ReturnType<typeof partnerPromptParts>} parts
  * @param {{ partnerPersona: string, partnerMemory: string, mainRules: string }} rules - effective rule texts.
+ * @param {{ name: string, description: string, tools: string[] }[]} [apps] - the Apps it has on (products.js). Only who does the work is
+ *   told of them: a model that only talks brings main rules of its own (quick.js, groups/voice.js).
  * @returns {Record<keyof import('./interface.js').PartnerPrompt, { kind: string, text: string }[]>}
  */
-export function partnerPromptBlocks(parts, rules) {
+export function partnerPromptBlocks(parts, rules, apps = []) {
   const written = blocks => blocks.filter(block => block.text)
   return {
     persona: written([
@@ -70,7 +80,7 @@ export function partnerPromptBlocks(parts, rules) {
       { kind: 'memory', text: parts.memoryEnabled ? `<memory-index>\n${parts.memoryIndex || '（暂无记忆）'}\n</memory-index>` : '' },
       { kind: 'projects', text: linkedProjects(parts.projects) },
     ]),
-    mainRules: written([{ kind: 'task-rules', text: parts.mainTask ? rules.mainRules : '' }]),
+    mainRules: written([{ kind: 'task-rules', text: parts.mainTask ? rules.mainRules : '' }, { kind: 'apps', text: appsOn(apps) }]),
     project: written([{ kind: 'project', text: parts.project ? composeProjectPrompt(parts.project) : '' }]),
   }
 }

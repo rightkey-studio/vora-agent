@@ -995,11 +995,11 @@ export class PartnerConductor {
     return lane?.stop() ?? false
   }
 
-  // What the partner can do beyond talking, by the names the user knows it under.
+  // What the partner can do beyond talking, by the names the user knows it under; an App's says what it is for.
   abilities(partnerId) {
     const off = { apps: this.disabledApps(partnerId), connectors: this.disabledConnectors(partnerId) }
     return {
-      apps: this.products.list().filter(app => !off.apps.includes(app.id)).map(app => app.name),
+      apps: this.products.offered(off.apps),
       connectors: this.connectors.list().filter(row => !off.connectors.includes(row.id)).map(row => row.name),
       skills: this.skillSet(partnerId).enabled.map(skill => skill.name),
       speaks: this.speaks,
@@ -1394,7 +1394,7 @@ export class PartnerConductor {
 
   // The prompt in its named pieces, as the context view shows it. The plain Agent's has at most one piece in each part.
   promptBlocks(partnerId, sessionId) {
-    if (partnerId) return partnerPromptBlocks(partnerPromptParts(this.registry, partnerId, sessionId), this.rules())
+    if (partnerId) return partnerPromptBlocks(partnerPromptParts(this.registry, partnerId, sessionId), this.rules(), this.products.offered(this.disabledApps(partnerId)))
     if (!sessionId || !this.registry.isTask(sessionId)) return {}
     const task = this.registry.task(sessionId)
     const memory = composeUserPrompt(this.registry.user.text())

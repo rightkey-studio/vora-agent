@@ -25,6 +25,7 @@ export function sourcesOf({ partner, user, assistant, prompts, guide }, save, t,
     const elsewhere = (kind, page) => [[{ id: kind, scope: t.scopes.partner(partner.name), place: { to: 'partner', id: partner.id, page, label: t.places[page] } }]]
     kinds.memory = elsewhere('memory', 'memory')
     kinds.projects = elsewhere('projects', 'environment')
+    kinds.apps = elsewhere('apps', 'capabilities')
     kinds['spoken-language'] = elsewhere('spoken-language', 'voice')
   }
   if (user) {

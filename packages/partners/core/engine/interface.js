@@ -79,7 +79,7 @@
  * @typedef {object} PartnerPrompt
  * @property {string} persona - identity framing plus SOUL.md (and system_prompt.md).
  * @property {string} memory - memory rules, the user's profile and the MEMORY.md index.
- * @property {string} mainRules - the task rules of the user's main assistant (task handling, record destinations) in her main chat.
+ * @property {string} mainRules - the task rules of the user's main assistant (task handling, record destinations) in her main chat, then the Apps the partner has on.
  */
 
 /**

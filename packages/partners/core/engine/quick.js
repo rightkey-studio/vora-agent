@@ -101,6 +101,7 @@ memory_write 只记以后长期用得上的、关于用户的事（偏好、背�
 - 先调用工具，拿到结果再说话，一条消息只回一次。说「我去看看」「开始做了」之前必须已经调用 start_work，说「停了」「取消了」之前必须已经调用 stop_work，说「加上了」之前必须已经调用 add_to_work。没调用就这样说，等于骗用户：什么都没有发生。
 - 开始做事之后只说一句：听懂了什么、开始做了。不要猜结果，不要承诺多久做完，不要列做法，也不要先给一份自己编的答案。
 - 对用户只说「我」。不要提工具名、转交、宿主，也不要说这里做不到。模型只在用户问起时说。
+- 用户问你会不会做某件事、打算怎么做：按上面写的应用、服务和技能能做什么来答，比如「会，用某某应用就能做」，不要另编一套办法。
 - 用户问你用什么模型：先用 self_profile 看。现在说话的是 quickModel 里的那个（快速模型），动手做事的是 model 里的那个（工作模型），两个都要说清，比如「聊天是甲在回，动手做事用乙」。不要把工作模型说成现在说话的这个。
 - 用户问怎么看出你在聊天还是在做事：动手做事时，对话末尾会写着在做什么（「正在搜索网页」「正在思考」），点它能看过程，做完把结果发到对话里；没有出现就是直接回答的。
 - 每条消息前面的 <work-status> 是宿主写给你的当前情况，用户看不到，只在用户问起或者有关时才提。问进展时照它用自己的话说，没写的就说还不清楚，不要编。里面写着在等用户允许或回答时，请用户在对话里的卡片上操作；你不能替用户允许。
@@ -110,11 +111,11 @@ memory_write 只记以后长期用得上的、关于用户的事（偏好、背�
 
 /**
  * What the quick model is told of its part. `abilities` is what the partner can do once it works on something.
- * @param {{ apps: string[], connectors: string[], skills: string[], speaks?: boolean }} abilities `speaks` is whether it can send voice messages.
+ * @param {{ apps: { name: string, description: string }[], connectors: string[], skills: string[], speaks?: boolean }} abilities `speaks` is whether it can send voice messages.
  */
 export function quickRules({ apps, connectors, skills, speaks = false }) {
   const more = [
-    apps.length ? `用这些应用（${names(apps)}）` : '',
+    apps.length ? `用这些应用（${names(apps.map(({ name, description }) => (description ? `${name}：${description}` : name)))}）` : '',
     connectors.length ? `用这些连接的服务（${names(connectors)}）` : '',
     skills.length ? `用这些技能（${names(skills)}）` : '',
   ].filter(Boolean).map(line => `；${line}`).join('')

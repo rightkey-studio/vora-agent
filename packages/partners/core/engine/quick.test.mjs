@@ -103,6 +103,25 @@ test('the quick model answers what is only talk, with nothing but its own few to
   assert(!events.some(event => event.type === 'turn-end'), 'a quick turn ends no turn of the primary model')
 })
 
+test('both models know what each App the partner has on is for: the user need not name it', async t => {
+  const { conductor, registry, id, say, quick, main, begin } = await setup(t)
+  const tools = [{ name: 'box_get', description: '下载', parameters: { type: 'object', properties: {} }, execute: () => ({}) }]
+  conductor.products.provide('下载箱', { id: 'box', description: '下载分享链接里的作品', tools })
+  conductor.products.provide('记事本', { id: 'notes' })
+  conductor.products.provide('画板', { id: 'board', description: '画草图' })
+  registry.update(id, { capabilities: capabilities => ({ ...capabilities, apps: { disabled: ['board'] } }) })
+  await say('你知道怎么下载吗')
+  const rules = quick().spec.prompt().mainRules
+  assert.match(rules, /用这些应用（下载箱：下载分享链接里的作品、记事本）/)
+  assert.doesNotMatch(rules, /画板|box_get/, 'nor the tools, which only the primary model has')
+  await begin('把这个下载下来')
+  const { mainRules } = main().spec.prompt()
+  assert.match(mainRules, /<apps>[\s\S]*- 下载箱：下载分享链接里的作品（工具：box_get）\n<\/apps>/)
+  assert.doesNotMatch(mainRules, /画板|记事本/, 'one switched off, one without tools')
+  registry.update(id, { capabilities: capabilities => ({ ...capabilities, apps: { disabled: ['board', 'box'] } }) })
+  assert.doesNotMatch(main().spec.prompt().mainRules, /<apps>/)
+})
+
 test('what needs doing goes to the primary model in the user\'s words, and its result comes back as a message', async t => {
   const { say, use, reply, main, quick, chat } = await setup(t)
   await say('我是做测试的')

@@ -6,7 +6,7 @@ export const CATEGORIES = ['engine', 'tools', 'partner', 'you', 'history', 'mess
 const OF = {
   engine: ['base', 'permissions', 'environment', 'instructions', 'engine'],
   tools: ['tool', 'skill', 'engine-skills'],
-  partner: ['identity', 'name', 'job-title', 'description', 'origin', 'soul', 'partner-instructions', 'spoken-language', 'memory-rules', 'memory', 'task-rules', 'quick-rules', 'group-rules'],
+  partner: ['identity', 'name', 'job-title', 'description', 'origin', 'soul', 'partner-instructions', 'spoken-language', 'memory-rules', 'memory', 'task-rules', 'apps', 'quick-rules', 'group-rules'],
   you: ['profile', 'projects', 'project', 'project-rules'],
 }
 const CATEGORY = Object.fromEntries(Object.entries(OF).flatMap(([category, kinds]) => kinds.map(kind => [kind, category])))

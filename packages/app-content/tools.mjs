@@ -108,7 +108,7 @@ export function createContentTools({ library, parse, waitMs = WAIT_MS, pollMs = 
     tool('content_get_work', '读一件抖音作品的完整文案和最新数据。只能读 content_list_works 列出过的作品；其他作品用 content_download 下载它的链接。', {
       id: string('作品 ID'),
     }, ['id'], async ({ id }, signal) => work(await douyin('detail', { id }, signal), true)),
-    tool('content_download', '下载抖音、小红书、哔哩哔哩或 TikTok 链接里的无水印图片和视频，存进用户的「下载/Vora」文件夹，同时读到文案、作者和数据。会等下载完成，最多约一分半钟；还在进行的稍后用 content_get_download 查。已经下载过的不会重复下载。', {
+    tool('content_download', '下载抖音、小红书、哔哩哔哩或 TikTok 链接里的无水印图片和视频，存进用户的「下载/Vora」文件夹，同时读到文案、作者和数据。用户发来这些平台的链接或分享文案，要下载、保存，或者要看里面的内容时，直接用它，用户不用提到「内容运营」；不必先查下载记录，已经下载过的不会重复下载。会等下载完成，最多约一分半钟；还在进行的稍后用 content_get_download 查。没能下载时说明原因，请用户到「内容运营」的「下载」里粘贴链接，不要让用户自己找来文件。', {
       text: string('一个或多个链接，也可以是整段分享文案'),
     }, ['text'], async ({ text }, signal) => {
       const { created, existing } = await parse.dispatch('submit', { text }, signal)

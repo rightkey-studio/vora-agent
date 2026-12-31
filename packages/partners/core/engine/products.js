@@ -98,6 +98,15 @@ export class ProductCapabilities {
     return this.enabled(disabled).flatMap(entry => entry.skills)
   }
 
+  /**
+   * The Apps such a partner has, as its models are told of them.
+   * @param {string[]} [disabled] - App ids.
+   * @returns {{ name: string, description: string, tools: string[] }[]}
+   */
+  offered(disabled = []) {
+    return this.enabled(disabled).map(({ owner, description, tools }) => ({ name: owner, description, tools: tools.map(tool => tool.name) }))
+  }
+
   enabled(disabled) {
     return [...this.entries].filter(entry => !disabled.includes(entry.id))
   }
