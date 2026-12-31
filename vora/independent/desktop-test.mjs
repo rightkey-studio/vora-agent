@@ -22,6 +22,7 @@ try {
   assert.equal(result.signal, null)
   const report = JSON.parse(readFileSync(join(data, 'desktop.json')))
   console.log(report)
+  if (result.status !== 0) console.error(result.stderr)
   assert.equal(result.status, 0)
   assert.equal(report.ok, true)
   assert.equal(report.phase, 'closed')
