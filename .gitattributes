@@ -2,5 +2,9 @@
 * text=auto eol=lf
 # cmd.exe 要求命令脚本用 CRLF。
 *.cmd text eol=crlf
+*.bat text eol=crlf
 
 *.pdf binary
+
+# 补丁里的空白上下文行必须保留开头的空格。
+patches/*.patch whitespace=-blank-at-eol

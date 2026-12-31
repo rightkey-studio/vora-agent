@@ -1,36 +1,78 @@
+# 依赖
+node_modules/
+.pnpm-store/
+
+# 构建、测试和打包产物
+.build/
+dist/
+build/
+/output/
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# 工具缓存
+.cache/
+.eslintcache
+.parcel-cache/
+.turbo/
+.vite/
+.impeccable/
+.playwright-cli/
+.playwright-mcp/
+__pycache__/
+*.py[cod]
+
+# 日志和临时文件
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+tmp/
+*.tmp
+*.temp
+*~
+
 # 本机配置和密钥
 .env
 .env.*
+!.env.example
 !.env.*.example
+*.local
 *.p12
+mise.toml
 CLAUDE.local.md
 .claude/commands/
 .claude/launch.json
 .claude/settings.json
-mise.toml
-
-# 依赖和临时文件
-node_modules/
-tmp/
-.playwright-mcp/
 
 # 其他会话用的工作目录
 .worktrees/
 worktrees/
 
 # 编辑器和系统文件
+.idea/
 .vscode/
-.idea
+*.swp
+*.swo
 .DS_Store
+Thumbs.db
 
-# DSH 源码已从仓库删除，这些是它留在本机的编译产物，清理后可以去掉这一段。
-lib/
-*.tsbuildinfo
-.pnpm-store/
-.dsh-build/
-apps/desktop/.desktop-build/
-apps/web/dist/
-native/system/.release/
-native/system/packages/*/bin/
-website/.dist/
-website/.generated/
+# 内容解析服务的程序，由 packages/app-content/resolver 编译
+/packages/app-content/native/content-parse/
+
+# docs 只收 Markdown：设计稿的源码、截图和打包页留在本机，定下来的规则写进同目录的 README。
+# 例外是升级验收的截图和群聊回复评测的脚本。
+/docs/**
+!/docs/**/
+!/docs/**/*.md
+!/docs/Knowledge/**
+!/docs/group-chat/reply-eval/**
+
+# 只供参考的外部源码，留在本机，见 references/README.md
+/references/t3code/
+/references/orca/
+/references/cindy/

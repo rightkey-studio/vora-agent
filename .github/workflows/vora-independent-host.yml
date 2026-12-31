@@ -4,27 +4,27 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/vora-independent-host.yml'
-      - 'vora/independent/**'
-      - 'vora/independent/runtime-lock.json'
-      - 'vora/independent/upgrade/**'
-      - 'vora/apps/host/**'
-      - 'vora/apps/client/**'
-      - 'vora/apps/desktop/**'
-      - 'vora/packages/**'
-      - 'vora/package*.json'
-      - 'vora/release.json'
+      - 'independent/**'
+      - 'independent/runtime-lock.json'
+      - 'independent/upgrade/**'
+      - 'apps/host/**'
+      - 'apps/client/**'
+      - 'apps/desktop/**'
+      - 'packages/**'
+      - 'package*.json'
+      - 'release.json'
   pull_request:
     paths:
       - '.github/workflows/vora-independent-host.yml'
-      - 'vora/independent/**'
-      - 'vora/independent/runtime-lock.json'
-      - 'vora/independent/upgrade/**'
-      - 'vora/apps/host/**'
-      - 'vora/apps/client/**'
-      - 'vora/apps/desktop/**'
-      - 'vora/packages/**'
-      - 'vora/package*.json'
-      - 'vora/release.json'
+      - 'independent/**'
+      - 'independent/runtime-lock.json'
+      - 'independent/upgrade/**'
+      - 'apps/host/**'
+      - 'apps/client/**'
+      - 'apps/desktop/**'
+      - 'packages/**'
+      - 'package*.json'
+      - 'release.json'
   workflow_dispatch:
 
 permissions:
@@ -50,76 +50,76 @@ jobs:
           version: 11.28.5
       - uses: actions/setup-node@v4
         with:
-          node-version-file: vora/.node-version
+          node-version-file: .node-version
           cache: pnpm
-          cache-dependency-path: vora/independent/runtime-lock.json
+          cache-dependency-path: independent/runtime-lock.json
       - uses: actions/setup-go@v5
         with:
-          go-version-file: vora/packages/app-content/resolver/go.mod
-          cache-dependency-path: vora/packages/app-content/resolver/go.sum
-      - run: npm ci --prefix vora
+          go-version-file: packages/app-content/resolver/go.mod
+          cache-dependency-path: packages/app-content/resolver/go.sum
+      - run: npm ci
       - name: Verify runtime lock and baseline compatibility
         run: |
-          node vora/independent/upgrade/lock.mjs --check
-          node -e "const { execFileSync } = require('node:child_process'); const lock = require('./vora/independent/runtime-lock.json'); execFileSync(process.execPath, ['vora/independent/upgrade/compat-gate.mjs', '--base', lock.upstream.commit, '--candidate', lock.upstream.commit, '--json'], { stdio: 'inherit' })"
+          node independent/upgrade/lock.mjs --check
+          node -e "const { execFileSync } = require('node:child_process'); const lock = require('./independent/runtime-lock.json'); execFileSync(process.execPath, ['independent/upgrade/compat-gate.mjs', '--base', lock.upstream.commit, '--candidate', lock.upstream.commit, '--json'], { stdio: 'inherit' })"
       - name: M7 upgrade and gate unit tests
-        run: node --test vora/independent/upgrade/eval.test.mjs vora/independent/upgrade/compat-gate.test.mjs vora/independent/upgrade/verify-candidate.test.mjs
+        run: node --test independent/upgrade/eval.test.mjs independent/upgrade/compat-gate.test.mjs independent/upgrade/verify-candidate.test.mjs
       - name: Set isolated output paths
         run: node -e "const p=require('node:path'),t=process.env.RUNNER_TEMP;require('node:fs').appendFileSync(process.env.GITHUB_ENV,'UPSTREAM='+p.join(t,'engine')+'\nVORA_RUNTIME='+p.join(t,'standalone')+'\nVORA_WINDOW='+p.join(t,'window')+'\n')"
-      - run: node vora/independent/export.mjs "${{ env.UPSTREAM }}"
+      - run: node independent/export.mjs "${{ env.UPSTREAM }}"
       - run: pnpm install --frozen-lockfile --ignore-scripts
         working-directory: ${{ env.UPSTREAM }}
       - run: node --import tsx/esm native/system/scripts/build.ts --host-addon-only
         working-directory: ${{ env.UPSTREAM }}
       - run: node --import tsx/esm scripts/compile-referenced-projects.ts host-libraries
         working-directory: ${{ env.UPSTREAM }}
-      - run: node vora/independent/host-entries.mjs "${{ env.UPSTREAM }}"
-      - run: node vora/independent/build.mjs "${{ env.UPSTREAM }}" "${{ env.VORA_RUNTIME }}" ${{ matrix.target }}
-      - run: node --test vora/independent/profile/generate.test.mjs vora/independent/verify.test.mjs vora/independent/tests/verify-host.test.mjs
+      - run: node independent/host-entries.mjs "${{ env.UPSTREAM }}"
+      - run: node independent/build.mjs "${{ env.UPSTREAM }}" "${{ env.VORA_RUNTIME }}" ${{ matrix.target }}
+      - run: node --test independent/profile/generate.test.mjs independent/verify.test.mjs independent/tests/verify-host.test.mjs
       - id: runtime
-        run: node vora/independent/tests/smoke.mjs "${{ env.VORA_RUNTIME }}"
+        run: node independent/tests/smoke.mjs "${{ env.VORA_RUNTIME }}"
 
-      - run: node --test vora/independent/client.test.mjs vora/packages/ui/index.test.mjs vora/packages/ui/side-scroll.test.mjs vora/packages/theme/live2d/figure.test.mjs vora/apps/desktop/desktop.test.mjs vora/apps/desktop/settings-document.test.mjs vora/apps/desktop/native-test.test.mjs vora/apps/host/protocol.test.mjs vora/apps/host/app-capabilities.test.mjs vora/apps/host/automation/schedules.test.mjs vora/packages/client-api/index.test.mjs vora/packages/runtime-adapter/index.test.mjs vora/packages/runtime-adapter/project-files.test.mjs vora/packages/runtime-adapter/reply-files.test.mjs vora/apps/desktop/project.test.mjs vora/apps/desktop/local-page.test.mjs vora/apps/client/conversation/conversation.test.mjs vora/apps/client/conversation/draft-input.test.mjs vora/apps/host/account-avatars.test.mjs vora/apps/host/reply-files.test.mjs vora/apps/host/small-pictures.test.mjs vora/apps/client/conversation/tool-details.test.mjs vora/apps/host/connectors/connectors.test.mjs vora/packages/partners/core/engine/connectors.test.mjs vora/packages/app-content/tools.test.mjs
+      - run: node --test independent/client.test.mjs packages/ui/index.test.mjs packages/ui/side-scroll.test.mjs packages/theme/live2d/figure.test.mjs apps/desktop/desktop.test.mjs apps/desktop/settings-document.test.mjs apps/desktop/native-test.test.mjs apps/host/protocol.test.mjs apps/host/app-capabilities.test.mjs apps/host/automation/schedules.test.mjs packages/client-api/index.test.mjs packages/runtime-adapter/index.test.mjs packages/runtime-adapter/project-files.test.mjs packages/runtime-adapter/reply-files.test.mjs apps/desktop/project.test.mjs apps/desktop/local-page.test.mjs apps/client/conversation/conversation.test.mjs apps/client/conversation/draft-input.test.mjs apps/host/account-avatars.test.mjs apps/host/reply-files.test.mjs apps/host/small-pictures.test.mjs apps/client/conversation/tool-details.test.mjs apps/host/connectors/connectors.test.mjs packages/partners/core/engine/connectors.test.mjs packages/app-content/tools.test.mjs
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-      - run: node vora/apps/host/service-smoke.mjs "${{ env.VORA_RUNTIME }}"
+      - run: node apps/host/service-smoke.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-      - run: node vora/apps/host/integration.mjs "${{ env.VORA_RUNTIME }}"
+      - run: node apps/host/integration.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-      - run: node vora/apps/host/connectors/smoke.mjs "${{ env.VORA_RUNTIME }}"
+      - run: node apps/host/connectors/smoke.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-      - run: node vora/packages/runtime-adapter/project-smoke.mjs "${{ env.VORA_RUNTIME }}"
+      - run: node packages/runtime-adapter/project-smoke.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-      - run: node vora/apps/client/conversation/host-smoke.mjs "${{ env.VORA_RUNTIME }}"
+      - run: node apps/client/conversation/host-smoke.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-      - run: node vora/apps/host/automation/smoke.mjs "${{ env.VORA_RUNTIME }}"
+      - run: node apps/host/automation/smoke.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-      - run: node vora/independent/mcp-test.mjs "${{ env.VORA_RUNTIME }}"
+      - run: node independent/mcp-test.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-      - run: node --test vora/apps/client/resize-intent.test.mjs vora/apps/client/companion/page/mind.test.mjs vora/apps/client/setup/setup.test.mjs vora/packages/companion/companion.test.mjs vora/apps/desktop/companion/companion.test.mjs vora/apps/client/appearance/appearance.test.mjs vora/apps/client/connectors/connectors.test.mjs vora/apps/client/canvas/store.test.mjs vora/apps/client/canvas/recover.test.mjs vora/apps/client/canvas/handover.test.mjs vora/apps/client/canvas/stage.test.mjs vora/apps/client/general/general.test.mjs vora/apps/client/greeting.test.mjs vora/apps/client/models/models.test.mjs vora/apps/client/models/programs.test.mjs vora/apps/client/plugins/plugins.test.mjs vora/apps/client/preferences/preferences.test.mjs vora/apps/client/updates/updates.test.mjs vora/apps/host/appearance/appearance.test.mjs vora/apps/host/content/content.test.mjs vora/apps/desktop/canvas/canvas.test.mjs vora/apps/desktop/canvas/token.test.mjs vora/apps/desktop/remote/remote.test.mjs vora/apps/client/remote/remote.test.mjs
+      - run: node --test apps/client/resize-intent.test.mjs apps/client/companion/page/mind.test.mjs apps/client/setup/setup.test.mjs packages/companion/companion.test.mjs apps/desktop/companion/companion.test.mjs apps/client/appearance/appearance.test.mjs apps/client/connectors/connectors.test.mjs apps/client/canvas/store.test.mjs apps/client/canvas/recover.test.mjs apps/client/canvas/handover.test.mjs apps/client/canvas/stage.test.mjs apps/client/general/general.test.mjs apps/client/greeting.test.mjs apps/client/models/models.test.mjs apps/client/models/programs.test.mjs apps/client/plugins/plugins.test.mjs apps/client/preferences/preferences.test.mjs apps/client/updates/updates.test.mjs apps/host/appearance/appearance.test.mjs apps/host/content/content.test.mjs apps/desktop/canvas/canvas.test.mjs apps/desktop/canvas/token.test.mjs apps/desktop/remote/remote.test.mjs apps/client/remote/remote.test.mjs
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-      - run: node vora/apps/host/plugins/policy-smoke.mjs "${{ env.VORA_RUNTIME }}"
+      - run: node apps/host/plugins/policy-smoke.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-      - run: node vora/apps/host/content/smoke.mjs "${{ env.VORA_RUNTIME }}"
+      - run: node apps/host/content/smoke.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-      - run: node vora/apps/host/execution/smoke.mjs "${{ env.VORA_RUNTIME }}"
+      - run: node apps/host/execution/smoke.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-      - run: node vora/independent/preferences-test.mjs "${{ env.VORA_RUNTIME }}"
+      - run: node independent/preferences-test.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-      - run: node vora/apps/host/plugins/smoke.mjs "${{ env.VORA_RUNTIME }}"
+      - run: node apps/host/plugins/smoke.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-      - run: node vora/apps/host/appearance/smoke.mjs "${{ env.VORA_RUNTIME }}"
+      - run: node apps/host/appearance/smoke.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
       - name: M6 migration smoke
-        run: node vora/independent/tests/migration-smoke.mjs "${{ env.VORA_RUNTIME }}"
+        run: node independent/tests/migration-smoke.mjs "${{ env.VORA_RUNTIME }}"
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
       - id: electron
         run: node apps/desktop/node_modules/electron/install.js
         if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
         working-directory: ${{ env.UPSTREAM }}
       - id: window
-        run: node vora/independent/desktop.mjs "${{ env.VORA_RUNTIME }}" "${{ env.UPSTREAM }}/apps/desktop/node_modules/electron/dist" "${{ env.VORA_WINDOW }}"
+        run: node independent/desktop.mjs "${{ env.VORA_RUNTIME }}" "${{ env.UPSTREAM }}/apps/desktop/node_modules/electron/dist" "${{ env.VORA_WINDOW }}"
         if: ${{ !cancelled() && steps.electron.outcome == 'success' }}
-      - run: node vora/independent/desktop-test.mjs "${{ env.VORA_WINDOW }}"
+      - run: node independent/desktop-test.mjs "${{ env.VORA_WINDOW }}"
         if: ${{ !cancelled() && steps.window.outcome == 'success' }}
         env:
           VORA_NATIVE_CI: "1"

@@ -15,7 +15,7 @@ Do not report security problems in an issue. Open the account menu in the app an
 ## Send code
 
 1. **Open an issue first** to say what you want to solve and how. Start once we have agreed, so you do not finish work that does not fit. Typos and very small fixes can go straight to a pull request.
-2. Fork the repository and branch from `main`. The [front page](README.en.md) explains how to run the app. Development rules are in [AGENTS.md](../AGENTS.md) and interface rules in [DESIGN.md](../vora/DESIGN.md), both in Chinese.
+2. Fork the repository and branch from `main`. The [front page](README.en.md) explains how to run the app. Development rules are in [AGENTS.md](../AGENTS.md) and interface rules in [DESIGN.md](../DESIGN.md), both in Chinese.
 3. Update the tests when behavior changes, and add a test that reproduces the problem when you fix one.
 4. Open a pull request. Use a conventional title, such as `fix(vora): keep two-finger scrolling as panning on the canvas`. Say why you changed it, what changed and how you checked it on macOS and Windows, including anything you did not check. Add screenshots for interface changes.
 

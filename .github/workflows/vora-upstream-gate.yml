@@ -16,24 +16,24 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version-file: vora/.node-version
+          node-version-file: .node-version
       - name: Verify runtime lock
-        run: node vora/independent/upgrade/lock.mjs --check
+        run: node independent/upgrade/lock.mjs --check
 
   plugins:
     # The suite includes macOS-only checks (Call companion) and runs against the
-    # official Web DSH that vora/runtime pins, installed fresh so no local patch leaks in.
+    # official Web DSH that runtime/ pins, installed fresh so no local patch leaks in.
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version-file: vora/.node-version
-      - run: npm ci --prefix vora
-      - run: npm ci --prefix vora/runtime
-      - run: npm run check --prefix vora
+          node-version-file: .node-version
+      - run: npm ci
+      - run: npm ci --prefix runtime
+      - run: npm run check
         env:
-          DSH_RUNTIME_ROOT: ${{ github.workspace }}/vora/runtime/node_modules/@deepseek-ai/dsh
+          DSH_RUNTIME_ROOT: ${{ github.workspace }}/runtime/node_modules/@deepseek-ai/dsh
 
   app:
     runs-on: macos-15
@@ -46,17 +46,17 @@ jobs:
           version: 11.28.5
       - uses: actions/setup-node@v4
         with:
-          node-version-file: vora/.node-version
+          node-version-file: .node-version
           cache: pnpm
-          cache-dependency-path: vora/independent/runtime-lock.json
+          cache-dependency-path: independent/runtime-lock.json
       - uses: actions/setup-go@v5
         with:
-          go-version-file: vora/packages/app-content/resolver/go.mod
-          cache-dependency-path: vora/packages/app-content/resolver/go.sum
-      - run: npm ci --prefix vora
+          go-version-file: packages/app-content/resolver/go.mod
+          cache-dependency-path: packages/app-content/resolver/go.sum
+      - run: npm ci
       - name: Independent client & migration unit tests
-        run: node --test vora/packages/migration/migration.test.mjs vora/independent/sign-runtime.test.mjs vora/independent/verify-installer.test.mjs vora/independent/notarize.test.mjs vora/apps/desktop/updater.test.mjs vora/apps/desktop/mac-install.test.mjs vora/apps/desktop/update-service.test.mjs vora/apps/desktop/desktop.test.mjs
+        run: node --test packages/migration/migration.test.mjs independent/sign-runtime.test.mjs independent/verify-installer.test.mjs independent/notarize.test.mjs apps/desktop/updater.test.mjs apps/desktop/mac-install.test.mjs apps/desktop/update-service.test.mjs apps/desktop/desktop.test.mjs
       - name: M7 upgrade and gate unit tests
-        run: node --test vora/independent/upgrade/eval.test.mjs vora/independent/upgrade/compat-gate.test.mjs vora/independent/upgrade/verify-candidate.test.mjs
+        run: node --test independent/upgrade/eval.test.mjs independent/upgrade/compat-gate.test.mjs independent/upgrade/verify-candidate.test.mjs
       - name: Assemble and verify independent macOS bundle
-        run: node vora/scripts/package.mjs mac-arm64 --dir
+        run: node scripts/package.mjs mac-arm64 --dir
