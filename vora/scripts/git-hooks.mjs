@@ -44,7 +44,9 @@ function run(hook, args) {
     console.error('git-hooks: 缺少依赖，先运行 npm ci --prefix vora')
     process.exit(1)
   }
-  const { status, error } = spawnSync(program, ['run', '--no-auto-install', hook, ...args], { cwd: ROOT, stdio: 'inherit' })
+  // In a linked worktree Git passes GIT_DIR, and a check that runs git in a folder below then takes that folder for the top.
+  const { GIT_DIR, GIT_WORK_TREE, GIT_PREFIX, ...env } = process.env
+  const { status, error } = spawnSync(program, ['run', '--no-auto-install', hook, ...args], { cwd: ROOT, env, stdio: 'inherit' })
   if (error) throw error
   process.exitCode = status ?? 1
 }
