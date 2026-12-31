@@ -46,7 +46,7 @@ function StageBrand({ live }) {
 }
 
 // While the stage is up, nothing outside it receives keys or focus. Capture-phase listeners on window run before any
-// shell handler and hold even when shell code rewrites `inert` on its own nodes (KB-262). Each view has at most one
+// shell handler and hold even when shell code rewrites `inert` on its own nodes. Each view has at most one
 // text field, so Tab has nowhere to go (U-034): left alone it would carry focus out of the page into the browser's UI.
 // Esc closes a stage that can be closed (`onEscape`); it is read here because a click on the stage's empty area leaves
 // focus on <body>, outside the stage, where the guard below swallows every key before any later listener.

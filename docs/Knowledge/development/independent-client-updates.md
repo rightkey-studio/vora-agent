@@ -10,7 +10,7 @@
 
 - **线上 0.1.8（旧架构）有两层更新。** 一层是整包，走 electron-updater 的 generic 渠道；另一层是预装插件的热更新，由 `dsh-hub` 后台下载 `plugins.json`，桌面端启动时换上。外壳、界面、DSH 运行时和插件依赖有变化时，只能发整包。仓库里的插件热更新代码已在第 3 步删除，发布脚本不再写 `plugins.json`，只继续写 electron-updater 的渠道文件，让 0.1.8 能升级上来。
 - **独立客户端的整包更新已接通，包括未签名 Mac 版。** `apps/desktop/updater.mjs` 负责下载、续传、校验和中断恢复，`mac-install.mjs` 负责替换（第 1 步），`update-service.mjs` 负责检查时机、后台下载、重试、推迟和启动时安装，界面在 `apps/client/updates/`（第 2 步）。清单是每个平台和架构一份的 JSON（`update-manifest.mjs`，第 3 步），带更新日志、亮点动画和签名（第 4 步）。
-- **0.1.10 及以前的未签名 macOS 版做不到应用内更新**，只会打开 GitHub 发布页（KB-278），用户要再手动装一次。
+- **0.1.10 及以前的未签名 macOS 版做不到应用内更新**，只会打开 GitHub 发布页，用户要再手动装一次。
 - **M8 之后，热更新只覆盖很小一部分。** 界面、Vora Host、工作台和内容运营都在 `app.asar` 与 `Resources/apps` 里，插件热更新管不到。它只剩 5 个 DSH 插件，合计约 3.5 MB。
 - **M8 安装包的体积（mac-arm64，未签名）。**
 

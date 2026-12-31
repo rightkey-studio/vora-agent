@@ -471,7 +471,7 @@ try {
     await assert.rejects(call('garbage'), RequestError)
   }
 
-  { // Model readiness: the official Models page's rule over the same remotes (KB-263).
+  { // Model readiness: the official Models page's rule over the same remotes.
     const { accountModelsListed, anyUsable, joinProviders, keyRefs, createModelReadiness } = await import('../packages/account/model-readiness.js')
     const declared = [
       { provider: 'deepseek-official', settingsNs: 'llm-deepseek', settingsPath: [] },

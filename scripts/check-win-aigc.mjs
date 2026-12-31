@@ -557,7 +557,7 @@ test('核心启停、双开锁、RPC 校验、媒体同源分段代理与 6 个 
     await assert.rejects(secondCore.ensure(), (err) => err.code === 'already_running' && /另一个窗口/.test(err.message))
     await secondCore.dispose()
 
-    // RPC: invalid inputs return structured Chinese errors with details.issues: [] (KB-021)
+    // RPC: invalid inputs return structured Chinese errors with details.issues: []
     for (const [endpoint, payload] of [
       ['status/get', { extra: 1 }],
       ['unknown/op', {}],

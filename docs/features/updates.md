@@ -11,7 +11,7 @@ Vora Agent 使用整包更新。macOS 和 Windows 安装版在后台下载，校
 
 ## 2. 更新日志
 
-每个产品版本一个文件 `packages/changelog/entries/<版本>.md`，格式和写作规则见 [changelog/README.md](../../packages/changelog/README.md)。条目放在自己的包里而不是打包时拷进去：打包期间不能改工作区（[KB-274](../Knowledge/development/knowledge-base.md#kb-274把插件预装进-desktop-运行时要过的三道上游检查)）。
+每个产品版本一个文件 `packages/changelog/entries/<版本>.md`，格式和写作规则见 [changelog/README.md](../../packages/changelog/README.md)。条目放在自己的包里而不是打包时拷进去：打包期间不能改工作区。
 
 - 发布前 `node scripts/changelog.mjs check` 必须通过：当前产品版本有条目，格式正确，版本号比已有条目都大。打包与发布脚本都先跑它。GitHub 发布说明的正文也用当前版本这一条。
 - 每一版可以配一段亮点动画 `changelog/media/<版本>.mp4`（或 `.webp`），显示在更新卡片顶部，要求见 changelog/README.md。最近 5 条日志和动画随更新清单下发，用户在更新前就能看到。动画不打进安装包。

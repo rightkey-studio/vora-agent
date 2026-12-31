@@ -37,7 +37,7 @@ export function openLicense(url, notify) {
  */
 export function createCall(request) {
   return async function call(endpoint, payload = {}, signal) {
-    // Pass `{}` for empty payloads (KB-313: never pass undefined across RPC).
+    // Pass `{}` for empty payloads (never pass undefined across RPC).
     const body = payload === undefined || payload === null ? {} : payload
     const result = await request(endpoint, body, signal)
     if (result?.ok === true) return result.value

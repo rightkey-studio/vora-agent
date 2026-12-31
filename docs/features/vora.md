@@ -34,8 +34,8 @@ Vora Agent 以 Vora 账号为主，也可以暂不登录（[系统架构 §2.1](
 | 入口舞台 | `dsh/stage.js` | 舞台的结构、尺寸、文案和 CSS，首帧和 Client 共用一份。 |
 | 首帧 | `dsh/gate-boot.js` | 每个页面都由 `webserver/index-inject` 注入舞台的首帧（纯 HTML）。Client 已经挂载时，内联脚本把首帧交给它；12 秒还没接管，就在底部提示「重新打开」。 |
 | 舞台形象 | `packages/account/stage-art.js`、`packages/theme/live2d` | 半身透明静态图内联成 data URL，与 Live2D 侧面形象的第一帧相同。进入登录视图后由 `mountSide` 在原位接上活动形象，直接进入界面的人不加载。 |
-| Client | `dsh/client.source.js`、`dsh/session-store.js`、`dsh/menu-highlight.js`、`dsh/avatar.js` | `shell.overlay` 上的实时舞台；`settings.launcher` 上以 priority -1 注册的账户入口（[KB-266](../Knowledge/development/knowledge-base.md#kb-266侧栏底部账户位是-settingslauncher-单占位换掉它不影响模型页的-deepseek-登录)）；`voraAccount` 服务（`subscribe`、`getSnapshot` 返回公开视图、`requireSignIn()`）。store 一次只跑一个用户请求，后台读取不会盖过更新的请求；`prompting` 表示访客被请求登录，登录成功后自动结束。浏览器登录等待时每 1.5 秒读一次。舞台里的提示气泡和关闭按钮的提示都不挂到外壳的 portal，外壳的 portal 在舞台层级之下。菜单的悬停滑块是 Cindy dropdown-menu-highlight 的改写，与 dsh-assistant 各持一份（插件之间不互相 import）。账户头像（`avatar.js`）由账户位和设置·模型页的「账号与本机引擎」共用：已登录的 DeepSeek 账号用资料里的 `avatarUrl`，Vora 积分一行用 Vora 账号的头像，未登录才用人形图标或字母 V。 |
-| 首次运行 | `dsh/model-onboarding.js`、`dsh/model-readiness.js` | 用 priority -1、同 id 盖住官方的两个 `settings.onboarding` 步骤：内测声明直接跳过，API Key 那一步换成首屏卡片。「有没有可用模型」沿用官方模型页的判断（[KB-263](../Knowledge/development/knowledge-base.md#kb-263替换官方首次运行引导框用同-id更低-priority-盖住-settingsonboarding-步骤)）。 |
+| Client | `dsh/client.source.js`、`dsh/session-store.js`、`dsh/menu-highlight.js`、`dsh/avatar.js` | `shell.overlay` 上的实时舞台；`settings.launcher` 上以 priority -1 注册的账户入口；`voraAccount` 服务（`subscribe`、`getSnapshot` 返回公开视图、`requireSignIn()`）。store 一次只跑一个用户请求，后台读取不会盖过更新的请求；`prompting` 表示访客被请求登录，登录成功后自动结束。浏览器登录等待时每 1.5 秒读一次。舞台里的提示气泡和关闭按钮的提示都不挂到外壳的 portal，外壳的 portal 在舞台层级之下。菜单的悬停滑块是 Cindy dropdown-menu-highlight 的改写，与 dsh-assistant 各持一份（插件之间不互相 import）。账户头像（`avatar.js`）由账户位和设置·模型页的「账号与本机引擎」共用：已登录的 DeepSeek 账号用资料里的 `avatarUrl`，Vora 积分一行用 Vora 账号的头像，未登录才用人形图标或字母 V。 |
+| 首次运行 | `dsh/model-onboarding.js`、`dsh/model-readiness.js` | 用 priority -1、同 id 盖住官方的两个 `settings.onboarding` 步骤：内测声明直接跳过，API Key 那一步换成首屏卡片。「有没有可用模型」沿用官方模型页的判断。 |
 
 ## 入口舞台
 
@@ -48,9 +48,9 @@ Vora Agent 以 Vora 账号为主，也可以暂不登录（[系统架构 §2.1](
 
 ## 门槛的做法
 
-遮罩是挂在 `body` 下、盖满全屏的节点。键盘和焦点靠 `window` 上捕获阶段的监听来拦，任何节点都不写 `inert`（[KB-262](../Knowledge/development/knowledge-base.md#kb-262登录门槛用-body-级遮罩加捕获阶段拦截不能写-rootinert)）。每一步最多一个文本输入框，所以 Tab 也一并拦下，焦点不会被带出页面。
+遮罩是挂在 `body` 下、盖满全屏的节点。键盘和焦点靠 `window` 上捕获阶段的监听来拦，任何节点都不写 `inert`。每一步最多一个文本输入框，所以 Tab 也一并拦下，焦点不会被带出页面。
 
-舞台只决定要不要先请用户登录，不是权限边界：访客本来就能用不需要账号的部分，需要账号的 Vora 能力在 Host 侧没有令牌就调不通（`accessToken()` 抛出 `signed-out`），服务端也会拒绝。舞台渲染出错时整块会被宿主卸掉（[KB-265](../Knowledge/development/knowledge-base.md#kb-265入口舞台渲染出错会被宿主静默卸掉门槛随之失效)），结果等同于访客。
+舞台只决定要不要先请用户登录，不是权限边界：访客本来就能用不需要账号的部分，需要账号的 Vora 能力在 Host 侧没有令牌就调不通（`accessToken()` 抛出 `signed-out`），服务端也会拒绝。舞台渲染出错时整块会被宿主卸掉，结果等同于访客。
 
 ## 品牌位
 
@@ -62,7 +62,7 @@ Vora Agent 以 Vora 账号为主，也可以暂不登录（[系统架构 §2.1](
 - 账户卡片的头像仍是首字母：Vora 头像是会过期的签名地址，要按共享图片组件的规则做（U-113）。
 - 浅色主题下的登录面板还没有实机看过。
 - 首屏卡片的「Vora 积分」一行要等积分算力接上再加。
-- Desktop 上没有实测：Desktop 的首帧先是官方 Loading 页，注入的舞台大约晚到 1 秒（KB-144）。
+- Desktop 上没有实测：Desktop 的首帧先是官方 Loading 页，注入的舞台大约晚到 1 秒。
 - Cindy 底部的「日志与反馈」入口：我们还没有日志与反馈功能，不放一个点不通的链接。
 - 还没有插件调用 `voraAccount.requireSignIn()`：AIGC 创作这类需要账号的 Vora 插件建包时接上（内容解析在本地完成，不需要账号）。
 - 换掉 DeepSeek 账户菜单的代价：它顺带显示的「DeepSeek 登录已过期」「模型需要登录」两个提示，以及选了 DeepSeek 官方模型却没登录时弹出的登录框，都随菜单一起不再出现；DeepSeek 账号只能在「设置 → 模型」里登录。设置页整体改成以 Vora 账号为主，单独讨论。

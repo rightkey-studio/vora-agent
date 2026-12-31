@@ -15,7 +15,7 @@ try {
   assert.equal(ctx.get('connection').requestRejection({ headers: { host: '127.0.0.1:3081', origin: 'http://127.0.0.1:3081', cookie } }), undefined)
   assert.equal(ctx.get('connection').requestRejection({ headers: { host: 'remote.invalid', origin: 'https://remote.invalid', cookie } }), 403)
   // Plugins register their channel through the public Connection API with
-  // their own Context, which declares webServer (KB-109); the Connection reads
+  // their own Context, which declares webServer; the Connection reads
   // the server from that owner, so no patched lookup is involved.
   const mount = () => ctx.plugin({ inject: ['connection', 'webServer'], apply(scope) { scope.connection.register(scope, '/fixture', async () => ({ ok: true, value: 'fixture' })) } })
   const fiber = mount(); await fiber.await(); await ctx.fiber.await()

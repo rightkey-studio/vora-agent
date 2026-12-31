@@ -40,7 +40,7 @@ export function sanitizeDetails(value) {
 
 /**
  * Convert a value into canonical lossless JSON (no undefined keys, no non-finite numbers)
- * so DSH tool output validation never rejects a response (KB-020 / KB-075).
+ * so DSH tool output validation never rejects a response (KB-020).
  */
 export function toLosslessJson(value) {
   if (value === null || value === undefined) return null

@@ -1,5 +1,5 @@
 // Whether the user has any model to talk to, read the way the official Models page reads it (dsh-client-ui-settings-
-// models, Web 0.1.5-rc.2, KB-263): the provider directory joined with the settings mirror and the credential store. A
+// models, Web 0.1.5-rc.2): the provider directory joined with the settings mirror and the credential store. A
 // provider counts when its route is registered and whatever key its profile names is stored; a profile that names no
 // key authenticates on its own path. The DeepSeek account route is the exception: it names no key, and counts only while
 // the session's model catalog lists models under it, i.e. while someone is signed in to a DeepSeek account. That page's

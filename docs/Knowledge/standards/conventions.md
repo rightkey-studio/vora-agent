@@ -71,12 +71,12 @@ Vora Agent 同时发布 macOS 与 Windows，各模块、共用脚本和检查默
 **进程与网络**
 
 - 拼接和拆分 PATH 使用 `node:path` 的 `delimiter`，Windows 上给子进程只保留一个 PATH 键。模拟命令行程序要覆盖平台实际使用的可执行文件或脚本入口（KB-421）。
-- `npm`、`codex` 这类 `.cmd` 脚本不能不经 shell 直接启动。优先找到真正的可执行文件；只有参数固定时才用 `shell: true`，用户输入不得进入 shell（KB-284、KB-310）。
+- `npm`、`codex` 这类 `.cmd` 脚本不能不经 shell 直接启动。优先找到真正的可执行文件；只有参数固定时才用 `shell: true`，用户输入不得进入 shell（KB-314、KB-310）。
 - 在 Windows 上选过外部运行时的版本后，检查和启动都用选定的绝对路径。对桌面程序分别测系统环境和开发工具附加 PATH 的环境（KB-400）。
 - 经 `cross-spawn` 启动的程序不存在时，Windows 要等外壳退出才报 `ENOENT`，不能只看启动那一步的结果（KB-363）。
 - 启动子进程设 `windowsHide: true`，否则会闪出控制台窗口。
 - 退出后仍要执行的操作，子进程确认接手后主进程才能退出。Windows 上要实测父进程退出后的效果，不能只看启动结果和退出码（KB-406）。
-- 解包固定用 `%SystemRoot%\System32\tar.exe`，PATH 里可能先找到 Git 自带的 tar，它会把盘符当成远程主机（KB-284、KB-314）。
+- 解包固定用 `%SystemRoot%\System32\tar.exe`，PATH 里可能先找到 Git 自带的 tar，它会把盘符当成远程主机（KB-314）。
 - 下载外部资源要支持环境变量代理和 Windows 系统代理；访问本机回环地址不走代理（KB-314）。
 - 打包原生依赖时核验目标平台实际加载的动态库。Windows 的 NSIS 外层校验只覆盖更新元数据和摘要，导出前还要校验 `win-unpacked` 里的程序和依赖（KB-394）。
 

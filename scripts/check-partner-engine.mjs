@@ -316,7 +316,7 @@ async function runPhase(phase, root) {
       assert.equal(said.filter(row => row.content.work).length, 1, 'the result of the task')
 
       // The partner clock (interface.js, KB-226): every model step takes in one
-      // time-context reading, as the Assistant Main did (KB-089). An input
+      // time-context reading, as the Assistant Main did. An input
       // without a device zone reads in the Host's zone and the model is told
       // to ask; one with a zone reads in it, and each step of a turn has its own.
       assert.deepEqual(stepReadings(a.id).map(step => step.length), [1])

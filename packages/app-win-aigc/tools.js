@@ -1,6 +1,6 @@
 // Local generation tools provided to Vora partners through engine-neutral App capabilities.
 // Intentionally excludes VRAM release, asset deletion, and settings mutation (reserved for the UI).
-// Every return value is canonical lossless JSON (KB-020 / KB-075) and never leaks paths or tokens.
+// Every return value is canonical lossless JSON (KB-020) and never leaks paths or tokens.
 import { randomUUID } from 'node:crypto'
 import { catalog } from './catalog.js'
 import { WinAigcError, isPlainObject, sanitizeDetails, toLosslessJson } from './errors.js'

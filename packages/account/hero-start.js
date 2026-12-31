@@ -4,7 +4,7 @@ import { ComputerTerminal01Icon, Key01Icon, UserCircleIcon } from '@hugeicons/co
 import { HugeiconsIcon } from '@hugeicons/react'
 import { MENU_ROW, attachMenuHighlight } from './menu-highlight.js'
 
-// What sits under the new-conversation composer (Cindy's home suggestions, KB-286): a short list of example tasks that
+// What sits under the new-conversation composer (Cindy's home suggestions): a short list of example tasks that
 // shows what a prompt can do, with 换一批 and 不再显示; and, while no model is usable, one row of the three ways to get
 // one. The block hangs below the composer card out of flow, so the card keeps the hero's centre whatever it holds.
 // Clicking a task only fills the composer; nothing is sent.

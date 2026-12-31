@@ -80,7 +80,7 @@ export const STYLES = `
 .vora-credit-iris{flex:none}
 .vora-credit-iris-rim{stroke:rgb(0 0 0 / 35%)}
 /* Under the new-conversation composer (hero-start.js): the block hangs below the input bar out of flow, so the card
-   keeps the hero's centre (KB-263). Its left edge is the card's: the bar pads its sides by the composer clearance. */
+   keeps the hero's centre. Its left edge is the card's: the bar pads its sides by the composer clearance. */
 [data-composer-seat] :has(>.vora-hero-start){position:relative}
 .vora-hero-start{position:absolute;top:calc(100% + 10px);left:var(--dsh-composer-side-clearance,0px);right:var(--dsh-composer-side-clearance,0px);display:flex;flex-direction:column;gap:10px;animation:vora-fade-in var(--vora-panel-in,240ms ease-out)}
 .vora-hero-ways{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-left:4px}

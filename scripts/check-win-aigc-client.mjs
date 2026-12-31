@@ -323,7 +323,7 @@ function makeFakeBackend() {
   }
   const rpc = {
     async call(endpoint, payload, signal) {
-      assert.ok(payload !== undefined && typeof payload === 'object', `${endpoint} payload must be plain object (KB-313)`)
+      assert.ok(payload !== undefined && typeof payload === 'object', `${endpoint} payload must be plain object`)
       state.calls.push({ endpoint, payload: structuredClone(payload), aborted: Boolean(signal?.aborted) })
       if (signal?.aborted) return { ok: false, error: { code: 'aborted', message: 'aborted', details: { domainCode: 'aborted', issues: [] } } }
 

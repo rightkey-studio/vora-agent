@@ -1,5 +1,5 @@
 // The DeepSeek account, read from the Host service DeepSeek Harness ships for it (`remote.account`, package
-// @deepseek-ai/dsh-deepseek-account; KB-285). Signing in is the official browser OAuth: the Host starts the attempt, the
+// @deepseek-ai/dsh-deepseek-account). Signing in is the official browser OAuth: the Host starts the attempt, the
 // Desktop main process opens the authorize page while the attempt waits on the browser, and the token stays in the
 // Host's credential store. Once stored, the `deepseek-account` model provider lists the account's models, so the
 // models a signed-in user can pick come from the same place as upstream. Balance is the Platform's wallet summary;

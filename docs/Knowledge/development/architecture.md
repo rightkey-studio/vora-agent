@@ -32,7 +32,7 @@ Profile 从空树开始依次叠加 `dsh.profile.bundles`、Profile `cordis.patc
 
 ## 2. Host 半边
 
-伙伴和内容运营初始化存储后才注册接口。Windows 使用用户目录继承的 ACL，保留目录类型和链接检查，不把 Node 返回的权限位当作访问控制列表。自定义 `DSH_PLUGINS_HOME` 应放在当前用户的私有目录。macOS 仍校验所有者和 POSIX 权限。Windows 下 Codex 优先使用 PATH 的原生程序，再查桌面版与 npm 的原生程序，见 [KB-310](knowledge-base.md#kb-310windows-插件初始化与-codex-发现)。
+伙伴和内容运营初始化存储后才注册接口。Windows 使用用户目录继承的 ACL，保留目录类型和链接检查，不把 Node 返回的权限位当作访问控制列表。自定义 `DSH_PLUGINS_HOME` 应放在当前用户的私有目录。macOS 仍校验所有者和 POSIX 权限。Windows 下 Codex 优先使用 PATH 的原生程序，再查桌面版与 npm 的原生程序，见 [KB-310](knowledge-base.md#kb-310windows-上的目录校验保存设置和-codex-发现)。
 
 Host 插件使用 `export { name, inject, apply }`。所有直接访问的 Cordis 服务都应在 `inject` 中声明；延迟出现的可选服务使用 `ctx.inject([...], scope => ...)`，并让注册与 disposer 归属该 scope。
 
@@ -42,9 +42,9 @@ Host 插件使用 `export { name, inject, apply }`。所有直接访问的 Cordi
 - 事件拦截器必须遵守 waterfall 约定；包装 `next()` 后应保留下游结果，除非有意替换。
 - `agent/pre-step` 的 `enter.messages` 是该步骤完整、冻结的输入批次。注入内容要明确是临时请求材料、持久 surface 事件还是两者。Agent 组装时注册的 prepend 监听包在更早注册的监听外面；核对一步实际收到的批次，读 `step/start` 之后写入的 `user/message` 事件或模型请求（KB-226）。
 - Host 配置和凭据不能下发浏览器；客户端只保留展示所需的最小状态。
-- Hub 的 secret 判断以 schema 字段类型为准，不能只遮蔽名为 `apiKey` 的键；逐字段仅返回是否已配置（KB-055）。
+- Hub 的 secret 判断以 schema 字段类型为准，不能只遮蔽名为 `apiKey` 的键；逐字段仅返回是否已配置。
 - 任意 Host/Cordis event 不会自动转发到浏览器。公开 Connection RPC 是 unary；没有正式推送契约时，用持久单调 cursor 加激活/聚焦/可见性恢复和低频轮询实现 UI 收敛。
-- `webServer.register` 的自注册资源路由不自动继承 Connection RPC 的浏览器认证。只提供包内资源时仍须限定请求来源、真实文件边界与 MIME，不能将其扩展成任意路径或网络代理；Vora 的本机同源资源边界见 [KB-074](knowledge-base.md#kb-074独立语音视觉层须隔离生命周期与历史读取)。
+- `webServer.register` 的自注册资源路由不自动继承 Connection RPC 的浏览器认证。只提供包内资源时仍须限定请求来源、真实文件边界与 MIME，不能将其扩展成任意路径或网络代理；Vora 的本机同源资源边界见 [KB-074](knowledge-base.md#kb-074画布初始化用布局尺寸指针换算用屏幕矩形)。
 - Agent scope 的 `tools`、`skills` 和 `systemPrompt` 必须通过 `agent.ctx.inject(...)` 取得并注册；直接访问未注入服务会拒绝 Agent 创建。
 
 异步业务任务应使用稳定消息 ID 投递 `Agent.followup()`，在 RC.2 中通过 `agent/inbox/spliced` 的队列移除与当前 `turn/start` 关联对应轮次，再读取该轮次的终态。`whenIdle()` 等待整个 Agent 的活动收敛，不能说明某条输入成功完成；一个工具返回也不能代表整个 Agent 任务结束。Inbox 只拒绝当前仍排队的重复消息 ID，已领取的 ID 可再次投递，跨重试幂等必须由业务层结合持久 Session 对账维护（KB-054）。
@@ -53,17 +53,17 @@ Call 只经 Assistant 的 `assistantVoice` 通过 Vora 工作（[Assistant「语
 
 应用播放操作保留 Call 的当前语音状态和 Vora 动作。音量优先级由 VoiceClient 的交流状态和 NativeAudio 的实际队列共同决定：聆听启用系统语音活动动态 ducking，助手播放期间强制压低其他音频，本地待机释放语音处理并保留普通输入采集；不修改用户系统或应用音量。
 
-Call 的远端清理属于根作用域，不能跟随可选 Assistant 注入作用域消失。通话失效立即撤销所有者资格，但资源占位保留到 Stop 和结束状态落盘；会话记录失败仍需清理。任务在异步 intent 写入之后、followup 之前还需同步验证当前主会话身份与重置边界（KB-056）。
+Call 的远端清理属于根作用域，不能跟随可选 Assistant 注入作用域消失。通话失效立即撤销所有者资格，但资源占位保留到 Stop 和结束状态落盘；会话记录失败仍需清理。任务在异步 intent 写入之后、followup 之前还需同步验证当前主会话身份与重置边界。
 
-Call 由 `shell.overlay` 注册生命周期，以 Portal 挂到 document.body，跨过 overlay 自身的层叠上下文，保持在设置窗口上方（KB-059）。媒体 controller 由 Host LocalVoice 持有，不属于页面或浮球组件；Vora 独立消费实际播放电平快照，页面隐藏时暂停绘制。连接状态以云端会话创建及 Host 启动成功为准，不等待首音频帧。首次连接与待机恢复在控制器成功激活、VoiceClient attention 门开放后统一发送一次短问候；失败、重复与过期恢复不发送。音频验收仍须另查实际输入/输出（KB-060）。语音设置的目录、默认值和校验统一读取 Call schema，Hub 只负责通用表单和持久化。
+Call 由 `shell.overlay` 注册生命周期，以 Portal 挂到 document.body，跨过 overlay 自身的层叠上下文，保持在设置窗口上方（KB-180）。媒体 controller 由 Host LocalVoice 持有，不属于页面或浮球组件；Vora 独立消费实际播放电平快照，页面隐藏时暂停绘制。连接状态以云端会话创建及 Host 启动成功为准，不等待首音频帧。首次连接与待机恢复在控制器成功激活、VoiceClient attention 门开放后统一发送一次短问候；失败、重复与过期恢复不发送。音频验收仍须另查实际输入/输出。语音设置的目录、默认值和校验统一读取 Call schema，Hub 只负责通用表单和持久化。
 
 配置字段可声明 `preview.path` 与 `preview.fields`，由 Hub 的通用播放器将当前草稿提交到插件自身的同源音频接口；Hub 不导入 Call 代码或读取语音凭据。试听生成和资源取消归 Call 根作用域，播放和有限缓存归设置组件。试听不进入 CallController、MainBridge 或持久账本；更换音色只改草稿，保存仍是唯一配置写入入口。
 
-普通问题的答复边界位于 Client：官方 Remote waterfall 创建 `PendingQuestion`，`uiSession.pendingInteractions` 提供每个 Session 当前可操作的 carrier。调用其 `answer` 才会结算等待中的主 Agent；新增 followup 不能回答已经阻塞的提问，也不应另建 Host answerer 与官方 Web 竞争。Call 将当前问题传给语音模型，完整答复先由原生卡片预填并展示，再结算同一个 carrier。用户明确要求提交已填内容时，由独立语音工具读取当前原生草稿并结算同一卡片；不重新排队，也不覆盖手动修正。草稿展示扩展由精确版本/SHA-256 补丁维护，生命周期和手动输入仍归原生 QuestionFlow；审批与计划审阅不进入语音提交。参见 KB-064。
+普通问题的答复边界位于 Client：官方 Remote waterfall 创建 `PendingQuestion`，`uiSession.pendingInteractions` 提供每个 Session 当前可操作的 carrier。调用其 `answer` 才会结算等待中的主 Agent；新增 followup 不能回答已经阻塞的提问，也不应另建 Host answerer 与官方 Web 竞争。Call 将当前问题传给语音模型，完整答复先由原生卡片预填并展示，再结算同一个 carrier。用户明确要求提交已填内容时，由独立语音工具读取当前原生草稿并结算同一卡片；不重新排队，也不覆盖手动修正。草稿展示扩展由精确版本/SHA-256 补丁维护，生命周期和手动输入仍归原生 QuestionFlow；审批与计划审阅不进入语音提交。
 
 语音与原生问题协议在 Client 适配：模型只输出自然语言 text，Client 统一写入原生 custom 并清空 selected；问题 ID、通话身份与整批完整性仍严格校验。不能要求口语逐字匹配 option label，或把原生 selected/custom 的互斥规则转嫁给语音模型。序号和简称由模型基于原问题理解，标点及补充说明保留为用户文本；手动选项交互继续使用原生规则。
 
-Call 在 status 预检、prepare 入参及返回值中双向核对 CALL_PROTOCOL，不兼容版本不能进入媒体连接。Host 负责向语音模型声明工具，当前 LocalVoice 在 Host 内运行 VoiceClient，浏览器承接原生问题卡片交互；协议调用方与控制器必须版本匹配。源码 link、Client 构建或页面刷新均不能证明 Host 已加载新声明。协议不兼容时升级版本号，并在通话 journal 保留版本供诊断；参见 KB-025。
+Call 在 status 预检、prepare 入参及返回值中双向核对 CALL_PROTOCOL，不兼容版本不能进入媒体连接。Host 负责向语音模型声明工具，当前 LocalVoice 在 Host 内运行 VoiceClient，浏览器承接原生问题卡片交互；协议调用方与控制器必须版本匹配。源码 link、Client 构建或页面刷新均不能证明 Host 已加载新声明。协议不兼容时升级版本号，并在通话 journal 保留版本供诊断。
 
 ## 3. Client 半边
 
@@ -81,11 +81,11 @@ window.__ModuleLoader__.load({
 
 执行 bundle 只登记 factory；模块体、副作用和 CSS 在 factory 被物化时才运行。依赖只能来自 DSH 静态基座或 `dsh.client.external` 声明的精确提供方。把全局监听器、对象 URL、样式和 slot registration 都绑定到 Cordis effect/disposer，确保禁用、HMR 和刷新不会留下旧实例。
 
-factory 包装必须原样保留编译结果；按行缩进或删空白会改变模板字符串，可能破坏 SDK 内嵌的 SDP 等协议。构建检查须执行产物验证字符串语义，不能只检查语法和产物是否过期（KB-057）。
+factory 包装必须原样保留编译结果；按行缩进或删空白会改变模板字符串，可能破坏 SDK 内嵌的 SDP 等协议。构建检查须执行产物验证字符串语义，不能只检查语法和产物是否过期。
 
-Remote 子服务需要同时注入访问路径上的父服务和命名子服务：访问 `ctx.remote.session.prompt` 时，Client 必须声明 `inject: ['remote', 'remote.session']`，仅保留任一项都会触发 Cordis 访问错误。现行官方 Chat Client 与真实发送错误共同确认这一围栏；见 [KB-074](knowledge-base.md#kb-074独立语音视觉层须隔离生命周期与历史读取)。
+Remote 子服务需要同时注入访问路径上的父服务和命名子服务：访问 `ctx.remote.session.prompt` 时，Client 必须声明 `inject: ['remote', 'remote.session']`，仅保留任一项都会触发 Cordis 访问错误。现行官方 Chat Client 与真实发送错误共同确认这一围栏；见 [KB-074](knowledge-base.md#kb-074画布初始化用布局尺寸指针换算用屏幕矩形)。
 
-dsh-call 的角色模块通过可选 Cordis Client 服务 `dshCallVisual` v3、`dsh-call.character` 单角色槽位与 `dsh-call.actions` 按钮槽位接入。Call 持有唯一语音控制器，角色模块只订阅快照并转交明确控制；订阅者异常不得中断语音观察路径，视觉卸载只撤销自身订阅与界面。角色槽位上报加载状态，按钮槽位提供 Call 的 `Button` 组件；当前服务还提供绑定同一 VoiceRemote 的 `Dock`（沉浸界面的控制坞，与悬浮胶囊共用菜单），消费者通过 `surface` 把自己的配色和浮层容器交给它；Vora 只移动同一个角色 canvas 容器实现悬浮/沉浸切换。该服务是本项目内部契约，同包复用控件和渲染器；见 [KB-074](knowledge-base.md#kb-074独立语音视觉层须隔离生命周期与历史读取)。 沉浸界面的聊天面板挂载 Assistant Web Client 提供的 `assistantEvaChat` 组件，Call 不读取会话。
+dsh-call 的角色模块通过可选 Cordis Client 服务 `dshCallVisual` v3、`dsh-call.character` 单角色槽位与 `dsh-call.actions` 按钮槽位接入。Call 持有唯一语音控制器，角色模块只订阅快照并转交明确控制；订阅者异常不得中断语音观察路径，视觉卸载只撤销自身订阅与界面。角色槽位上报加载状态，按钮槽位提供 Call 的 `Button` 组件；当前服务还提供绑定同一 VoiceRemote 的 `Dock`（沉浸界面的控制坞，与悬浮胶囊共用菜单），消费者通过 `surface` 把自己的配色和浮层容器交给它；Vora 只移动同一个角色 canvas 容器实现悬浮/沉浸切换。该服务是本项目内部契约，同包复用控件和渲染器；见 [KB-074](knowledge-base.md#kb-074画布初始化用布局尺寸指针换算用屏幕矩形)。 沉浸界面的聊天面板挂载 Assistant Web Client 提供的 `assistantEvaChat` 组件，Call 不读取会话。
 
 ## 4. UI 槽位
 
@@ -101,15 +101,15 @@ Renderer 会在每个 outlet 外增加一个 `display: contents` 的 `[data-slot
 
 当前 `0.1.5-rc.2` 使用 `main.conversation.presentation` 组合契约承载 Assistant 应用，Client 通过 Cordis `assistantApps` 服务注册应用。应用打开前导航到唯一 Main，宿主始终保留传入的官方 `conversation` 实例；业务表面覆盖中心区域，展开入口把同一实例呈现为小窗。“全屏打开主会话”关闭业务表面，小窗收起只隐藏会话容器。因此 transcript、思考/工具轨迹、composer、草稿和 `userQuestions` 仍由官方实例提供，不复制 Conversation 或依赖内部 DOM 布局。
 
-`assistantApps.watchChanges({ readVersion, refresh, onError })` 是应用客户端的统一提交后刷新调度契约，返回卸载函数；业务插件通过自己的 RPC 查询持久化游标与投影。激活时读取，前台约每秒检查，隐藏时暂停，聚焦和恢复可见立即检查；成功应用数据后才确认游标，失败保持旧内容并重试。它不共享业务状态、不增加逐标签页 SSE，也不把正在生成的工具参数提前当作正式记录。主会话工作动效由原生 Session 列表的 Main `running` 驱动，详细过程继续使用官方实时会话。参见 KB-018。
+`assistantApps.watchChanges({ readVersion, refresh, onError })` 是应用客户端的统一提交后刷新调度契约，返回卸载函数；业务插件通过自己的 RPC 查询持久化游标与投影。激活时读取，前台约每秒检查，隐藏时暂停，聚焦和恢复可见立即检查；成功应用数据后才确认游标，失败保持旧内容并重试。它不共享业务状态、不增加逐标签页 SSE，也不把正在生成的工具参数提前当作正式记录。主会话工作动效由原生 Session 列表的 Main `running` 驱动，详细过程继续使用官方实时会话。
 
 ## 5. Session、transcript 与模型 surface
 
-`0.1.2-alpha.3` 将聊天节点渲染公开为 keyed `conversation.chat.node`，`context` 是其中一个 key，组件可通过 `useChat` 读取当前已加载的节点顺序。它是单节点替换边界，不是按插件来源选择的 chain，也不是跨消息分组接口。覆盖 `context` 会影响所有上下文来源，必须保留其他来源的官方呈现；跨节点折叠还须处理 ChatView 外层行、滚动锚点与历史分页，不能把组件返回 null 等同于列表节点消失。参见 KB-063。
+`0.1.2-alpha.3` 将聊天节点渲染公开为 keyed `conversation.chat.node`，`context` 是其中一个 key，组件可通过 `useChat` 读取当前已加载的节点顺序。它是单节点替换边界，不是按插件来源选择的 chain，也不是跨消息分组接口。覆盖 `context` 会影响所有上下文来源，必须保留其他来源的官方呈现；跨节点折叠还须处理 ChatView 外层行、滚动锚点与历史分页，不能把组件返回 null 等同于列表节点消失。
 
-该版本不允许 shadow entry 再声明官方已拥有的 children，且 renderSlot 会校验调用方的 children 授权；仅复制 component/store/inject/locale 不能完整复用 Chat。Call 使用版本及 SHA-256 围栏保护的展示扩展补丁，由官方 Chat entry 声明 `conversation.chat.presentation` chain，并传入原先装配的 props 与 renderChat。适配器在这一层转换展示列表，保留官方回调和单个 Chat 实例；无适配器时原生回退。展示扩展的版本围栏与原生回退见 [KB-063](knowledge-base.md#kb-063上下文单行折叠与跨消息分组是不同的-ui-边界)。
+该版本不允许 shadow entry 再声明官方已拥有的 children，且 renderSlot 会校验调用方的 children 授权；仅复制 component/store/inject/locale 不能完整复用 Chat。Call 使用版本及 SHA-256 围栏保护的展示扩展补丁，由官方 Chat entry 声明 `conversation.chat.presentation` chain，并传入原先装配的 props 与 renderChat。适配器在这一层转换展示列表，保留官方回调和单个 Chat 实例；无适配器时原生回退。
 
-Desktop `0.2.1-rc.3` 的主视图当前会话由 `uiSession.current` 的 key 表达，不从列表运行状态推导导航。Chat 的普通 context 可以保留在 nodes 而不进入 order，唤醒任务使用 turn-trigger，过程控制节点声明 `groupTree: "turn"`；实际列表由 Conversation 的 grouped entries 组织，并由 `ChatView` 交由子插槽 `conversation.chat.flow`（`ChatFlow`）渲染。`ChatPresentation` 将包装后的 `{ useChat, useChatNode, renderSlot, flowSlotRef }` 传入 `conversation.chat.flow`，使 Call 适配同时接入 grouped entries 与完整的 `useChatNode(key, selector, equal)` 契约，并在非语音节点上回落到 `ChatFlow` 原有的 `conversation.chat.node` 槽位，保留原生过程分组和会话数据。详见 KB-063、KB-109。
+Desktop `0.2.1-rc.3` 的主视图当前会话由 `uiSession.current` 的 key 表达，不从列表运行状态推导导航。Chat 的普通 context 可以保留在 nodes 而不进入 order，唤醒任务使用 turn-trigger，过程控制节点声明 `groupTree: "turn"`；实际列表由 Conversation 的 grouped entries 组织，并由 `ChatView` 交由子插槽 `conversation.chat.flow`（`ChatFlow`）渲染。`ChatPresentation` 将包装后的 `{ useChat, useChatNode, renderSlot, flowSlotRef }` 传入 `conversation.chat.flow`，使 Call 适配同时接入 grouped entries 与完整的 `useChatNode(key, selector, equal)` 契约，并在非语音节点上回落到 `ChatFlow` 原有的 `conversation.chat.node` 槽位，保留原生过程分组和会话数据。
 
 `Session` 是仅追加事件日志，`session.surface` 是面向模型的有序投影，两者不是同一份历史：
 
@@ -119,7 +119,7 @@ Desktop `0.2.1-rc.3` 的主视图当前会话由 `uiSession.current` 的 key 表
 - 面向人的 transcript 应投影原始追加来源事件，因此仍能显示已被模型 surface 替换的历史。
 - `sourceEventSeqs` 记录替换事件引用的原始来源，必须引用更早且有效的事件。
 
-Host 的 `sessionController.inspect(sessionId, signal)` 可读取已有或持久 Session 而不激活 Agent。读取聊天投影时按正式来源识别人类消息、模型正文和插件通知，不依据正文中的角色名称判断身份。`assistantMain.resolveExisting()` 会打开 Vora 的引擎会话，只给真要用她 Agent 的调用方；只要模型的调用方用 `modelRoute`；见 [KB-074](knowledge-base.md#kb-074独立语音视觉层须隔离生命周期与历史读取)。
+Host 的 `sessionController.inspect(sessionId, signal)` 可读取已有或持久 Session 而不激活 Agent。读取聊天投影时按正式来源识别人类消息、模型正文和插件通知，不依据正文中的角色名称判断身份。`assistantMain.resolveExisting()` 会打开 Vora 的引擎会话，只给真要用她 Agent 的调用方；只要模型的调用方用 `modelRoute`；见 [KB-074](knowledge-base.md#kb-074画布初始化用布局尺寸指针换算用屏幕矩形)。
 
 需要“历史可见、模型不可见”的内容时，应显式设计 transcript 载体和 surface 替换，不能只依赖 UI 隐藏。完成后必须直接检查 `deriveMessages()`，证明敏感或不兼容的内容没有进入模型输入。
 
@@ -141,7 +141,7 @@ Host 的 `sessionController.inspect(sessionId, signal)` 可读取已有或持久
 
 本项目视觉插件把这三层刻意分离：输入端使用插件自有临时预览，不写官方 draft `imageIds`；发送时保存官方持久附件供历史 UI 使用；图片历史载体立即被纯文本视觉任务从模型 surface 替换，主模型只接收文本和视觉工具证据。
 
-Call 的折叠语音记录直接使用 Web ModuleLoader 提供的官方 `DisclosureRow`；图标切换、间距及键盘交互归原生组件，插件只适配分组内容和展开状态。该 Web primitive 必须作为构建 external 保留，不能复制交互实现来替代（KB-063）。
+Call 的折叠语音记录直接使用 Web ModuleLoader 提供的官方 `DisclosureRow`；图标切换、间距及键盘交互归原生组件，插件只适配分组内容和展开状态。该 Web primitive 必须作为构建 external 保留，不能复制交互实现来替代。
 
 ## 7. 外部执行与硬件入口
 
@@ -157,17 +157,17 @@ Web Client 的浏览器权限与 Host 的执行权限独立。DSH `0.1.2-alpha.3
 
 外部设备向 DSH 提交任务属于输入渠道，不能由 MCP 客户端的工具发现反向推导。新增音箱渠道应适配已有主会话任务与结果机制，分别定义设备身份、重复输入处理和回复去向；接收识别文字与接收实时音频是不同适配边界。当前 Call 的 Host LocalVoice 本机媒体与浏览器遥控契约不是通用音箱协议。
 
-Home Assistant 的 MCP Server 与小米官方 Xiaomi Home 集成提供了家庭设备控制的候选工具链路，但不自动提供小爱音箱麦克风输入，也不证明全部设备可离线控制。已通过本机 Home Assistant 的动作工具完成 Sound Pro 控制挂灯及状态回读，并获得用户实物确认；后续独立 Host 的 HA 鉴权、DSH 主会话模型调用家庭工具也已实测关闭和恢复开启。麦克风到主会话的语音控制入口仍需单独验收。相关契约和验证边界见 KB-069。
+Home Assistant 的 MCP Server 与小米官方 Xiaomi Home 集成提供了家庭设备控制的候选工具链路，但不自动提供小爱音箱麦克风输入，也不证明全部设备可离线控制。已通过本机 Home Assistant 的动作工具完成 Sound Pro 控制挂灯及状态回读，并获得用户实物确认；后续独立 Host 的 HA 鉴权、DSH 主会话模型调用家庭工具也已实测关闭和恢复开启。麦克风到主会话的语音控制入口仍需单独验收。
 
 `@dsh-plugins/dsh-home` 是独立 Host 插件，通过公开 `tools` 服务注册灯具工具 `home_lights` / `home_set_light` 和空调工具 `home_air_conditioners` / `home_set_air_conditioner`，设置复用 Hub。DSH Call 经现有 `dsh_request` 交给主会话，文字使用同一工具；主会话忙时保持原有排队机制。灯具和空调分别维护默认目标、名称与别名，来自用户配置，模型不能传任意服务名或未开放的设备。工具按实体实时声明的能力校验亮度、色温、颜色、模式和渐变，使用标准灯光服务；全部指定参数匹配才确认完成。空调按实时能力与 HA 系统温度单位校验，使用标准 `climate` 服务，依次执行模式（或开启）、温度、风速、扫风，每步连续两次回读匹配累计目标才继续；部分失败或取消立即停止后续动作，不自动回滚或重发。通过 `hvac_mode` 判定启停，不能用插座通电或压缩机 `idle` 代替；写入锁与取消边界由两类设备共享。已确认状态、已经处于目标状态和执行未确认分别返回；HTTP 发送后的超时、取消和卸载不证明操作已撤回。详见家庭控制说明。
 
-家庭环境由同一 Host 插件管理：`home_setup` 提供诊断、启动及固定安装/授权入口；日常控灯在设备写入前检查 HA，不可达时仅对明确匹配的 macOS UTM HA 虚拟机执行一次启动，再异步、可取消地等待服务。原主会话工具等待完成后继续原请求，语音入口仍沿用已有异步任务桥，不另建会话。已运行 VM、远端服务及授权故障不会触发强制重启，写后未知状态不会重放。首次安装采用包内 SOP，凭据仍由 Hub 的私有设置承载；模型只获得诊断和下一步入口，登录/扫码/系统授权须由用户完成。实机与失败分支证据见 KB-069。
+家庭环境由同一 Host 插件管理：`home_setup` 提供诊断、启动及固定安装/授权入口；日常控灯在设备写入前检查 HA，不可达时仅对明确匹配的 macOS UTM HA 虚拟机执行一次启动，再异步、可取消地等待服务。原主会话工具等待完成后继续原请求，语音入口仍沿用已有异步任务桥，不另建会话。已运行 VM、远端服务及授权故障不会触发强制重启，写后未知状态不会重放。首次安装采用包内 SOP，凭据仍由 Hub 的私有设置承载；模型只获得诊断和下一步入口，登录/扫码/系统授权须由用户完成。
 
 灯光控制读取 HA 标准实体声明的能力，再通过 `light.turn_on` 的亮度、Kelvin 色温和效果参数执行；协议与型号差异由现有设备集成处理。灯具的数值范围和效果列表来自运行时，不按型号写死，也不从派生的 RGB 状态值推断 RGB 控制能力。自然语言的最暖、最冷映射到该灯实际 Kelvin 下界、上界；最低开启亮度与关灯是不同意图。挂灯已通过标准接口写入亮度、色温和预设模式并逐项回读；彩色和渐变仍以测试灯验证为限。
 
 当前家庭交互方案以电脑上的 DSH 为统一语音入口，米家设备控制及小爱能力作为执行工具。支持机型的音箱可接收带静默参数的文字指令，无需新增音箱语音输入渠道；明确设备的控制与状态读取也可通过家庭中枢完成。音箱的蓝牙 Mesh 网关能力不等同于 Xiaomi Home 集成要求的本地中枢接口。电脑常驻还须区分 Host 服务存活与麦克风可用：当前 Call 的采集和通话心跳由 Host 的 LocalVoice 持有，后台唤醒须验证实际设备与 Worker 持续消费，不能仅从 Host 进程常驻推断。
 
-Sound Pro（L17A）的公开 MIoT v1/v2 规格均声明文字播报与带静默参数的文字指令动作，具体映射见 KB-069。已验证的硬件路径使用小米官方 Xiaomi Home 集成完成授权与设备导入，再调用 `notify.send_message` 向音箱的 Execute Text Directive 实体传入文字与静默布尔值。家庭控制 Host 工具使用 HA 标准 `light.turn_on` / `turn_off`，直接传递灯光参数并读取目标实体核验；设备协议和网络路径由集成负责，音箱文字桥接保留为独立能力验证。实体 ID 必须来自实际导入结果。蓝牙音频连接与这条网络控制链路独立。
+Sound Pro（L17A）的公开 MIoT v1/v2 规格均声明文字播报与带静默参数的文字指令动作。已验证的硬件路径使用小米官方 Xiaomi Home 集成完成授权与设备导入，再调用 `notify.send_message` 向音箱的 Execute Text Directive 实体传入文字与静默布尔值。家庭控制 Host 工具使用 HA 标准 `light.turn_on` / `turn_off`，直接传递灯光参数并读取目标实体核验；设备协议和网络路径由集成负责，音箱文字桥接保留为独立能力验证。实体 ID 必须来自实际导入结果。蓝牙音频连接与这条网络控制链路独立。
 
 Home Assistant 部署验收应先结合核心进程状态、应用错误与实际 HTTP 页面验证服务健康，再验证 Xiaomi Home 固定 OAuth 回调地址、账号授权与设备动作。新版本的默认端口可能与固定回调端口不同，首次配置期间的跳转不应被视为永久入口；真实回调须保留路径和查询参数，并保持原配置向导打开直到家庭选择与设备导入完成。虚拟机启动、集成文件安装、账号授权、物理设备执行是独立完成条件；桥接或共享网络模式不能据此证明本地中枢或离线控制可用。
 
@@ -175,15 +175,15 @@ Home Assistant 部署验收应先结合核心进程状态、应用错误与实�
 
 Home 将运行所需 SOP、引用资料与工具打包交付：mihome-manage。Assistant 主规则只做能力路由；模型按需加载技能，设备目录及进度由工具读取，避免主提示中保存过时设备清单。Hub 提供原子配置合并和版本冲突检查，Home 维护统一目录及分类默认目标，已有四个灯光/空调工具保留兼容。
 
-适配开发与启用分离：原 Main 在候选目录修改 Home；Assistant 独立执行器封存、运行隔离检查、等待 Main 和通话空闲、核对加载版本并恢复失败候选。任务身份跨重启保存，继续原 Main；执行器和其他插件不在自动修改范围。完整阶段与恢复契约见 dsh-plugin-maintain，已验证宿主边界见 KB-075。
+适配开发与启用分离：原 Main 在候选目录修改 Home；Assistant 独立执行器封存、运行隔离检查、等待 Main 和通话空闲、核对加载版本并恢复失败候选。任务身份跨重启保存，继续原 Main；执行器和其他插件不在自动修改范围。完整阶段与恢复契约见 dsh-plugin-maintain，已验证宿主边界见 KB-020。
 
 ### 运行中规则与自维护
 
-Assistant 的规则正文支持热更新，但每次必须整体匹配已加载的配置声明。运行实例保留最近一次通过校验的规则，拒绝无效候选并在严格上下文预览中报告；冷启动没有基线时失败。该机制仅保护规则读取，不把任意源码修改变成安全热部署。Main 可在隔离目录开发自身或其他插件，涉及自身依赖的启用由外部执行端负责。现有 Home 执行器仍只接受原有 Home 范围，不扩大跨插件写权限。见 [上下文模块规范](../standards/context-modules.md)及 KB-088。
+Assistant 的规则正文支持热更新，但每次必须整体匹配已加载的配置声明。运行实例保留最近一次通过校验的规则，拒绝无效候选并在严格上下文预览中报告；冷启动没有基线时失败。该机制仅保护规则读取，不把任意源码修改变成安全热部署。Main 可在隔离目录开发自身或其他插件，涉及自身依赖的启用由外部执行端负责。现有 Home 执行器仍只接受原有 Home 范围，不扩大跨插件写权限。见 [上下文模块规范](../standards/context-modules.md)。
 
 ## 零补丁运行
 
-插件只依赖官方包的公开接口运行，默认配置没有源码补丁与 Desktop `runtime-overrides`（partners-plan §10.1）。聊天、排队、审批、提问与停止由伙伴界面自己实现；伙伴会话的输入队列与失败恢复归伙伴协调层（`packages/dsh-assistant/core/engine/conductor.js`）；伙伴记忆在伙伴目录，不依赖 OpenViking；旧主会话已一次性迁入插件消息库，官方会话格式读不了的旧日志不影响其他会话（KB-229）。插件 RPC 通过 `connection.register(owner, channel, handler)` 用插件自己的 Context 注册，Web 与 Desktop 都不需要改 Connection（KB-228）。
+插件只依赖官方包的公开接口运行，默认配置没有源码补丁与 Desktop `runtime-overrides`（partners-plan §10.1）。聊天、排队、审批、提问与停止由伙伴界面自己实现；伙伴会话的输入队列与失败恢复归伙伴协调层（`packages/dsh-assistant/core/engine/conductor.js`）；伙伴记忆在伙伴目录，不依赖 OpenViking；旧主会话已一次性迁入插件消息库，官方会话格式读不了的旧日志不影响其他会话。插件 RPC 通过 `connection.register(owner, channel, handler)` 用插件自己的 Context 注册，Web 与 Desktop 都不需要改 Connection。
 
 图片准入以提交为边界，DSH 附件服务校验并持久化图片；伙伴发送图片前先经引擎暂存，`dsh-vision` 已移除。
 
@@ -199,7 +199,7 @@ Assistant 的规则正文支持热更新，但每次必须整体匹配已加载�
 | 排队项带图编辑 | `session.updateQueue` 接受图片与 `expectedContent` | 官方队列编辑只收文字 | 删除 |
 | 图片路由准入 | `imageRoute`、适配器停用时暂停 | 与官方模型图片能力校验相同（仓库里没有 `imageInputAdapter` 提供者，行为不变） | 删除 |
 
-前两项公开扩展点替代不了（KB-230）：仓库保留一份默认不应用的补丁 `patches/dsh-agent-loop-queue.json`（Web `0.1.5-rc.2`、Desktop `0.2.1-rc.3` 两版 SHA-256 围栏），工具 `scripts/patch-dsh-queue.mjs`（文件头写有应用与撤回命令），检查 `scripts/check-queue-recovery.mjs`（`check:upgrade`）；`check-desktop-runtime.mjs` 核对应用内的官方文件仍与补丁匹配。是否应用是用户切换日常 Profile 时的可选项，属于部署，由人决定：应用后每次 DSH 升级都要重新核对 SHA-256，Desktop 自动更新后旧覆盖包与新运行时混用会重现 KB-109 的启动卡死，Desktop 的零补丁断言也要改为只允许这一个覆盖包。后三项的入口在已删除的界面补丁里，单独保留没有入口或没有使用者，随界面补丁删除（只留暂停会让项目会话的队列在停止或重启后卡住）。
+前两项公开扩展点替代不了（KB-230）：仓库保留一份默认不应用的补丁 `patches/dsh-agent-loop-queue.json`（Web `0.1.5-rc.2`、Desktop `0.2.1-rc.3` 两版 SHA-256 围栏），工具 `scripts/patch-dsh-queue.mjs`（文件头写有应用与撤回命令），检查 `scripts/check-queue-recovery.mjs`（`check:upgrade`）；`check-desktop-runtime.mjs` 核对应用内的官方文件仍与补丁匹配。是否应用是用户切换日常 Profile 时的可选项，属于部署，由人决定：应用后每次 DSH 升级都要重新核对 SHA-256，Desktop 自动更新后旧覆盖包与新运行时混用会启动卡死，Desktop 的零补丁断言也要改为只允许这一个覆盖包。后三项的入口在已删除的界面补丁里，单独保留没有入口或没有使用者，随界面补丁删除（只留暂停会让项目会话的队列在停止或重启后卡住）。
 
 
 ## 资讯处理与独立模型调用

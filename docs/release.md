@@ -7,7 +7,7 @@
 - **本机只做开发**：迭代功能、修 bug、跑检查，用[开发版](Knowledge/development/development-playbook.md#vora-agent-开发版)直接从源码运行验证。本机不打包、不上传发布文件。2026-12-09 起本机经代理（Shadowrocket TUN）往 GitHub 上传时，持续约 10 秒以上的连接会被断开，几十 MB 的文件传不上去；在 CI 里打包和上传都在 GitHub 自己的网络里完成。
 - **CI 负责发版**：推送 `v<版本>` tag 触发工作流。检查跑在 macOS runner 上（插件检查要编译运行 macOS 原生组件）；打哪些目标由工作流的打包矩阵决定，0.1.9～0.1.13 只打 `mac-arm64`，0.1.14 起加回 `win-x64`（测试版）；`mac-x64` 在 `package.mjs` 里仍可用，恢复时在矩阵里加回。矩阵里任何一个任务失败都不会发布。没有打的平台，`update-feed` 上的文件保持原样，已安装的应用停在原来的版本。
 - **少发版**：功能攒够、本机验证过再发。仓库 2026-12-10 起公开，托管 runner 不计额度；之前私有时组织的 Free 套餐额度被 macOS 的 10 倍计时耗尽，发布任务直接被拒，改回私有会重现这个问题。
-- Mac 安装包默认未签名（ad-hoc）。证书配好并打开仓库变量 `VORA_SIGNED_RELEASES` 后，推送 tag 打出的 Mac 包都经过签名和公证，步骤见 [Mac 签名与公证](mac-signing.md)。0.1.8 及以前的 macOS 安装包不能在应用内更新（[KB-278](Knowledge/development/knowledge-base.md#kb-278未签名-macos-构建的应用内更新卡在正在准备重启)）：点「下载更新」会打开该版本的发布页，用户下载新 DMG 覆盖安装，profile 与数据保留。0.1.9 和 0.1.10 也一样，只给「下载安装包」（2026-12-25 用 0.1.9 → 0.1.10 实测）。之后的版本在应用内自动下载和替换，用户从 0.1.10 或更早的版本升级时要再手动装最后一次。
+- Mac 安装包默认未签名（ad-hoc）。证书配好并打开仓库变量 `VORA_SIGNED_RELEASES` 后，推送 tag 打出的 Mac 包都经过签名和公证，步骤见 [Mac 签名与公证](mac-signing.md)。0.1.8 及以前的 macOS 安装包不能在应用内更新：点「下载更新」会打开该版本的发布页，用户下载新 DMG 覆盖安装，profile 与数据保留。0.1.9 和 0.1.10 也一样，只给「下载安装包」（2026-12-25 用 0.1.9 → 0.1.10 实测）。之后的版本在应用内自动下载和替换，用户从 0.1.10 或更早的版本升级时要再手动装最后一次。
 
 ## 更新清单的签名密钥（只做一次）
 
@@ -53,7 +53,7 @@ gh auth status                                          # 账号对 rightkey-stu
 gh api repos/rightkey-studio/vora-agent/actions/permissions -q .enabled   # true
 ```
 
-工作区必须干净（[KB-274](Knowledge/development/knowledge-base.md#kb-274把插件预装进-desktop-运行时要过的三道上游检查)）：CI 打包的是 tag 指向的提交，本机未提交的改动不会进安装包。
+工作区必须干净：CI 打包的是 tag 指向的提交，本机未提交的改动不会进安装包。
 
 ## 2. 发布前检查
 
@@ -67,7 +67,7 @@ DSH_RUNTIME_ROOT=$(realpath runtime/node_modules/@deepseek-ai/dsh) npm run check
 
 检查报「THIRD_PARTY_NOTICES.md is out of date」时，说明依赖变了：运行 `node scripts/third-party-notices.mjs` 重新生成第三方声明并提交，不手改。引擎换了版本时要先打包，命令见[跟进上游](upstream-sync.md)。
 
-插件检查跑在 `runtime` 固定的全新官方运行时上，不用本机长期使用、可能打过补丁的运行时（[KB-276](Knowledge/development/knowledge-base.md#kb-276插件检查在-runtime-固定的官方-web-dsh-上跑)）。任何一项不通过就停下修复，不发版。
+插件检查跑在 `runtime` 固定的全新官方运行时上，不用本机长期使用、可能打过补丁的运行时（[KB-276](Knowledge/development/knowledge-base.md#kb-276npm-run-check-要在没打过补丁的官方-dsh-上跑)）。任何一项不通过就停下修复，不发版。
 
 CI 的机器没有装 `uv`，本地 AI 创作的检查在那里改用脚本自带的模拟核心；本机装了 `uv` 时跑的是真实核心，发现不了模拟核心的问题（0.1.15 因此第一次没过）。本机再用一个只有 `node` 的目录跑一次：
 
@@ -97,7 +97,7 @@ gh run watch <run-id> -R rightkey-studio/vora-agent --exit-status
 gh run view <run-id> -R rightkey-studio/vora-agent --log-failed   # 失败时看出错的步骤
 ```
 
-检查约 5 分钟，mac-arm64 打包约 25 分钟（Intel 的 mac-x64 约 40 分钟）；每个打包任务打完就把自己的文件传到检查任务开好的草稿 release，发布任务只核对、改写更新清单与渠道文件并转正。打包失败时看任务日志里的 `Package` 步骤，必要时下载 `packaging-logs-<目标>` 产物（artifact 存储配额满时这一步会失败，不影响结果），看每一步的 `events.jsonl`：`ASAR integrity verification failed` 按 KB-274 对比 ASAR 与 `dsh/desktop-runtime.json` 的 `files`；插件静默不加载、界面只有官方外观按 [KB-277](Knowledge/development/knowledge-base.md#kb-277desktop-预装插件要进运行时解析表否则静默不加载) 诊断。
+检查约 5 分钟，mac-arm64 打包约 25 分钟（Intel 的 mac-x64 约 40 分钟）；每个打包任务打完就把自己的文件传到检查任务开好的草稿 release，发布任务只核对、改写更新清单与渠道文件并转正。打包失败时看任务日志里的 `Package` 步骤，必要时下载 `packaging-logs-<目标>` 产物（artifact 存储配额满时这一步会失败，不影响结果），里面是整个 `.build/independent/<目标>/` 目录。安装包校验报缺少文件或模块时，先查打包清单，容易漏掉的几处见 [KB-334](Knowledge/development/knowledge-base.md#kb-334host-模块和打包清单里不报错的几种遗漏)。
 
 修复要提交成新的提交，版本号不变，再把 tag 移到新提交（改远端 tag 同样先向用户确认）：
 
@@ -129,7 +129,7 @@ open -a "/Applications/Vora Agent.app"
 始终从 `/Applications` 运行，不要直接打开挂载的 DMG 里的应用。验收分两部分：
 
 - **已有数据**：本机 `~/.vora-agent` 的 profile 照常打开，会话与设置都在，设置「更新」里的当前版本是新版本。
-- **全新目录**：按 [KB-279](Knowledge/development/knowledge-base.md#kb-279desktop-原生欢迎窗会挡住-vora-登录舞台) 的方法，`HOME` 与 `--user-data-dir` 都指向空的临时目录启动安装版，首屏是 Vora 登录舞台，全部预装插件都已加载。
+- **全新目录**：把 `VORA_INDEPENDENT_HOME` 指向空的临时目录启动安装版，不碰本机数据（[KB-402](Knowledge/development/knowledge-base.md#kb-402隔离测试数据要用-vora_independent_homevora_data_home-不够)），首屏是 Vora 登录舞台，全部预装插件都已加载。
 
 **应用内更新**：已装上一个独立客户端版本的 Vora Agent 会在窗口打开 10 秒后自己发现新版本。它在后台下载，下载好后右下角弹出更新卡片，点「立即重启」后整个应用换成新版本。0.1.10 及以前的未签名 Mac 版只提示「下载安装包」，覆盖安装即可。要在推进更新源前验证，可以用本地镜像：用 `gh release download` 把更新包、安装包和本平台的 `manifest-<平台>-<架构>.json` 下到一个目录，把清单里的地址改成镜像地址（改过的清单要重新签名，测试副本换成测试公钥，做法见更新机制方案第 4 步的走查），用 `python3 -m http.server` 托管，再以 `VORA_AGENT_UPDATE_FEED_URL=http://127.0.0.1:<端口>/` 启动安装版。
 

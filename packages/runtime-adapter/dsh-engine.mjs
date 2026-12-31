@@ -71,7 +71,7 @@ const PROJECT_FOLDERS_SECTION = 'vora:project-folders'
 const CONTEXT_WINDOW_EXCEEDED = 'CONTEXT_WINDOW_EXCEEDED'
 const SKILL_PROVIDER = '@dsh-plugins/dsh-assistant/partner-skills'
 // The clock of every partner step (interface.js): DSH's own time-context
-// plugin, configured as the Assistant Main's preset had it (KB-089): a
+// plugin, configured as the Assistant Main's preset had it (KB-226): a
 // reading on every model step, in the zone of the turn's user input.
 const TIME_CONTEXT_PLUGIN = '@deepseek-ai/dsh-time-context'
 const LLM_LIBRARY = '@deepseek-ai/dsh-llm'

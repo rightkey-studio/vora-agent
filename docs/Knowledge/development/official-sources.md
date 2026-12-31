@@ -40,7 +40,7 @@ readlink /opt/homebrew/bin/dsh
 
 `dsh --profile web --dump-config` 用于确认最终组合树，不要把自动生成的 `~/.dsh/profiles/web/cordis.yml` 当作编辑入口。Profile 的 `cordis.patch.yml` 和 bundle 层才是源配置。
 
-Desktop `0.2.1-rc.3` 与 CLI 共享 `$DSH_HOME` 下支持的产品数据，但安装包、启停、锁文件和 `node_modules` 分开。使用应用内的 `Contents/Resources/runtime/cli/bin/dsh plugin --profile desktop ...` 管理桌面插件；普通 Host 启动参数（如 `--profile desktop --dump-config`）会被 CLI 拒绝并交由 Electron 应用独占管理。命令行管理前先完整退出 Desktop，完成后再启动。npm 安装的旧 CLI 不负责修改 Desktop Profile。`dsh.client.platform: web` 在 Desktop 中仍有效，不应改成 `desktop`。诊断规则见 [KB-109](knowledge-base.md#kb-109desktop-迁移需分别处理-profile公共契约和历史校验)。
+Desktop `0.2.1-rc.3` 与 CLI 共享 `$DSH_HOME` 下支持的产品数据，但安装包、启停、锁文件和 `node_modules` 分开。使用应用内的 `Contents/Resources/runtime/cli/bin/dsh plugin --profile desktop ...` 管理桌面插件；普通 Host 启动参数（如 `--profile desktop --dump-config`）会被 CLI 拒绝并交由 Electron 应用独占管理。命令行管理前先完整退出 Desktop，完成后再启动。npm 安装的旧 CLI 不负责修改 Desktop Profile。`dsh.client.platform: web` 在 Desktop 中仍有效，不应改成 `desktop`。
 
 ## 版本升级审计
 
@@ -56,7 +56,7 @@ Desktop `0.2.1-rc.3` 与 CLI 共享 `$DSH_HOME` 下支持的产品数据，但�
 
 `0.1.1-rc.2` → `0.1.2-alpha.3` 已核验的契约漂移：
 
-- `pluginInventory.list()` 从同步变为异步 Remote；Loader bundle 条目挂在 `include` 组下，条目 id 带 `include:` 前缀，`moduleName` 仍是 npm 包名（参见 KB-047）。
+- `pluginInventory.list()` 从同步变为异步 Remote；Loader bundle 条目挂在 `include` 组下，条目 id 带 `include:` 前缀，`moduleName` 仍是 npm 包名。
 - `dsh-client-connection` 移除了 `PRIVILEGED_METHODS` 按方法特权表，改为载体级浏览器信任围栏（Host/Sec-Fetch/Origin）加进程令牌换 cookie 的浏览器认证；`/api` RPC 与 index 需要认证，插件自注册路由不在该门内。依赖旧特权表镜像的插件（dsh-remote）改为维护自己的远程拒绝策略。
 - `dsh-host-apiproxy` 被移除；会话与工作区的 Host 侧 API 改由 `sessionController`、`workspaceController` 等 TypertRemoteService 直接提供。
 
@@ -70,14 +70,14 @@ Desktop `0.2.1-rc.3` 与 CLI 共享 `$DSH_HOME` 下支持的产品数据，但�
 - Surface 替换端点为 `startSeq/endSeq`，V3 系统头节点不能被普通用户消息替换；Assistant `/new` 不能只改字段名后继续替换整个 surface。
 - V2→V3 会插入系统事件并重排序号；官方只迁移其审计范围内的引用，不会同步迁移插件独立账本中的事件位置。
 - 三组本地宿主补丁按旧版与哈希锁定，必须重新检查新版契约及上游等价行为，不能取消版本围栏后强行应用。
-- 回归须使用目标版真实 Session/Inbox、隔离的 Profile 和数据副本；旧版宿主或旧形状 mock 通过不能证明新版兼容。详细证据与边界见 [KB-092](knowledge-base.md#kb-092升级宿主须同时迁移会话契约与插件账本)。
+- 回归须使用目标版真实 Session/Inbox、隔离的 Profile 和数据副本；旧版宿主或旧形状 mock 通过不能证明新版兼容。详细证据与边界见 [KB-092](knowledge-base.md#kb-092升级引擎要一起核对会话格式事件字段和-node-版本)。
 
 源码入口：[Session](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.1.5-rc.2/packages/core/session/src/index.ts)、[Surface](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.1.5-rc.2/packages/core/session/src/surface.ts)、[V2→V3 迁移](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.1.5-rc.2/packages/session/session-format-v2-to-v3/README.zh.md)。
 
-迁移拒绝须对照固定标签的 [V0 source 校验](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.1.5-rc.2/packages/session/session-format-v0-to-v1/src/payload-validation.ts) 与 [描述符校验](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.1.5-rc.2/packages/session/session-format-v0-to-v1/src/validation.ts)。官方仓库的 [Discussion #6045](https://github.com/deepseek-ai/deepseek-harness/discussions/6045) 记录了相同 v2 子代理拒绝症状；讨论不是已修复或发布的证明。可复用验证结论见 [KB-092](knowledge-base.md#kb-092升级宿主须同时迁移会话契约与插件账本)。
+迁移拒绝须对照固定标签的 [V0 source 校验](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.1.5-rc.2/packages/session/session-format-v0-to-v1/src/payload-validation.ts) 与 [描述符校验](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.1.5-rc.2/packages/session/session-format-v0-to-v1/src/validation.ts)。官方仓库的 [Discussion #6045](https://github.com/deepseek-ai/deepseek-harness/discussions/6045) 记录了相同 v2 子代理拒绝症状；讨论不是已修复或发布的证明。可复用验证结论见 [KB-092](knowledge-base.md#kb-092升级引擎要一起核对会话格式事件字段和-node-版本)。
 
 ## Home Assistant 空调
 
 - [ClimateEntity](https://developers.home-assistant.io/docs/core/entity/climate/) 与 [Climate actions](https://www.home-assistant.io/integrations/climate/)：能力位、模式和标准服务。
 - [Xiaomi Home v0.4.7 climate.py](https://github.com/XiaoMi/ha_xiaomi_home/blob/v0.4.7/custom_components/xiaomi_home/climate.py)：模式开启行为、温度服务忽略模式参数、风速与扫风映射。
-- [HA Core 2026.9.1 climate 实现](https://github.com/home-assistant/core/blob/2026.9.1/homeassistant/components/climate/__init__.py)：系统单位下的状态与范围换算、原始温度步长、调温服务的单位转换。集成版本升级后应重新核对（KB-069）。
+- [HA Core 2026.9.1 climate 实现](https://github.com/home-assistant/core/blob/2026.9.1/homeassistant/components/climate/__init__.py)：系统单位下的状态与范围换算、原始温度步长、调温服务的单位转换。集成版本升级后应重新核对。

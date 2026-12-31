@@ -102,7 +102,7 @@ Desktop --> verify runtime + profile --> start dsh Profile
 1. 锁定上游标签、提交和构建摘要。按 [DSH Profile 组合规则](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/docs/architecture.md#profiles-and-bundles) 加载 `dsh-base`、Vora Host 配置、同版本预设、预装包和用户扩展。区分运行环境选择和最终交付文件。
 2. 保留对话、预设、Session、模型、权限、工作区、文件、终端、调度、插件清单、设置、MCP 与通信所需的服务。保留 `standard`、`minimal`、`ptc`、`cordis` 预设。按预设接管范围关闭全局工具，检查工具重复和遗漏。
 3. 桌面端直接使用原生目录服务。连接和文件上传可以使用 DSH 的 Host 实现。禁止加载官方应用布局、页面模块加载器、客户端 HMR 和官方静态页面服务。Vora 客户端自行提供界面资源。
-4. 按 Profile 解析路径安装预装包。检查插件包的动态导入、同级依赖、平台原生文件、语言资源、许可证和安装后的可执行权限。避免依赖现有上游 `preinstall` 补丁。解析经验见[开发知识库](../development/knowledge-base.md)的 KB-277。
+4. 按 Profile 解析路径安装预装包。检查插件包的动态导入、同级依赖、平台原生文件、语言资源、许可证和安装后的可执行权限。避免依赖现有上游 `preinstall` 补丁。容易漏掉的几处见 [KB-334](../development/knowledge-base.md#kb-334host-模块和打包清单里不报错的几种遗漏)。
 5. 构建系统根据可达依赖和运行探针生成发行清单。检查 ASAR、解包目录、额外资源及动态加载记录。完整 CLI 的安装清单会引入官方 UI。发行验收必须在脱离开发仓库的机器上完成。
 
 ## 5. 数据所有权和版本演进

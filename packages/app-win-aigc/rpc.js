@@ -1,5 +1,5 @@
 // Page operations of the 本地生成 App. Strictly validates every endpoint and parameter before
-// forwarding to the Python core; every failure envelope carries `details.issues: []` (KB-021 / KB-313).
+// forwarding to the Python core; every failure envelope carries `details.issues: []`.
 import { WinAigcError, isPlainObject, sanitizeDetails, sanitizeText } from './errors.js'
 import { winAigcOperations } from '../client-api/win-aigc.mjs'
 
