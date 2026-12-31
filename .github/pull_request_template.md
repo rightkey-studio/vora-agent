@@ -1,34 +1,16 @@
-<!-- 本 PR 正文按 .agents/skills/dsh-pr-description/SKILL.md 填写。 -->
+<!-- 标题用约定式格式，例如 feat(vora): 首页加入积分面板。发布说明按标题生成。 -->
 
-## Motivation
+## 为什么改
 
-<!-- 引用同仓库 Issue：Fixes #N 或 Refs #N。 -->
+<!-- 解决什么问题。有对应 Issue 时写 Fixes #N 或 Refs #N。 -->
 
-## Changes
+## 改了什么
 
-## Testing
+<!-- 用户能看到的变化写在前面，界面改动附截图。 -->
 
-<!-- 测试设计 -->
+## 怎么验证的
 
-- <!-- 测试条目 -->
+<!-- 写跑过的检查和操作步骤，没验证的也写明，尤其是另一个平台。 -->
 
-  <details>
-  <summary>Proof</summary>
-
-  </details>
-
-## AI Usage
-
-<!-- ai-declaration:start -->
-[![AI-DECLARATION: 待填级别](https://img.shields.io/badge/䷼%20AI--DECLARATION-待填级别-e5e7eb?labelColor=e5e7eb)](https://ai-declaration.md)
-
-**AI declaration** ([v0.1.2](https://ai-declaration.md/en/0.1.2)): `待填级别`
-<!-- ai-declaration:end -->
-
-| 阶段 | 级别 | AI 参与度 | 决策记录 |
-|:--|:--|--:|:--|
-| breakdown 问题拆解 | 待填级别 | ?% | 待填说明 |
-| design 方案设计 | 待填级别 | ?% | 待填说明 |
-| testing 验收测试 | 待填级别 | ?% | 待填说明 |
-| implementation 技术实现 | 待填级别 | ?% | 待填说明 |
-| review 评审处理 | n/a 暂不适用 | — | 尚无已处理的评审意见。 |
+- macOS：
+- Windows：
