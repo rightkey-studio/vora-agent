@@ -14,7 +14,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire, findPackageJSON } from 'node:module'
+import { findPackageJSON } from 'node:module'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -293,29 +293,6 @@ export async function stageAppDirectory({ appDir, runtimeDir, version, signed = 
 }
 
 /**
- * Load `electron-builder` from the workspace without touching upstream packaging scripts.
- * @returns {Promise<typeof import('electron-builder')>}
- */
-async function loadElectronBuilder() {
-  const candidates = [
-    join(VORA_ROOT, 'package.json'),
-    join(REPO_ROOT, 'apps', 'desktop', 'package.json'),
-    join(REPO_ROOT, 'package.json'),
-  ]
-  for (const anchor of candidates) {
-    if (!existsSync(anchor)) continue
-    try {
-      const req = createRequire(anchor)
-      const resolved = req.resolve('electron-builder')
-      return await import(pathToFileURL(resolved).href)
-    } catch {
-      // Try next workspace manifest.
-    }
-  }
-  throw new Error('package: electron-builder is not installed in this workspace; run pnpm install first')
-}
-
-/**
  * Filter published installer artifacts produced by electron-builder.
  * @param {string} directory Built output directory.
  * @param {string} version Product version.
@@ -497,10 +474,12 @@ export async function packageTarget(options) {
     env,
   })
 
-  const builder = await loadElectronBuilder()
+  const builder = await import('electron-builder')
   const platformKey = parsed.os === 'darwin' ? 'mac' : 'win'
   const archFlag = parsed.arch === 'arm64' ? builder.Arch.arm64 : builder.Arch.x64
   await builder.build({
+    // It looks for node_modules and package.json from here, by default from wherever the command was started.
+    projectDir: VORA_ROOT,
     targets: builder.Platform[parsed.os === 'darwin' ? 'MAC' : 'WINDOWS'].createTarget(
       dir ? 'dir' : config[platformKey].target.map(entry => entry.target),
       archFlag,

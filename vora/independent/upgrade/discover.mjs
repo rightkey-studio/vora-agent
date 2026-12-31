@@ -3,12 +3,8 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import semver from 'semver'
-import {
-  DEFAULT_LOCK_PATH,
-  REPO_ROOT,
-  UPSTREAM_TAG_PATTERN,
-  readRuntimeLock,
-} from './lock.mjs'
+import { DSH_REMOTE, UPSTREAM_TAG_PATTERN, engineHistory, engineRepository } from '../engine-source.mjs'
+import { DEFAULT_LOCK_PATH, readRuntimeLock } from './lock.mjs'
 
 const HOST_CLIENT_TRANSPORT_PREFIXES = [
   'packages/client/connection/',
@@ -202,17 +198,17 @@ function hasLocalCommit(commit, cwd) {
 }
 
 /**
- * List local `dsh-v*` tags and their peeled commit SHAs.
- * @param {string} repoRoot Git repository root.
+ * List the `dsh-v*` tags already downloaded and their peeled commit SHAs.
+ * @param {string} [repository] Git repository to read; the local DSH source by default.
  * @returns {Array<{tag: string, commit: string}>}
  */
-export function listLocalTags(repoRoot = REPO_ROOT) {
-  const out = runGit(['tag', '-l', 'dsh-v*'], repoRoot)
+export function listLocalTags(repository = engineRepository()) {
+  const out = runGit(['tag', '-l', 'dsh-v*'], repository)
   const tags = out.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
   const results = []
   for (const tag of tags) {
     if (!UPSTREAM_TAG_PATTERN.test(tag)) continue
-    const commit = runGit(['rev-parse', `${tag}^{commit}`], repoRoot).trim()
+    const commit = runGit(['rev-parse', `${tag}^{commit}`], repository).trim()
     results.push({ tag, commit })
   }
   return results
@@ -220,12 +216,11 @@ export function listLocalTags(repoRoot = REPO_ROOT) {
 
 /**
  * List remote `dsh-v*` tags via `git ls-remote`, resolving annotated tag peelings (`^{}`).
- * @param {string} remote Remote name or URL.
- * @param {string} repoRoot Git repository root.
+ * @param {string} [remote] Repository URL.
  * @returns {Array<{tag: string, commit: string}>}
  */
-export function listRemoteTags(remote = 'upstream', repoRoot = REPO_ROOT) {
-  const out = runGit(['ls-remote', '--tags', remote, 'refs/tags/dsh-v*'], repoRoot)
+export function listRemoteTags(remote = DSH_REMOTE) {
+  const out = runGit(['ls-remote', '--tags', remote, 'refs/tags/dsh-v*'])
   const direct = new Map()
   const peeled = new Map()
   for (const line of out.split(/\r?\n/)) {
@@ -248,16 +243,18 @@ export function listRemoteTags(remote = 'upstream', repoRoot = REPO_ROOT) {
 }
 
 /**
- * Classify a git commit/tag against a base commit inside `repoRoot`.
- * @param {string} baseCommit Base commit SHA or ref.
- * @param {string} candidateRef Candidate commit SHA or ref.
- * @param {string} [repoRoot] Git repository root.
+ * Classify a DSH commit or tag against a base commit.
+ * @param {string} baseCommit Base commit SHA.
+ * @param {string} candidateRef Candidate commit SHA or tag.
+ * @param {string} [repository] Git repository with both and the history between them; downloaded by default.
  */
-export function classifyGitDiff(baseCommit, candidateRef, repoRoot = REPO_ROOT) {
-  const resolvedCandidate = runGit(['rev-parse', `${candidateRef}^{commit}`], repoRoot).trim()
-  const filesOut = runGit(['diff', '--no-renames', '--name-only', `${baseCommit}..${resolvedCandidate}`], repoRoot)
+export function classifyGitDiff(baseCommit, candidateRef, repository) {
+  const source = repository ?? engineRepository(baseCommit, candidateRef)
+  const history = repository ?? engineHistory(baseCommit, candidateRef)
+  const resolvedCandidate = runGit(['rev-parse', `${candidateRef}^{commit}`], source).trim()
+  const filesOut = runGit(['diff', '--no-renames', '--name-only', `${baseCommit}..${resolvedCandidate}`], source)
   const files = filesOut.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
-  const subjectsOut = runGit(['log', '--format=%s', `${baseCommit}..${resolvedCandidate}`], repoRoot)
+  const subjectsOut = runGit(['log', '--format=%s', `${baseCommit}..${resolvedCandidate}`], history)
   const subjects = subjectsOut.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
   return {
     commit: resolvedCandidate,
@@ -268,22 +265,22 @@ export function classifyGitDiff(baseCommit, candidateRef, repoRoot = REPO_ROOT) 
 /**
  * Discover newer upstream candidates and classify each one.
  * @param {object} [options]
- * @param {string} [options.repoRoot]
+ * @param {string} [options.repository] Git repository with DSH commits and history; downloaded by default.
  * @param {string} [options.lockPath]
  * @param {string} [options.baseTag]
  * @param {string} [options.baseCommit]
  * @param {boolean} [options.local]
  * @param {string} [options.remote]
- * @param {string} [options.candidate] Explicit single candidate ref to classify.
+ * @param {string} [options.candidate] Classify this tag or commit only, downloading it when needed.
  * @returns {object} Structured discovery report.
  */
 export function discoverCandidates({
-  repoRoot = REPO_ROOT,
+  repository,
   lockPath = DEFAULT_LOCK_PATH,
   baseTag,
   baseCommit,
   local = false,
-  remote = 'upstream',
+  remote = DSH_REMOTE,
   candidate,
 } = {}) {
   let resolvedBaseTag = baseTag
@@ -295,7 +292,7 @@ export function discoverCandidates({
   }
 
   if (candidate) {
-    const diff = classifyGitDiff(resolvedBaseCommit, candidate, repoRoot)
+    const diff = classifyGitDiff(resolvedBaseCommit, candidate, repository)
     const entry = {
       tag: candidate,
       version: UPSTREAM_TAG_PATTERN.test(candidate) ? candidate.replace(/^dsh-v/, '') : null,
@@ -322,21 +319,21 @@ export function discoverCandidates({
   let source = local ? 'local' : `remote:${remote}`
   let rawTags
   if (local) {
-    rawTags = listLocalTags(repoRoot)
+    rawTags = listLocalTags(repository)
   } else {
     try {
-      rawTags = listRemoteTags(remote, repoRoot)
+      rawTags = listRemoteTags(remote)
     } catch (error) {
       // Fallback to local tags when remote is unreachable (e.g. offline/sandboxed).
       void error
       source = 'local-fallback'
-      rawTags = listLocalTags(repoRoot)
+      rawTags = listLocalTags(repository)
     }
   }
 
   const newer = filterNewerReleaseTags(rawTags, resolvedBaseTag)
   const candidates = newer.map(entry => {
-    const fetched = hasLocalCommit(entry.commit, repoRoot)
+    const fetched = hasLocalCommit(entry.commit, repository ?? engineRepository())
     if (!fetched) {
       return {
         ...entry,
@@ -345,13 +342,13 @@ export function discoverCandidates({
         primaryCategory: 'unfetched',
         categories: [],
         recommendation: 'fetch-required',
-        reason: `Candidate commit ${entry.commit} is not fetched locally; run git fetch ${remote} tag ${entry.tag} to classify.`,
+        reason: `Candidate commit ${entry.commit} is not downloaded; run discover.mjs --candidate ${entry.tag} to classify it.`,
         counts: null,
         sampleHostFiles: [],
         sampleNonHostFiles: [],
       }
     }
-    const diff = classifyGitDiff(resolvedBaseCommit, entry.commit, repoRoot)
+    const diff = classifyGitDiff(resolvedBaseCommit, entry.commit, repository)
     return {
       ...entry,
       fetched: true,
@@ -393,11 +390,11 @@ function writeGitHubOutput(outputPath, report) {
 function parseArgs(argv) {
   const opts = {
     local: false,
-    remote: 'upstream',
+    remote: DSH_REMOTE,
     json: false,
     githubOutput: null,
     lockPath: DEFAULT_LOCK_PATH,
-    repoRoot: REPO_ROOT,
+    repository: undefined,
     baseTag: undefined,
     baseCommit: undefined,
     candidate: undefined,
@@ -413,7 +410,7 @@ function parseArgs(argv) {
       else opts.githubOutput = process.env.GITHUB_OUTPUT || null
     }
     else if (arg === '--lock') opts.lockPath = resolve(argv[++i])
-    else if (arg === '--repo') opts.repoRoot = resolve(argv[++i])
+    else if (arg === '--repo') opts.repository = resolve(argv[++i])
     else if (arg === '--base-tag') opts.baseTag = argv[++i]
     else if (arg === '--base-commit') opts.baseCommit = argv[++i]
     else if (arg === '--candidate') opts.candidate = argv[++i]

@@ -315,7 +315,7 @@ test('NSIS updates the default Start menu icon and preserves shortcut metadata a
   const root = mkdtempSync(join(tmpdir(), 'Vora 图标 & update '))
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }))
   const config = createBuilderConfig({ target: 'win-x64', version: release.version, appDir: root, runtimeDir: root, outputDir: root })
-  const require = createRequire(join(import.meta.dirname, '../../apps/desktop/package.json'))
+  const require = createRequire(import.meta.url)
   const { getMakeNsisPath, getNsisPluginsPath } = require('app-builder-lib/out/toolsets/windows.js')
   const { nsisTemplatesDir } = require('app-builder-lib/out/targets/nsis/nsisUtil.js')
   const compiler = await getMakeNsisPath()

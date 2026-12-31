@@ -1,18 +1,11 @@
-/** Export an immutable upstream commit into an empty directory, without fork patches. */
+/** Export the files of one DSH version into an empty directory, to be compiled there. */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempDisposableSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import {
-  COMMIT_PATTERN,
-  DEFAULT_LOCK_PATH,
-  DEFAULT_RELEASE_PATH,
-  UPSTREAM_TAG_PATTERN,
-  loadApprovedUpstream,
-} from './upgrade/lock.mjs'
-
-const repo = resolve(import.meta.dirname, '../..')
+import { engineRepository } from './engine-source.mjs'
+import { DEFAULT_LOCK_PATH, DEFAULT_RELEASE_PATH, loadApprovedUpstream } from './upgrade/lock.mjs'
 
 function parseArgs(argv) {
   const opts = {
@@ -30,49 +23,21 @@ function parseArgs(argv) {
     else if (!opts.dest) opts.dest = resolve(arg)
     else throw new Error(`Unexpected positional argument: ${arg}`)
   }
-  assert.ok(opts.dest, 'Usage: node vora/independent/export.mjs <dest> [--candidate <ref>]')
+  assert.ok(opts.dest, 'Usage: node vora/independent/export.mjs <dest> [--candidate <tag or commit>]')
   return opts
 }
 
-function resolveUpstreamTarget(opts) {
-  if (!opts.candidate) {
-    const { upstream } = loadApprovedUpstream({ lockPath: opts.lockPath, releasePath: opts.releasePath })
-    const { commit, tag } = upstream
-    assert.match(commit, COMMIT_PATTERN)
-    assert.match(tag, UPSTREAM_TAG_PATTERN)
-    execFileSync('git', ['merge-base', '--is-ancestor', commit, 'HEAD'], { cwd: repo })
-    return { tag, commit, candidate: false }
-  }
-  const commit = execFileSync('git', ['rev-parse', `${opts.candidate}^{commit}`], {
-    cwd: repo,
-    encoding: 'utf8',
-  }).trim()
-  assert.match(commit, COMMIT_PATTERN)
-  let tag = opts.candidate
-  if (!UPSTREAM_TAG_PATTERN.test(tag)) {
-    try {
-      const exact = execFileSync('git', ['describe', '--tags', '--exact-match', commit], {
-        cwd: repo,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      }).trim()
-      if (exact) tag = exact
-    } catch (error) {
-      // Candidate ref may be a raw commit SHA without an exact tag.
-      void error
-    }
-  }
-  return { tag, commit, candidate: true }
-}
-
 const opts = parseArgs(process.argv.slice(2))
-const { tag, commit, candidate } = resolveUpstreamTarget(opts)
+const approved = opts.candidate ? null : loadApprovedUpstream({ lockPath: opts.lockPath, releasePath: opts.releasePath }).upstream
+const ref = opts.candidate ?? approved.commit
+const cwd = engineRepository(ref)
+const commit = execFileSync('git', ['rev-parse', `${ref}^{commit}`], { cwd, encoding: 'utf8' }).trim()
 mkdirSync(opts.dest)
 using temp = mkdtempDisposableSync(join(tmpdir(), 'vora-source-'))
 const archive = join(temp.path, 'dsh.tar')
-execFileSync('git', ['archive', '--output', archive, commit], { cwd: repo })
+execFileSync('git', ['archive', '--output', archive, commit], { cwd })
 // Windows extraction can deny symlink creation for guide aliases and test fixtures.
-const links = execFileSync('git', ['ls-tree', '-r', commit], { cwd: repo, encoding: 'utf8', maxBuffer: 16 * 1024 ** 2 })
+const links = execFileSync('git', ['ls-tree', '-r', commit], { cwd, encoding: 'utf8', maxBuffer: 16 * 1024 ** 2 })
   .split('\n').filter(row => row.startsWith('120000 ')).map(row => '--exclude=' + row.split('\t')[1])
 execFileSync('tar', ['-xf', archive, '-C', opts.dest, ...links])
-console.log(candidate ? 'DSH candidate' : 'DSH', tag, commit)
+console.log(approved ? 'DSH' : 'DSH candidate', approved?.tag ?? ref, commit)

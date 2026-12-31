@@ -1,10 +1,9 @@
 /** Reproducible renderer measurements, with disposable data and no provider or remote origin. */
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { chromium } from 'playwright'
 import { buildClient } from './client.mjs'
-const { chromium } = createRequire(new URL('../../apps/web/package.json', import.meta.url))('playwright')
 assert.equal(process.argv.length, 3, 'Usage: visual.mjs SCREENSHOTS')
 const out = resolve(process.argv[2])
 assert(!existsSync(join(out, 'runtime.json')), 'Output cannot be a Host installation')

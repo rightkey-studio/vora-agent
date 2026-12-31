@@ -10,11 +10,11 @@ import { entry } from './security.mjs'
  * @returns {Promise<void>} Resolves when the window has a local status and no business API.
  */
 export async function checkStartup(window) {
-  assert(window.isVisible())
+  assert(window.isVisible(), 'The startup window is hidden')
   assert(await window.webContents.executeJavaScript(`!window.vora &&
     document.querySelector('.app-shell .startup-panel .vora-loader svg')?.getBoundingClientRect().width > 0 &&
-    document.querySelector('.startup-status #vora-stage-title')?.textContent.trim().length > 0 &&
-    !document.querySelector('.vora-stage-portrait, button, input')`))
+    document.querySelector('.startup-status > .vora-loader + span')?.textContent.trim().length > 0 &&
+    !document.querySelector('.vora-stage-portrait, button, input')`), 'The startup page does not show its loading status')
 }
 
 function wave() {
@@ -79,7 +79,7 @@ export async function run({ window, tray, root, report, openLink, bridge, saveSt
   })
   await check('sandbox', async () => {
     assert.equal(await run(`typeof require === 'undefined' && typeof process === 'undefined' &&
-      Object.keys(window.vora).sort().join(',') === 'request,subscribe'`), true)
+      Object.keys(window.vora).sort().join(',') === 'pageZoom,request,subscribe'`), true)
     const outsider = await bridge.request({ sender: {}, senderFrame: contents.mainFrame }, 'host/status', {})
     assert.equal(outsider.ok, false)
     const child = await bridge.request({ sender: contents, senderFrame: { url: entry } }, 'host/status', {})

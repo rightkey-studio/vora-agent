@@ -20,19 +20,9 @@ import {
   runCompatGate,
 } from './compat-gate.mjs'
 
-const REPO_ROOT = resolve(import.meta.dirname, '../../..')
 const VORA_ROOT = resolve(import.meta.dirname, '../..')
 const COMPAT_GATE_CLI = resolve(import.meta.dirname, 'compat-gate.mjs')
 const RUNTIME_LOCK = JSON.parse(readFileSync(join(VORA_ROOT, 'independent/runtime-lock.json'), 'utf8'))
-
-function hasGitRef(ref) {
-  try {
-    execFileSync('git', ['rev-parse', '--verify', `${ref}^{commit}`], { cwd: REPO_ROOT, stdio: 'ignore' })
-    return true
-  } catch {
-    return false
-  }
-}
 
 function sha256File(path) {
   return createHash('sha256').update(readFileSync(path)).digest('hex')
@@ -370,14 +360,13 @@ test('config & preset invariants reject global tool ownership mismatch and profi
   assert.deepEqual(checkCriticalEvents(makePassingContractDiff().dimensions.events), [])
 })
 
-test('real-repo sanity: locked baseline self-diff passes with zero breaking diffs', () => {
+test('DSH source: locked baseline self-diff passes with zero breaking diffs', () => {
   const baseCommit = RUNTIME_LOCK.upstream.commit
   const expectedVersion = RUNTIME_LOCK.upstream.tag.replace(/^dsh-v/u, '')
   withImmutabilityGuard(() => {
     const diff = diffContract({
       base: baseCommit,
       candidate: baseCommit,
-      repoRoot: REPO_ROOT,
       voraRoot: VORA_ROOT,
     })
     assert.equal(diff.base.version, expectedVersion)
@@ -392,17 +381,12 @@ test('real-repo sanity: locked baseline self-diff passes with zero breaking diff
   })
 })
 
-test('real-repo sanity: dsh-v0.2.2-rc.5 vs dsh-v0.3.0-rc.3 produces full 9-dimension report and detects real profile adaptation gaps', t => {
-  if (!hasGitRef('dsh-v0.3.0-rc.3')) {
-    t.skip('upstream tag dsh-v0.3.0-rc.3 is not fetched in this clone')
-    return
-  }
+test('DSH source: dsh-v0.2.2-rc.5 vs dsh-v0.3.0-rc.3 produces full 9-dimension report and detects real profile adaptation gaps', () => {
   const baseCommit = RUNTIME_LOCK.upstream.commit
   withImmutabilityGuard(() => {
     const diff = diffContract({
       base: baseCommit,
       candidate: 'dsh-v0.3.0-rc.3',
-      repoRoot: REPO_ROOT,
       voraRoot: VORA_ROOT,
     })
     assert.equal(diff.base.version, '0.2.2-rc.5')
