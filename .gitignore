@@ -1,54 +1,36 @@
-CLAUDE.local.md
+# 本机配置和密钥
 .env
-apps/desktop/.env.windows
-apps/desktop/.env.macos
-apps/desktop/*.p12
-node_modules/
-lib/
-*.tsbuildinfo
-pnpm-debug.log
-.pnpm-store/
-.cache/
-examples/*/*.jsonl
-.storages/
-.sessions/
-examples/*/.sessions/
-coverage/
-.coverage-times.json
-.doc-typecheck-*/
-.node-next-types-*/
-.oxlint-contract-*/
-.oxlintrc.contract-*.json
-oxlint-contract-*.ts
-.humanize/
-tmp/
+.env.*
+!.env.*.example
+*.p12
+CLAUDE.local.md
 .claude/commands/
 .claude/launch.json
 .claude/settings.json
-.vscode/
-.DS_Store
-.idea
 mise.toml
-dist-exe/
-/dist/
-apps/desktop/.desktop-build/
-python/sdk-runtime/src/deepseek_harness_runtime/runtime/
-python/**/__pycache__/
-python/**/.pytest_cache/
-packages/**/__pycache__/
-apps/web/dist/
-apps/cli/docs/
-.artifacts/
-.dsh-build/
-.dsh-report/
-.ui-review/
+
+# 依赖和临时文件
+node_modules/
+tmp/
 .playwright-mcp/
-.orig
+
+# 其他会话用的工作目录
 .worktrees/
 worktrees/
-.agents/worktrees/
-.typert-*/
-native/system/test/bin/
 
-# Generated company-signed CUA release record.
-/packages/experimental/cua-macos/cua-helper.json
+# 编辑器和系统文件
+.vscode/
+.idea
+.DS_Store
+
+# DSH 源码已从仓库删除，这些是它留在本机的编译产物，清理后可以去掉这一段。
+lib/
+*.tsbuildinfo
+.pnpm-store/
+.dsh-build/
+apps/desktop/.desktop-build/
+apps/web/dist/
+native/system/.release/
+native/system/packages/*/bin/
+website/.dist/
+website/.generated/
