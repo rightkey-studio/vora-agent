@@ -42,7 +42,6 @@ npm run dev:mac
 ## 使用边界
 
 - 默认伙伴 Vora 与其他伙伴各有一条不属于任何项目的长期会话，聊天历史不等同于长期记忆，细节见[伙伴系统](docs/features/partners-plan.md)。
-- 「任务」使用独立导航和界面，AI 操作复用 Vora 主会话与产品业务规则。
 - 密钥只存 Host，界面只获得已配置状态，详见[配置文件](docs/Knowledge/standards/conventions.md#配置文件)。
 - 配对过的手机能运行伙伴并执行已授权的工具，只向可信设备授权，见[手机连接](apps/desktop/remote/README.md)。
 
@@ -51,7 +50,7 @@ npm run dev:mac
 - [系统与产品架构](docs/Knowledge/architecture/system-architecture.md)：项目定位、职责、所有权与文档分工。
 - [设计系统](DESIGN.md)：界面的视觉与交互规则。
 - [工程约定](docs/Knowledge/standards/conventions.md)：模块、数据、设置、界面和跨平台的规则。
-- [DSH 开发知识索引](docs/Knowledge/README.md)：技术架构、验证流程、官方资料与已验证故障经验。
+- [Knowledge](docs/Knowledge/README.md)：架构、规范、开发手册和踩过的坑。
 - [项目规范](AGENTS.md)：任务边界、首次成稿原则与学习审计。
 
 依赖安装使用 npm `11.19.1` 或更高版本；旧版会漏掉跨 workspace 链接的安全 override。安装、Client 构建和 `npm run check` 的适用范围见[开发手册](docs/Knowledge/development/development-playbook.md)。纯文档修改按该手册检查链接、图表、术语和证据范围，无需启动设备或服务。

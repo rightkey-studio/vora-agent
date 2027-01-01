@@ -1,7 +1,5 @@
 # 项目文档
 
-- [独立客户端架构](Knowledge/architecture/independent-client.md)定义目标进程、界面、通信、插件与数据归属。
-
 - [Knowledge](Knowledge/README.md)：全局架构、工程规范与已验证的开发知识。
 - [功能说明](features/README.md)：每个功能怎么用、接口和验收边界。
 - [数据目录](../packages/data-home/README.md)：用户的数据放在哪里，旧位置怎么搬过来。
