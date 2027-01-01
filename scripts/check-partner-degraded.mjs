@@ -26,7 +26,7 @@ else {
   assert.deepEqual(missingDshInterfaces(name => withoutService[name]), ['sessionProjections'])
   const renamed = { ...complete, agents: { create() {}, get() {}, currentInitiator() {}, resumeSession() {} }, loader: { ...complete.loader, unwrapExports: 'not a function' } }
   assert.deepEqual(missingDshInterfaces(name => renamed[name]), ['agents.resume', 'loader.unwrapExports'])
-  assert.match(dshUnavailableMessage(['agents.resume', 'loader.unwrapExports']), /^DeepSeek Harness 不可用：当前 DeepSeek Harness 缺少伙伴需要的接口（agents\.resume、loader\.unwrapExports）/)
+  assert.match(dshUnavailableMessage(['agents.resume', 'loader.unwrapExports']), /^DeepSeek Harness 不可用：缺少伙伴需要的接口（agents\.resume、loader\.unwrapExports），请更新或重新安装 Vora Agent。/)
   assert.match(dshUnavailableMessage([]), /^DeepSeek Harness 没有启动/)
 
   const isolation = createCheckEnvironment('check-partner-degraded')
@@ -55,7 +55,7 @@ async function host() {
     const status = conductor.engineStatus(partner.id)
     assert.equal(status.available, false)
     assert.equal(status.id, 'dsh')
-    assert.match(status.message, /DeepSeek Harness 不可用：当前 DeepSeek Harness 缺少伙伴需要的接口（sessionProjections）/)
+    assert.match(status.message, /DeepSeek Harness 不可用：缺少伙伴需要的接口（sessionProjections）/)
 
     // The chat reads the store as before and shows why the engine is off.
     const rpc = createPartnerRpc({ registry, conductor, feed, settings })

@@ -52,7 +52,7 @@ export function missingDshInterfaces(get) {
 
 export function dshUnavailableMessage(missing) {
   if (!missing.length) return 'DeepSeek Harness 没有启动，伙伴暂时不能对话。聊天记录、记忆和设置都还在。'
-  return `DeepSeek Harness 不可用：当前 DeepSeek Harness 缺少伙伴需要的接口（${missing.join('、')}），伙伴暂时不能对话。聊天记录、记忆和设置都还在；换回兼容的 DeepSeek Harness 版本或更新插件后重新打开即可。`
+  return `DeepSeek Harness 不可用：缺少伙伴需要的接口（${missing.join('、')}），请更新或重新安装 Vora Agent。聊天记录、记忆和设置都还在。`
 }
 
 // The work mode every partner shares unless it picks another one (partners-plan §4.2).
