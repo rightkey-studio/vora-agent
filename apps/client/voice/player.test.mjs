@@ -8,7 +8,7 @@ globalThis.Audio = class {
   async play() { this.played++; this.onplay() }
   pause() { this.paused = true; this.onpause?.() }
 }
-const { hush, player, toggle } = await import('./player.mjs')
+const { hush, player, seek, toggle } = await import('./player.mjs')
 const { sole } = await import('../../../packages/ui/sole.mjs')
 const { calls } = await import('../call/store.mjs')
 
@@ -45,6 +45,27 @@ test('a file of the conversation and a voice message are not heard at once', asy
   assert.deepEqual([voice.paused, player.getSnapshot()], [true, { owner: 'i', playing: false, at: 0 }])
   await toggle('i')
   assert.deepEqual([file.paused, player.getSnapshot().playing, voice.played], [true, true, 2])
+  hush()
+})
+
+test('a place in the sound is gone to whether it plays, is paused, is still being read or was never begun', async () => {
+  const load = async () => 'j.mp3', at = place => ({ at: place, seconds: 20 })
+  await seek('j', load, at(.5))
+  const sound = sounds.at(-1)
+  assert.deepEqual([sound.currentTime, sound.played, player.getSnapshot()], [10, 1, { owner: 'j', playing: true, at: .5 }])
+  await seek('j', load, at(0))
+  assert.deepEqual([sound.currentTime, player.getSnapshot()], [0, { owner: 'j', playing: true, at: 0 }])
+  await toggle('j')
+  await seek('j', load, at(.25))
+  assert.deepEqual([sound.currentTime, sound.played, player.getSnapshot()], [5, 1, { owner: 'j', playing: false, at: .25 }], 'a paused one stays paused')
+  const read = Promise.withResolvers(), slow = toggle('k', () => read.promise)
+  await seek('k', load, at(.75))
+  read.resolve('k.mp3')
+  await slow
+  assert.deepEqual([sounds.at(-1).address, sounds.at(-1).currentTime], ['k.mp3', 15])
+  hush()
+  await toggle('k', load)
+  assert.equal(sounds.at(-1).currentTime, 0, 'the next time it starts from its beginning')
   hush()
 })
 

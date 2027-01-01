@@ -49,7 +49,9 @@
 .pt-voice-play { display: flex; align-items: center; gap: 8px; min-height: 32px; }
 .pt-voice-play > .vora-button { flex: none; border-radius: var(--vora-radius-full); background: var(--vora-control); }
 .pt-voice-play > time { flex: none; color: var(--vora-muted); font-size: var(--vora-caption); font-variant-numeric: tabular-nums; }
-.pt-wave { flex: 1; display: flex; align-items: center; justify-content: space-between; min-width: 0; height: 24px; }
+.pt-wave { flex: 1; display: flex; align-items: center; justify-content: space-between; min-width: 0; height: 24px; position: relative; border-radius: var(--vora-radius-xs); cursor: pointer; touch-action: pan-y; }
+/* Takes the pointer a little beyond the bars, so the very beginning is easy to hit. */
+.pt-wave::before { content: ""; position: absolute; inset: -4px -6px; }
 .pt-wave > i { width: 2px; height: max(3px, calc(var(--level) * 100%)); border-radius: 1px; background: var(--vora-faint); transition: background var(--vora-duration-feedback); }
 .pt-wave > i[data-past] { background: var(--vora-ink); }
 .gc-bubble > .pt-voice-words { padding: 2px 0 4px 6px; }

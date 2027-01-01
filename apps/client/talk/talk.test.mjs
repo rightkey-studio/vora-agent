@@ -374,6 +374,43 @@ test('a voice message is one bubble that plays, pauses, shows its words and is m
   await until(() => document.querySelector('.pt-voice-words')?.textContent === '在呢。\n\n我一直都在。')
 })
 
+test('the bars of a voice message move it: by a press, by dragging and with the keys', async t => {
+  const { window, document } = await page(t, { messages: [WISH, voiced({ ...READY, heard: true })], voice: method => method === 'voice/message/audio' ? { audio: new Uint8Array(4), mediaType: 'audio/wav' } : {} })
+  const sounds = withSound(window), captured = new Set()
+  await until(() => document.querySelector('.pt-wave'))
+  const wave = document.querySelector('.pt-wave'), past = () => document.querySelectorAll('.pt-wave [data-past]').length
+  wave.getBoundingClientRect = () => ({ left: 100, width: 360 })
+  Object.assign(wave, { setPointerCapture: id => captured.add(id), hasPointerCapture: id => captured.has(id) })
+  const point = (type, clientX, button = 0) => wave.dispatchEvent(Object.assign(new window.MouseEvent(type, { bubbles: true, cancelable: true, clientX, button }), { pointerId: 1 }))
+  const release = x => { point('pointerup', x); captured.clear(); point('lostpointercapture', x) }
+  point('pointerdown', 285, 2)
+  point('pointerup', 285, 2)
+  assert.equal(sounds.length, 0, 'the right button opens the menu')
+  point('pointerdown', 285)
+  await until(() => past() === 18)
+  assert.equal(sounds.length, 0, 'it is moved once it is let go')
+  release(285)
+  await until(() => labelled(document, '暂停语音') && sounds.length)
+  assert.equal(sounds[0].currentTime, 2.2)
+  point('pointerdown', 285)
+  point('pointermove', 900)
+  await until(() => past() === 35)
+  assert.equal(sounds[0].currentTime, 2.2)
+  point('pointermove', 40)
+  await until(() => past() === 0)
+  release(40)
+  await until(() => wave.getAttribute('aria-valuetext') === '0:00')
+  assert.deepEqual([sounds.length, sounds[0].currentTime], [1, 0], 'left of the bars is the very beginning')
+  const press = key => wave.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, cancelable: true, key }))
+  press('End')
+  await until(() => past() === 35)
+  press('ArrowLeft')
+  await until(() => past() === 34)
+  press('Home')
+  await until(() => past() === 0)
+  assert.equal(sounds[0].currentTime, 0)
+})
+
 test('the first voice message offers the download in its place and turns into the message there', async t => {
   const missing = { phase: 'missing', loaded: 0, total: 873_894_144 }
   const { document, host, tell, change } = await page(t, { messages: [WISH, voiced({ phase: 'model' })], voice: method => method === 'voice/speech/download' ? { ...missing, phase: 'downloading' } : missing })
