@@ -22,17 +22,24 @@ const SPRING = (() => {
 
 const bubbleOf = row => row.querySelector('.pc-user,.gc-bubble')
 
-/** The bubble leaves the composer, whose sides are `field` and whose place in the page starts at `edge`. */
+/** How far down a row stands from its place while it moves. */
+const offsetOf = row => parseFloat(getComputedStyle(row).getPropertyValue('translate').split(' ')[1]) || 0
+
+/**
+ * The bubble leaves the composer, whose sides are `field` and whose place in the page starts at `edge`. The page is drawn anew in the
+ * same moment, so all of it moves by transforms alone, which the compositor carries on with meanwhile.
+ */
 function launch(row, field, edge) {
-  const bubble = bubbleOf(row), box = bubble.getBoundingClientRect(), radius = getComputedStyle(bubble).borderRadius
+  const bubble = bubbleOf(row), box = bubble.getBoundingClientRect()
   const extra = Math.max(0, box.left - field.left), words = [...bubble.children]
-  // The full width is painted once and uncovered by its clip, so no width is animated.
-  const fill = document.createElement('span')
+  // Two of the full width, one in the other: the inner slides to the right and the outer cuts it off, so both ends stay round.
+  const fill = document.createElement('span'), color = document.createElement('i')
   fill.className = 'pt-fill'
   fill.style.width = box.width + extra + 'px'
+  fill.append(color)
   bubble.dataset.flying = ''
   bubble.append(fill)
-  fill.animate([{ clipPath: `inset(0 0 0 0 round ${radius})` }, { clipPath: `inset(0 0 0 ${extra}px round ${radius})` }], { duration: MOTION.collect, easing: COLLECT, fill: 'forwards' })
+  color.animate([{ translate: '0 0' }, { translate: extra + 'px 0' }], { duration: MOTION.collect, easing: COLLECT, fill: 'forwards' })
   for (const node of words) node.animate([{ translate: `${-extra}px 0` }, { translate: '0 0' }], { duration: MOTION.collect, easing: COLLECT })
   bubble.animate([{ scale: 1, easing: COLLECT }, { scale: MOTION.dip, offset: MOTION.collect / MOTION.press, easing: 'cubic-bezier(.3,0,.3,1)' }, { scale: 1 }], MOTION.press)
   const land = () => { fill.remove(); delete bubble.dataset.flying }
@@ -119,10 +126,12 @@ export function useTalkMotion({ view, list, dock }, { rows, sent, chat, ready, v
       known = true
       const bubble = bubbleOf(row)
       const grew = bubble && last.width && (last.width !== next.width || last.height !== next.height)
-      // Added to whatever still moves, so a second change on the way does not make it jump.
       // From far away it comes one screen at most.
       const far = view.current.clientHeight, moved = Math.max(-far, Math.min(far, last.y - top - (next.y - scrolled)))
-      if (!calm && Math.abs(moved) > .5) row.animate([{ translate: `0 ${moved}px` }, { translate: '0 0' }], { duration: grew ? MOTION.grow : MOTION.give, easing: GIVE, composite: 'add' })
+      const seen = last.end > top && last.y < top + far || next.end > scrolled && next.y < scrolled + far
+      // It sets out from where it is seen, so a second change on the way does not make it jump. An animation added to the
+      // running one would do the same, but waits for the page whenever that is busy.
+      if (!calm && seen && Math.abs(moved) > .5) row.animate([{ translate: `0 ${moved + offsetOf(row)}px` }, { translate: '0 0' }], { duration: grew ? MOTION.grow : MOTION.give, easing: GIVE })
       if (!last.typing || next.typing || !bubble) continue
       late++
       for (const node of bubble.children) node.animate([{ opacity: 0 }, {}], { duration: calm ? MOTION.fade : MOTION.collect, easing: 'ease-out' })

@@ -36,7 +36,8 @@
 
 :is(.pt-talk, .gc-mine) .pc-user { position: relative; isolation: isolate; padding: 12px 14px; transform-origin: 100% 50%; }
 :is(.pt-talk, .gc-mine) .pc-user[data-flying] { background: none; }
-.pt-fill { position: absolute; z-index: -1; inset: 0 0 0 auto; background: var(--vora-bubble); }
+.pt-fill { position: absolute; z-index: -1; inset: 0 0 0 auto; overflow: hidden; border-radius: inherit; }
+.pt-fill > i { position: absolute; inset: 0; border-radius: inherit; background: var(--vora-bubble); }
 .pt-talk .gc-bubble { width: fit-content; }
 .pt-talk .gc-bubble .pc-assistant { font-size: inherit; line-height: 1.6; }
 /* A picture is its own bubble. */

@@ -1,4 +1,4 @@
-/** Drive the real page of a group: what it already has shows at once, and only what is said from then on comes in with motion. */
+/** Drive the real page of a group: what it already has shows at once, only what is said from then on comes in with motion, and what is sent moves without the page. */
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -45,8 +45,11 @@ function page(t, messages) {
   window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
   /** The rows that came in with motion, each with how long it waits unseen before it. */
   const entered = []
+  /** Every animation begun: the properties it changes and how it joins others. */
+  const moved = []
   window.Element.prototype.animate = function (frames, options) {
     if (this.dataset.key && frames[0].opacity === 0) entered.push(options.delay)
+    moved.push({ properties: frames.flatMap(Object.keys), composite: options.composite })
     return { finished: Promise.resolve() }
   }
   const told = new Set(), host = { messages, waiting: null }
@@ -56,11 +59,12 @@ function page(t, messages) {
       case 'groups/open': return { group: { id: 'g', name: '昨日在线', halt: null, answers: 'all', waitMinutes: 5, projectIds: [], members: [lin] }, messages: host.messages, hasMore: false, work: [], reporting: [], asking: null, cursor: { epoch: 'e', seq: 0 } }
       case 'groups/events': return new Promise(resolve => { host.waiting = resolve })
       case 'partners/list': return { partners: [lin] }
+      case 'groups/send': return new Promise(() => {})
       default: throw Error(method)
     }
   } }
   window.eval(script)
-  return { document, host, entered, show: window.show, tell: event => { for (const fn of told) fn(event) },
+  return { window, document, host, entered, moved, show: window.show, tell: event => { for (const fn of told) fn(event) },
     rows: () => document.querySelectorAll('.gc-talk > [data-key]').length,
     say(...messages) {
       host.messages = [...host.messages, ...messages]
@@ -98,4 +102,28 @@ test('the first message of a group comes in with motion', async t => {
   say(said(1))
   await until(() => rows() === 1)
   assert.deepEqual(entered, [0])
+})
+
+test('what is sent and what gives way to it are moved by the compositor alone', async t => {
+  const { window, document, moved, show, rows } = page(t, upTo(2))
+  // Rows of 40 in a page of 80, which one more at the end pushes up.
+  const places = { offsetTop() { return [...this.parentElement?.children ?? []].indexOf(this) * 40 }, offsetHeight() { return 40 }, clientHeight() { return 80 }, scrollHeight() { return rows() * 40 } }
+  for (const [name, get] of Object.entries(places)) Object.defineProperty(window.HTMLElement.prototype, name, { get })
+  const tops = new WeakMap()
+  Object.defineProperty(window.HTMLElement.prototype, 'scrollTop', { get() { return tops.get(this) ?? 0 }, set(top) { tops.set(this, Math.max(0, Math.min(top, this.scrollHeight - this.clientHeight))) } })
+  show('g')
+  await until(() => rows() === 2 && !document.getElementById('group-draft').disabled)
+  moved.length = 0
+  const field = document.getElementById('group-draft')
+  Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(field, '在吗')
+  field.dispatchEvent(new window.InputEvent('input', { bubbles: true, inputType: 'insertText' }))
+  await until(() => !document.getElementById('send').disabled)
+  document.getElementById('send').click()
+  await until(() => rows() === 3)
+  const slides = moved.filter(({ properties }) => properties.every(name => name === 'translate'))
+  assert.equal(slides.length, 5, 'the bubble, its color, its words and both rows above it')
+  for (const { properties, composite } of moved) {
+    for (const name of properties) assert.ok(['translate', 'scale', 'opacity', 'offset', 'easing'].includes(name), name)
+    assert.equal(composite, undefined)
+  }
 })

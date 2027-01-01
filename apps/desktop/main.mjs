@@ -177,6 +177,9 @@ app.enableSandbox()
 // which keeps to the list `local-page.mjs` sends with each file.
 app.commandLine.appendSwitch('blink-settings', 'dnsPrefetchingEnabled=false')
 app.commandLine.appendSwitch('enable-features', 'ConnectionAllowlists')
+// Chromium 152 leaves the display's scale out of a `clip-path` that the compositor animates: on a Retina screen it clips half as
+// far, with half the radius, until the animation ends. Drawn by the page it is right.
+app.commandLine.appendSwitch('disable-blink-features', 'CompositeClipPathAnimation')
 protocol.registerSchemesAsPrivileged(['vora-ui', pageScheme].map(scheme => ({ scheme, privileges: {
   standard: true, secure: true, supportFetchAPI: true, stream: true,
 } })))

@@ -49,5 +49,6 @@ export function MarkdownText({ text, messageId, plugins = PLUGINS }) {
       return /^https?:\/\//iu.test(src) ? <WebLink href={src}>{alt || t.image}</WebLink> : alt || t.image
     },
   }), [messageId, t, fileOf])
-  return <Markdown skipHtml urlTransform={replyAddress} remarkPlugins={WORDS} rehypePlugins={plugins} components={components}>{slashed(text)}</Markdown>
+  // Reading the words again takes long in a long conversation, and each message sent or received draws all of them.
+  return useMemo(() => <Markdown skipHtml urlTransform={replyAddress} remarkPlugins={WORDS} rehypePlugins={plugins} components={components}>{slashed(text)}</Markdown>, [text, plugins, components])
 }
