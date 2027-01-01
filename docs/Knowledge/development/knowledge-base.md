@@ -615,14 +615,6 @@
 - 做法：[翻译层](../../../packages/partners/core/codex/translator.js)把它们写进步骤，由[来源](../../../apps/client/conversation/sources.mjs)区分。
 - 验证：`node --test apps/client/conversation/sources.test.mjs`。
 
-### KB-431：Codex 不会主动告诉模型有哪些应用工具
-
-- 现象：用户发来抖音链接说「把这个下载下来」，伙伴有 `content_download` 却没有用，而是自己找 `yt-dlp`、写 `curl`，或者只查下载记录。快速模型被问「你知道怎么下载吗」时，编了一套内容运营以外的办法。
-- 原因：Codex 把 MCP 工具都延后加载，开发者消息里只有一行命名空间 `mcp__vora_partner`，说明是空的，模型要自己过滤 `ALL_TOOLS` 才看得到工具。以前成功过，是因为用户点了应用的名字，或者长对话里已经用过。只改工具说明没有用，模型还没读到它。快速模型则只收到应用名，没收到说明。
-- 做法：应用的说明和工具名写进工作模型一直会读的提示（`packages/partners/core/engine/prompt.js` 的 `<apps>` 段），快速模型的规则里带上应用说明。连接器的工具在 Codex 上同样是延后加载，目前没有写进提示。
-- 版权拒绝：GPT-6.3 Astra 遇到文案里有「混音」的作品，有时会以版权为由不下载。工具说明里写「仅供个人学习使用，版权归原作者」时 3 次都拒绝，去掉后 3 次里下载了 2 次。样本很小，只说明这类提醒不适合写给模型。
-- 验证：`node --test packages/partners/core/engine/quick.test.mjs` 覆盖两个模型各自收到什么、关掉的应用不出现。改应用说明或工具说明后，用真实引擎在全新的伙伴里试，不点应用的名字：旧对话里用过的工具会掩盖问题。
-
 ## 伙伴与上下文
 
 ### KB-165：「用户说过」要从本轮输入里核对，不信模型自己报的
@@ -1668,23 +1660,6 @@
 - 验证：`node --test independent/verify-installer.test.mjs` 检查缺库和含 espeak-ng 的情形，再按[打包与校验](../../../independent/README.md#windows-打包与校验)核验实物。麦克风权限和扬声器播放需另测。
 
 ## 内容运营与本地创作
-
-### KB-070：社交收藏读取必须验证真实分页、数值 ID 和当前媒体协议
-
-- 现象：抖音收藏夹打不开或打开了别的夹；喜欢和收藏读反；小红书能读账号但读收藏返回 HTTP 406；小红书视频显示没有媒体。
-- 原因与做法（代码在 [social-platforms.mjs](../../../packages/app-content/social-platforms.mjs)）：
-  - **没有公开接口可用**：抖音、小红书、B 站的开放平台都没有「读个人收藏」的接口；小红书的 `read_notes` 指自己发的笔记。扫码授权成功、拿到 `access_token`，都不代表能读收藏，所以走官方页面读取。
-  - **抖音 ID 会丢精度**：收藏夹 ID 是超过 JS 安全整数的 64 位数。必须在解析 JSON 时用 reviver 的 `context.source` 保留原文（`parsePlatformJson`，页面里的请求同样处理），解析完再转字符串已经晚了。
-  - **接口名不能按英文猜**：`aweme/favorite` 是喜欢，`aweme/listcollection` 才是收藏。
-  - **小红书要用官网自己的请求客户端**：静态签名读收藏会返回 406。用 `xhsPageRequest`，并关掉字段转换和 `data` 提取。
-  - **小红书媒体**：视频流可能在 `EF4`，只看 `h264` 会漏。媒体给的是 HTTP 地址，同一地址的 HTTPS 可用；`safeMediaUrl` 只给白名单 CDN 升级，跳转后继续校验，登录 Cookie 不转发。
-  - **超时要自己管**：官网的包装可能不理会传入的 `timeout` 和 `signal`，所以本地服务另设 25 秒上限，并丢掉迟到的结果。
-  - **错误要分清**：错误页可能是 HTML，要保留 HTTP 状态；小红书客户端抛出的数字业务码单独取。各错误码怎么处理见[内容运营文档](../../features/content.md)。
-  - **空和坏不同**：空专辑只返回 `boards: []`，没有总数，是正常结果；非空但缺少分页依据，要报错。
-  - **数量会对不上**：某个抖音收藏夹标 39 个，读完去重只有 37 个。平台计数和已读数分开显示，不当失败，也不因此删本地记录。
-  - **先显示再补详情**：详情请求排在两秒间隔之后，先用列表里的媒体显示，不等详情。
-- 现状：小红书入口没有开放（[social-catalog.mjs](../../../packages/app-content/social-catalog.mjs)），适配代码保留。抖音首次打开会先落在过渡页，读取前的等待见 [social-platforms.mjs](../../../packages/app-content/social-platforms.mjs) 的 `waitForOfficialPage`。
-- 验证：[social-library.test.mjs](../../../packages/app-content/social-library.test.mjs)、[app-content.test.mjs](../../../packages/app-content/app-content.test.mjs)、[tools.test.mjs](../../../packages/app-content/tools.test.mjs)。平台接口会变，测试通过不代表线上仍能读，要用真实账号核对。
 
 ### KB-317：Windows 本地创作：ComfyUI 和 Tela 的显存、轮询与文件
 

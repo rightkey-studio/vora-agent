@@ -169,7 +169,7 @@
 
 分应用、技能、连接器、系统四类。前三类记的是关掉的，所以以后新增的默认是开的。
 
-- **应用**：Vora 自带的产品，用 `provideCapabilities(名称, { id, description, tools, skills })` 登记工具和技能（见 [products.js](../../packages/partners/core/engine/products.js)）。不同应用的工具名和技能名不能重复。伙伴靠 `description` 判断一件事该用哪个应用，用户不用点名，所以要写清能做什么；它和工具名一起写进 `<apps>`，因为有的引擎不把工具说明直接给模型看（[KB-431](../Knowledge/development/knowledge-base.md#kb-431codex-不会主动告诉模型有哪些应用工具)）。关掉后工具和技能一起撤走，执行前还会再查一次。
+- **应用**：Vora 自带的产品，用 `provideCapabilities(名称, { id, description, tools, skills })` 登记工具和技能（见 [products.js](../../packages/partners/core/engine/products.js)）。不同应用的工具名和技能名不能重复。伙伴靠 `description` 判断一件事该用哪个应用，所以要写清能做什么；它和工具名一起写进提示的 `<apps>` 段。关掉后工具和技能一起撤走，执行前还会再查一次。
 - **应用工具的授权**：工具只能在会话正在进行的一轮里调用，并会收到这一轮的输入和每条输入的授权。用户自己的话给授权，别的伙伴说的话不给。写入需要什么授权由应用决定。
 - **技能**：伙伴自己的、应用自带的和引擎里共享的。伙伴可以用 `skill_save` 把学会的做法存成自己的技能。
 - **系统**：拉群、新建对话、新建项目、新建伙伴、设定时任务，各有「关闭」「先问我」「始终允许」三档，见[系统能力](system-abilities.md)。
