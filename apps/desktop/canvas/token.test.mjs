@@ -1,8 +1,9 @@
 /** Made-up Vora and system encryption: no sign-in, keychain or user directory takes part. */
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempDisposableSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import fs, { existsSync, mkdtempDisposableSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { createAccount } from '../../../packages/account/index.mjs'
 import { createVoraProvider } from '../../../packages/account/vora-provider.js'
@@ -18,6 +19,19 @@ function setup(options = {}) {
   const file = join(temp.path, 'desktop', 'token.json')
   const open = (more = {}) => createInterfaceToken({ file, cipher, refresh: async () => assert.fail('no refresh expected'), ...options, ...more })
   return { file, open, [Symbol.dispose]: () => temp[Symbol.dispose]() }
+}
+
+/** Refuses one file operation on `file` until the returned function is called, as an antivirus or a full disk does. */
+function failing(t, operation, file, code) {
+  const real = fs[operation]
+  const mocked = t.mock.method(fs, operation, (...args) => {
+    if (args.includes(file)) throw Object.assign(new Error(code), { code })
+    return real(...args)
+  })
+  syncBuiltinESMExports()
+  const restore = () => { mocked.mock.restore(); syncBuiltinESMExports() }
+  t.after(restore)
+  return restore
 }
 
 test('The token is written encrypted and is there again after a restart', async () => {
@@ -80,6 +94,82 @@ test('Requests made together share one refresh, and the new pair is kept', async
   assert.equal(await world.open().accessToken(), 'vui_at_b')
 })
 
+test('A new pair that cannot be written is not used, so a restart does not end the sign-in', async t => {
+  using world = setup()
+  // As Vora does (micro-service, idp mcp_oauth.go): a spent token may ask again until the pair it became is used.
+  const became = new Map(), used = new Set()
+  let count = 0
+  const refresh = async ({ refreshToken }) => {
+    if (used.has(became.get(refreshToken))) throw refusal('signed-out')
+    const next = issue('n' + ++count)
+    became.set(refreshToken, next.accessToken)
+    return { ...next, expiresAt: Date.now() }
+  }
+  const token = world.open({ refresh })
+  token.accept({ owner: 'u1', credentials: issue('a', Date.now()) })
+  const written = readFileSync(world.file, 'utf8')
+  const restore = failing(t, 'renameSync', world.file, 'EPERM')
+  for (let turn = 0; turn < 2; turn++) await assert.rejects(token.accessToken().then(value => used.add(value)), { code: 'EPERM' })
+  assert.equal(readFileSync(world.file, 'utf8'), written)
+  assert.deepEqual(readdirSync(dirname(world.file)), ['token.json'])
+  restore()
+  const again = world.open({ refresh })
+  again.accept({ owner: 'u1' })
+  assert.equal(await again.accessToken(), 'vui_at_n3')
+})
+
+test('A token file that cannot be read right now stays and is read again later', async t => {
+  for (const code of ['EACCES', 'EPERM', 'EBUSY', 'EIO']) {
+    using world = setup()
+    world.open().accept({ owner: 'u1', credentials: issue('a') })
+    const restore = failing(t, 'readFileSync', world.file, code)
+    const token = world.open()
+    token.accept({ owner: 'u1' })
+    assert.equal(token.issued(), true, code)
+    assert.deepEqual(token.view(), { status: 'signed-in', account: { id: 'u1' } })
+    await assert.rejects(token.accessToken(), { code: 'token-unreadable' })
+    restore()
+    assert.equal(await token.accessToken(), 'vui_at_a', code)
+  }
+})
+
+test('A token file read late is not used for another account, and signing out does not wait for it', async t => {
+  using world = setup()
+  world.open().accept({ owner: 'u1', credentials: issue('a') })
+  const restore = failing(t, 'readFileSync', world.file, 'EBUSY')
+  const other = world.open(), leaving = world.open()
+  other.accept({ owner: 'u2' })
+  restore()
+  await assert.rejects(other.accessToken(), { code: 'signed-out' })
+  assert.equal(other.issued(), false)
+  leaving.accept({ owner: null })
+  assert(!existsSync(world.file))
+})
+
+test('Neither a damaged file nor one that cannot be written or removed stops the app', async t => {
+  using world = setup()
+  world.open().accept({ owner: 'u1', credentials: issue('a') })
+  for (const text of ['', '{', 'null', '{"owner":1}']) {
+    writeFileSync(world.file, text)
+    assert.equal(world.open().issued(), false, text)
+  }
+  const token = world.open()
+  const restoreRename = failing(t, 'renameSync', world.file, 'EPERM')
+  token.accept({ owner: 'u1', credentials: issue('b') })
+  assert.equal(await token.accessToken(), 'vui_at_b')
+  token.keep()
+  restoreRename()
+  token.keep()
+  assert.equal(await world.open().accessToken(), 'vui_at_b')
+  const restoreRemove = failing(t, 'rmSync', world.file, 'EPERM')
+  token.accept({ owner: null })
+  assert.deepEqual(token.view(), { status: 'signed-out' })
+  restoreRemove()
+  const next = world.open()
+  next.accept({ owner: null })
+  assert(!existsSync(world.file))
+})
+
 test('A refused refresh forgets the token, a lost connection keeps it', async () => {
   using world = setup()
   let code = 'network'
@@ -108,7 +198,7 @@ test('Only an app that wants it asks for the interface token, and the Host hands
   for (const wanted of [true, false]) {
     using temp = mkdtempDisposableSync(join(tmpdir(), 'vora-account-'))
     const asked = [], heard = []
-    const provider = createVoraProvider({ origin: 'https://vora.test', device: { id: 'device-01', name: 'Test' }, withInterface: wanted, async fetch(url, { body }) {
+    const provider = createVoraProvider({ origin: 'https://vora.test', device: () => ({ id: 'device-01', name: 'Test' }), withInterface: wanted, async fetch(url, { body }) {
       const { pathname } = new URL(url)
       if (pathname === '/oauth/revoke') return Response.json({})
       if (pathname.endsWith('/client-token')) {

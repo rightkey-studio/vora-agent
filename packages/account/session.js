@@ -1,6 +1,6 @@
-import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { SignInError } from './errors.js'
+import { writePrivateFile } from './files.js'
 
 // 2: the record carries the provider's credentials and the account's balance (2026-12-07, real Vora sign-in).
 const FORMAT = 2
@@ -49,11 +49,10 @@ function load(file, provider) {
 }
 
 function persist(file, record) {
-  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-  const temporary = `${file}.${process.pid}.tmp`
-  const handle = openSync(temporary, 'w', 0o600)
-  try { writeFileSync(handle, JSON.stringify(record, null, 2) + '\n'); fsyncSync(handle) } finally { closeSync(handle) }
-  renameSync(temporary, file)
+  try { writePrivateFile(file, JSON.stringify(record, null, 2) + '\n') } catch (error) {
+    console.error(`[dsh-vora] could not save ${file}: ${error.message}`)
+    throw new SignInError('storage', error.message)
+  }
 }
 
 const settleWithin = (promise, ms) => Promise.race([promise.catch(() => {}), new Promise(resolve => setTimeout(resolve, ms).unref?.())])
@@ -67,6 +66,9 @@ const settleWithin = (promise, ms) => Promise.race([promise.catch(() => {}), new
 // `onInterface` hears who is signed in: when the session opens, signs in and signs out. Right after signing in it also
 // receives the interface token (null when none was issued), which this class neither keeps nor uses.
 //
+// A session file that cannot be read right now may hold a good sign-in: it stays, `onInterface` hears nothing, and the
+// signed-out view carries the `storage` failure until a later read finds out.
+//
 // A browser sign-in waits for the user in another app for minutes, so it runs in the background: sign-in answers at
 // once with `waiting`, and reads report the outcome (signed in, or `failure` until the next attempt).
 export class VoraSession {
@@ -76,7 +78,8 @@ export class VoraSession {
   #provider
   #onInterface
   #now
-  #record
+  #record = null
+  #unread = true
   // The sign-in in progress: { method, via, controller, promise }.
   #flow = null
   #failure = null
@@ -91,9 +94,8 @@ export class VoraSession {
     this.#provider = provider
     this.#onInterface = onInterface
     this.#now = now
-    this.#record = load(file, provider.id)
-    onInterface({ owner: this.#record?.account.id ?? null })
-    this.#guest = this.#record === null && guestFile !== null && existsSync(guestFile)
+    this.#guest = guestFile !== null && existsSync(guestFile)
+    this.#read()
   }
 
   get signedIn() { return this.#record !== null }
@@ -116,6 +118,7 @@ export class VoraSession {
   // still knows this computer. `fresh`: the balance was just spent or topped up and is read again now. A read that
   // meets another under way waits for it, so its answer is not the older one.
   async get({ fresh = false } = {}) {
+    this.#read()
     if (this.#record?.credentials && (fresh || this.#checking || this.#now() - (this.#record.checkedAt ?? 0) >= CHECK_EVERY_MS)) await settleWithin(this.#check(), fresh ? FRESH_WAIT_MS : CHECK_WAIT_MS)
     return this.withMethods(this.view())
   }
@@ -133,6 +136,7 @@ export class VoraSession {
 
   // Email: answers when signed in or refused. Browser: answers at once; the outcome shows up in later reads.
   async signIn(input = {}) {
+    this.#read()
     if (this.#record) return this.view()
     // Another way in replaces a browser sign-in still waiting; the same way again joins it.
     if (this.#flow) {
@@ -149,8 +153,7 @@ export class VoraSession {
         format: FORMAT, provider: this.#provider.id, account: validAccount(result?.account), credits: validCredits(result?.credits),
         credentials: validCredentials(result?.credentials), signedInAt: new Date(this.#now()).toISOString(), checkedAt: this.#now(),
       }
-      persist(this.#file, record)
-      this.#record = record
+      this.#save(record)
       this.#onInterface({ owner: record.account.id, credentials: validCredentials(result?.interfaceCredentials) })
       this.#leaveGuest()
       return this.view()
@@ -192,6 +195,7 @@ export class VoraSession {
     this.#failure = null
     const credentials = this.#record?.credentials
     rmSync(this.#file, { force: true })
+    this.#unread = false
     this.#record = null
     this.#onInterface({ owner: null })
     // Signing out is a choice about the account, so the entry stage asks again instead of resuming as a guest.
@@ -207,11 +211,27 @@ export class VoraSession {
   // A live access token for Vora (MCP and the account routes), refreshed when due. Throws SignInError('signed-out')
   // when Vora no longer accepts this computer, which also signs it out here.
   async accessToken() {
+    this.#read()
+    if (this.#unread) throw new SignInError('storage', 'the session file could not be read')
     const record = this.#record
     if (record === null || !record.credentials) throw new SignInError('signed-out', 'not signed in to Vora')
     if (record.credentials.expiresAt - this.#now() > REFRESH_MARGIN_MS) return record.credentials.accessToken
     this.#refreshing ??= this.#refresh(record).finally(() => { this.#refreshing = null })
     return this.#refreshing
+  }
+
+  // Opens the session file, again on later calls as long as it cannot be read. Left alone while a new sign-in is under way.
+  #read() {
+    if (!this.#unread || this.#flow) return
+    try { this.#record = load(this.#file, this.#provider.id) } catch (error) {
+      console.error(`[dsh-vora] the session file could not be read: ${error.message}`)
+      this.#failure = new SignInError('storage', error.message)
+      return
+    }
+    this.#unread = false
+    this.#failure = null
+    if (this.#record) this.#guest = false
+    this.#onInterface({ owner: this.#record?.account.id ?? null })
   }
 
   #leaveGuest() {
@@ -256,8 +276,11 @@ export class VoraSession {
     return this.#checking
   }
 
+  // Written before it is used: Vora answers a spent refresh token again only until the pair it became is used, so a pair
+  // that exists in memory alone would end the whole sign-in after a restart.
   #save(record) {
     persist(this.#file, record)
+    this.#unread = false
     this.#record = record
   }
 

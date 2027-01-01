@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { assertPrivatePath } from './check-private-path.mjs'
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import fs, { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 // Vora 连接: the Host session, its RPC surface, the Vora provider against a fake Vora and the Client store,
 // without a DSH Host.
@@ -22,6 +23,13 @@ const { RequestError, createCall, createSessionStore } = await import('../packag
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
 const quietly = async (run) => { const error = console.error; console.error = () => {}; try { return await run() } finally { console.error = error } }
 const tick = () => new Promise(resolve => setTimeout(resolve))
+// Runs with one file operation refused on `target`, as an antivirus or a full disk does; permission bits would not do on Windows.
+const refusing = async (operation, target, code, run) => {
+  const real = fs[operation]
+  fs[operation] = (...args) => { if (args.includes(target)) throw Object.assign(new Error(code), { code }); return real(...args) }
+  syncBuiltinESMExports()
+  try { return await quietly(run) } finally { fs[operation] = real; syncBuiltinESMExports() }
+}
 const ACCOUNT = { id: 'u-1', name: '测试', email: null, avatar: null }
 const EMAIL = { method: 'email', email: 'a@example.com', code: '123456' }
 const file = (name) => join(home, name, 'session.json')
@@ -78,8 +86,25 @@ try {
     assert.match(first.id, /^[A-Za-z0-9_-]{8,64}$/)
     assert.equal(loadDevice(target).id, first.id, 'the id survives a restart')
     assertPrivatePath(target, 0o600)
-    writeFileSync(target, '{"id":"no"}')
-    assert.notEqual(await quietly(() => loadDevice(target).id), 'no', 'an unusable id is replaced')
+    const unread = { code: 'storage', message: '登录信息读写失败，请检查磁盘空间后重试' }
+    for (const code of ['EACCES', 'EPERM', 'EBUSY', 'EIO']) {
+      await refusing('readFileSync', target, code, () => assert.throws(() => loadDevice(target), unread, code))
+      assert.equal(loadDevice(target).id, first.id, `${code}: the same computer once the file can be read again`)
+    }
+    for (const damaged of ['{"id":"no"}', '{"id":', 'null', '']) {
+      writeFileSync(target, damaged)
+      const before = readdirSync(dirname(target)).length
+      await refusing('renameSync', target, 'EPERM', () => assert.throws(() => loadDevice(target), unread))
+      assert.equal(readFileSync(target, 'utf8'), damaged, 'not replaced where it cannot be put aside')
+      const { id } = await quietly(() => loadDevice(target))
+      assert.notEqual(id, first.id)
+      assert.equal(loadDevice(target).id, id, 'an unusable id is replaced')
+      assert.equal(readdirSync(dirname(target)).length, before + 1, 'the damaged file is kept beside it')
+      await tick()
+    }
+    const fresh = join(home, 'device-new', 'device.json')
+    await refusing('renameSync', fresh, 'EPERM', () => assert.throws(() => loadDevice(fresh), unread))
+    assert.deepEqual(readdirSync(dirname(fresh)), [], 'an id that could not be saved is not used and leaves nothing behind')
     assert.equal(deviceName('Studio-MacBook-Pro.local'), 'Studio MacBook Pro')
     assert.equal(deviceName(''), 'Vora Agent')
   }
@@ -185,26 +210,52 @@ try {
     assert.equal(await quietly(() => new VoraSession({ file: target, provider: real }).signedIn), false, 'a mock sign-in is not a Vora sign-in')
   }
 
+  { // A session file that cannot be read right now keeps the sign-in, says so, and is read again later.
+    const target = file('unread')
+    await new VoraSession({ file: target, provider: mockProvider }).signIn(EMAIL)
+    const good = readFileSync(target, 'utf8')
+    for (const code of ['EACCES', 'EPERM', 'EBUSY', 'EIO']) {
+      const heard = []
+      const session = await refusing('readFileSync', target, code, async () => {
+        const opened = new VoraSession({ file: target, provider: mockProvider, onInterface: change => heard.push(change.owner) })
+        assert.equal((await opened.get()).failure.code, 'storage')
+        await assert.rejects(opened.accessToken(), { code: 'storage' }, 'not taken for signed out')
+        return opened
+      })
+      assert.deepEqual(heard, [], 'nobody is told the user signed out')
+      assert.equal(readFileSync(target, 'utf8'), good)
+      assert.deepEqual(await session.get(), MOCK_VIEW)
+      assert.deepEqual(heard, ['mock-local'])
+    }
+    const session = await refusing('readFileSync', target, 'EBUSY', () => new VoraSession({ file: target, provider: mockProvider }))
+    assert.deepEqual(await session.signIn(EMAIL), MOCK_VIEW, 'the sign-in found again is not replaced')
+    assert.equal(readFileSync(target, 'utf8'), good)
+    const leaving = await refusing('readFileSync', target, 'EBUSY', () => new VoraSession({ file: target, provider: mockProvider }))
+    leaving.signOut()
+    assert.equal(existsSync(target), false)
+    assert.equal((await leaving.get()).failure, undefined)
+  }
+
   { // The Vora provider against a fake Vora: the ways in the console turned on, codes, and the account it reads.
     const vora = fakeVora()
-    const provider = createVoraProvider({ origin: vora.origin, device: { id: 'device-laptop-1', name: 'MacBook Pro' }, fetch: vora.fetch })
+    const provider = createVoraProvider({ origin: vora.origin, device: () => ({ id: 'device-laptop-1', name: 'MacBook Pro' }), fetch: vora.fetch })
     assert.deepEqual(await provider.options(), { email: true, providers: [{ id: 'google', name: 'Google' }, { id: 'github', name: 'GitHub' }] }, 'enabled, known and in the console order')
     await provider.options()
     assert.equal(vora.calls.filter(call => call.path === '/api/v1/auth/login-methods').length, 1, 'the methods are cached')
-    assert.deepEqual(await quietly(() => createVoraProvider({ origin: vora.origin, device: {}, fetch: async () => { throw new TypeError('down') } }).options()), { email: true, providers: [] }, 'unreadable: email and the browser')
+    assert.deepEqual(await quietly(() => createVoraProvider({ origin: vora.origin, device: () => ({}), fetch: async () => { throw new TypeError('down') } }).options()), { email: true, providers: [] }, 'unreadable: email and the browser')
 
     // The ways in are kept for the next launch, which draws them at once and refreshes them behind the page.
     const kept = join(home, 'methods', 'login-methods.json')
     const all = { email: true, providers: [{ id: 'google', name: 'Google' }, { id: 'github', name: 'GitHub' }] }
     const down = async () => { throw new TypeError('down') }
-    assert.deepEqual(await quietly(() => createVoraProvider({ origin: vora.origin, device: {}, methodsFile: kept, fetch: down }).options()), { email: true, providers: [] })
+    assert.deepEqual(await quietly(() => createVoraProvider({ origin: vora.origin, device: () => ({}), methodsFile: kept, fetch: down }).options()), { email: true, providers: [] })
     assert.throws(() => statSync(kept), 'a fallback is never kept')
-    await createVoraProvider({ origin: vora.origin, device: {}, methodsFile: kept, fetch: vora.fetch }).options()
+    await createVoraProvider({ origin: vora.origin, device: () => ({}), methodsFile: kept, fetch: vora.fetch }).options()
     assert.deepEqual(JSON.parse(readFileSync(kept, 'utf8')), { origin: vora.origin, value: all }, 'kept per origin')
     assertPrivatePath(kept, 0o600)
     let answer
     const slow = fakeVora()
-    const later = createVoraProvider({ origin: vora.origin, device: {}, methodsFile: kept, fetch: (url, init) => new Promise(resolve => { answer = () => resolve(slow.fetch(url, init)) }) })
+    const later = createVoraProvider({ origin: vora.origin, device: () => ({}), methodsFile: kept, fetch: (url, init) => new Promise(resolve => { answer = () => resolve(slow.fetch(url, init)) }) })
     assert.deepEqual(await later.options(), all, 'the next launch answers from what was kept, without waiting for Vora')
     assert.equal(typeof answer, 'function', 'and asks Vora again behind it')
     await later.options()
@@ -212,7 +263,7 @@ try {
     await new Promise(resolve => setTimeout(resolve, 0))
     await later.options()
     assert.equal(slow.calls.length, 1, 'one refresh at a time, then fresh')
-    assert.deepEqual(await quietly(() => createVoraProvider({ origin: 'https://other.test', device: {}, methodsFile: kept, fetch: down }).options()), { email: true, providers: [] }, 'another origin does not use them')
+    assert.deepEqual(await quietly(() => createVoraProvider({ origin: 'https://other.test', device: () => ({}), methodsFile: kept, fetch: down }).options()), { email: true, providers: [] }, 'another origin does not use them')
 
     await provider.sendCode('a@example.com')
     assert.deepEqual(vora.last('/api/v1/auth/email-code/send').body, { email: 'a@example.com' })
@@ -223,12 +274,12 @@ try {
     assert.deepEqual(vora.last('/api/v1/auth/email-code/client-token').body, { email: 'a@example.com', code: '123456', client_id: CLIENT_ID, device_id: 'device-laptop-1', device_name: 'MacBook Pro' })
     assert.deepEqual(result.account, { id: 'u-1', name: 'a@example.com', email: 'a@example.com', avatar: null }, 'no name yet: the address stands in')
     const pictured = fakeVora({ me: { user_id: 'u-1', email: 'a@example.com', name: 'A', avatar_url: 'https://cdn.test/a.webp?sig=1' } })
-    const withPicture = await createVoraProvider({ origin: pictured.origin, device: {}, fetch: pictured.fetch }).signIn(EMAIL)
+    const withPicture = await createVoraProvider({ origin: pictured.origin, device: () => ({}), fetch: pictured.fetch }).signIn(EMAIL)
     assert.equal(withPicture.account.avatar, 'https://cdn.test/a.webp?sig=1', 'the profile picture is read with the account')
     assert.equal(result.credits, 1234)
     assert.equal(vora.last('/api/v1/user/me').auth, `Bearer ${result.credentials.accessToken}`)
     await assert.rejects(provider.signIn({ ...EMAIL, code: '000000' }), (error) => error.code === 'code-invalid' && error.field === 'code')
-    await assert.rejects(createVoraProvider({ origin: vora.origin, device: {}, fetch: async () => { throw new TypeError('down') } }).sendCode('a@example.com'), { code: 'network' })
+    await assert.rejects(createVoraProvider({ origin: vora.origin, device: () => ({}), fetch: async () => { throw new TypeError('down') } }).sendCode('a@example.com'), { code: 'network' })
 
     await provider.revoke(result.credentials)
     assert.deepEqual(vora.last('/oauth/revoke').body, { token: result.credentials.refreshToken, token_type_hint: 'refresh_token', client_id: CLIENT_ID })
@@ -243,7 +294,7 @@ try {
       const response = await fetch(`${authorize.searchParams.get('redirect_uri')}?${params}`, { redirect: 'manual' })
       return { authorize, status: response.status, location: response.headers.get('location'), headers: response.headers, body: await response.text() }
     }
-    const provider = (change) => createVoraProvider({ origin: vora.origin, device: { id: 'device-laptop-1', name: 'MacBook Pro' }, fetch: vora.fetch, openUrl: async (url) => { opened = answer(url, change) } })
+    const provider = (change) => createVoraProvider({ origin: vora.origin, device: () => ({ id: 'device-laptop-1', name: 'MacBook Pro' }), fetch: vora.fetch, openUrl: async (url) => { opened = answer(url, change) } })
     const result = await provider().signIn({ method: 'browser', provider: 'github' }, { signal: new AbortController().signal })
     const { authorize, status, location } = await opened
     assert.equal(status, 303, 'the browser is sent back to Vora, not shown a local page')
@@ -265,7 +316,7 @@ try {
     assert.equal((await opened).location, `${vora.origin}/agents/authorize?error=access_denied`)
     await assert.rejects(provider((params) => { params.set('state', 'forged2'); return params }).signIn({ method: 'browser' }, { signal: new AbortController().signal }), { code: 'denied' })
     assert.equal((await opened).location, `${vora.origin}/agents/authorize?error=invalid_request`)
-    const failing = createVoraProvider({ origin: vora.origin, device: { id: 'device-laptop-1', name: 'x' }, fetch: async (url, init) => String(url).endsWith('/oauth/token') ? new Response('{}', { status: 500 }) : vora.fetch(url, init), openUrl: async (url) => { opened = answer(url) } })
+    const failing = createVoraProvider({ origin: vora.origin, device: () => ({ id: 'device-laptop-1', name: 'x' }), fetch: async (url, init) => String(url).endsWith('/oauth/token') ? new Response('{}', { status: 500 }) : vora.fetch(url, init), openUrl: async (url) => { opened = answer(url) } })
     await assert.rejects(failing.signIn({ method: 'browser' }, { signal: new AbortController().signal }), { code: 'server' })
     assert.equal((await opened).location, `${vora.origin}/agents/authorize?error=unavailable`, 'a failed exchange is not reported as connected')
 
@@ -276,7 +327,7 @@ try {
       [params => { params.set('code', 'invalid-code'); return params }, 'signed-out'],
     ]) {
       const local = createVoraProvider({
-        origin: vora.origin, device: { id: 'device-laptop-1', name: 'MacBook Pro' }, fetch: vora.fetch, localCompletion: true,
+        origin: vora.origin, device: () => ({ id: 'device-laptop-1', name: 'MacBook Pro' }), fetch: vora.fetch, localCompletion: true,
         openUrl: async url => { opened = answer(url, change) },
       })
       const signIn = local.signIn({ method: 'browser' }, { signal: new AbortController().signal })
@@ -297,7 +348,7 @@ try {
     { // 重新打开浏览器 opens the same authorize address again, and only while waiting.
       const urls = []
       const control = new AbortController()
-      const again = createVoraProvider({ origin: vora.origin, device: { id: 'device-laptop-1', name: 'x' }, fetch: vora.fetch, openUrl: async (url) => { urls.push(url) } })
+      const again = createVoraProvider({ origin: vora.origin, device: () => ({ id: 'device-laptop-1', name: 'x' }), fetch: vora.fetch, openUrl: async (url) => { urls.push(url) } })
       assert.equal(await again.reopen(), false, 'nothing to reopen before a sign-in')
       const pending = again.signIn({ method: 'browser' }, { signal: control.signal })
       await new Promise((resolve) => setTimeout(resolve, 20))
@@ -311,11 +362,11 @@ try {
 
     const controller = new AbortController()
     let redirect = null
-    const waiting = createVoraProvider({ origin: vora.origin, device: { id: 'device-laptop-1', name: 'x' }, fetch: vora.fetch, openUrl: async (url) => { redirect = new URL(url).searchParams.get('redirect_uri'); controller.abort(new SignInError('cancelled')) } })
+    const waiting = createVoraProvider({ origin: vora.origin, device: () => ({ id: 'device-laptop-1', name: 'x' }), fetch: vora.fetch, openUrl: async (url) => { redirect = new URL(url).searchParams.get('redirect_uri'); controller.abort(new SignInError('cancelled')) } })
       .signIn({ method: 'browser' }, { signal: controller.signal })
     await assert.rejects(waiting, { code: 'cancelled' })
     await assert.rejects(fetch(redirect), 'cancelling closes the listener')
-    const broken = createVoraProvider({ origin: vora.origin, device: { id: 'device-laptop-1', name: 'x' }, fetch: vora.fetch, openUrl: async () => { throw new Error('no browser') } })
+    const broken = createVoraProvider({ origin: vora.origin, device: () => ({ id: 'device-laptop-1', name: 'x' }), fetch: vora.fetch, openUrl: async () => { throw new Error('no browser') } })
     await assert.rejects(broken.signIn({ method: 'browser' }, { signal: new AbortController().signal }), { code: 'browser' })
   }
 
@@ -324,7 +375,7 @@ try {
     const now = () => clock
     const tokens = {}
     const vora = fakeVora({ tokens })
-    const provider = createVoraProvider({ origin: vora.origin, device: { id: 'device-laptop-1', name: 'x' }, fetch: vora.fetch, now })
+    const provider = createVoraProvider({ origin: vora.origin, device: () => ({ id: 'device-laptop-1', name: 'x' }), fetch: vora.fetch, now })
     const session = new VoraSession({ file: file('r'), provider, now })
     await session.signIn(EMAIL)
     const first = await session.accessToken()
@@ -362,7 +413,25 @@ try {
     assert.equal(session.signedIn, false, 'a refused refresh token signs out')
 
     tokens.refuseRefresh = false
+    await refusing('renameSync', file('r'), 'EPERM', () => assert.rejects(session.signIn(EMAIL), { code: 'storage' }))
+    assert.equal(session.signedIn, false, 'a sign-in that could not be kept is none')
     await session.signIn(EMAIL)
+    const held = JSON.parse(readFileSync(file('r'), 'utf8')).credentials.refreshToken
+    clock += 7200_000
+    await refusing('renameSync', file('r'), 'EPERM', () => assert.rejects(session.accessToken(), { code: 'storage' }))
+    assert.equal(session.signedIn, true)
+    assert.equal(JSON.parse(readFileSync(file('r'), 'utf8')).credentials.refreshToken, held)
+    await session.accessToken()
+    assert.equal(vora.last('/oauth/token').body.refresh_token, held, 'a pair that could not be saved is not used: the kept token asks again')
+    let refused = 2
+    const { renameSync } = fs
+    fs.renameSync = (from, to) => { if (to === file('r') && refused-- > 0) throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); return renameSync(from, to) }
+    syncBuiltinESMExports()
+    clock += 7200_000
+    try {
+      assert.equal(JSON.parse(readFileSync(file('r'), 'utf8')).credentials.accessToken !== await session.accessToken(), true)
+    } finally { fs.renameSync = renameSync; syncBuiltinESMExports() }
+    assert.equal(JSON.parse(readFileSync(file('r'), 'utf8')).credentials.accessToken, await session.accessToken(), 'a file held for a moment is written on a later try')
     const refresh = JSON.parse(readFileSync(file('r'), 'utf8')).credentials.refreshToken
     session.signOut(); await tick()
     assert.equal(vora.last('/oauth/revoke').body.token, refresh, 'signing out revokes this computer on Vora')

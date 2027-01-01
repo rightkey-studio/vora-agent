@@ -43,6 +43,7 @@ Vora Agent 是 Vora 的官方客户端，`client_id` 固定为 `vora-agent`。�
 | [session.js](../../packages/account/session.js) | 登录状态：保存、刷新、核对、访客、退出 |
 | [vora-provider.js](../../packages/account/vora-provider.js) | 和 Vora 通信：验证码登录、浏览器登录、读账户、刷新和吊销 |
 | [rpc.js](../../packages/account/rpc.js)、[errors.js](../../packages/account/errors.js) | 页面能调的操作，和能给用户看的失败原因 |
+| [files.js](../../packages/account/files.js) | 写私有小文件：临时文件加改名，被占用时短重试。界面令牌也用它 |
 | [config.js](../../packages/account/config.js)、[device.js](../../packages/account/device.js) | 连哪个 Vora，和这台电脑的编号与名字 |
 | [session-store.js](../../packages/account/session-store.js) | 页面里的登录状态，登录页、侧栏、设置和画布共用一份 |
 | [client.source.js](../../packages/account/client.source.js)、[stage.js](../../packages/account/stage.js)、[words.js](../../packages/account/words.js) | 登录页和设置里的账户行，样式与中英文文案 |
@@ -54,8 +55,8 @@ Vora Agent 是 Vora 的官方客户端，`client_id` 固定为 `vora-agent`。�
 
 | 文件 | 内容 |
 | --- | --- |
-| `session.json` | 账户、积分和 MCP 令牌。读不懂的、或来自模拟登录的记录，按未登录处理 |
-| `device.json` | 这台电脑的随机编号。退出登录不删，再登录还是网页端的同一行 |
+| `session.json` | 账户、积分和 MCP 令牌。读不懂的、或来自模拟登录的记录，按未登录处理。暂时读不出来时保留文件，登录页写明原因，下次读取登录状态时再试 |
+| `device.json` | 这台电脑的随机编号。第一次登录时生成，只在登录时读。退出登录不删，再登录还是网页端的同一行。读不出来时登录报错、不换编号；内容损坏时旧文件改名为 `device.json.unreadable-<时间>` 留下，再生成新编号 |
 | `guest.json` | 有它表示用户选了「暂不登录」。登录或退出时删掉 |
 | `login-methods.json` | 上次读到的登录方式，下次打开先用它画登录页，再在后台更新 |
 
@@ -74,6 +75,7 @@ Vora Agent 是 Vora 的官方客户端，`client_id` 固定为 `vora-agent`。�
 ## 保持登录和退出
 
 - MCP 令牌到期前 1 分钟刷新。同时有几处要用，只刷新一次。
+- 两种令牌刷新后都先写盘再使用。写不进去时这次请求失败，下次仍用旧的刷新令牌去换，原因见 [KB-042](../Knowledge/development/knowledge-base.md#kb-042授权文件读不出来不能当成内容损坏来恢复)。
 - 窗口重新获得焦点时，页面重新读登录状态。Host 每分钟最多回 Vora 核对一次，顺带更新名字、头像和积分，页面最多等 2 秒。
 - 刚花过积分或刚充值，用 `get` 的 `fresh` 立即重读，否则会拿到一分钟内的旧余额。
 - 在网页端断开这台电脑，或刷新令牌被拒，才退回登录页，写「登录已失效」。

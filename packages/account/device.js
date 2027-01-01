@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { closeSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { hostname } from 'node:os'
-import { dirname } from 'node:path'
+import { renameWithRetry } from '../migration/lock.mjs'
+import { SignInError } from './errors.js'
+import { writePrivateFile } from './files.js'
 
 // This installation, as Vora lists it in「已连接的 Agent」: one row per computer, so each can be disconnected alone. The
 // id is random and kept beside the session; signing out keeps it, so signing in again reuses the same row.
@@ -20,18 +22,38 @@ export function deviceName(raw = computerName()) {
   return name || 'Vora Agent'
 }
 
-export function loadDevice(file) {
-  try {
-    const { id } = JSON.parse(readFileSync(file, 'utf8'))
-    if (typeof id === 'string' && ID.test(id)) return { id, name: deviceName() }
-  } catch (error) {
-    if (error.code !== 'ENOENT') console.error(`[dsh-vora] replacing unreadable device file ${file}: ${error.message}`)
+// Null when there is none, or only a damaged one, which is put aside.
+function readId(file) {
+  let source
+  try { source = readFileSync(file, 'utf8') } catch (error) {
+    if (error.code === 'ENOENT') return null
+    throw error
   }
+  try {
+    const { id } = JSON.parse(source)
+    if (typeof id === 'string' && ID.test(id)) return id
+  } catch {}
+  const kept = `${file}.unreadable-${Date.now()}`
+  renameWithRetry(file, kept)
+  console.error(`[dsh-vora] the device file was damaged and is kept as ${kept}; Vora will list a new computer`)
+  return null
+}
+
+function makeId(file) {
   const id = randomBytes(16).toString('base64url')
-  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-  const temporary = `${file}.${process.pid}.tmp`
-  const handle = openSync(temporary, 'w', 0o600)
-  try { writeFileSync(handle, JSON.stringify({ id }) + '\n') } finally { closeSync(handle) }
-  renameSync(temporary, file)
-  return { id, name: deviceName() }
+  writePrivateFile(file, JSON.stringify({ id }) + '\n')
+  return id
+}
+
+/**
+ * This computer for a sign-in; its id is made the first time.
+ * @param {string} file
+ * @returns {{ id: string, name: string }}
+ * @throws {SignInError} `storage` while the file cannot be read or written: what is there may be fine, so it stays.
+ */
+export function loadDevice(file) {
+  try { return { id: readId(file) ?? makeId(file), name: deviceName() } } catch (error) {
+    console.error(`[dsh-vora] the device file could not be read or written: ${error.message}`)
+    throw new SignInError('storage', error.message)
+  }
 }

@@ -33,7 +33,7 @@ export function createProvider({ deviceFile, methodsFile } = resolveAccountPaths
   if (providerName() === 'mock') return mockProvider
   return createVoraProvider({
     origin: voraOrigin(),
-    device: loadDevice(deviceFile),
+    device: () => loadDevice(deviceFile),
     methodsFile,
     withInterface,
     localCompletion: process.env.VORA_LOCAL_AUTH_COMPLETION === '1',

@@ -1,9 +1,9 @@
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { dirname } from 'node:path'
 import { SignInError } from './errors.js'
+import { writePrivateFile } from './files.js'
 
 // Signing in to Vora as its first-party client `vora-agent` (micro-service docs/frontend-api/agent-client.md). Two ways
 // in, both ending in the same MCP OAuth tokens, bound to this computer:
@@ -86,10 +86,7 @@ function readMethods(file, origin) {
 function writeMethods(file, origin, value) {
   if (!file) return
   try {
-    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-    const temporary = `${file}.${process.pid}.tmp`
-    writeFileSync(temporary, JSON.stringify({ origin, value }) + '\n', { mode: 0o600 })
-    renameSync(temporary, file)
+    writePrivateFile(file, JSON.stringify({ origin, value }) + '\n')
   } catch (error) {
     console.error(`[dsh-vora] could not keep login methods: ${error.message}`)
   }
@@ -170,11 +167,13 @@ export function createVoraProvider({ origin, device, methodsFile = null, localCo
 
   async function signInWithCode({ email, code }, signal) {
     const path = '/api/v1/auth/email-code/client-token'
-    const reply = await request(path, { method: 'POST', json: { email, code, client_id: CLIENT_ID, device_id: device.id, device_name: device.name, ...(withInterface && { with_ui: true }) }, signal })
+    const { id, name } = device()
+    const reply = await request(path, { method: 'POST', json: { email, code, client_id: CLIENT_ID, device_id: id, device_name: name, ...(withInterface && { with_ui: true }) }, signal })
     return signedIn(envelope(path, reply, { 400: 'email-invalid', 401: 'code-invalid', 403: 'unavailable' }))
   }
 
   async function signInWithBrowser({ provider }, signal) {
+    const computer = device()
     const verifier = b64(randomBytes(32))
     const state = b64(randomBytes(16))
     const timeout = AbortSignal.timeout(BROWSER_TIMEOUT_MS)
@@ -185,7 +184,7 @@ export function createVoraProvider({ origin, device, methodsFile = null, localCo
       for (const [key, value] of Object.entries({
         response_type: 'code', client_id: CLIENT_ID, redirect_uri: redirectUri, state, resource,
         code_challenge: b64(createHash('sha256').update(verifier).digest()), code_challenge_method: 'S256',
-        device_id: device.id, device_name: device.name, ...(provider ? { login_method: provider } : {}),
+        device_id: computer.id, device_name: computer.name, ...(provider ? { login_method: provider } : {}),
       })) url.searchParams.set(key, value)
       opened = url.href
       try { await openUrl(url.href) } catch (error) { throw new SignInError('browser', error.message) }
@@ -214,7 +213,7 @@ export function createVoraProvider({ origin, device, methodsFile = null, localCo
         back({ error: 'unavailable' })
         throw error
       }
-      back({ connected: '1', device: device.name })
+      back({ connected: '1', device: computer.name })
       return result
     } finally {
       opened = null

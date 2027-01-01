@@ -2,9 +2,9 @@
  * The interface token: what the person at this computer may do on their canvases and let their phones do here. Agents run below the Host and can
  * reach whatever the Host keeps, so the token stays in the desktop process and is written only encrypted.
  */
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { readFileSync, rmSync } from 'node:fs'
 import { SignInError } from '../../../packages/account/errors.js'
+import { writePrivateFile } from '../../../packages/account/files.js'
 import { failure } from '../../host/state.mjs'
 
 const REFRESH_MARGIN_MS = 60_000
@@ -21,41 +21,55 @@ const REFRESH_MARGIN_MS = 60_000
  *   `accept` follows the Host's sign-in: `credentials` is present right after signing in, null when Vora issued none.
  *   `issued` tells without opening the key store whether there is a token; someone who signed in before the app asked for
  *   one has none. `accessToken` renews the token Vora has just refused when `rejected` names it, and fails with `locked`
- *   while the system withholds the key of a token that is still kept. `keep` writes a token that is only in memory.
+ *   while the system withholds the key of a token that is still kept, or with `token-unreadable` while the file cannot be
+ *   read, which a later request tries again. `keep` writes a token that is only in memory.
  */
 export function createInterfaceToken({ file, cipher, refresh, now = Date.now }) {
   let owner = null
   let sealed = null
   let credentials = null
   let refreshing = null
-  try {
-    const kept = JSON.parse(readFileSync(file, 'utf8'))
-    if (typeof kept.owner === 'string' && typeof kept.sealed === 'string') ({ owner, sealed } = kept)
-  } catch (error) {
-    if (error.code !== 'ENOENT') console.error('interface token: unreadable file ignored')
+  // Whether the file is still to be read. One that cannot be read right now may hold a good token, so it stays.
+  let unread = true
+  read()
+
+  function read() {
+    if (!unread) return
+    let source
+    try { source = readFileSync(file, 'utf8') } catch (error) {
+      unread = error.code !== 'ENOENT'
+      if (unread) console.error('interface token: the file could not be read:', error.code)
+      return
+    }
+    unread = false
+    let kept
+    try { kept = JSON.parse(source) } catch { /* Damaged: as good as none. */ }
+    if (typeof kept?.owner !== 'string' || typeof kept.sealed !== 'string') return console.error('interface token: damaged file ignored')
+    // The Host may have said who is signed in before the file could be read.
+    if (owner === null || owner === kept.owner) ({ owner, sealed } = kept)
   }
 
   function forget() {
     owner = sealed = credentials = refreshing = null
-    rmSync(file, { force: true })
+    unread = false
+    // Vora has ended what it holds, and the next start drops it if it is still there.
+    try { rmSync(file, { force: true }) } catch (error) { console.error('interface token: the file could not be removed:', error.code) }
   }
 
-  function write() {
+  function write(next) {
     if (!cipher.isEncryptionAvailable()) return rmSync(file, { force: true })
-    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-    const temporary = file + '.tmp'
-    writeFileSync(temporary, JSON.stringify({ owner, sealed: cipher.encryptString(JSON.stringify(credentials)).toString('base64') }) + '\n', { mode: 0o600 })
-    renameSync(temporary, file)
+    writePrivateFile(file, JSON.stringify({ owner, sealed: cipher.encryptString(JSON.stringify(next)).toString('base64') }) + '\n')
   }
 
-  function take(next) {
-    credentials = next
-    sealed = null
-    write()
+  // There is no earlier pair to fall back on: one that could not be written is used from memory until the next refresh.
+  function keep() {
+    try { write(credentials) } catch (error) { console.error('interface token: could not be written:', error.code) }
   }
 
   // Opening the system's key store may ask the user, so it waits until the token is actually needed.
   function open() {
+    read()
+    if (unread) throw failure('token-unreadable')
     if (!credentials && sealed) {
       if (!cipher.isEncryptionAvailable()) throw failure('locked')
       try { credentials = JSON.parse(cipher.decryptString(Buffer.from(sealed, 'base64'))) }
@@ -70,7 +84,10 @@ export function createInterfaceToken({ file, cipher, refresh, now = Date.now }) 
     try {
       const next = await refresh(current)
       if (credentials !== current) throw new SignInError('signed-out', 'signed out while refreshing')
-      take(next)
+      // Written before it is used: Vora answers a spent refresh token again only until the pair it became is used, so a
+      // pair that exists in memory alone would end the whole sign-in after a restart.
+      write(next)
+      credentials = next
       return next.accessToken
     } catch (error) {
       if (error?.code === 'signed-out' && credentials === current) forget()
@@ -80,13 +97,19 @@ export function createInterfaceToken({ file, cipher, refresh, now = Date.now }) 
 
   return {
     accept({ owner: next, credentials: issued }) {
-      if (next === null || next !== owner || issued === null) forget()
+      read()
+      // Whose token an unread file holds is not known yet; `read` compares it with the owner told here.
+      if (next === null || issued === null || (next !== owner && !(unread && owner === null))) forget()
       owner = next
-      if (issued) take(issued)
+      if (!issued) return
+      unread = false
+      credentials = issued
+      sealed = null
+      keep()
     },
     view: () => owner === null ? { status: 'signed-out' } : { status: 'signed-in', account: { id: owner } },
-    issued: () => credentials !== null || sealed !== null,
-    keep() { if (credentials) write() },
+    issued: () => unread || credentials !== null || sealed !== null,
+    keep() { if (credentials) keep() },
     async accessToken({ rejected = null } = {}) {
       const current = open()
       if (current.accessToken !== rejected && current.expiresAt - now() > REFRESH_MARGIN_MS) return current.accessToken

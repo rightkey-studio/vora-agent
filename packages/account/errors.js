@@ -12,6 +12,7 @@ const MESSAGES = {
   browser: ['没能打开浏览器，请重试', null],
   cancelled: ['已取消登录', null],
   'signed-out': ['登录已失效，请重新登录', null],
+  storage: ['登录信息读写失败，请检查磁盘空间后重试', null],
 }
 
 export class SignInError extends Error {

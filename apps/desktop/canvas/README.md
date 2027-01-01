@@ -9,7 +9,7 @@
 登录 -> Host 换到两对令牌 -> 界面令牌经 IPC 交给 token.mjs，Host 只留 MCP 令牌
 ```
 
-1. 这里运行在桌面主进程，不在 Host：本机 Agent 在 Host 下面运行，能拿到 Host 保存的 MCP 令牌，界面令牌却能花积分和删除。[token.mjs](token.mjs) 用系统钥匙串加密保存并负责刷新，macOS 弹窗之前先由 [keychain.mjs](../keychain.mjs) 说明用途；系统加密不可用时只留在内存，退出后需要重新登录。登录时 Host 会短暂经手，不保存也不使用。
+1. 这里运行在桌面主进程，不在 Host：本机 Agent 在 Host 下面运行，能拿到 Host 保存的 MCP 令牌，界面令牌却能花积分和删除。[token.mjs](token.mjs) 用系统钥匙串加密保存并负责刷新，macOS 弹窗之前先由 [keychain.mjs](../keychain.mjs) 说明用途；系统加密不可用时只留在内存，退出后需要重新登录。文件暂时读不出来时保留原文件，下次请求再读，这期间画布报 `vora-unavailable`；刷新换到的新令牌先写盘再使用（[KB-042](../../../docs/Knowledge/development/knowledge-base.md#kb-042授权文件读不出来不能当成内容损坏来恢复)）。登录时 Host 会短暂经手，不保存也不使用。
 2. [vora.mjs](vora.mjs) 是唯一带令牌请求 Vora 的地方。令牌只发给 Vora，不发给存储，不进入结果、错误或日志。界面令牌只在登录那一刻签发，之前已登录的电脑要重新登录一次。
 3. 页面拿到的是文件身份 `{ kind, id, file }`，用 `pictureSource` 换成固定的同源地址，CSP 保持 `img-src 'self'`。签名地址只留在 [pictures.mjs](pictures.mjs)，剩余有效期不足一分钟时重新签发。换账号或退出后，之前签的地址全部作废。
 4. 页面不能指定网址。主进程只读取 Vora 为当前账号签发的地址，拒绝跳转，只接受图片、视频和音频。
