@@ -437,6 +437,13 @@
 - 原因：Host 启动前核对引擎目录的摘要，应用包里另存了一份同样的值。
 - 做法：替换文件后用 `computeRuntimeDigest`（`independent/sign-runtime.mjs`）改写 `runtime.json` 的 `sha256`，再重新打包应用层。
 
+### KB-433：自己注册的推理模型没声明「能关闭思考」，对话标题会是空的
+
+- 现象：新对话一直没有标题，没有报错，正文回答正常。
+- 原因：DSH 起标题时只给 64 个输出 token，并要求关闭思考。模型声明里没有「可以关闭」这一档时，它按默认强度思考，64 个 token 全用在思考上，正文为空（按随应用发布的 `dsh-v0.2.2-rc.5` 和 `deepseek-v4.1-flash` 实测）。
+- 做法：注册模型时把思考强度列全，包括 `none`。设置里「添加模型服务」只传模型名，用它接推理模型会碰到这个问题；Vora 模型的强度来自后端。
+- 验证：`apps/host/vora-models.test.mjs` 核对起标题那次请求带 `reasoning_effort: none`。
+
 ## 外部引擎
 
 ### KB-241：Codex app-server 的方法与字段以本机 Codex 生成的 schema 为准

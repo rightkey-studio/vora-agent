@@ -3,8 +3,7 @@
  * credits that DeepSeek Harness or Pi runs.
  */
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { VoraRow } from 'vora-account:models'
-import { modelSession as account, session } from '../account/index.jsx'
+import { modelSession as account } from '../account/index.jsx'
 import { Button, Dialog, Input, Select } from '../../../packages/ui/index.jsx'
 import { SettingAlert, SettingGroup, SettingItem, SettingRow } from '../../../packages/ui/settings.jsx'
 import { Icon } from '../../../packages/icons/index.jsx'
@@ -16,6 +15,7 @@ import { KeyField } from '../keys/KeyField.jsx'
 import { KeyEntry } from '../keys/KeyEntry.jsx'
 import { EngineRows } from './EngineRows.jsx'
 import { ModelList, ModelSources } from './ModelList.jsx'
+import { VoraModels } from './VoraModels.jsx'
 import './models.css'
 
 const labels = {
@@ -217,7 +217,7 @@ export function Models({ lang, notify, onPluginsChange }) {
     <SettingGroup title={t.keys} hint={t.keysHint} data-sources="keys"
       action={<Button id="add-provider-open" disabled={!catalog || busy} onClick={() => { account.clearError(); setAdding(true) }}><Icon name="plus" size={16} />{t.add}</Button>}>
       {keys.map(entry => <KeyRow key={entry.name} {...{ t, entry, catalog, pi, busy, save }} sources={listed.sources} askKey={() => { account.clearError(); setKeying(true) }} askRemove={setRemoving} />)}
-      <VoraRow session={session} SourceRow={SettingItem} />
+      <VoraModels lang={lang} />
     </SettingGroup>
     {adding && <AddProvider {...{ t, lang, catalog, busy, error, save, notify }} close={() => { account.clearError(); setAdding(false) }} />}
     {keying && <KeyEntry {...{ lang }} title={t.keyTitle} about={t.keyAbout} close={() => { account.clearError(); setKeying(false) }}

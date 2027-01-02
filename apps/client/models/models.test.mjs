@@ -61,12 +61,14 @@ test('One page holds the default model, every engine with its models, and the ke
   let pi = { state: 'missing', installable: true, node: { version: '24.9.0', ready: true }, failure: null }
   let chosen = null
   let favorites = []
+  let vora = { state: 'closed', usage: null }
   const official = model => ({ engine: 'dsh', provider: 'deepseek-official', model })
   // As the Host resolves it: the choice while listed, else the first listed model.
   function defaultModel() {
     const sources = []
     if (entries[0].configured) sources.push({ engine: 'dsh', id: 'deepseek-official', name: 'DeepSeek API', models: [{ id: 'fixture-a', name: 'Fixture A' }, { id: 'fixture-b', name: 'Fixture B' }] })
     if (status !== 'signed-out') sources.push({ engine: 'dsh', id: 'deepseek-account', name: 'DeepSeek 账号', models: Array.from({ length: 10 }, (_, index) => ({ id: 'account-' + index, name: 'Account ' + index })) })
+    if (vora.state === 'open') sources.push({ engine: 'dsh', id: 'vora', name: 'Vora', models: [{ id: 'flash', name: 'DeepSeek V4.1 Flash' }] })
     if (codex.state === 'connected') sources.push({ engine: 'codex', id: 'codex', name: 'ChatGPT', models: [{ id: 'gpt', name: 'GPT', description: 'Fast and affordable model for easier tasks.' }, { id: 'gpt-mini', name: 'GPT mini' }] })
     const all = sources.flatMap(source => source.models.map(model => ({ engine: source.engine, provider: source.id, model: model.id })))
     const current = all.find(row => chosen && row.provider === chosen.provider && row.model === chosen.model) ?? all[0] ?? null
@@ -75,7 +77,7 @@ test('One page holds the default model, every engine with its models, and the ke
   const requests = []
   const snapshot = () => ({
     entries: structuredClone(entries), revision, status, configured: entries[0].configured,
-    chosen: structuredClone(chosen),
+    chosen: structuredClone(chosen), vora: vora.state === 'open',
     attemptId: String(serial), phase, waiting: phase === 'waiting-browser',
   })
   window.vora = { subscribe: () => () => {}, async request(operation, payload) {
@@ -90,6 +92,7 @@ test('One page holds the default model, every engine with its models, and the ke
       case 'preferences/key': entries[0].configured = !!payload.key; entries[0].engine = payload.key ? 'dsh' : undefined; return snapshot()
       case 'preferences/provider/engine': entries.find(entry => entry.name === payload.name).engine = payload.engine; return snapshot()
       case 'preferences/default-model': return defaultModel()
+      case 'preferences/vora': return vora
       case 'preferences/model/select': chosen = payload; return snapshot()
       case 'partners/model/favorite': {
         const { favorite, ...model } = payload
@@ -312,6 +315,16 @@ test('One page holds the default model, every engine with its models, and the ke
   assert.ok(!row('登录后可用你的套餐和余额'), 'signed in, it is not offered again')
   assert.ok(sent('preferences/default-model').length > listed, 'what the account adds is read')
   assert.equal(button('开通').getAttribute('aria-disabled'), 'true')
+  // An account Vora's own models are open to has them in that row, with today's share, and DeepSeek Harness runs them without a key.
+  vora = { state: 'open', usage: { usedPercent: 12.4, resetsAt: 1 } }
+  await window.session.refresh()
+  const own = () => find('[data-provider=vora]')
+  ;(await until(() => own()?.querySelector('.setting-item-head'))).click()
+  await until(() => own().querySelector('[data-model=flash]'))
+  assert.match(own().textContent, /Vora 模型内测期间不扣积分内测今日用量已用 12%，0 点恢复/)
+  assert.equal(button('开通'), undefined)
+  await until(() => harness().querySelector('small').textContent === '运行 Vora 模型')
+  assert(!harness().querySelector('[data-model=flash]'))
 })
 
 test('Closing settings during browser authorization keeps one handoff and refreshes the composer on completion', async t => {

@@ -28,6 +28,7 @@ import { createVoraProvider } from '../../packages/account/vora-provider.js'
 import { cleanStagedBundles, macAppBundle, macInstallBlocker, markLaunchHealthy, prepareMacInstall, readSwapResult, startMacSwap } from './mac-install.mjs'
 import { pageScheme } from './local-page.mjs'
 import { installMenu, messages } from './menu.mjs'
+import { createModelsRelay } from './models-relay.mjs'
 import { createRemote } from './remote/index.mjs'
 import { SURVEY_OPEN, createSurvey } from './first-run.mjs'
 import { followFullScreen } from './fullscreen.mjs'
@@ -60,7 +61,7 @@ const appManifest = (() => {
 const shellVersion = typeof appManifest.version === 'string' && /^\d+\.\d+\.\d+$/u.test(appManifest.version)
   ? appManifest.version
   : '0.0.0'
-let window, supervisor, canvas, sites, companion, remote, workspace, bridge, tray, timeout, updates
+let window, supervisor, modelsRelay, canvas, sites, companion, remote, workspace, bridge, tray, timeout, updates
 const updateLock = createUpdateLock()
 let stopping = false
 let finished = false
@@ -288,6 +289,7 @@ async function shutdown(code) {
     remote?.close()
     await workspace?.close()
     await supervisor?.stop()
+    modelsRelay?.close()
     if (window && !window.isDestroyed()) {
       saveState()
       await window.webContents.session.flushStorageData()
@@ -509,7 +511,7 @@ async function startServices(loginItem) {
     onOpen() { token.keep(); remote?.unlocked() },
   })
   if (stopping) return
-  // The interface token can spend and delete: it stays in this process, and only 画布 and the phone connection use it.
+  // The interface token can spend and delete: it stays in this process, and only 画布, the phone connection and Vora's models use it.
   const token = createInterfaceToken({
     file: join(userData, 'interface-token.json'), cipher: keychain, refresh: createVoraProvider({ origin: voraOrigin() }).refreshInterface,
   })
@@ -524,6 +526,8 @@ async function startServices(loginItem) {
       await clipboard.write([new ClipboardItem({ 'text/plain': words, 'image/png': new Blob([picture], { type: 'image/png' }) })])
     },
   })
+  modelsRelay = createModelsRelay({ origin: voraOrigin(), account: token, fetch: (url, init) => net.fetch(url, init),
+    onLocked: () => send({ type: 'desktop.keychain.needed', reason: 'models' }) })
   supervisor = createSupervisor({ runtime, home, dataHome, testMode,
     emit(event) { send(event); remote?.hostEvent(event); companion?.hostEvent(event) },
     onVerified() {
@@ -534,6 +538,7 @@ async function startServices(loginItem) {
     onInterface(change) { token.accept(change); canvas.accountChanged(change); remote?.accountChanged(change) },
     desktop: async (operation, payload) => {
       if (operation === 'folder/downloads') return app.getPath('downloads')
+      if (operation === 'models/relay') return modelsRelay.address()
       if (!sites) throw Object.assign(new Error('site-closed'), { code: 'site-closed' })
       return sites.host(operation, payload)
     } })

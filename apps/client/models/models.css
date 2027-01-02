@@ -45,7 +45,7 @@
 .model-preferences .setting-item-row > .setting-status { width:64px }
 .model-preferences:lang(en) .setting-item-row > .setting-status { width:88px }
 .model-preferences .setting-item-action > .vora-button:not(.vora-select) { width:112px }
-.engine-rows .setting-item-row:not(:has(> .setting-item-action)) > .setting-status { margin-right:128px }
+:is(.engine-rows, [data-provider=vora]) .setting-item-row:not(:has(> .setting-item-action)) > .setting-status { margin-right:128px }
 .engine-rows .setting-item-head small { white-space:normal }
 .engine-rows .setting-badge { vertical-align:1px }
 .engine-rows [data-best] > .setting-item-row::before { content:""; position:absolute; inset:4px -8px; border-radius:var(--vora-radius-input); background:var(--vora-hover) }
@@ -53,7 +53,7 @@
 @container settings (max-width:420px) {
   .engine-rows .setting-item-row { flex-wrap:wrap; gap:8px 16px }
   .engine-rows .setting-item-head { flex-basis:100% }
-  .engine-rows .setting-item-row > .setting-status:last-child { margin:0 auto 0 44px }
+  :is(.engine-rows, [data-provider=vora]) .setting-item-row > .setting-status:last-child { margin:0 auto 0 44px }
 }
 :root[data-motion=reduced] .engine-rows :is(.setup-edge,.setup-now) { animation:none }
 @media (prefers-reduced-motion:reduce) { .engine-rows :is(.setup-edge,.setup-now) { animation:none } }

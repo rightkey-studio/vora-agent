@@ -31,7 +31,7 @@ export function harnessOf({ status, catalog, attempt, error, requestError }, ask
   if (status === 'unavailable') return requestError ? { state: 'unread' } : null
   if (attempt) return { state: 'signing-in' }
   const keys = (catalog?.entries ?? []).filter(entry => (entry.engine ?? 'dsh') === 'dsh' && entry.configured !== false).length
-  if (status === 'signed-in' || keys) return { state: 'connected', signedIn: status === 'signed-in', keys }
+  if (status === 'signed-in' || keys || catalog?.vora) return { state: 'connected', signedIn: status === 'signed-in', keys }
   return { state: 'signed-out', failure: (requestError ? asked : error) ? { kind: 'login', message: null } : null }
 }
 

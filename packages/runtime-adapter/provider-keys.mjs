@@ -3,6 +3,8 @@
 export const OFFICIAL_PROVIDER = 'deepseek-official'
 /** How the user's two DeepSeek sources are told apart: the account they sign in with, and their own key. */
 export const SOURCE_NAMES = Object.freeze({ 'deepseek-account': 'DeepSeek', [OFFICIAL_PROVIDER]: 'DeepSeek API' })
+/** Vora's own models (apps/host/vora-models.mjs): no key of the user's. */
+export const VORA_MODELS = 'vora'
 export const OFFICIAL_KEY = 'DEEPSEEK_API_KEY'
 const OFFICIAL_ORIGIN = 'https://api.deepseek.com'
 const PROTOCOLS = new Set(['openai-completions', 'openai-responses', 'anthropic-messages'])

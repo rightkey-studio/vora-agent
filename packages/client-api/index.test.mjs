@@ -28,6 +28,7 @@ const examples = {
   'preferences/presets': {},
   'preferences/models': {},
   'preferences/default-model': {},
+  'preferences/vora': {},
   'preferences/deepseek/start': {},
   'preferences/deepseek/details': {},
   'preferences/deepseek/authorize': {},

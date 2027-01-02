@@ -11,7 +11,7 @@ const pending = new Set(['initializing', 'waiting-browser', 'exchanging', 'commi
  * @param {object} owner Live desktop Profile and install root.
  * @returns {Function} Operation dispatcher for the validated preferences namespace.
  */
-export function createPreferences({ ctx, runtime, partners }) {
+export function createPreferences({ ctx, runtime, partners, voraModels = null }) {
   const describe = ns => ctx.settings.describe({ redactSecrets: true }).find(row => row.ns === ns)
   const account = ctx.deepseekAccount
   const presets = ctx.agentPresets
@@ -34,8 +34,9 @@ export function createPreferences({ ctx, runtime, partners }) {
     for (const entry of entries) if (entry.configured && movable.includes(entry.name)) entry.engine = partners.keys.engineOf(entry.name)
     const waiting = pending.has(attempt?.phase)
     // A source that just became usable may be the one new and open conversations without a model of their own take.
-    if (partners && !waiting && (configured || status !== 'signed-out')) await partners.settings.defaultModel()
-    return { attemptId: attempt?.id, revision, entries, configured, source, status, chosen: partners?.settings.defaultChoice.read() ?? null,
+    const vora = Boolean(voraModels?.open)
+    if (partners && !waiting && (configured || vora || status !== 'signed-out')) await partners.settings.defaultModel()
+    return { attemptId: attempt?.id, revision, entries, configured, source, status, vora, chosen: partners?.settings.defaultChoice.read() ?? null,
       phase: attempt?.phase, waiting }
   }
   // What the default model can be and is: the model lists of every engine, the user's choice and the one new tasks take,
@@ -68,6 +69,7 @@ export function createPreferences({ ctx, runtime, partners }) {
       }
       case 'preferences/models': return models()
       case 'preferences/default-model': return defaultModel()
+      case 'preferences/vora': return await voraModels?.view() ?? { state: 'closed', usage: null }
       case 'preferences/key':
         if (payload.key) await ctx.credentials.set(ref, payload.key)
         else await ctx.credentials.unset(ref)

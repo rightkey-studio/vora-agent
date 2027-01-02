@@ -160,6 +160,7 @@ const validators = {
   'preferences/presets': empty,
   'preferences/models': empty,
   'preferences/default-model': empty,
+  'preferences/vora': empty,
   'preferences/deepseek/start': empty,
   'preferences/deepseek/details': empty,
   'preferences/deepseek/authorize': empty,

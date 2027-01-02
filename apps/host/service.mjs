@@ -1,5 +1,6 @@
 import { createAppearance } from './appearance/index.mjs'
 import { createAccount } from '../../packages/account/index.mjs'
+import { providerName, voraOrigin } from '../../packages/account/config.js'
 import { resolveDataHome } from '../../packages/data-home/index.mjs'
 import { createAccountAvatars } from './account-avatars.mjs'
 import { createPreferences } from './preferences.mjs'
@@ -12,6 +13,7 @@ import { createConnectors } from './connectors/index.mjs'
 import { loadMcp } from './connectors/connection.mjs'
 import { createWinAigc } from './win-aigc/index.mjs'
 import { createSkills } from './skills.mjs'
+import { createVoraModels } from './vora-models.mjs'
 import { createVoice } from './voice/index.mjs'
 import { createDictations, isDictation } from './voice/dictation.mjs'
 import { createLine } from './voice/line.mjs'
@@ -38,7 +40,9 @@ import { failure, openState } from './state.mjs'
 /** Attach to one settled Profile. The caller owns the Profile and shuts it down after close(). */
 export async function createService({ ctx, home, runtime, emit = () => {}, onInterface, desktop, testMode = false }) {
   const dataHome = resolveDataHome()
-  const account = createAccount({ dataHome, onInterface })
+  let voraModels = null
+  // The change is on its way to the desktop before the models ask for the token there.
+  const account = createAccount({ dataHome, onInterface: onInterface && (change => { onInterface(change); voraModels?.accountChanged() }) })
   const fromRuntime = createRequire(join(runtime, 'package.json'))
   const { createMcpToolDefinition } = await import(pathToFileURL(fromRuntime.resolve('@deepseek-ai/dsh-mcp-client')))
   const connectors = createConnectors({ dataHome, account: account.session, open: await loadMcp(runtime), emit: () => emit({ type: 'connectors.changed' }) })
@@ -51,7 +55,10 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
   }
   const appearance = createAppearance({ dataHome })
   const avatars = createAccountAvatars({ runtime })
-  const preferences = createPreferences({ ctx, runtime, partners })
+  // A DeepSeek Harness without them still works.
+  if (desktop && onInterface && providerName() === 'vora') voraModels = await createVoraModels({ ctx, runtime, account: account.session, desktop, dataHome, origin: voraOrigin() })
+    .catch(error => { console.error('Vora models are not available:', error); return null })
+  const preferences = createPreferences({ ctx, runtime, partners, voraModels })
   const plugins = createPlugins({ ctx, home, runtime, partners })
   const execution = createExecution({ctx, home, runtime})
   const capabilities = createAppCapabilities(partners)
@@ -348,6 +355,7 @@ export async function createService({ ctx, home, runtime, emit = () => {}, onInt
       clearTimeout(groupsTimer)
       stopKeeping()
       voice.close()
+      await voraModels?.close()
       clearTimeout(rosterTimer)
       for (const unsubscribe of subscriptions.values()) unsubscribe()
       await Promise.allSettled([...pending])

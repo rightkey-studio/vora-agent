@@ -9,7 +9,7 @@
 | 为什么以 Vora 账号为主、为什么可以不登录 | [系统架构 §2.1](../Knowledge/architecture/system-architecture.md#21-账号vora-登录为主) |
 | 登录页、左下角账户入口和账户菜单的样子 | [DESIGN.md](../../DESIGN.md) §7.1、§11 |
 | 第一次打开时，登录排在哪一步 | [新手引导](../onboarding/README.md) |
-| 界面令牌怎么保存和使用 | [画布的云端数据](../../apps/desktop/canvas/README.md)、[Vora 移动端](../../apps/desktop/remote/README.md) |
+| 界面令牌怎么保存和使用 | [画布的云端数据](../../apps/desktop/canvas/README.md)、[Vora 移动端](../../apps/desktop/remote/README.md)、本文「Vora 模型」 |
 | 后端接口 | micro-service 仓库的 `docs/frontend-api/agent-client.md` |
 
 ## 基本规则
@@ -28,9 +28,9 @@ Vora Agent 是 Vora 的官方客户端，`client_id` 固定为 `vora-agent`。�
 | | MCP 令牌 | 界面令牌 |
 | --- | --- | --- |
 | 代表谁 | 这台电脑上的 Agent | 坐在电脑前的人 |
-| 能做什么 | Vora MCP，读账户和积分 | 画布、素材和手机连接，能花积分、删除和公开 |
+| 能做什么 | Vora MCP，读账户和积分，查 Vora 模型和用量 | 画布、素材、手机连接和 Vora 模型的对话，能花积分、删除和公开 |
 | 放在哪 | Host，`vora/session.json` | 桌面主进程，用系统加密后保存 |
-| 谁在用 | 账号会话、内置的 Vora 连接器 | 画布、Vora 移动端 |
+| 谁在用 | 账号会话、内置的 Vora 连接器、Vora 模型的列表 | 画布、Vora 移动端、Vora 模型的转发 |
 
 分开是因为本机 Agent 在 Host 下面运行，能读到 Host 保存的东西。能花钱和删除的令牌不能放在那里：Host 只在登录那一刻经手，转给桌面主进程，自己不保存也不使用。
 
@@ -80,6 +80,23 @@ Vora Agent 是 Vora 的官方客户端，`client_id` 固定为 `vora-agent`。�
 - 刚花过积分或刚充值，用 `get` 的 `fresh` 立即重读，否则会拿到一分钟内的旧余额。
 - 在网页端断开这台电脑，或刷新令牌被拒，才退回登录页，写「登录已失效」。
 - 退出时先清掉本机记录，再通知 Vora 吊销，两对令牌一起失效。断网时退出，本机照样退出，但网页端那一行还在，要去网页上断开。
+
+## Vora 模型
+
+内测中：只有后端白名单里的账号能用，有每日上限，不扣积分。由 DeepSeek Harness 运行，出现在它的模型列表里，来源名是 Vora。
+
+```text
+DeepSeek Harness -> 127.0.0.1（models-relay.mjs，换成界面令牌）-> Vora 的 llm 服务
+Host（vora-models.mjs）-> 用 MCP 令牌查能用哪些模型、今天用了多少
+```
+
+1. 引擎只拿到本机地址和一个随应用启动更换的密钥，拿不到界面令牌。本机的其他程序在应用运行时也能用这个密钥，所以上限由服务端保证。
+2. 模型的思考强度、上下文长度、输出上限和能否看图都来自后端，客户端不写死。来源只注册在内存里，不写进用户的引擎配置。
+3. 上次的列表存在数据目录的 `vora-models.json`，断网时先用它；换账号或退出就作废。
+4. 只有桌面应用有转发，单独运行 Host 或用模拟登录时没有这个来源。
+5. 系统没给钥匙串时，这次对话报错，页面弹出钥匙串说明。登录时还没有界面令牌的电脑，设置里写「要登录」。
+
+后端接口见 micro-service 仓库的 `docs/vora/agent-models-plan.md`。
 
 ## 访客
 
