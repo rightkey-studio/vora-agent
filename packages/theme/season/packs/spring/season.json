@@ -1,0 +1,9 @@
+{
+  "shown": [["2027-01-30", "2027-02-20"]],
+  "companion": {
+    "name": { "zh": "羊角和福袋", "en": "Ram horns and pouch" },
+    "headTop": 120,
+    "wears": ["bag", "horn-left", "horn-right"]
+  },
+  "greeting": { "on": [["2027-02-05", "2027-02-12"]], "zh": "春节快乐", "en": "Happy Lunar New Year" }
+}

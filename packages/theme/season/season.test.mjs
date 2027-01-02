@@ -26,6 +26,14 @@ test('the last day shown is the last one anything is up', () => {
   assert.equal(end(at(7, 1)), undefined)
 })
 
+test('the Spring Festival has the dates of its year, and both figures wear something', () => {
+  const on = (month, day, year) => seasonAt(at(month, day, year))?.id
+  assert.deepEqual([on(1, 29, 2027), on(1, 30, 2027), on(2, 20, 2027), on(2, 21, 2027), on(2, 6, 2028)], [undefined, 'spring', 'spring', undefined, undefined])
+  assert.equal(holidayAt(at(2, 6, 2027)).zh, '春节快乐')
+  const { desk, companion } = seasonAt(at(2, 6, 2027))
+  assert.ok(desk); assert.deepEqual(companion.wears.map(({ id, placed }) => [id, placed]), [['bag', true], ['horn-left', true], ['horn-right', true]])
+})
+
 test('the holiday greeting keeps to its own days', () => {
   assert.deepEqual([23, 24, 25, 26, 31].map(day => holidayAt(at(12, day))?.zh), [undefined, '圣诞节快乐', '圣诞节快乐', undefined, undefined])
   assert.deepEqual([1, 15, 16].map(day => holidayAt(at(1, day))?.en), ['Happy New Year', 'Happy New Year', undefined])
