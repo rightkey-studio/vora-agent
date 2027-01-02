@@ -1914,3 +1914,10 @@
 - 判断：报错占着标签栏的位置，说明崩的是整个工作区，不是标签里的内容。
 - 做法：[check-names.mjs](../../../scripts/check-names.mjs) 用 oxlint 的 `no-undef` 扫描 `apps`、`packages`、`independent` 和 `scripts`，不到一秒，解决合并冲突后先跑它。运行环境特有的全局名字登记在 [undefined-names.json](../../../scripts/undefined-names.json)，不在源码里关掉规则。
 - 只在进入某一页才渲染的分支，构建和检查导航标签都发现不了未定义的变量，要逐页真的进去一次。
+
+### KB-432：重新打包 Live2D 播放器，会把 live2d-studio 没提交的引擎改动带进来
+
+- 现象：只改了 `player.ts` 几行，`build.mjs` 打出来的 `player.js` 却有大量无关差别。
+- 原因：`player.js` 直接打包隔壁 live2d-studio 工作区里的引擎源码，不认提交号。那边有没提交的改动，或者从上次打包后引擎变过，都会一起进来；反过来，换成干净的旧提交又会丢掉已经在用的引擎改动。
+- 做法：打包前看那边 `src/core`、`src/render` 的 `git status`。只改 `player.ts` 时，打包后核对差别只落在文件末尾对应 `player.ts` 的那一段。引擎要跟着换时，把全部动作在真实 WebGL 里和旧版逐像素比一遍再提交。
+- 比对的办法：live2d-studio 的 `scripts/studio/season-view.mjs` 用应用自己的播放器在无头浏览器里渲染任意动作的任意时刻。
