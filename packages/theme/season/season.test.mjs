@@ -6,21 +6,21 @@ import { SEASONS, holidayAt, seasonAt, seasonEnd } from './calendar.mjs'
 
 const at = (month, day, year = 2026) => new Date(year, month - 1, day, 12)
 
-test('winter runs over New Year and Christmas stands inside it', () => {
-  const ids = [[11, 30], [12, 1], [12, 14], [12, 15], [12, 31], [1, 1], [1, 2], [2, 28], [3, 1], [7, 1]].map(day => seasonAt(at(...day))?.id)
-  assert.deepEqual(ids, [undefined, 'winter', 'winter', 'christmas', 'christmas', 'christmas', 'winter', 'winter', undefined, undefined])
+test('Christmas stands inside winter, and both are over after New Year’s Day', () => {
+  const ids = [[11, 30], [12, 1], [12, 14], [12, 15], [12, 31], [1, 1], [1, 2], [2, 28], [7, 1]].map(day => seasonAt(at(...day))?.id)
+  assert.deepEqual(ids, [undefined, 'winter', 'winter', 'christmas', 'christmas', 'christmas', undefined, undefined, undefined])
 })
 
 test('the last day shown is the last one anything is up', () => {
   const end = date => seasonEnd(date)?.toDateString()
-  assert.equal(end(at(12, 26)), at(2, 28, 2027).toDateString())
-  assert.equal(end(at(1, 1, 2027)), at(2, 28, 2027).toDateString())
-  assert.equal(end(at(2, 28, 2027)), at(2, 28, 2027).toDateString())
+  for (const day of [at(12, 1), at(12, 26), at(1, 1, 2027)]) assert.equal(end(day), at(1, 1, 2027).toDateString())
+  assert.equal(end(at(1, 2, 2027)), undefined)
   assert.equal(end(at(7, 1)), undefined)
 })
 
 test('the holiday greeting keeps to its own days', () => {
-  assert.deepEqual([23, 24, 25, 26].map(day => holidayAt(at(12, day))), [undefined, 'christmas', 'christmas', undefined])
+  assert.deepEqual([23, 24, 25, 26, 31].map(day => holidayAt(at(12, day))), [undefined, 'christmas', 'christmas', undefined, undefined])
+  assert.deepEqual([1, 15, 16].map(day => holidayAt(at(1, day))), ['newYear', 'newYear', undefined])
 })
 
 test('snow follows the season and the motion setting, lies on the ledge, gives way to the pointer and leaves nothing behind', async t => {

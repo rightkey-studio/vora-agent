@@ -5,11 +5,11 @@ import { session } from './account/index.jsx'
 
 const copy = {
   zh: {
-    christmas: '圣诞节快乐', morning: '早上好', noon: '中午好', afternoon: '下午好', evening: '晚上好', comma: '，', stop: '。',
+    newYear: '新年快乐', christmas: '圣诞节快乐', morning: '早上好', noon: '中午好', afternoon: '下午好', evening: '晚上好', comma: '，', stop: '。',
     asks: ['今天想做点什么？', '我们今天要做点什么？'],
   },
   en: {
-    christmas: 'Merry Christmas', morning: 'Good morning', noon: 'Good afternoon', afternoon: 'Good afternoon', evening: 'Good evening', comma: ', ', stop: '. ',
+    newYear: 'Happy New Year', christmas: 'Merry Christmas', morning: 'Good morning', noon: 'Good afternoon', afternoon: 'Good afternoon', evening: 'Good evening', comma: ', ', stop: '. ',
     asks: ['What would you like to do today?', 'What are we working on today?'],
   },
 }

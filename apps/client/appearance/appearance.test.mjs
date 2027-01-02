@@ -112,7 +112,7 @@ test('The gallery keeps six backdrops, a custom one, nine built-in images, selec
   find('#theme [data-value=dark]').click()
   await until(() => root.dataset.theme === 'dark')
   assert.equal(root.dataset.season, 'christmas')
-  assert.match(find('#season-toggle').closest('.setting-row').textContent, /季节性点缀截至 2 月 28 日/)
+  assert.match(find('#season-toggle').closest('.setting-row').textContent, /季节性点缀截至 1 月 1 日/)
   find('#season-toggle').click()
   await until(() => !root.dataset.season)
   find('#season-toggle').click()

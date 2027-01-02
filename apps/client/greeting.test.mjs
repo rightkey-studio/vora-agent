@@ -19,6 +19,14 @@ test('Christmas comes before the time of day, on its two days only', () => {
   for (const day of [23, 26]) assert.match(greeting(at(12, day, 9), 'zh', '小周'), /^早上好，小周。/)
 })
 
+test('the new year is greeted by name through the first half of January', () => {
+  for (const day of [1, 2, 15]) assert.match(greeting(at(1, day, 9), 'zh', '小周'), /^新年快乐，小周。/)
+  assert.match(greeting(at(1, 2, 9), 'en', 'Alex'), /^Happy New Year, Alex\. /)
+  assert.match(greeting(at(1, 2, 9), 'zh', ''), /^新年快乐。/)
+  assert.match(greeting(at(1, 16, 9), 'zh', '小周'), /^早上好，小周。/)
+  assert.match(greeting(at(12, 31, 9), 'zh', '小周'), /^早上好，小周。/)
+})
+
 test('the question stays the same through a day and changes with the next', () => {
   const ask = date => greeting(date, 'zh', '').split('。')[1]
   assert.equal(ask(at(3, 2, 9)), ask(at(3, 2, 20)))
