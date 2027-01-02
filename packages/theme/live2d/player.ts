@@ -17,6 +17,8 @@ interface Options {
   view: { height: number; x: number; y: number };
   /** Texture size against the drawing. A pack shown far below its drawn size needs no more than what reaches the screen. */
   detail: number;
+  /** Changes the manifest and its head keyforms before anything is built from them, such as for a season. A file may then be a full address. */
+  dress?: (manifest: PartManifest, keyforms: object) => void;
 }
 
 async function load(url: string): Promise<Response> {
@@ -41,10 +43,12 @@ function pixels(picture: ImageBitmap): RawImage {
   return { width, height, data: drawn(picture, width, height).getContext('2d')!.getImageData(0, 0, width, height).data };
 }
 
-export async function createPlayer(canvas: HTMLCanvasElement, { url, view, detail }: Options) {
+export async function createPlayer(canvas: HTMLCanvasElement, { url, view, detail, dress }: Options) {
   const manifest = await (await load(url)).json() as PartManifest & { headKeyforms: string };
   const file = (name: string) => new URL(name, new URL(url, location.href)).href;
-  const keyforms = parseKeyforms(await (await load(file(manifest.headKeyforms))).json());
+  const head = await (await load(file(manifest.headKeyforms))).json();
+  dress?.(manifest, head);
+  const keyforms = parseKeyforms(head);
   const layers = await Promise.all(manifest.parts.map(async ({ id, file: name }) => ({ id: id as string, name, picture: await createImageBitmap(await (await load(file(name))).blob()) })));
   const { parts, canvas: size, layout } = assembleLayered(layers.map(({ name, picture }) => ({ name, image: pixels(picture) })), manifest);
   const rig = buildRig(parts, layout!, size), idle = layout!.idle!;

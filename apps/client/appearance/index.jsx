@@ -83,10 +83,10 @@ export function useSeason({ seasonal, reduced }) {
   return seasonal && !reduced ? today : undefined
 }
 
-/** @returns {string | undefined} What Vora wears in a new conversation. By a light theme it is day in her office, by a dark one night. */
+/** @returns {string | undefined} The season Vora's desk is decorated for in a new conversation, and the time of day there: day by a light theme, night by a dark one. */
 export function useOutfit(preferences) {
-  const outfit = useSeason(preferences)?.outfit, mode = useMode(preferences.theme)
-  return outfit && mode === 'light' ? outfit + '-day' : outfit
+  const season = useSeason(preferences), mode = useMode(preferences.theme)
+  return season?.desk ? season.id + (mode === 'light' ? '/day' : '/night') : undefined
 }
 
 /** Apply shell choices independently of the lifetime of the settings dialog. */

@@ -2,8 +2,9 @@ import { appearanceClientPlugin } from '../apps/client/appearance/build.mjs'
 /** Compile a standalone renderer. No host package may supply React, page slots or styles. */
 import { contentClientPlugin } from '../apps/client/content/build.mjs'
 import { accountClientPlugin } from '../apps/client/account/build.mjs'
+import { SEASONS } from '../packages/theme/season/packs.mjs'
 import { build } from 'esbuild'
-import { copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '..')
@@ -67,6 +68,10 @@ export async function buildClient(directory) {
   copyFileSync(join(root, 'NOTICE'), join(directory, 'NOTICE'))
   cpSync(join(root, 'packages/theme/live2d/packs'), join(directory, 'live2d'), { recursive: true })
   cpSync(join(root, 'packages/companion/art'), join(directory, 'companion'), { recursive: true })
+  for (const { id } of SEASONS) for (const part of ['desk', 'companion']) {
+    const from = join(root, 'packages/theme/season/packs', id, part)
+    if (existsSync(from)) cpSync(from, join(directory, 'seasons', id, part), { recursive: true })
+  }
   copyFileSync(join(root, 'apps/client/call/ringback.mp3'), join(directory, 'ringback.mp3'))
   cpSync(join(root, 'apps/client/voice/samples'), join(directory, 'voices'), { recursive: true })
   // An audio worklet is loaded by address.

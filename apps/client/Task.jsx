@@ -35,8 +35,6 @@ import { reveal } from './workspace/labels.mjs'
 import './conversation/conversation.css'
 import avatar from '../../packages/theme/assets/brand/vora-agent-avatar.webp'
 import desk from '../../packages/theme/live2d/desk.webp'
-import deskChristmas from '../../packages/theme/live2d/desk-christmas.webp'
-import deskChristmasDay from '../../packages/theme/live2d/desk-christmas-day.webp'
 import portrait from '../../packages/theme/assets/brand/vora-agent-portrait.webp'
 import { mountDesk } from '../../packages/theme/live2d/figure.js'
 import { mountSeason } from '../../packages/theme/season/scene.js'
@@ -111,8 +109,8 @@ const labels = {
 }
 
 /** Vora at her desk over the wordmark; a low window shows the small portrait instead (task.css). `typed` changing wakes her. */
-// The first frame of each outfit, with the room run out to both sides.
-const OUTFITS = { christmas: deskChristmas, 'christmas-day': deskChristmasDay }
+// A season has its own first frame, with the room run out to both sides.
+const still = outfit => outfit ? `seasons/${outfit.replace('/', '/desk/')}.webp` : desk
 
 function Brand({ live, typed, outfit }) {
   const box = useRef(null), figure = useRef(null)
@@ -123,7 +121,7 @@ function Brand({ live, typed, outfit }) {
   }, [live, outfit])
   useEffect(() => { figure.current?.wake() }, [typed])
   return <div className="task-brand" role="img" aria-label="Vora Agent">
-    <div ref={box} className="task-desk" data-outfit={outfit} aria-hidden="true"><img src={OUTFITS[outfit] ?? desk} alt="" draggable={false} /></div>
+    <div ref={box} className="task-desk" data-outfit={outfit} aria-hidden="true"><img src={still(outfit)} alt="" draggable={false} /></div>
     <div className="task-lockup"><img className="task-portrait" src={portrait} alt="" draggable={false} />
       <span className="task-wordmark" dangerouslySetInnerHTML={{ __html: WORDMARK }} /></div>
   </div>

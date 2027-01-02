@@ -3,6 +3,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import catalog from '../../../../packages/companion/catalog.json' with { type: 'json' }
 import { createFigure } from '../../../../packages/companion/figure.mjs'
+import { wearOf } from '../../../../packages/companion/wear.mjs'
 import { Icon } from '../../../../packages/icons/index.jsx'
 import '../../../../packages/design-tokens/index.css'
 import { followSystemTheme } from '../theme.mjs'
@@ -91,11 +92,11 @@ function Bubble() {
 createRoot(document.getElementById('bubble')).render(<Bubble />)
 
 const readArt = async file => {
-  const response = await fetch('companion/' + file)
+  const response = await fetch(file)
   if (!response.ok) throw new Error('companion: ' + file + ' ' + response.status)
   return response
 }
-const figure = createFigure({ canvas, load: async file => (await readArt(file)).blob(), hats: await (await readArt('hats.json')).json(), onStage: stage => { canvas.dataset.stage = stage } })
+const figure = createFigure({ canvas, load: async file => (await readArt(file)).blob(), hats: await (await readArt('companion/hats.json')).json(), onStage: stage => { canvas.dataset.stage = stage } })
 
 let mind = null
 let over = false
@@ -103,15 +104,14 @@ let press = null
 let shown = null
 
 function look(value) {
-  const { outfit, hat, follow, height, side } = value
+  const { outfit, season, follow, height, side } = value
   root.lang = value.lang === 'en' ? 'en' : 'zh-CN'
-  const accessory = catalog.accessories.find(row => row.id === hat)
   const scale = height / frame.height
   const { headTop } = catalog.outfits.find(row => row.id === outfit) ?? catalog.outfits[0]
   root.style.setProperty('--figure', height + 'px')
-  root.style.setProperty('--head', (accessory?.headTop ?? headTop) * scale + 'px')
+  root.style.setProperty('--head', (wearOf(season)?.headTop ?? headTop) * scale + 'px')
   root.dataset.side = side
-  figure.dress({ outfit, hat: accessory ? hat : null, follow })
+  figure.dress({ outfit, season, follow })
   if (mind) return
   lang = value.lang
   mind = createMind({ lang, show(bubble, count) { shown = bubble; setBubble(bubble, count) }, play: figure.play, once: figure.once })

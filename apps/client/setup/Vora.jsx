@@ -7,7 +7,7 @@ import { still } from '../../../packages/ui/motion.mjs'
 const CLIPS = ['talk', 'smile', 'question', 'acknowledge', 'happy']
 const LOOP = catalog.frame.ms * 16
 const read = async file => {
-  const response = await fetch('companion/' + file)
+  const response = await fetch(file)
   if (!response.ok) throw new Error('companion: ' + file)
   return response
 }
@@ -30,7 +30,7 @@ let one = null
 function borrow(host) {
   if (!one) {
     const canvas = document.createElement('canvas')
-    one = { canvas, outfit: another(), figure: read('hats.json').then(response => response.json()).then(hats =>
+    one = { canvas, outfit: another(), figure: read('companion/hats.json').then(response => response.json()).then(hats =>
       createSmoothFigure({ canvas, load: async file => (await read(file)).blob(), hats, clips: CLIPS, width: WIDTH })) }
   }
   clearTimeout(one.timer)
@@ -46,7 +46,7 @@ function giveBack(her, host) {
   }, KEEP)
 }
 
-/** @param {object} props `talking` while her words are written, then `moods` in turn. Every answer and every engine that starts to work (`nod`) pleases her once. On each new `page` she wears something else; without pages she keeps on what she has; `season` decides what is on her head. */
+/** @param {object} props `talking` while her words are written, then `moods` in turn. Every answer and every engine that starts to work (`nod`) pleases her once. On each new `page` she wears something else; without pages she keeps on what she has; `season` decides what she wears with it. */
 export function Vora({ talking, moods, nod, page, season, label, onReady }) {
   const host = useRef(null), her = useRef(null), pleased = useRef(nod), stood = useRef(page)
   const [figure, setFigure] = useState(null), [dressed, setDressed] = useState(false), [plain, setPlain] = useState(null)
@@ -59,7 +59,7 @@ export function Vora({ talking, moods, nod, page, season, label, onReady }) {
   useEffect(() => {
     if (!figure) return
     let live = true
-    const hat = catalog.accessories.find(row => row.season === season)?.id ?? null, turned = stood.current !== page
+    const turned = stood.current !== page
     stood.current = page
     const own = her.current
     if (turned) {
@@ -67,7 +67,7 @@ export function Vora({ talking, moods, nod, page, season, label, onReady }) {
       own.next = null
     }
     const { outfit } = own
-    figure.dress(outfit, hat).then(() => {
+    figure.dress(outfit, season).then(() => {
       if (!live) return
       setDressed(true)
       if (page === undefined || page === 'engines') return

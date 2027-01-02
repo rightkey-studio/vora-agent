@@ -1,10 +1,18 @@
 /** The calendar, and the scene's life on a page under jsdom, where a canvas draws nothing. */
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { JSDOM } from 'jsdom'
 import { SEASONS, holidayAt, seasonAt, seasonEnd } from './calendar.mjs'
+import { dress } from './dress.mjs'
+import { listing, readSeasons } from './register.mjs'
 
 const at = (month, day, year = 2026) => new Date(year, month - 1, day, 12)
+
+test('the seasons are complete, and the list the app reads is the one of their folders', () => {
+  assert.equal(readFileSync(join(import.meta.dirname, 'packs.mjs'), 'utf8'), listing(readSeasons()), 'run node packages/theme/season/register.mjs')
+})
 
 test('Christmas stands inside winter, and both are over after New Year’s Day', () => {
   const ids = [[11, 30], [12, 1], [12, 14], [12, 15], [12, 31], [1, 1], [1, 2], [2, 28], [7, 1]].map(day => seasonAt(at(...day))?.id)
@@ -19,8 +27,18 @@ test('the last day shown is the last one anything is up', () => {
 })
 
 test('the holiday greeting keeps to its own days', () => {
-  assert.deepEqual([23, 24, 25, 26, 31].map(day => holidayAt(at(12, day))), [undefined, 'christmas', 'christmas', undefined, undefined])
-  assert.deepEqual([1, 15, 16].map(day => holidayAt(at(1, day))), ['newYear', 'newYear', undefined])
+  assert.deepEqual([23, 24, 25, 26, 31].map(day => holidayAt(at(12, day))?.zh), [undefined, '圣诞节快乐', '圣诞节快乐', undefined, undefined])
+  assert.deepEqual([1, 15, 16].map(day => holidayAt(at(1, day))?.en), ['Happy New Year', 'Happy New Year', undefined])
+})
+
+test('a season only adds to the everyday loop, each layer where it belongs', () => {
+  const manifest = { parts: ['room', 'head', 'props'].map((id, z) => ({ id, file: id, x: 0, y: 9, z })), layout: { idle: { curves: { nod: [1] }, layers: { head: 1 } } } }, keyforms = { swaps: [1] }
+  const look = { add: [{ after: 'room', id: 'lights', file: 'l', x: 1, y: 2 }, { after: 'lights', id: 'glow', file: 'g', x: 1, y: 2 }], replace: [{ id: 'room', file: 'r', x: 0, y: 0 }], remove: ['props'] }
+  const change = { curves: { swing: [2] }, layers: { lights: 2 }, swaps: [2], night: look, day: { add: [{ after: 'moon', id: 'lights' }], replace: [], remove: [] } }
+  dress(manifest, keyforms, change, 'night', file => '/s/' + file)
+  assert.deepEqual(manifest.parts, [{ id: 'room', file: '/s/r', x: 0, y: 0, z: 0 }, { id: 'lights', file: '/s/l', x: 1, y: 2, z: 1 }, { id: 'glow', file: '/s/g', x: 1, y: 2, z: 2 }, { id: 'head', file: 'head', x: 0, y: 9, z: 3 }])
+  assert.deepEqual([manifest.layout.idle, keyforms.swaps], [{ curves: { nod: [1], swing: [2] }, layers: { head: 1, lights: 2 } }, [1, 2]])
+  assert.throws(() => dress(manifest, keyforms, change, 'day', String), /moon/)
 })
 
 test('snow follows the season and the motion setting, lies on the ledge, gives way to the pointer and leaves nothing behind', async t => {
@@ -57,7 +75,7 @@ test('snow follows the season and the motion setting, lies on the ledge, gives w
 
   const stop = mountSeason(page, '#ledge')
   assert.equal(layers(), 0)
-  root.dataset.season = SEASONS[0].id
+  root.dataset.season = SEASONS.find(({ fall }) => fall === 'snow').id
   await settle()
   assert.equal(layers(), 2)
   assert.equal(draw(), 69)

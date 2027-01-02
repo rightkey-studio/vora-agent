@@ -5,11 +5,11 @@ import { session } from './account/index.jsx'
 
 const copy = {
   zh: {
-    newYear: '新年快乐', christmas: '圣诞节快乐', morning: '早上好', noon: '中午好', afternoon: '下午好', evening: '晚上好', comma: '，', stop: '。',
+    morning: '早上好', noon: '中午好', afternoon: '下午好', evening: '晚上好', comma: '，', stop: '。',
     asks: ['今天想做点什么？', '我们今天要做点什么？'],
   },
   en: {
-    newYear: 'Happy New Year', christmas: 'Merry Christmas', morning: 'Good morning', noon: 'Good afternoon', afternoon: 'Good afternoon', evening: 'Good evening', comma: ', ', stop: '. ',
+    morning: 'Good morning', noon: 'Good afternoon', afternoon: 'Good afternoon', evening: 'Good evening', comma: ', ', stop: '. ',
     asks: ['What would you like to do today?', 'What are we working on today?'],
   },
 }
@@ -19,8 +19,8 @@ const PARTS = [[18, 'evening'], [13, 'afternoon'], [11, 'noon'], [5, 'morning'],
 /** @returns {string} The line for this moment; `name` may be empty. The question changes from day to day, not within one. */
 export function greeting(now, lang, name) {
   const t = copy[lang] ?? copy.zh
-  const id = holidayAt(now) ?? PARTS.find(([from]) => now.getHours() >= from)[1]
-  return t[id] + (name ? t.comma + name : '') + t.stop + t.asks[now.getDate() % t.asks.length]
+  const hello = holidayAt(now)?.[lang === 'en' ? 'en' : 'zh'] ?? t[PARTS.find(([from]) => now.getHours() >= from)[1]]
+  return hello + (name ? t.comma + name : '') + t.stop + t.asks[now.getDate() % t.asks.length]
 }
 
 const accountId = () => session.getSnapshot().session?.account?.id

@@ -1,0 +1,10 @@
+{
+  "shown": [["12-15", "01-01"]],
+  "fall": "snow",
+  "companion": {
+    "name": { "zh": "圣诞帽", "en": "Santa hat" },
+    "headTop": 56,
+    "wears": ["santa"]
+  },
+  "greeting": { "on": [["12-24", "12-25"]], "zh": "圣诞节快乐", "en": "Merry Christmas" }
+}

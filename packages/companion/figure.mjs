@@ -1,5 +1,5 @@
 /**
- * Draws Vora, the small figure, on a canvas: her outfits, what they wear on the head, her clips and the turns of her
+ * Draws Vora, the small figure, on a canvas: her outfits, what she wears in a season, her clips and the turns of her
  * head. It knows nothing of windows, partners or voices.
  *
  * All clips are loops of the same length on one clock. The first frame of each is the resting pose, and most of them
@@ -7,6 +7,7 @@
  */
 import catalog from './catalog.json' with { type: 'json' }
 import { Follow } from './follow.mjs'
+import { readWear } from './wear.mjs'
 
 const { frame: CELL, turnMs, outfits } = catalog
 const FADE_MS = 140
@@ -33,7 +34,7 @@ function createSheets(load, onLoad) {
       const blob = await load(name)
       // Whole frames of 8 × 13, so that no frame bleeds into the next. What is worn is one small picture.
       const unit = Math.ceil(wanted / 13)
-      const image = await createImageBitmap(blob, wanted < CELL.height && name.includes('/') && !name.includes(POSTER) ? { resizeWidth: unit * 8 * 4, resizeHeight: unit * 13 * 4, resizeQuality: 'high' } : undefined)
+      const image = await createImageBitmap(blob, wanted < CELL.height && name.startsWith('companion/') && !name.includes(POSTER) ? { resizeWidth: unit * 8 * 4, resizeHeight: unit * 13 * 4, resizeQuality: 'high' } : undefined)
       kept.get(name)?.image.close()
       kept.delete(name)
       kept.set(name, { image, height: wanted })
@@ -72,7 +73,7 @@ function createSheets(load, onLoad) {
 /**
  * @param {object} options
  * @param {HTMLCanvasElement} options.canvas Shown at the size of one frame.
- * @param {(file: string) => Promise<Blob>} options.load Reads a file of `art/`.
+ * @param {(file: string) => Promise<Blob>} options.load Reads a file by its address in the app, such as `companion/tee/idle.webp`.
  * @param {Record<string, Record<string, number[][]>>} options.hats `art/hats.json`.
  * @param {(stage: 'poster' | 'ready') => void} [options.onStage] What the canvas shows for the first time: a rough
  *   picture of her while the first sheet is on its way, then herself. A sheet that is there at once skips the first.
@@ -83,7 +84,8 @@ export function createFigure({ canvas, load, hats, onStage = () => {} }) {
   const next = new OffscreenCanvas(1, 1)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const sheets = createSheets(file => load(file), () => wake())
-  let look = { outfit: outfits[0], hat: null, follow: false }
+  let look = { outfit: outfits[0], wear: [], follow: false }
+  let season = null
   let follow = createFollow()
   let base = 'idle'
   let once = null
@@ -97,7 +99,7 @@ export function createFigure({ canvas, load, hats, onStage = () => {} }) {
   let request = 0
   let disposed = false
 
-  const sheetOf = (outfit, name) => sheets.get(`${outfit.id}/${name}.webp`)
+  const sheetOf = (outfit, name) => sheets.get(`companion/${outfit.id}/${name}.webp`)
   function createFollow() {
     return new Follow({ ms: CELL.ms, blink: look.outfit.blink, turnMs, ready: ({ x, y }) => Boolean(sheetOf(look.outfit, 'turns') && sheetOf(look.outfit, DIRECTIONS[x + ',' + y])) })
   }
@@ -127,22 +129,22 @@ export function createFigure({ canvas, load, hats, onStage = () => {} }) {
   /** @returns {boolean} Whether the frame was there to be drawn. */
   function compose(target, { sheet, frame }) {
     const poster = sheet === POSTER
-    // Both are asked for at once, so she does not get her hat after she came.
+    // All are asked for at once, so she does not get her hat after she came.
     const image = sheetOf(look.outfit, sheet)
-    const hat = look.hat && sheets.get(look.hat + '.webp')
+    const worn = look.wear.map(({ file, places }) => ({ picture: sheets.get(file), places })).filter(({ picture }) => picture)
     if (!image) return false
     const { width, height } = target.canvas
     const cell = poster ? { width: image.width, height: image.height } : { width: image.width / 4, height: image.height / 4 }
     target.clearRect(0, 0, width, height)
     target.imageSmoothingQuality = 'high'
     target.drawImage(image, frame % 4 * cell.width, Math.floor(frame / 4) * cell.height, cell.width, cell.height, 0, 0, width, height)
-    if (hat) {
-      const [x, y, w, h, angle] = hats[look.outfit.id][poster ? 'idle' : sheet][frame]
+    for (const { picture, places } of worn) {
+      const [x, y, w, h, angle] = places[look.outfit.id][poster ? 'idle' : sheet][frame]
       target.save()
       target.scale(width / CELL.width, height / CELL.height)
       target.translate(x, y)
       target.rotate(angle * Math.PI / 180)
-      target.drawImage(hat, -w / 2, -h / 2, w, h)
+      target.drawImage(picture, -w / 2, -h / 2, w, h)
       target.restore()
     }
     return true
@@ -167,14 +169,14 @@ export function createFigure({ canvas, load, hats, onStage = () => {} }) {
     const choice = pick()
     // A clip that is asked for has the head come back to the middle first.
     if (compose(next.getContext('2d'), choice)) {
-      const changed = shown && (shown.sheet !== choice.sheet || shown.outfit !== look.outfit || shown.hat !== look.hat)
+      const changed = shown && (shown.sheet !== choice.sheet || shown.outfit !== look.outfit || shown.wear !== look.wear)
       const turning = follow.turn || shown && [shown.sheet, choice.sheet].includes('turns')
       if (changed && !turning && !reduced.matches) {
         before.getContext('2d').clearRect(0, 0, before.width, before.height)
         before.getContext('2d').drawImage(canvas, 0, 0)
         fade = now
       }
-      shown = { ...choice, outfit: look.outfit, hat: look.hat }
+      shown = { ...choice, outfit: look.outfit, wear: look.wear }
       const mix = fade === null ? 1 : Math.min(1, (now - fade) / FADE_MS)
       if (mix === 1) fade = null
       context.clearRect(0, 0, canvas.width, canvas.height)
@@ -214,11 +216,23 @@ export function createFigure({ canvas, load, hats, onStage = () => {} }) {
   reduced.addEventListener('change', wake)
 
   return {
-    /** @param {{ outfit: string, hat: string | null, follow: boolean }} wanted `hat` names an accessory. An unknown outfit is the first one. */
-    dress({ outfit, hat, follow: follows }) {
+    /** @param {{ outfit: string, season: string | null, follow: boolean }} wanted She wears what the season has for her. An unknown outfit is the first one. */
+    dress({ outfit, season: wanted, follow: follows }) {
       const chosen = outfits.find(row => row.id === outfit) ?? outfits[0]
       const changed = chosen !== look.outfit
-      look = { outfit: chosen, hat, follow: follows && Boolean(chosen.turns) }
+      look = { ...look, outfit: chosen, follow: follows && Boolean(chosen.turns) }
+      if (wanted !== season) {
+        season = wanted
+        readWear(wanted, load, hats).then(wear => {
+          if (disposed || season !== wanted) return
+          look = { ...look, wear }
+          wake()
+        }, error => {
+          // The next look asks again.
+          if (season === wanted) season = null
+          console.error('companion: what she wears did not load', wanted, error)
+        })
+      }
       if (changed) {
         const { clock } = follow
         follow = createFollow()

@@ -62,16 +62,5 @@
       "headTop": 123,
       "blink": [6, 10]
     }
-  ],
-  "accessories": [
-    {
-      "id": "santa",
-      "season": "christmas",
-      "name": {
-        "zh": "圣诞帽",
-        "en": "Santa hat"
-      },
-      "headTop": 56
-    }
   ]
 }

@@ -3,7 +3,6 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { JSDOM } from 'jsdom'
-import { SEASONS } from '../season/calendar.mjs'
 
 const { window } = new JSDOM('<div id="box"><img></div>', { url: 'http://app/' })
 const calm = { matches: false }
@@ -19,7 +18,7 @@ const canvases = () => box.querySelectorAll('canvas').length
 
 test('every pack names files that exist, and none is left over', () => {
   const packs = join(import.meta.dirname, 'packs')
-  for (const [name, manifests] of [['side', ['manifest.json']], ['desk', ['', ...SEASONS.flatMap(({ outfit }) => outfit ? ['-' + outfit, '-' + outfit + '-day'] : [])].flatMap(look => ['type', 'peer', 'push', 'doze', 'chin'].map(clip => clip + look + '.json'))]]) {
+  for (const [name, manifests] of [['side', ['manifest.json']], ['desk', ['type', 'peer', 'push', 'doze', 'chin'].map(clip => clip + '.json')]]) {
     const used = manifests.flatMap(file => {
       const manifest = JSON.parse(readFileSync(join(packs, name, file), 'utf8'))
       return [file, manifest.headKeyforms, ...manifest.parts.map(part => part.file)]

@@ -2190,10 +2190,12 @@ function pixels(picture) {
   const { width, height } = picture;
   return { width, height, data: drawn(picture, width, height).getContext("2d").getImageData(0, 0, width, height).data };
 }
-async function createPlayer(canvas, { url, view, detail }) {
+async function createPlayer(canvas, { url, view, detail, dress }) {
   const manifest = await (await load(url)).json();
   const file = (name) => new URL(name, new URL(url, location.href)).href;
-  const keyforms = parseKeyforms(await (await load(file(manifest.headKeyforms))).json());
+  const head = await (await load(file(manifest.headKeyforms))).json();
+  dress?.(manifest, head);
+  const keyforms = parseKeyforms(head);
   const layers = await Promise.all(manifest.parts.map(async ({ id, file: name }) => ({ id, name, picture: await createImageBitmap(await (await load(file(name))).blob()) })));
   const { parts, canvas: size, layout } = assembleLayered(layers.map(({ name, picture }) => ({ name, image: pixels(picture) })), manifest);
   const rig = buildRig(parts, layout, size), idle = layout.idle;

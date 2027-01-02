@@ -87,10 +87,10 @@
   .task-desk[data-live] { pointer-events: auto; cursor: pointer; }
   .task-desk + .task-lockup { position: relative; margin-top: calc(var(--task-desk-h) * -.05); }
   .task-desk + .task-lockup > .task-portrait { display: none; }
-  /* In an outfit she sits in her office, a picture in a frame. */
+  /* In a season she sits in her office, a picture in a frame. */
   .task-desk[data-outfit] { aspect-ratio: 1752 / 2336; overflow: hidden; border-radius: var(--vora-radius-card); background: var(--vora-frame); mask-image: none; }
   .task-desk[data-outfit] > img { visibility: visible; left: -17.12%; width: 134.25%; max-width: none; }
-  .task-desk[data-outfit$="-day"] { background: var(--vora-control); }
+  .task-desk[data-outfit$="/day"] { background: var(--vora-control); }
   .task-desk[data-outfit] + .task-lockup { margin-top: 16px; }
   /* On a plain page the room fades into it on every side; the picture under the canvases carries the wall on past their edges. */
   :root:not([data-wallpaper], [data-custom-background]) .task-desk[data-outfit] {
@@ -101,7 +101,7 @@
     & + .task-lockup { margin-top: calc(var(--task-desk-h) * -.05); }
   }
   /* The laptop is the darkest thing by day, so the light page needs a longer fade or it looks like smoke. */
-  :root:not([data-wallpaper], [data-custom-background]) .task-desk[data-outfit$="-day"] {
+  :root:not([data-wallpaper], [data-custom-background]) .task-desk[data-outfit$="/day"] {
     mask-image: linear-gradient(transparent, rgb(0 0 0 / 50%) 7%, #000 18%, #000 74%, rgb(0 0 0 / 55%) 86%, transparent 98%), linear-gradient(90deg, transparent 4%, rgb(0 0 0 / 10%) 12%, rgb(0 0 0 / 45%) 20%, #000 33%, #000 72%, rgb(0 0 0 / 55%) 83%, rgb(0 0 0 / 12%) 93%, transparent);
   }
 }

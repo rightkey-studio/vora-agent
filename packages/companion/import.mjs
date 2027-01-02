@@ -20,8 +20,6 @@ const OUTFITS = [
   { id: 'hoodie', from: 'vora-chibi-b', name: { zh: '卫衣', en: 'Hoodie' } },
   { id: 'sweater', from: 'vora-chibi-d', name: { zh: '毛衣', en: 'Sweater' } },
 ]
-// `season` is the entry of packages/theme/season/calendar.mjs an accessory belongs to; `headTop` is where the top of the head is with it on.
-const ACCESSORIES = [{ id: 'santa', season: 'christmas', name: { zh: '圣诞帽', en: 'Santa hat' }, headTop: 56 }]
 
 /** The first row of a frame that has more than a stray pixel, over the whole idle loop. */
 async function headTop(file) {
@@ -52,6 +50,7 @@ for (const { id, from, name } of OUTFITS) {
   hats[id] = {}
   await Promise.all(sheets.map(async ([sheet, file]) => {
     await sharp(join(base, file)).webp({ quality: 90, alphaQuality: 100, effort: 6 }).toFile(join(art, id, sheet + '.webp'))
+    // Where the hat sits, and so the head.
     hats[id][sheet] = manifest.santa.poses[file].map(pose => pose.map(value => Math.round(value * 10) / 10))
   }))
   await sharp(join(base, 'preview.png')).resize(192, 192, { fit: 'inside' }).png({ compressionLevel: 9, palette: true, quality: 90 }).toFile(join(art, id, 'preview.png'))
@@ -59,6 +58,5 @@ for (const { id, from, name } of OUTFITS) {
   outfits.push({ id, name, headTop: await headTop(join(base, 'actions/idle.png')), blink: manifest.blinkFrames,
     ...(manifest.frontOnly ? {} : { turns: manifest.transitions.coordinates }) })
 }
-await sharp(join(source, 'accessories/vora-chibi/santa.png')).webp({ quality: 92, alphaQuality: 100, effort: 6 }).toFile(join(art, 'santa.webp'))
 writeFileSync(join(art, 'hats.json'), JSON.stringify(hats) + '\n')
-writeFileSync(join(import.meta.dirname, 'catalog.json'), JSON.stringify({ frame: { ...CELL, ms: 120, foot: [256, 800] }, turnMs: 220, scale: { min: 50, max: 200, step: 5 }, outfits, accessories: ACCESSORIES }, null, 2) + '\n')
+writeFileSync(join(import.meta.dirname, 'catalog.json'), JSON.stringify({ frame: { ...CELL, ms: 120, foot: [256, 800] }, turnMs: 220, scale: { min: 50, max: 200, step: 5 }, outfits }, null, 2) + '\n')

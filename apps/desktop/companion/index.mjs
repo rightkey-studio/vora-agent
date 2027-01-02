@@ -7,6 +7,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import catalog from '../../../packages/companion/catalog.json' with { type: 'json' }
+import { wearOf } from '../../../packages/companion/wear.mjs'
 import { seasonAt } from '../../../packages/theme/season/calendar.mjs'
 import { clearWindow } from './clear-window.mjs'
 import { labels } from './labels.mjs'
@@ -43,8 +44,11 @@ export function readSettings(file) {
   return Object.fromEntries(Object.entries(defaults).map(([key, value]) => [key, kept && Object.hasOwn(kept, key) && valid[key](kept[key]) ? kept[key] : value]))
 }
 
-/** @returns {object | null} What there is to wear on the head on a day. */
-export const accessoryOn = date => catalog.accessories.find(row => row.season === seasonAt(date)?.id) ?? null
+/** @returns {string | null} The season of a day, if she has something to wear in it. */
+export function dressedFor(date) {
+  const id = seasonAt(date)?.id
+  return wearOf(id) ? id : null
+}
 
 /**
  * @param {object} options
@@ -122,8 +126,7 @@ export function createCompanion({ electron, main, file, session, lang, host, ope
   }
 
   function look() {
-    const accessory = settings.accessory ? accessoryOn(new Date()) : null
-    send({ type: 'look', lang, outfit: settings.outfit, hat: accessory?.id ?? null, follow: settings.follow, height: sizes(settings.scale).height, side })
+    send({ type: 'look', lang, outfit: settings.outfit, season: settings.accessory ? dressedFor(new Date()) : null, follow: settings.follow, height: sizes(settings.scale).height, side })
   }
   const areaAt = at => (at ? screen.getDisplayNearestPoint(at) : screen.getPrimaryDisplay()).workArea
   /** Puts the window where she stands. The whole box is set each time: moving alone changes its size on scaled Windows displays. */
@@ -196,7 +199,7 @@ export function createCompanion({ electron, main, file, session, lang, host, ope
     const figure = { x: Math.round(box.x + (box.width - width) / 2), y: box.y + box.height - height, width, height }
     const workArea = areaAt({ x: figure.x + Math.round(width / 2), y: figure.y + height })
     menu.open(workArea, {
-      lang, view: view(), accessory: accessoryOn(new Date())?.id ?? null,
+      lang, view: view(), season: dressedFor(new Date()),
       figure: { ...figure, x: figure.x - workArea.x, y: figure.y - workArea.y },
     })
   }

@@ -53,7 +53,7 @@ const CLIENT_SOURCES = new Set([
     'model-sources', 'session-store', 'stage-art', 'stage', 'styles', 'words'].map(name => `packages/account/${name}.js`),
   'packages/theme/wallpaper.js',
   'packages/theme/live2d',
-  'packages/theme/season/scene.js',
+  ...['packs', 'dress.mjs', 'register.mjs', 'scene.js'].map(name => 'packages/theme/season/' + name),
   ...['art', 'figure.mjs', 'follow.mjs', 'import.mjs', 'smooth.mjs'].map(name => 'packages/companion/' + name),
 ])
 const CONTENT_NATIVE_TARGETS = { 'mac-arm64': 'darwin-arm64', 'mac-x64': 'darwin-x64', 'win-x64': 'win32-x64' }

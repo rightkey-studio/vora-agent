@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { mock, test } from 'node:test'
-import { accessoryOn, createCompanion, readSettings } from './index.mjs'
+import { dressedFor, createCompanion, readSettings } from './index.mjs'
 import { place, sizes } from './place.mjs'
 import { createWatch } from './watch.mjs'
 
@@ -35,8 +35,8 @@ test('another size leaves her standing where she stood', () => {
 })
 
 test('the hat is for Christmas', () => {
-  assert.equal(accessoryOn(new Date(2026, 11, 25))?.id, 'santa')
-  assert.equal(accessoryOn(new Date(2026, 6, 1)), null)
+  assert.equal(dressedFor(new Date(2026, 11, 25)), 'christmas')
+  assert.equal(dressedFor(new Date(2026, 6, 1)), null)
 })
 
 test('settings that make no sense fall back to the defaults', t => {
@@ -189,11 +189,11 @@ for (const platform of ['darwin', 'win32']) test(`her menu opens beside her, cha
   say({ type: 'ready' }, menu)
   assert.equal(menu.raises, 1)
   assert.deepEqual([menu.shown, menu.through, menu.box], ['active', false, area])
-  const { figure, view, accessory } = menu.sent.at(-1)
+  const { figure, view, season } = menu.sent.at(-1)
   assert.equal(figure.x + area.x + figure.width / 2, her.box.x + her.box.width / 2)
   assert.equal(figure.y + area.y + figure.height, her.box.y + her.box.height)
   assert.equal(view.outfit, 'tee')
-  assert.equal(accessory, accessoryOn(new Date())?.id ?? null)
+  assert.equal(season, dressedFor(new Date()))
 
   say({ type: 'set', changes: { outfit: 'hoodie' } }, menu)
   say({ type: 'set', changes: { scale: 150 } }, menu)

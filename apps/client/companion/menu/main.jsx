@@ -5,6 +5,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import catalog from '../../../../packages/companion/catalog.json' with { type: 'json' }
+import { wearOf } from '../../../../packages/companion/wear.mjs'
 import { Menu } from '../../../../packages/ui/index.jsx'
 import { Slider } from '../../../../packages/ui/settings.jsx'
 import '../../../../packages/design-tokens/index.css'
@@ -39,7 +40,7 @@ function CompanionMenu() {
   }, [])
   if (!shown) return null
 
-  const { lang, view, accessory, figure } = shown
+  const { lang, view, season, figure } = shown
   document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN'
   const t = labels[lang]
   const set = changes => {
@@ -47,7 +48,7 @@ function CompanionMenu() {
     say({ type: 'set', changes })
   }
   const resize = delta => set({ scale: Math.min(SIZE.max, Math.max(SIZE.min, now.current.scale + delta * SIZE.step)) })
-  const worn = catalog.accessories.find(row => row.id === accessory)
+  const worn = wearOf(season)
   const outfit = catalog.outfits.find(row => row.id === view.outfit)
   // On the side with more room, and the next level away from her: she stays in sight while her clothes change.
   const side = figure.x + figure.width / 2 > innerWidth / 2 ? 'left' : 'right'

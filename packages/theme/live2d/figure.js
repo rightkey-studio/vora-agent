@@ -4,15 +4,16 @@
  * picture stays when the system or Vora's own setting asks for less motion, WebGL is missing or a pack does not load. A click on her
  * while she is live starts her next act.
  */
+import { dress } from '../season/dress.mjs'
 import { createPlayer } from './player.js'
 
 const calm = () => document.documentElement.dataset.motion === 'reduced' || matchMedia('(prefers-reduced-motion: reduce)').matches
-const PACKS = 'live2d/'
+const PACKS = 'live2d/', SEASONS = 'seasons/'
 
 /**
  * @param {HTMLElement} box Holds the picture; its size is the canvases' size.
  * @param {string[]} clips Clip names. The first one goes live as soon as it is ready; the others follow one by one.
- * @param {(clip: string) => object} options Player options of a clip.
+ * @param {(clip: string) => object | Promise<object>} options Player options of a clip.
  * @param {(players: object, canvases: object) => { frame: (dt: number) => void, next: () => void }} start Called with the first clip ready;
  *   returns the work of one frame and of a click. `players` gains the others as they load.
  * @returns {() => void} Removes the canvases and frees their memory.
@@ -65,7 +66,7 @@ function mount(box, clips, options, start) {
   box.addEventListener('click', poke)
   void (async () => {
     for (const clip of clips) {
-      const player = await createPlayer(canvases[clip], options(clip))
+      const player = await createPlayer(canvases[clip], await options(clip))
       if (gone) return player.destroy()
       players[clip] = player
       player.fit()
@@ -156,18 +157,26 @@ const NAPS = { doze: [1.4, 6.86], chin: [1.7, 7.06] }
 const QUIET = 12
 // What clicks go through, the plainest first, each with the second at which the picture is sharp again and she is in the middle of it.
 const CLICKS = [['push', 3.6], ['chin', 1.1], ['peer', 3.9], ['doze', 3.2]]
-// The part of the drawing her box shows. In an outfit she sits in her whole room.
+// The part of the drawing her box shows. In a season she sits in her whole room.
 const DESK = { height: 2206, x: 876, y: 1233 }, ROOM = { height: 2336, x: 876, y: 1168 }
 
 /**
  * A new conversation: she types, with one of her other loops after each spell of typing.
  * @param {HTMLElement} box Box of her picture.
- * @param {string} [outfit] The set of loops to play, such as `christmas`; the everyday one without it.
+ * @param {string} [outfit] The season her desk is decorated for and the time of day, such as `christmas/night`; everyday without it.
  * @returns {{ wake: () => void, stop: () => void }} `wake` for anything the user types; `stop` takes her down.
  */
 export function mountDesk(box, outfit) {
   let quiet = 0, called = false
-  const options = clip => ({ url: `${PACKS}desk/${clip}${outfit ? '-' + outfit : ''}.json`, view: outfit ? ROOM : DESK, detail: .5 })
+  const [season, look] = outfit?.split('/') ?? []
+  const options = async clip => {
+    const url = `${PACKS}desk/${clip}.json`
+    if (!outfit) return { url, view: DESK, detail: .5 }
+    const home = new URL(`${SEASONS}${season}/desk/`, location.href), response = await fetch(new URL(clip + '.json', home))
+    if (!response.ok) throw new Error(`${season}/${clip}: ${response.status}`)
+    const change = await response.json()
+    return { url, view: ROOM, detail: .5, dress: (manifest, keyforms) => dress(manifest, keyforms, change, look, file => new URL(file, home).href) }
+  }
   const stop = mount(box, CLIPS, options, (players, canvases) => {
     let clip = 'type', turn = 0, click = 0
     const show = (next, from = 0) => {

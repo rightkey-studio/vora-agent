@@ -2,6 +2,7 @@
 import { ToggleGroup } from 'radix-ui'
 import React from 'react'
 import catalog from '../../../packages/companion/catalog.json' with { type: 'json' }
+import { wearOf } from '../../../packages/companion/wear.mjs'
 import { seasonAt } from '../../../packages/theme/season/calendar.mjs'
 import { SettingGroup, SettingRow, Slider, Switch } from '../../../packages/ui/settings.jsx'
 import { Followed } from '../../../packages/ui/saving.jsx'
@@ -19,7 +20,7 @@ export function Companion({ lang, notify }) {
   if (!view) return <p className="setting-empty" role="status">{t.loading}</p>
 
   const outfit = catalog.outfits.find(row => row.id === view.outfit)
-  const accessory = catalog.accessories.find(row => row.season === seasonAt(new Date())?.id)
+  const worn = wearOf(seasonAt(new Date())?.id)
   return <>
     <SettingRow label={t.enabled} hint={t.enabledHint}><Switch id="companion-enabled" label={t.enabled} checked={view.enabled} onChange={value => set('enabled', value)} /></SettingRow>
     {view.enabled && <>
@@ -28,7 +29,7 @@ export function Companion({ lang, notify }) {
           {catalog.outfits.map(({ id, name }) => <ToggleGroup.Item key={id} value={id}><img src={`companion/${id}/preview.png`} alt="" draggable={false} /><span>{name[lang]}</span></ToggleGroup.Item>)}
         </ToggleGroup.Root>}</Followed>
       </SettingGroup>
-      {accessory && <SettingRow label={accessory.name[lang]}><Switch id="companion-accessory" label={accessory.name[lang]} checked={view.accessory} onChange={value => set('accessory', value)} /></SettingRow>}
+      {worn && <SettingRow label={worn.name[lang]}><Switch id="companion-accessory" label={worn.name[lang]} checked={view.accessory} onChange={value => set('accessory', value)} /></SettingRow>}
       <SettingRow label={t.size}><Slider id="companion-size" label={t.size} unit="%" {...catalog.scale} value={view.scale} onChange={value => set('scale', value)} /></SettingRow>
       <SettingRow label={t.follow} hint={outfit.turns ? t.followHint : t.followOnly}><Switch id="companion-follow" label={t.follow} disabled={!outfit.turns} checked={Boolean(outfit.turns) && view.follow} onChange={value => set('follow', value)} /></SettingRow>
     </>}
