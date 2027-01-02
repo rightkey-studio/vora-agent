@@ -94,5 +94,5 @@ export function useEngines({ active, lang, mode }) {
         save={async (_method, route) => { setChoosing(true); try { await setup.choose(route) } finally { setChoosing(false) } }} />
     </div>
   </div>{extras.part({ shown: !staged, lang })}</>
-  return { line: lineOf({ ...view, looking, mode }, lang), moods: looking ? MOODS.looking : ready ? MOODS.glad : MOODS.calm, pleased: looking ? 0 : usable.length + extras.picked, button: buttonOf({ ...view, looking: staged, mode }), leave: extras.start, list }
+  return { line: lineOf({ ...view, looking, mode }, lang), moods: looking ? MOODS.looking : ready ? MOODS.glad : MOODS.calm, pleased: looking ? 0 : usable.length + extras.added, button: buttonOf({ ...view, looking: staged, mode }), leave: extras.start, list }
 }

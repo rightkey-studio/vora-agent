@@ -639,7 +639,7 @@ test('Left at the engines, it comes back to them', async t => {
   assert.ok(!state.calls.includes('desktop/survey/submit'))
 })
 
-test('What is ticked beside the engines is downloaded once the user goes on, if the disk has room', async t => {
+test('What can be downloaded beside the engines is ticked as far as the disk has room, and fetched once the user goes on', async t => {
   const { window, document, state, account, text, button, press } = await open(t, { storage: { 'vora.setup.v1': 'engines' } })
   const GB = 1_000_000_000, sent = [], room = { bytes: GB }, model = total => ({ phase: 'missing', loaded: 0, total })
   const option = name => [...document.querySelectorAll('.setup-extra [role=checkbox]')].find(node => node.textContent.startsWith(name)), ticked = () => [...document.querySelectorAll('.setup-extra [aria-checked=true]')].length
@@ -650,8 +650,12 @@ test('What is ticked beside the engines is downloaded once the user goes on, if 
   account.guest = true
   window.show({ first: false })
   await until(() => option('语音消息') && button('安装'))
-  assert.equal(ticked(), 0, 'nothing is ticked for the user')
-  assert.match(text(), /可选，以后也能在设置里下载/u)
+  await until(() => ticked() === 1)
+  assert.equal(option('语音输入').getAttribute('aria-checked'), 'true', 'the smaller one fits, both do not')
+  assert.match(text(), /建议选上，体验更好。进入后在后台下载，共 240 MB/u)
+  option('语音输入').click()
+  await until(() => ticked() === 0)
+  assert.match(text(), /建议选上，体验更好。以后也能在设置里下载/u)
   option('语音消息').click()
   await until(() => ticked() === 1)
   assert.match(text(), /进入后在后台下载，共 874 MB/u)
@@ -666,6 +670,27 @@ test('What is ticked beside the engines is downloaded once the user goes on, if 
   await press('稍后设置')
   await until(() => sent.length === 2)
   assert.deepEqual(sent, ['model', 'speech'])
+  assert.deepEqual(window.failures, [])
+})
+
+test('With room for both voice models both are ticked, and what the user unticks is not fetched', async t => {
+  const { window, document, state, account, text, button, press } = await open(t, { storage: { 'vora.setup.v1': 'engines' } })
+  const sent = [], model = total => ({ phase: 'missing', loaded: 0, total })
+  const options = () => [...document.querySelectorAll('.setup-extra [role=checkbox]')], ticked = () => options().filter(node => node.getAttribute('aria-checked') === 'true').length
+  Object.assign(state.answers, {
+    'voice/model': () => model(240e6), 'voice/speech': () => model(874e6), 'voice/model/room': () => ({ bytes: 1e12 }),
+    'voice/model/download': () => { sent.push('model'); return model(240e6) }, 'voice/speech/download': () => { sent.push('speech'); return model(874e6) },
+  })
+  account.guest = true
+  window.show({ first: false })
+  await until(() => button('安装') && ticked() === 2)
+  assert.match(text(), /共 1\.1 GB/u)
+  options().find(node => node.textContent.startsWith('语音消息')).click()
+  await until(() => ticked() === 1)
+  await press('稍后设置')
+  await until(() => sent.length)
+  await new Promise(resolve => setTimeout(resolve, 50))
+  assert.deepEqual(sent, ['model'])
   assert.deepEqual(window.failures, [])
 })
 
